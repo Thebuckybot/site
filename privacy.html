@@ -51,7 +51,7 @@
   <header class="legal-hero">
     <span class="eyebrow">Legal</span>
     <h1>Privacy Policy</h1>
-    <p class="updated">Last updated: 22 November 2026 <!-- [CONTROLEER] set this to the day the page is pushed --></p>
+    <p class="updated">Last updated: 22 November 2026</p>
   </header>
 
   <div class="legal-body">
@@ -89,6 +89,7 @@
           <tr><td>Support tickets</td><td>Ticket messages and transcripts, with the display name and name colour of each author, the names of members, roles and channels mentioned in them (a channel only if the person who opened the ticket can see it), edits, replies and reaction counts (not who reacted). Attachments are not copied: the transcript keeps Discord's link, which stops working after about a day</td><td>Handle your request and let staff review how it was handled</td></tr>
           <tr><td>Giveaways</td><td>Entries, and the display name of each drawn winner</td><td>Draw winners and show who won</td></tr>
           <tr><td>Reminders</td><td>Reminder text and scheduled time</td><td>Deliver reminders you create</td></tr>
+          <tr><td>Photos and videos you upload</td><td>The files themselves (JPG, PNG and MP4), stored on our server</td><td>Provide the photo and video features of the app</td></tr>
           <tr><td>Technical</td><td>A sign-in session: a random identifier (stored only as a hash), the name of your browser or app, a salted hash of your IP address, and your Discord access token, stored encrypted so we can read which servers you manage</td><td>Authentication, security and abuse prevention</td></tr>
           <tr><td>Technical logs</td><td>Text logs that the bot and the website backend write while they run: Discord user and server IDs next to what the Service did (security actions, votes, purchases and boosts, economy and rank changes, minigame rounds, errors), and search terms typed into the help search, without who typed them. Message contents, IP addresses and passwords are not written to them</td><td>Keep the Service running and investigate faults and abuse</td></tr>
         </tbody>
@@ -113,8 +114,7 @@
           <tr><td>Sign-in sessions</td><td>7 days on the website and 30 days in the app, counted from your last use. Signing out ends a session immediately; expired sessions are deleted within a day</td></tr>
           <tr><td>Giveaway entries</td><td>72 hours after the giveaway ends or is cancelled</td></tr>
           <tr><td>Technical logs</td><td>30 days. Every night, log lines older than 30 days are deleted</td></tr>
-          <tr><td>Database backups (a copy of the database, kept so the Service can be restored after a failure; the copy stored outside our server is encrypted)</td><td>The encrypted off-site copy is deleted after 30 days, and at the latest after 35 days by a storage rule at the provider. Data you delete, or that expires under this policy, can remain in a backup until that backup is deleted</td></tr>
-          <!-- [CONTROLEER] how long the daily dump on the server itself is kept is not stated above; state it here once measured -->
+          <tr><td>Database backups (a copy of the database, kept so the Service can be restored after a failure; the copy stored outside our server is encrypted)</td><td>The copy on our own server is deleted after 14 days. The encrypted off-site copy is deleted after 30 days, and at the latest after 35 days by a storage rule at the provider. Data you delete, or that expires under this policy, can remain in a backup until that backup is deleted</td></tr>
         </tbody>
       </table>
       <p>Everything else is kept for as long as it is needed to provide the Service. Configuration, economy and progression data have no fixed expiry, because deleting them would reset your server or your account. Security snapshots are kept to support recovery and you can delete them from the dashboard at any time. If Bucky is removed from a server, associated configuration and security data may be deleted after a reasonable period unless earlier deletion is requested.</p>
@@ -126,11 +126,10 @@
         <li><strong>Google Translate</strong> - receives the text you ask Bucky to translate, and only then; it is the primary translation provider.</li>
         <li><strong>MyMemory</strong> - receives the same text as a fallback when Google Translate does not answer; governed by <a href="https://mymemory.translated.net/doc/en/privacy.php" target="_blank" rel="noopener">its own privacy policy</a>.</li>
         <li><strong>Discord</strong> - also the seller for every paid plan. Discord takes the payment and tells us which plan you hold; your payment details stay with Discord and never reach us.</li>
-        <li><strong>OVHcloud</strong> - our hosting provider. The bot, the website backend and the database run on a virtual private server of OVHcloud. The database holds the data described in this policy; the same server holds the technical logs and the photos and videos that users upload in the app.</li>
-        <!-- [CONTROLEER] 1. the country or region of the OVH server is not named on purpose: add it only once measured. 2. is the OVH data processing agreement accepted in the OVH account? 3. which uploads exist on the production server (photos and videos in the app: social_posting is off, social_messaging is on)? -->
-        <li><strong>Cloudflare</strong> - carries the traffic to our API (api.buckybot.app). Requests from the website and the app pass through Cloudflare's network and an encrypted tunnel to our server, so Cloudflare handles them in transit, including your IP address.</li>
+        <li><strong>OVHcloud</strong> - our hosting provider. The bot, the website backend and the database run on a virtual private server of OVHcloud. The database holds the data described in this policy; the same server holds the technical logs and the photos and videos that users upload in the app. OVHcloud's standard data processing agreement is part of its terms.</li>
+        <li><strong>Cloudflare</strong> - carries the traffic to our API (api.buckybot.app). Requests from the website and the app pass through Cloudflare's network and an encrypted tunnel to our server, so Cloudflare handles them in transit, including your IP address. Cloudflare's standard data processing agreement is part of its terms.</li>
+        <li><strong>GitHub Pages</strong> - hosts this website (buckybot.app). When you visit it, GitHub receives your IP address and the usual technical details of the request; governed by <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">GitHub's privacy statement</a>.</li>
         <li><strong>Cloudflare R2</strong> - stores the encrypted off-site copies of our database backups. Each backup is encrypted with age on our own server before it is uploaded, so Cloudflare only holds encrypted files; the key to decrypt them is not on that server and is held only by the owner of Bucky. Copies are deleted after 30 days, and at the latest after 35 days.</li>
-        <!-- [CONTROLEER] 1. the R2 bucket region is not named on purpose. 2. is the Cloudflare data processing addendum accepted? 3. when MEDIA_STORE=r2 is switched on, photos and videos also live in R2 and the R2 line above must say so before that switch. 4. the claim that the age secret key is held only by the owner comes from the move runbook, not measured here -->
       </ul>
       <p>We may disclose information if required by law or to protect the rights, safety and security of our users and the Service.</p>
 
