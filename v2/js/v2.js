@@ -1,14 +1,4 @@
-/*
- * buckybot.app, voorpagina v2 ("Clean & Epic"). Alleen v2/index.html laadt dit.
- *
- * Wat er van de rest van de site gebruikt wordt, is infrastructuur en geen v1:
- * js/features.js (de aan/uit-vlaggen uit +ownerconfig, voor elk `data-feature`)
- * en js/config.js (het adres van de API). Geen van beide wordt hier aangepast.
- *
- * De pagina werkt zonder dit bestand: alle tekst staat in de HTML en is
- * zichtbaar. Dit voegt alleen toe: het menu op een telefoon, de echte cijfers,
- * en (als de bezoeker beweging toestaat) wat zachte beweging.
- */
+/* buckybot.app v2, gedeeld door alle v2-pagina's: menu, login-staat, cijfers, beweging. De pagina werkt zonder dit bestand. */
 import "../../js/features.js";
 import { API_URL } from "../../js/config.js";
 import { haalLogin, leesSessieCache, loginUrl, uitloggen } from "../../js/sessie.js";
@@ -277,6 +267,14 @@ function tekenAuth(user) {
     }
 }
 
+function changelog() {
+    const li = document.createElement("li"), a = li.appendChild(document.createElement("a"));
+    li.setAttribute("data-auth-in", ""); li.hidden = true;
+    a.href = "changelog.html"; a.textContent = "Changelog";
+    if (/\/changelog\.html$/.test(location.pathname)) a.setAttribute("aria-current", "page");
+    document.querySelector(".nav-links")?.append(li);
+}
+
 function auth() {
     for (const a of document.querySelectorAll("[data-auth-login]")) a.href = loginUrl(terugPad());
     tekenAuth(leesSessieCache());
@@ -319,6 +317,7 @@ function auth() {
 }
 
 nav();
+changelog();
 auth();
 stats();
 beweging();

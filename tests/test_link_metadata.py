@@ -25,8 +25,8 @@ import pytest
 
 SITE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGINAS = ["index.html", "arcade.html", "premium.html", "contact.html", "cookie.html", "privacy.html", "rules.html",
-           "tos.html", "dashboard.html"] + [os.path.join("v2", f) for f in (
-           "index.html", "contact.html", "cookie.html", "privacy.html", "rules.html", "tos.html", "organisations.html")]
+           "tos.html", "dashboard.html", "changelog.html"] + [os.path.join("v2", f) for f in (
+           "index.html", "contact.html", "cookie.html", "privacy.html", "rules.html", "tos.html", "organisations.html", "changelog.html")]
 BREED = "https://buckybot.app/pics/og/bucky-banner-1600x703.jpg"
 SMAL = "https://buckybot.app/pics/og/bucky-banner-1200x630.jpg"
 

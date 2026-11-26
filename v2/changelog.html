@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en" class="v2" data-variant="c">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https://cdn.discordapp.com; connect-src 'self' https://api.buckybot.app; base-uri 'self'; form-action 'none'; object-src 'none'" />
+  <!-- Licht/donker: blokkerend, vóór de stylesheets: geen flits (../js/thema.js). Geen versieschakelaar: de changelog
+       bestaat alleen in v2; ../changelog.html (de plek van v1) stuurt hierheen door. -->
+  <script src="../js/thema.js"></script>
+  <title>Changelog - Bucky</title>
+  <meta name="description" content="What changed in Bucky, release by release: new features, changes, fixes and security." />
+  <!-- Open Graph en Twitter/X: titel en beschrijving zijn die van deze pagina. -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Bucky" />
+  <meta property="og:title" content="Changelog - Bucky" />
+  <meta property="og:description" content="What changed in Bucky, release by release: new features, changes, fixes and security." />
+  <meta name="twitter:title" content="Changelog - Bucky" />
+  <meta name="twitter:description" content="What changed in Bucky, release by release: new features, changes, fixes and security." />
+  <!-- Linkvoorvertoning (4-11-2026): de BuckyBot-banner. De brede versie
+       (1600x703, de verhouding van het origineel) voor og:image, die Discord en
+       Slack tonen zonder te knippen; de bijsnede van 1200x630 (1,91:1, mascotte
+       en tekst in het midden) voor twitter:image en wie op die verhouding knipt.
+       test_link_metadata.py houdt beide gelijk aan de bestanden. -->
+  <meta property="og:image" content="https://buckybot.app/pics/og/bucky-banner-1600x703.jpg" />
+  <meta property="og:image:secure_url" content="https://buckybot.app/pics/og/bucky-banner-1600x703.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1600" />
+  <meta property="og:image:height" content="703" />
+  <meta property="og:image:alt" content="The red Bucky mascot next to the BuckyBot logo and the line: The all-in-one Discord bot" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://buckybot.app/pics/og/bucky-banner-1200x630.jpg" />
+  <meta name="twitter:image:alt" content="The red Bucky mascot next to the BuckyBot logo and the line: The all-in-one Discord bot" />
+  <link rel="canonical" href="https://buckybot.app/v2/changelog.html" />
+  <meta name="theme-color" content="#FAFAFC" data-thema-donker="#0E0D10" />
+  <link rel="preload" href="fonts/inter-800.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/inter-400.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="css/v2.css" />
+  <link rel="stylesheet" href="css/changelog.css" />
+  <link rel="stylesheet" href="css/changelog-c.css" />
+  <link rel="stylesheet" href="../css/thema.css" />
+  <link rel="icon" type="image/webp" href="img/bucky-mark-96.webp" />
+  <script type="module" src="js/v2.js"></script>
+  <script type="module" src="../js/kaart-ingang.js"></script>
+  <script type="module" src="js/changelog.js"></script>
+</head>
+<body class="changelog-pagina">
+  <a class="skip" href="#main">Skip to content</a>
+
+  <!-- B1. NAV, alleen van v2. Links naar wat bestaat; "Docs" ontbreekt met
+       opzet: de site heeft geen docs-pagina (alleen bucky://docs in de VM).
+       "Arcade" staat er alleen met een sessie (data-auth-in, v2.js): onder v2
+       zit de arcade achter de login, dus wie uitgelogd is ziet hem niet. De
+       poort op arcade.html blijft het vangnet; de Arcade-kaart verderop is een
+       teaser en blijft staan. Ook in de footer. -->
+  <header class="nav" data-nav>
+    <div class="nav-bar wrap">
+      <a class="brand" href="index.html">
+        <img class="brand-mark" src="img/bucky-mark-96.webp" width="34" height="34" alt="" />
+        <span class="brand-word">Bucky</span>
+      </a>
+
+      <nav class="nav-menu" id="nav-menu" aria-label="Main">
+        <ul class="nav-links">
+          <li><a href="index.html">Home</a></li>
+          <li><a href="index.html#security">Security</a></li>
+          <li><a href="index.html#economy">Economy</a></li>
+          <li><a href="organisations.html">Organisations</a></li>
+          <li data-auth-in hidden><a href="../arcade.html">Arcade</a></li>
+          <li data-feature="premium"><a href="../premium.html">Premium</a></li>
+        </ul>
+        <ul class="nav-sheet-extra">
+          <li data-auth-uit><a href="https://api.buckybot.app/login" data-auth-login>Log in with Discord</a></li>
+          <li class="nav-sheet-user" data-auth-in hidden>
+            <img class="nav-avatar" data-auth-avatar src="img/bucky-mark-96.webp" width="28" height="28" alt="" />
+            <span data-auth-naam></span>
+          </li>
+          <li data-auth-in hidden><a href="../dashboard.html">Dashboard</a></li>
+          <li data-auth-in hidden><a href="cards.html" data-kaart-ingang hidden>My cards</a></li>
+          <li data-auth-in hidden><button type="button" class="nav-sheet-logout" data-auth-logout>Log out</button></li>
+          <li><a href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener">Bucky on Discord</a></li>
+        </ul>
+      </nav>
+
+      <div class="nav-actions">
+        <!-- A. Inloggen en uitloggen met de bestaande sessie (js/nav-auth.js:
+             /api/me, de sessiecache en POST /logout). Uitgelogd: Log in;
+             ingelogd: avatar en naam, met Dashboard en Log out. -->
+        <div class="nav-auth">
+          <a class="nav-login" href="https://api.buckybot.app/login" data-auth-uit data-auth-login>Log in</a>
+          <div class="nav-user" data-auth-in hidden>
+            <button type="button" class="nav-user-knop" aria-expanded="false" aria-controls="nav-user-menu">
+              <img class="nav-avatar" data-auth-avatar src="img/bucky-mark-96.webp" width="28" height="28" alt="" />
+              <span class="nav-user-naam" data-auth-naam></span>
+            </button>
+            <ul class="nav-user-menu" id="nav-user-menu" hidden>
+              <li><a href="../dashboard.html">Dashboard</a></li>
+              <li data-kaart-ingang hidden><a href="cards.html">My cards</a></li>
+              <li><button type="button" data-auth-logout>Log out</button></li>
+            </ul>
+          </div>
+        </div>
+        <button type="button" class="thema-knop" data-thema-knop aria-label="Theme">
+          <svg class="ic-auto" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path class="vol" d="M12 4a8 8 0 0 1 0 16z"/></svg>
+          <svg class="ic-licht" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          <svg class="ic-donker" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 7 7 0 1 0 20 14.5z"/></svg>
+        </button>
+        <!-- Discord-logo: Font Awesome Free 6 (brands, "discord"), CC BY 4.0,
+             https://fontawesome.com/license/free -->
+        <a class="nav-discord" href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener" aria-label="Bucky on Discord (support server)">
+          <svg viewBox="-6 0 600 448" width="22" height="22" aria-hidden="true" focusable="false"><path fill="currentColor" d="M499.4 38Q498.4 37 498.4 37Q440.4 11 378.4 0Q377.4 0 376.4 1Q368.4 16 361.4 32Q294.4 21 227.4 32Q220.4 16 212.4 1Q211.4 0 210.4 0Q148.4 11 90.4 37Q90.4 37 89.4 38Q33.4 123 13.4 207Q-5.6 290 2.4 372Q3.4 373 3.4 374Q70.4 423 150.4 448Q151.4 448 152.4 447Q169.4 424 182.4 398Q182.4 398 182.4 397Q182.4 396 181.4 396Q157.4 387 135.4 374Q134.4 373 134.4 372Q134.4 371 135.4 371Q140.4 367 144.4 364Q145.4 363 146.4 363Q219.4 396 294.4 396Q370.4 396 442.4 363Q443.4 363 443.4 364Q448.4 367 453.4 371Q453.4 371 453.4 372Q453.4 373 452.4 374Q430.4 387 407.4 396Q406.4 396 405.4 397Q405.4 398 406.4 398Q419.4 424 436.4 447Q436.4 448 438.4 448Q517.4 423 585.4 374Q585.4 373 585.4 372Q601.4 183 499.4 38ZM196.4 306Q174.4 305 159.4 288Q144.4 271 144.4 246Q144.4 221 159.4 204Q174.4 188 196.4 187Q219.4 188 234.4 205Q249.4 221 249.4 246Q249.4 271 234.4 288Q219.4 305 196.4 306ZM392.4 306Q370.4 305 355.4 288Q340.4 271 339.4 246Q340.4 221 354.4 204Q369.4 188 392.4 187Q415.4 188 430.4 205Q444.4 221 445.4 246Q444.4 271 429.4 288Q415.4 305 392.4 306Z"/></svg>
+        </a>
+        <a class="btn btn-signal btn-nav" href="https://discord.com/oauth2/authorize?client_id=907664862493167680&amp;scope=bot%20applications.commands&amp;permissions=8">Invite Bucky</a>
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-menu">
+          <span class="sr-only">Menu</span>
+          <span class="nav-toggle-bars" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- DE CHANGELOG. Alles wat hier verschijnt komt uit de openbare API en gaat als tekst de pagina in (js/changelog.js).
+       De opbouw en het uiterlijk zijn van de gekozen variant (data-variant op <html>): js/changelog-var-<naam>.js en
+       css/changelog-<naam>.css. Zonder JavaScript staat er de uitleg; zonder API een rustige melding met Retry. -->
+  <main id="main" class="cl" tabindex="-1">
+    <div class="wrap cl-breed" id="cl-root">
+      <noscript><p class="lead cl-noscript">The changelog needs JavaScript. You can also ask in our <a href="https://discord.gg/sjESUgXguQ">Discord server</a>.</p></noscript>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-grid">
+      <div class="foot-brand">
+        <a class="brand" href="index.html">
+          <img class="brand-mark" src="img/bucky-mark-96.webp" width="34" height="34" alt="" loading="lazy" />
+          <span class="brand-word">Bucky</span>
+        </a>
+        <p>Security, a living economy, four organisations and an arcade for your Discord server.</p>
+      </div>
+      <nav class="foot-col" aria-labelledby="foot-product">
+        <h2 class="label" id="foot-product">Product</h2>
+        <ul>
+          <li><a href="index.html#security">Security</a></li>
+          <li><a href="index.html#economy">Economy</a></li>
+          <li><a href="organisations.html">Organisations</a></li>
+          <li data-auth-in hidden><a href="../arcade.html">Arcade</a></li>
+          <li data-feature="premium"><a href="../premium.html">Premium</a></li>
+        </ul>
+      </nav>
+      <nav class="foot-col" aria-labelledby="foot-community">
+        <h2 class="label" id="foot-community">Community</h2>
+        <ul>
+          <li><a href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener">Discord server</a></li>
+          <li><a href="https://discord.com/oauth2/authorize?client_id=907664862493167680&amp;scope=bot%20applications.commands&amp;permissions=8">Invite Bucky</a></li>
+          <li><a href="contact.html">Contact</a></li>
+          <li><a href="changelog.html" aria-current="page">Changelog</a></li>
+        </ul>
+      </nav>
+      <nav class="foot-col" aria-labelledby="foot-legal">
+        <h2 class="label" id="foot-legal">Legal</h2>
+        <ul>
+          <li><a href="privacy.html">Privacy Policy</a></li>
+          <li><a href="tos.html">Terms of Service</a></li>
+          <li><a href="cookie.html">Cookie Policy</a></li>
+          <li><a href="rules.html">Community rules</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="wrap foot-base">
+      <p>&copy; 2026 Bucky Bot. All rights reserved. <a class="foot-versie" href="changelog.html" data-platform-versie hidden></a></p>
+      <p class="label">More than a bot.</p>
+    </div>
+  </footer>
+
+<script type="module" src="../js/platform-version.js"></script>
+</body>
+</html>
