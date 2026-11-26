@@ -1,0 +1,107 @@
+/* Variant C: minder vakken en knoppen. Een tijdlijn: een dunne lijn met per release een punt, de berichten als gewone tekst.
+   Geen kaarten, geen pillen, geen knoppen met rand: een hele regel is klikbaar en klapt op de plaats open. Filters zijn
+   gewone woorden. Previous/Next zijn pijltjes in de marge. */
+
+html.v2[data-variant="c"] .cl-breed { max-width: calc(760px + 2 * var(--gutter)); }
+html.v2[data-variant="c"] .cl-kop h1 { margin-top: 0; }
+html.v2[data-variant="c"] .cl-kop .lead { margin-top: 14px; max-width: 52ch; }
+
+/* ---- Filters: woorden in de tekst -------------------------------------------- */
+html.v2[data-variant="c"] .cl-filters { margin-top: 28px; display: grid; gap: 2px; }
+html.v2[data-variant="c"] fieldset.cl-veld { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+html.v2[data-variant="c"] .cl-veld legend { float: left; min-width: 4.2ch; margin: 0 14px 0 0; padding: 0; font: 500 14px/44px var(--font-body); color: var(--ink-dim); }
+html.v2[data-variant="c"] .cl-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+html.v2[data-variant="c"] .cl-chip { min-height: 44px; padding: 0; font: 500 16px/1.2 var(--font-body); color: var(--ink-dim);
+  text-underline-offset: 6px; text-decoration-thickness: 2px; }
+html.v2[data-variant="c"] .cl-chip:hover { color: var(--ink); }
+html.v2[data-variant="c"] .cl-chip[aria-pressed="true"] { color: var(--ink); text-decoration: underline; text-decoration-color: var(--signal-text); }
+html.v2[data-variant="c"] .cl-aantal { color: var(--ink-dim); font-weight: 400; font-size: 13px; }
+html.v2[data-variant="c"] .cl-zoekrij { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+html.v2[data-variant="c"] .cl input[type="search"] { flex: 1 1 200px; min-width: 0; max-width: 340px; min-height: 44px; padding: 0; border: 0; border-bottom: 1px solid var(--line);
+  border-radius: 0; background: transparent; font-size: 16px; }
+html.v2[data-variant="c"] .cl input[type="search"]::placeholder { color: var(--ink-dim); opacity: 1; }
+html.v2[data-variant="c"] .cl input[type="search"]:focus-visible { outline-offset: 2px; border-bottom-color: var(--ink); }
+html.v2[data-variant="c"] #cl-wis { min-height: 44px; color: var(--ink-dim); text-decoration: underline; text-underline-offset: 4px; }
+html.v2[data-variant="c"] .cl-sneltoetsen { margin-top: 10px; font-size: 13px; color: var(--ink-dim); }
+html.v2[data-variant="c"] .cl-sneltoetsen kbd { font: 500 12px var(--font-mono); color: var(--ink); }
+@media (hover: none), (pointer: coarse) { html.v2[data-variant="c"] .cl-sneltoetsen { display: none; } }
+html.v2[data-variant="c"] .cl-status { margin-top: 24px; }
+
+/* ---- De tijdlijn ---------------------------------------------------------------- */
+html.v2[data-variant="c"] .cl-tijdlijn { position: relative; margin-top: 8px; padding-left: 32px; }
+html.v2[data-variant="c"] .cl-tijdlijn::before { content: ""; position: absolute; left: 5px; top: 18px; bottom: 0; width: 1px; background: var(--line-strong); }
+html.v2[data-variant="c"] .cl-release { position: relative; margin-top: 44px; }
+html.v2[data-variant="c"] .cl-release:first-child { margin-top: 24px; }
+html.v2[data-variant="c"] .cl-release-kop { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+html.v2[data-variant="c"] .cl-release-kop::before { content: ""; position: absolute; left: -32px; top: 0.5em; width: 11px; height: 11px; box-sizing: border-box;
+  border-radius: 50%; border: 2px solid var(--ink); background: var(--canvas); }
+html.v2[data-variant="c"] .cl-release:first-child .cl-release-kop::before { background: var(--signal); border-color: var(--signal); }
+html.v2[data-variant="c"] .cl-release-kop h2 { font: 700 22px/1.2 var(--font-title); letter-spacing: -0.015em; color: var(--ink); }
+html.v2[data-variant="c"] .cl-release-kop .label { margin: 0; text-transform: none; letter-spacing: 0; font: 400 15px var(--font-body); }
+html.v2[data-variant="c"] .cl .cl-kaarten { list-style: none; margin: 12px 0 0; padding: 0; }
+html.v2[data-variant="c"] .cl-kaart { position: relative; padding: 10px 0 12px; overflow-wrap: anywhere; }
+html.v2[data-variant="c"] .cl-kaart-titel { font: 650 18px/1.35 var(--font-title); color: var(--ink); }
+/* de datum staat al bij de release; de tijd blijft in de pagina (<time>) maar kost hier geen regel */
+html.v2[data-variant="c"] .cl-rij-datum { display: none; }
+html.v2[data-variant="c"] .cl-kaart-link { text-decoration: none; }
+html.v2[data-variant="c"] .cl-kaart-link::after { content: ""; position: absolute; inset: 0; }
+html.v2[data-variant="c"] .cl-kaart:hover .cl-kaart-link { text-decoration: underline; text-underline-offset: 4px; }
+html.v2[data-variant="c"] .cl-kaart-link:focus-visible { outline: none; }
+html.v2[data-variant="c"] .cl-kaart-link:focus-visible::after { outline: 2px solid var(--signal-text); outline-offset: 2px; border-radius: 3px; }
+html.v2[data-variant="c"] .cl-kaart-tekst { margin-top: 3px; color: var(--ink-dim); }
+html.v2[data-variant="c"] .cl-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin-top: 6px; font-size: 14px; color: var(--ink-dim); }
+html.v2[data-variant="c"] .cl-soort { font-weight: 500; color: var(--ink); }
+html.v2[data-variant="c"] .cl-tag { position: relative; z-index: 2; padding: 0; font: inherit; color: var(--ink-dim); }
+html.v2[data-variant="c"] button.cl-tag { appearance: none; background: none; border: 0; cursor: pointer; }
+html.v2[data-variant="c"] button.cl-tag::before { content: "#"; }
+html.v2[data-variant="c"] button.cl-tag:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+html.v2[data-variant="c"] .cl-bericht .cl-tag::before { content: "#"; }
+html.v2[data-variant="c"] .cl-meer-vak { margin-top: 28px; display: grid; justify-items: start; gap: 10px; }
+html.v2[data-variant="c"] #cl-meer { min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+
+/* ---- Een regel die openklapt ----------------------------------------------------------- */
+html.v2[data-variant="c"] .cl-kaart.is-open > .cl-meta { display: none; }       /* de tags staan dan in het bericht zelf */
+html.v2[data-variant="c"] .cl-kaart-link[aria-expanded="true"] { text-decoration: underline; text-decoration-color: var(--signal-text); text-underline-offset: 4px; }
+html.v2[data-variant="c"] .cl-open { position: relative; z-index: 2; margin-top: 10px; }
+html.v2[data-variant="c"] .cl-bericht { position: relative; padding-top: 4px; }
+html.v2[data-variant="c"] .cl-bericht-label { margin: 0; padding-right: 100px; text-transform: none; letter-spacing: 0; font: 400 14px var(--font-body); }
+html.v2[data-variant="c"] .cl-bericht .cl-meta { margin-top: 8px; }
+html.v2[data-variant="c"] .cl-tekst { margin-top: 14px; font-size: 17px; }
+html.v2[data-variant="c"] .cl-acties { display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; margin-top: 12px; }
+html.v2[data-variant="c"] #cl-kopieer,
+html.v2[data-variant="c"] .cl-sluit { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; font-size: 15px; text-decoration: underline; text-underline-offset: 4px; color: var(--ink); }
+html.v2[data-variant="c"] .cl-buren { position: absolute; top: -8px; right: 0; display: flex; gap: 0; }
+html.v2[data-variant="c"] .cl-buur { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; font-size: 20px; text-decoration: none; color: var(--ink-dim); }
+html.v2[data-variant="c"] .cl-buur:hover { color: var(--ink); }
+@media (min-width: 1180px) {
+  html.v2[data-variant="c"] .cl-buren { right: -64px; flex-direction: column; }          /* in de marge, buiten de tekst */
+  html.v2[data-variant="c"] .cl-bericht-label { padding-right: 0; }
+}
+html.v2[data-variant="c"] .cl-verwant { margin-top: 18px; }
+html.v2[data-variant="c"] .cl-verwant-kop { font: 500 14px/1.4 var(--font-body); color: var(--ink-dim); }
+html.v2[data-variant="c"] .cl-verwant-lijst a { display: inline-block; padding: 10px 0; text-underline-offset: 4px; }
+html.v2[data-variant="c"] .cl-los { margin: 20px 0 0 32px; }
+html.v2[data-variant="c"] .cl-detail-titel { font: 700 20px/1.3 var(--font-title); letter-spacing: -0.01em; }
+html.v2[data-variant="c"] .cl-detail-titel + .lead { font-size: 16px; }
+@media (prefers-reduced-motion: no-preference) {
+  html.v2[data-variant="c"] .cl-open:not([hidden]) { animation: cl-c-open 0.22s var(--ease-out); }
+}
+@keyframes cl-c-open { from { opacity: 0; } }
+
+/* ---- Staten ------------------------------------------------------------------------------- */
+html.v2[data-variant="c"] .cl-staat { padding-left: 32px; margin-top: 16px; }
+html.v2[data-variant="c"] .cl-staat .cl-knop,
+html.v2[data-variant="c"] .cl-open .cl-knop { min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+html.v2[data-variant="c"] .cl-skelet { padding-left: 32px; }
+
+@media (max-width: 640px) {
+  html.v2[data-variant="c"] .cl { padding-top: calc(var(--nav-h) + 32px); }
+  html.v2[data-variant="c"] .cl-tijdlijn { padding-left: 24px; }
+  html.v2[data-variant="c"] .cl-release-kop::before { left: -24px; }
+  html.v2[data-variant="c"] .cl-chips { gap: 0 14px; }
+  html.v2[data-variant="c"] .cl-meta { gap: 0 4px; }
+  html.v2[data-variant="c"] button.cl-tag { min-height: 44px; padding: 0 8px 0 0; }
+  html.v2[data-variant="c"] .cl-staat,
+  html.v2[data-variant="c"] .cl-skelet { padding-left: 0; }
+  html.v2[data-variant="c"] .cl-los { margin-left: 0; }
+}

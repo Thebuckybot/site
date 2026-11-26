@@ -1,0 +1,52 @@
+/* De openbare changelog van v2 (v2/changelog.html): het GEDEELDE deel. Wat alle varianten nodig hebben, ongeacht hun
+   uiterlijk: de pagina-ruimte, de focus, de knop zonder eigen look, de staten (laden, leeg, fout) en de tekst van een
+   bericht. Het uiterlijk zelf staat in css/changelog-<variant>.css. Alleen de tokens van v2: licht en donker volgen de
+   themaschakelaar vanzelf. Beweging alleen onder prefers-reduced-motion: no-preference. Contrast: tests/test_changelog.py. */
+
+.v2 .cl { padding: calc(var(--nav-h) + 48px) 0 80px; min-height: 70vh; }
+.v2 .cl:focus { outline: none; }
+.v2 .cl [hidden] { display: none !important; }
+.v2 .cl-kop h1:focus,
+.v2 .cl-detail-titel:focus,
+.v2 .cl-bericht:focus { outline: none; }
+.v2 .cl-noscript { margin-top: 24px; }
+.v2 .cl code { font-family: var(--font-mono); font-size: 0.9em; padding: 1px 6px; border-radius: 6px; background: var(--panel); color: var(--ink); }
+.v2 .cl :focus-visible { outline: 2px solid var(--signal-text); outline-offset: 3px; border-radius: 3px; }
+
+/* Een knop zonder eigen look: de variant geeft hem vorm. */
+.v2 .cl-knop { appearance: none; background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-align: inherit; }
+.v2 .cl-knop[disabled] { opacity: 0.6; cursor: progress; }
+
+.v2 .cl input[type="search"],
+.v2 .cl input[type="text"] { font: 400 16px var(--font-body); color: var(--ink); }
+.v2 .cl-veld { margin: 0; padding: 0; border: 0; min-width: 0; }
+.v2 .cl-chips { display: flex; flex-wrap: wrap; }
+.v2 .cl-status { color: var(--ink-dim); font-size: 15px; min-height: 1.5em; }
+.v2 .cl-meer-vak p { color: var(--ink-dim); }
+
+/* ---- Staten --------------------------------------------------------------- */
+.v2 .cl-staat { margin-top: 32px; padding: 28px 0; overflow-wrap: anywhere; }
+.v2 .cl-staat h2 { font: 800 21px/1.3 var(--font-title); color: var(--ink); }
+.v2 .cl-staat p { margin-top: 8px; color: var(--ink-dim); }
+.v2 .cl-staat .cl-knop { margin-top: 14px; }
+.v2 .cl-skelet { display: grid; gap: 12px; margin-top: 24px; }
+.v2 .cl-skelet span { display: block; height: 14px; border-radius: 7px; background: var(--line); }
+.v2 .cl-skelet .is-kop { height: 20px; width: 55%; }
+.v2 .cl-skelet .is-kort { width: 30%; }
+.v2 .cl-traag { margin-top: 14px; color: var(--ink-dim); }
+@media (prefers-reduced-motion: no-preference) {
+  .v2 .cl-skelet span { animation: cl-puls 1.4s ease-in-out infinite; }
+}
+@keyframes cl-puls { 50% { opacity: 0.45; } }
+
+/* ---- De tekst van een bericht --------------------------------------------- */
+.v2 .cl-bericht { overflow-wrap: anywhere; }
+.v2 .cl-tekst { max-width: 68ch; line-height: 1.75; }
+.v2 .cl-tekst p { margin-bottom: 16px; }
+.v2 .cl .cl-tekst ul { margin: 0 0 18px; padding-left: 22px; list-style: disc; }
+.v2 .cl-tekst li { margin: 6px 0; padding-left: 4px; }
+.v2 .cl-tekst li::marker { color: var(--ink-dim); }
+.v2 .cl-gekopieerd { color: var(--ink-dim); min-width: 0; }
+.v2 .cl-gekopieerd input { margin-top: 8px; width: min(420px, 80vw); min-height: 44px; padding: 0 12px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); }
+.v2 .cl-verwant-lijst { list-style: none; margin: 0; padding: 0; }
