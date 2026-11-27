@@ -194,6 +194,16 @@ def _vraag(t, pad="/api/site/changelog"):
     return [{k: v[0] for k, v in parse_qs(q).items()} for q in t.api.vragen(pad)]
 
 
+def veel(n, per_release=1, soort="added"):
+    """n berichten, nieuwste eerst (p-n .. p-1), `per_release` per release."""
+    return [bericht(f"p-{i}", f"Post {i}", soort, ["bot"], f"2.{(i - 1) // per_release}.0", "2026-01-01")
+            for i in range(n, 0, -1)]
+
+
+def namen(van, tot):
+    return [f"Post {i}" for i in range(van, tot - 1, -1)]
+
+
 def _focus(page):
     return page.evaluate("() => { const a = document.activeElement; return [a.tagName, a.dataset.slug || a.id, a.textContent.trim().slice(0, 60)]; }")
 
@@ -227,7 +237,8 @@ def test_de_uitgeleverde_site_werkt_zonder_de_andere_varianten(browser, tmp_path
 def test_de_lijst_groepeert_per_release_met_de_nieuwste_eerst(tab):
     t = tab().open()
     koppen = t.page.locator("#cl-releases h2").all_inner_texts()
-    assert koppen == ["Version 1.4.0", "Version 1.3.1", "Version 1.3.0", "Version 1.2.0", "Version 1.1.0"]
+    assert koppen == ["Version 1.4.0", "Version 1.3.1", "Version 1.3.0", "Version 1.2.0", "Version 1.1.0",
+                      "Version 1.0.2", "Version 1.0.1"]
     tijd = t.page.locator(".cl-release-kop time").first
     assert tijd.text_content() == "20 March 2026" and tijd.get_attribute("datetime") == "2026-03-20"
     eerste = t.page.locator(".cl-kaart").first
@@ -236,38 +247,200 @@ def test_de_lijst_groepeert_per_release_met_de_nieuwste_eerst(tab):
     assert "Organization challenge payouts now show up in your history." in eerste.inner_text()
     assert eerste.locator(".cl-soort").text_content() == "Added"
     assert eerste.locator(".cl-tag").all_text_contents() == ["economy", "orgs"]
-    assert _vraag(t) == [{"limit": "5"}]
-    assert t.page.locator("#cl-status").inner_text() == "7 updates in 5 releases, more available."
-
-
-def test_load_more_gebruikt_next_en_verdwijnt_aan_het_eind(tab):
-    t = tab().open()
-    t.page.get_by_role("button", name="Load more").click()
-    expect(t.page.locator("#cl-releases h2")).to_have_count(7)
-    assert _vraag(t)[1] == {"limit": "5", "before": "election-results"}
-    assert len(t.titels()) == 9 and len(set(t.titels())) == 9
+    assert _vraag(t) == [{"limit": "10"}]
+    assert t.page.locator("#cl-status").inner_text() == "9 updates in 7 releases."
     expect(t.page.locator("#cl-meer")).to_be_hidden()
-    assert _focus(t.page)[1] == "typo-fixes", "de focus gaat naar het eerste nieuwe bericht"
+
+
+def test_eerst_tien_dan_load_more_met_next_en_aan_het_eind_verdwijnt_de_knop(tab):
+    t = tab(api=NepApi(veel(30))).open()
+    assert t.titels() == namen(30, 21)
+    assert t.page.locator("#cl-status").inner_text() == "10 updates in 10 releases, more available."
+    t.page.get_by_role("button", name="Load more").click()
+    expect(t.page.locator("#cl-releases .cl-kaart")).to_have_count(20)
+    assert _vraag(t)[1] == {"limit": "10", "before": "p-21"}
+    assert _focus(t.page)[1] == "p-20", "de focus gaat naar het eerste nieuwe bericht"
+    t.page.locator("#cl-meer").click()
+    expect(t.page.locator("#cl-releases .cl-kaart")).to_have_count(30)
+    assert t.titels() == namen(30, 1)
+    assert _vraag(t)[2] == {"limit": "10", "before": "p-11"} and len(_vraag(t)) == 3
+    expect(t.page.locator("#cl-meer")).to_be_hidden()
+    assert _focus(t.page)[1] == "p-10"
+
+
+def test_wat_al_geladen_is_komt_er_per_tien_bij_zonder_nieuw_verzoek(tab):
+    """Tien releases van drie: een verzoek brengt dertig berichten, de pagina toont er per keer tien."""
+    t = tab(api=NepApi(veel(30, per_release=3))).open()
+    assert t.titels() == namen(30, 21)
+    for tot in (11, 1):
+        t.page.locator("#cl-meer").click()
+        expect(t.page.locator("#cl-releases .cl-kaart")).to_have_count(31 - tot)
+        assert t.titels() == namen(30, tot) and _focus(t.page)[1] == f"p-{tot + 9}"
+    assert len(_vraag(t)) == 1
+    expect(t.page.locator("#cl-meer")).to_be_hidden()
+    assert t.page.locator("#cl-releases h2").count() == 10, "een half getoonde release wordt aangevuld, niet herhaald"
+
+
+def test_een_release_over_de_bladzijdegrens_en_een_half_geladen_voorraad(tab):
+    """Vier per release, 52 berichten: de eerste bladzijde is 40; pas als die op is volgt het tweede verzoek."""
+    t = tab(api=NepApi(veel(52, per_release=4))).open()
+    for aantal, verzoeken in ((20, 1), (30, 1), (40, 1), (50, 2), (52, 2)):
+        t.page.locator("#cl-meer").click()
+        expect(t.page.locator("#cl-releases .cl-kaart")).to_have_count(aantal)
+        assert len(_vraag(t)) == verzoeken, (aantal, _vraag(t))
+    assert t.titels() == namen(52, 1)
+    expect(t.page.locator("#cl-meer")).to_be_hidden()
 
 
 @pytest.mark.parametrize("storing", [500, 503, "afbreken", "onzin"])
 def test_een_mislukte_load_more_houdt_de_lijst_en_biedt_retry(tab, storing):
-    t = tab().open()
+    t = tab(api=NepApi(veel(30))).open()
     t.api.storing["lijst"] = [storing]
     t.page.locator("#cl-meer").click()
     expect(t.page.get_by_role("alert")).to_have_text("Couldn't load more.")
-    assert len(t.titels()) == 7
+    assert t.titels() == namen(30, 21)
+    expect(t.page.locator("#cl-meer")).to_be_focused()
     t.page.locator("#cl-meer", has_text="Retry").click()
-    expect(t.page.locator("#cl-releases h2")).to_have_count(7)
+    expect(t.page.locator("#cl-releases .cl-kaart")).to_have_count(20)
+    expect(t.page.get_by_role("alert")).to_have_count(0)
 
 
 def test_een_verdwenen_startpunt_begint_opnieuw(tab):
-    t = tab().open()
+    t = tab(api=NepApi(veel(30))).open()
     t.api.storing["lijst"] = [400]
     t.page.locator("#cl-meer").click()
     wacht_tot(t.page, lambda: len(_vraag(t)) == 3)
     assert "before" not in _vraag(t)[2]
-    expect(t.page.locator("#cl-releases h2")).to_have_count(5)
+    expect(t.page.locator("#cl-releases .cl-kaart")).to_have_count(10)
+
+
+def test_een_filter_begint_weer_bij_tien(tab):
+    posts = veel(30)
+    for p in posts[::2]:
+        p["kind"] = "fixed"
+    t = tab(api=NepApi(posts)).open()
+    t.page.locator("#cl-meer").click()
+    expect(t.page.locator("#cl-releases .cl-kaart")).to_have_count(20)
+    t.page.locator('#cl-soorten [data-soort="fixed"]').click()
+    expect(t.page.locator("#cl-releases .cl-kaart")).to_have_count(10)
+    assert _vraag(t)[-1] == {"limit": "10", "kind": "fixed"}
+    assert t.page.locator("#cl-kader").evaluate("k => k.scrollTop") == 0
+    t.page.get_by_role("button", name="Clear filters").click()
+    wacht_tot(t.page, lambda: t.titels() == namen(30, 21))
+
+
+def test_zoeken_kijkt_in_alles_wat_geladen_is(tab):
+    t = tab(api=NepApi(veel(30, per_release=3))).open()
+    veld = t.page.get_by_label("Search loaded updates")
+    veld.fill("Post 3")
+    assert "Post 3" in t.titels(), "ook wat nog niet in beeld stond"
+    expect(t.page.locator("#cl-meer")).to_be_hidden()
+    veld.fill("")
+    assert t.titels() == namen(30, 21)
+
+
+def test_een_verwant_bericht_dat_nog_niet_in_beeld_was_opent_in_zijn_regel(tab):
+    posts = veel(30, per_release=3)
+    posts[0]["related"] = ["p-5"]
+    t = tab(api=NepApi(posts)).open()
+    t.page.locator('#cl-releases a[data-slug="p-30"]').click()
+    t.page.locator('.cl-verwant a[data-slug="p-5"]').click()
+    expect(kop_ok(t)).to_have_text("Post 5")
+    expect(t.page.locator('[data-rij="p-5"] .cl-bericht')).to_be_visible()
+    assert t.titels() == namen(30, 1), "per tien, tot voorbij het geopende bericht"
+    expect(t.page.locator('[data-rij="p-5"] .cl-kaart-titel')).to_be_in_viewport()
+
+
+def test_een_directe_link_verder_in_de_lijst_staat_in_beeld_onder_de_filters(tab):
+    t = tab(api=NepApi(veel(30, per_release=3))).open("/v2/changelog.html#p-5", wacht='[data-rij="p-5"] .cl-bericht')
+    expect(t.page.locator('[data-rij="p-5"] .cl-kaart-titel')).to_be_in_viewport()
+    assert t.page.locator("#cl-kader").evaluate("k => k.scrollTop") > 0
+    filters = t.page.locator("#cl-filters").bounding_box()
+    assert t.page.locator('[data-rij="p-5"]').bounding_box()["y"] >= filters["y"] + filters["height"] - 1
+
+
+# ---- Het kader en de tijdlijn ---------------------------------------------------
+def _maten(page):
+    return page.evaluate("""() => {
+        const k = document.getElementById('cl-kader'), f = document.getElementById('cl-filters'), s = getComputedStyle(k);
+        return {overflow: s.overflowY, max: s.maxHeight, hoog: k.getBoundingClientRect().height, inhoud: k.scrollHeight,
+                plak: getComputedStyle(f).position, scherm: innerHeight, breed: document.documentElement.scrollWidth <= innerWidth,
+                dwars: k.scrollWidth <= k.clientWidth,
+                voet: document.querySelector('footer').getBoundingClientRect().top - k.getBoundingClientRect().bottom};
+    }""")
+
+
+def test_breed_scherm_heeft_een_eigen_kader_met_plakkende_filters(tab):
+    t = tab(api=NepApi(veel(30)), breed=1280, hoog=900).open()
+    m = _maten(t.page)
+    assert m["overflow"] == "auto" and m["plak"] == "sticky" and m["breed"] and m["dwars"], m
+    assert abs(m["hoog"] - 0.7 * m["scherm"]) <= 2 and m["inhoud"] > m["hoog"], m
+    assert m["voet"] < 140, m
+    t.page.locator("#cl-kader").evaluate("k => k.scrollTop = k.scrollHeight")
+    assert t.page.evaluate("scrollY") == 0
+    t.page.evaluate("window.scrollTo({top: 260, behavior: 'instant'})")
+    nav = t.page.locator("[data-nav]").bounding_box()["height"]
+    assert abs(t.page.locator("#cl-filters").bounding_box()["y"] - nav) <= 1
+
+
+@pytest.mark.parametrize("breed,hoog", [(375, 800), (1032, 1376), (1280, 500)])
+def test_smal_of_laag_scherm_heeft_geen_eigen_scroll(tab, breed, hoog):
+    t = tab(api=NepApi(veel(30)), breed=breed, hoog=hoog).open()
+    m = _maten(t.page)
+    assert m["overflow"] == "visible" and m["max"] == "none" and m["plak"] == "static" and m["breed"], m
+    t.page.locator("#cl-meer").click()
+    expect(t.page.locator("#cl-releases .cl-kaart")).to_have_count(20)
+
+
+@pytest.mark.parametrize("breed", [375, 1280])
+@pytest.mark.parametrize("n", [3, 30])
+def test_de_lijn_en_de_punten_blijven_kloppen(tab, breed, n):
+    posts = veel(n)
+    for p in posts[::2]:
+        p["kind"] = "fixed"
+    t = tab(api=NepApi(posts), breed=breed, hoog=800).open()
+
+    def klopt():
+        u = t.page.evaluate("""() => {
+            const lijn = document.getElementById('cl-releases'), l = getComputedStyle(lijn, '::before'), r = lijn.getBoundingClientRect();
+            const midden = r.left + parseFloat(l.left) + parseFloat(l.width) / 2;
+            const boven = r.top + parseFloat(l.top), onder = boven + parseFloat(l.height);
+            return [...lijn.querySelectorAll('.cl-release-kop')].map(k => {
+                const p = getComputedStyle(k, '::before'), kr = k.getBoundingClientRect();
+                const x = kr.left + parseFloat(p.left) + parseFloat(p.width) / 2, y = kr.top + parseFloat(p.top) + parseFloat(p.height) / 2;
+                // de lijn begint in het eerste punt (dat is 11 px hoog) en loopt door tot onder het laatste
+                return [Math.abs(x - midden), y + 5.5 >= boven && y <= onder, Math.abs(onder - r.bottom)];
+            });
+        }""")
+        assert u and all(dx <= 1 and binnen and eind <= 1 for dx, binnen, eind in u), u
+
+    klopt()
+    if n > 10:
+        t.page.locator("#cl-meer").click()
+        expect(t.page.locator("#cl-releases .cl-kaart")).to_have_count(20)
+        klopt()
+    else:
+        expect(t.page.locator("#cl-meer")).to_be_hidden()
+    t.page.locator('#cl-soorten [data-soort="fixed"]').click()
+    expect(t.page.locator("#cl-releases .cl-kaart")).to_have_count(min(10, (n + 1) // 2))
+    klopt()
+
+
+@pytest.mark.parametrize("paginascroll", [0, 5000])
+def test_toetsenbordfocus_in_het_kader_blijft_in_beeld_en_niet_achter_de_filters(tab, paginascroll):
+    t = tab(api=NepApi(veel(30, per_release=3)), breed=1280, hoog=800).open()
+    t.page.locator("#cl-meer").click()
+    expect(t.page.locator("#cl-releases .cl-kaart")).to_have_count(20)
+    t.page.locator("#cl-titel").focus()
+    t.page.evaluate(f"window.scrollTo({{top: {paginascroll}, behavior: 'instant'}})")
+    for toets in ["j"] * 20 + ["k"] * 19:
+        t.page.keyboard.press(toets)
+        t.page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        vrij = t.page.evaluate("""() => { const a = document.activeElement, r = a.getBoundingClientRect();
+            const boven = document.elementFromPoint(r.left + 4, r.top + r.height / 2);
+            return [a.dataset.slug, a.matches(':focus-visible'), Boolean(boven && a.closest('.cl-kaart').contains(boven))]; }""")
+        assert vrij[1] and vrij[2], (toets, vrij)
+    assert vrij[0] == "p-30"
 
 
 # ---- De filters --------------------------------------------------------------
@@ -290,32 +463,32 @@ def test_filteren_op_tag_en_soort_staat_in_het_adres_en_gaat_naar_de_api(tab):
     expect(t.page.locator("#cl-releases .cl-kaart")).to_have_count(1)
     assert t.titels() == ["A faster shop"]
     assert parse_qs(urlsplit(t.page.url).query) == {"site": ["v2"], "kind": ["changed"], "tag": ["economy"]}
-    assert _vraag(t)[-1] == {"limit": "5", "kind": "changed", "tag": "economy"}
+    assert _vraag(t)[-1] == {"limit": "10", "kind": "changed", "tag": "economy"}
     assert t.page.locator('#cl-soorten [aria-pressed="true"]').all_text_contents() == ["Changed"]
     t.page.get_by_role("button", name="Clear filters").click()
-    expect(t.page.locator("#cl-releases h2")).to_have_count(5)
+    expect(t.page.locator("#cl-releases h2")).to_have_count(7)
     assert parse_qs(urlsplit(t.page.url).query) == {"site": ["v2"]}
 
 
 def test_een_gedeelde_link_met_filters_werkt_meteen(tab):
     t = tab().open("/v2/changelog.html?tag=orgs&kind=added")
     assert t.titels() == ["See where your shards came from", "Election results in one place"]
-    assert _vraag(t) == [{"limit": "5", "kind": "added", "tag": "orgs"}]
+    assert _vraag(t) == [{"limit": "10", "kind": "added", "tag": "orgs"}]
     expect(t.page.locator('#cl-tags [data-tag="orgs"]')).to_have_attribute("aria-pressed", "true")
 
 
 @pytest.mark.parametrize("vraag", ["?kind=nope&tag=%3Cimg%3E", "?kind=__proto__&tag=a%20b", "?kind=constructor"])
 def test_onzin_in_het_adres_wordt_genegeerd(tab, vraag):
     t = tab().open(f"/v2/changelog.html{vraag}")
-    assert _vraag(t) == [{"limit": "5"}]
+    assert _vraag(t) == [{"limit": "10"}]
 
 
 def test_load_more_houdt_het_filter_vast(tab):
-    posts = [bericht(f"p-{n}", f"Post {n}", "fixed", ["bot"], f"2.{n}.0", f"2026-01-{n:02d}") for n in range(12, 0, -1)]
+    posts = [bericht(f"p-{n}", f"Post {n}", "fixed", ["bot"], f"2.{n}.0", f"2026-01-{n:02d}") for n in range(14, 0, -1)]
     t = tab(api=NepApi(posts)).open("/v2/changelog.html?kind=fixed")
     t.page.locator("#cl-meer").click()
-    expect(t.page.locator("#cl-releases h2")).to_have_count(10)
-    assert _vraag(t)[-1] == {"limit": "5", "kind": "fixed", "before": "p-8"}
+    expect(t.page.locator("#cl-releases h2")).to_have_count(14)
+    assert _vraag(t)[-1] == {"limit": "10", "kind": "fixed", "before": "p-5"}
 
 
 # ---- Zoeken -------------------------------------------------------------------
@@ -333,7 +506,7 @@ def test_zoeken_is_los_en_hoofdletterongevoelig(tab, vraag, verwacht):
 
 
 def test_zoeken_doet_geen_enkel_verzoek_en_zegt_waar_het_zoekt(tab):
-    t = tab().open()
+    t = tab(api=NepApi(veel(30))).open()
     wacht_tot(t.page, lambda: t.api.vragen("/api/site/changelog/tags"))
     voor = len(t.api.verzoeken)
     veld = t.page.get_by_label("Search loaded updates")
@@ -344,7 +517,7 @@ def test_zoeken_doet_geen_enkel_verzoek_en_zegt_waar_het_zoekt(tab):
     t.page.wait_for_timeout(300)
     assert len(t.api.verzoeken) == voor
     t.page.locator("#cl-wis-leeg").click()
-    expect(t.page.locator("#cl-releases h2")).to_have_count(5)
+    expect(t.page.locator("#cl-releases h2")).to_have_count(10)
     assert veld.input_value() == "" and len(t.api.verzoeken) == voor
     assert _focus(t.page)[1] == "cl-zoek"
 
@@ -379,7 +552,7 @@ def test_een_regel_opent_het_bericht_en_de_terugknop_werkt(tab):
     assert urlsplit(t.page.url).fragment == "" and t.page.title() == "Changelog - Bucky"
     assert _focus(t.page)[1] == "payout-history", "de focus gaat terug naar de regel"
     assert t.page.evaluate("window.__zelfde") is True
-    assert len([q for q in _vraag(t) if q["limit"] == "5"]) == len([q for q in _vraag(t)[:aantal] if q["limit"] == "5"])
+    assert len([q for q in _vraag(t) if q["limit"] == "10"]) == len([q for q in _vraag(t)[:aantal] if q["limit"] == "10"])
     t.page.go_forward()
     expect(kop_ok(t)).to_be_visible()
 
@@ -494,7 +667,7 @@ def test_een_onbeschikbare_api_geeft_een_rustige_staat_met_retry(tab, storing):
     expect(t.page.locator("#cl-tagveld")).to_be_hidden()
     expect(t.page.locator("footer")).to_be_visible()
     t.page.locator("#cl-opnieuw").click()
-    expect(t.page.locator("#cl-releases h2")).to_have_count(5)
+    expect(t.page.locator("#cl-releases h2")).to_have_count(7)
     expect(t.page.locator("#cl-tagveld")).to_be_visible()
 
 
@@ -504,7 +677,7 @@ def test_een_gekozen_tag_is_uit_te_zetten_als_de_tags_niet_laden(tab):
     t = tab(api=api).open("/v2/changelog.html?tag=economy")
     expect(t.page.locator('#cl-tags [data-tag="economy"]')).to_be_visible()
     t.page.locator('#cl-tags [data-tag=""]').click()
-    expect(t.page.locator("#cl-releases h2")).to_have_count(5)
+    expect(t.page.locator("#cl-releases h2")).to_have_count(7)
 
 
 def test_een_filter_zonder_treffers(tab):
@@ -512,7 +685,7 @@ def test_een_filter_zonder_treffers(tab):
     expect(t.page.get_by_role("heading", name="No updates match")).to_be_visible()
     expect(t.page.locator("#cl-meer")).to_be_hidden()
     t.page.locator("#cl-wis-leeg").click()
-    expect(t.page.locator("#cl-releases h2")).to_have_count(5)
+    expect(t.page.locator("#cl-releases h2")).to_have_count(7)
     assert urlsplit(t.page.url).query == ""
 
 
@@ -531,7 +704,7 @@ def test_een_onbekend_of_vreemd_anker_geeft_niet_gevonden(tab, hash_):
     gevraagd = [p for _m, p, _q in t.api.verzoeken if p.startswith("/api/site/changelog/") and not p.endswith("/tags")]
     assert gevraagd == (["/api/site/changelog/does-not-exist"] if hash_ == "does-not-exist" else [])
     terug(t).click()
-    expect(t.page.locator("#cl-releases h2")).to_have_count(5)
+    expect(t.page.locator("#cl-releases h2")).to_have_count(7)
 
 
 @pytest.mark.parametrize("storing", [503, 500, "afbreken", "onzin"])
@@ -745,7 +918,7 @@ def test_de_skiplink_is_geen_bericht(tab):
     assert _focus(t.page)[1] == "main" and urlsplit(t.page.url).fragment == ""
     t.page.evaluate("location.hash = '#main'")
     t.page.wait_for_timeout(200)
-    expect(t.page.locator("#cl-releases h2")).to_have_count(5)
+    expect(t.page.locator("#cl-releases h2")).to_have_count(7)
 
 
 def test_elke_knop_en_elk_veld_heeft_een_naam(tab):

@@ -88,6 +88,20 @@ html.v2[data-variant="c"] .cl-detail-titel + .lead { font-size: 16px; }
 }
 @keyframes cl-c-open { from { opacity: 0; } }
 
+/* ---- Breed scherm: de tijdlijn in een eigen kader, de filters blijven staan ------------------ */
+/* Alleen met genoeg breedte EN hoogte; op een telefoon (en een tablet rechtop) schuift gewoon de pagina. */
+@media (min-width: 1100px) and (min-height: 600px) {
+  html.v2[data-variant="c"] .cl { padding-bottom: 40px; min-height: 0; }
+  html.v2[data-variant="c"] .cl-filters { position: sticky; top: var(--nav-h); z-index: 5; padding: 6px 0; background: var(--canvas); }
+  html.v2[data-variant="c"] .cl-status { margin-top: 14px; }
+  html.v2[data-variant="c"] .cl-kader { max-height: 70vh; overflow-y: auto; margin-top: 10px; padding: 0 16px 16px;
+    border: 1px solid var(--line); border-radius: var(--radius-sm); }
+  /* in een schuivend kader is er geen marge naast de tekst: de pijltjes blijven rechtsboven in het bericht */
+  html.v2[data-variant="c"] .cl-buren { right: 0; flex-direction: row; }
+  html.v2[data-variant="c"] .cl-bericht-label { padding-right: 100px; }
+  html.v2[data-variant="c"] .cl-meer-vak { margin-top: 14px; }
+}
+
 /* ---- Staten ------------------------------------------------------------------------------- */
 html.v2[data-variant="c"] .cl-staat { padding-left: 32px; margin-top: 16px; }
 html.v2[data-variant="c"] .cl-staat .cl-knop,
