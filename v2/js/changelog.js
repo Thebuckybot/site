@@ -218,18 +218,15 @@ function mik(slug) {
     naarRij(rij);
 }
 
-/** Een regel bovenaan in beeld. In een schuivend kader schuift eerst het kader; de pagina alleen als de regel dan nog
- *  onder de vouw of achter de vastgeplakte filters staat. */
+/** Een regel bovenaan in beeld. In een schuivend kader schuift eerst het kader (de regel net onder de bovenste uitloop);
+ *  de pagina alleen als de regel dan nog buiten beeld staat. */
 function naarRij(rij) {
     const k = kader();
     if (getComputedStyle(k).overflowY !== "auto") { rij.scrollIntoView({ block: "start", behavior: "instant" }); return; }
-    k.scrollTop += rij.getBoundingClientRect().top - k.getBoundingClientRect().top - 8;
-    const filters = $("cl-filters");
-    const vrij = parseFloat(getComputedStyle(filters).top) + filters.offsetHeight + 8;     // onder de nav en de filters
+    k.scrollTop += rij.getBoundingClientRect().top - k.getBoundingClientRect().top - 32;
+    const nav = document.querySelector("[data-nav]").offsetHeight;
     const top = rij.getBoundingClientRect().top;
-    if (top > window.innerHeight - 160 || top < filters.getBoundingClientRect().bottom) {
-        window.scrollBy({ top: top - vrij, behavior: "instant" });
-    }
+    if (top > window.innerHeight - 160 || top < nav) window.scrollBy({ top: top - nav - 32, behavior: "instant" });
 }
 
 const geladen = () => stand.releases.flatMap((r) => r.entries);
@@ -370,8 +367,11 @@ async function laadMeer() {
     kader().scrollTop = plekInKader;
     // De focus gaat naar het eerste nieuwe bericht; kwam er niets bij (zoeken), dan blijft hij bij de knop.
     const eerste = links().find((a) => !eerder.has(a.dataset.slug));
-    if (eerste) eerste.focus();
-    else (kanMeer() ? $("cl-meer") : $("cl-zoek")).focus();
+    if (eerste) {
+        eerste.focus();
+        // In een schuivend kader niet onder de uitloop (de focus alleen schuift daar niet altijd ver genoeg voor).
+        if (getComputedStyle(kader()).overflowY === "auto") eerste.closest(".cl-kaart").scrollIntoView({ block: "nearest", behavior: "instant" });
+    } else (kanMeer() ? $("cl-meer") : $("cl-zoek")).focus();
 }
 
 /* ---- De filters -------------------------------------------------------------- */

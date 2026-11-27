@@ -3,10 +3,44 @@
  * als gewone tekst eronder. Geen kaarten, geen pillen, geen knoppen met rand. Een hele regel is klikbaar en klapt op de
  * plaats open (model "inline"), zonder dat de pagina verspringt. Filters zijn gewone woorden en de tags in de tekst zelf.
  * Toetsenbord: / zoekt, j en k bewegen, Enter opent, Esc sluit; een klein rustig hulpje toont dat.
- * Op een breed scherm staat de tijdlijn in een eigen kader (#cl-kader) dat zelf schuift, met de filters sticky erboven.
+ * Op een breed scherm staat de tijdlijn in een eigen kader (#cl-kader) dat zelf schuift, met een uitloop boven en onder
+ * zolang er in die richting nog meer is (klassen is-meer-boven en is-meer-onder).
  * Alle logica zit in changelog.js; dit bestand bouwt alleen de pagina. Uiterlijk: css/changelog-c.css.
  */
 const ZONDER_INVOER = /^(INPUT|TEXTAREA|SELECT)$/;
+
+/** Of het kader (op een breed scherm) zelf schuift. */
+const schuift = (k) => getComputedStyle(k).overflowY === "auto";
+
+/** De uitloop boven en onder, en toetsenbordfocus die er niet onder mag blijven staan. */
+function volgKader(k) {
+    let gepland = false;
+    const meet = () => {
+        gepland = false;
+        const kan = schuift(k) && k.scrollHeight > k.clientHeight + 2;
+        k.classList.toggle("is-meer-boven", kan && k.scrollTop > 0);
+        k.classList.toggle("is-meer-onder", kan && k.scrollTop + k.clientHeight < k.scrollHeight - 2);
+    };
+    const straks = () => {
+        if (!gepland) { gepland = true; requestAnimationFrame(meet); }
+    };
+    k.addEventListener("scroll", straks, { passive: true });
+    window.addEventListener("resize", straks, { passive: true });
+    // Alles wat de hoogte verandert (laden, filteren, zoeken, meer laden, een bericht open of dicht): het kader en wat erin staat.
+    const maten = new ResizeObserver(straks);
+    for (const n of [k, ...k.children]) maten.observe(n);
+
+    k.addEventListener("focusin", (e) => {
+        const doel = e.target;
+        requestAnimationFrame(() => {
+            if (!schuift(k) || !doel.isConnected || !doel.matches(":focus-visible")) return;
+            // Bij een regel telt de hele regel, tenzij die (open) niet in het kader past.
+            const regel = doel.matches(".cl-kaart-link") ? doel.closest(".cl-kaart") : null;
+            const wat = regel && regel.offsetHeight < k.clientHeight - 104 ? regel : doel;
+            wat.scrollIntoView({ block: "nearest", behavior: "instant" });       // met de scroll-padding van het kader
+        });
+    });
+}
 
 export default function ({ maak, soortKnoppen, laadBlok, meerVak, statusRegel }) {
     const rijen = () => [...document.querySelectorAll("#cl-releases a.cl-kaart-link")];
@@ -22,7 +56,6 @@ export default function ({ maak, soortKnoppen, laadBlok, meerVak, statusRegel })
                     maak("header", { class: "cl-kop" },
                         maak("h1", { class: "title-l", id: "cl-titel", tabindex: "-1" }, "Changelog"),
                         maak("p", { class: "lead" }, "What changed in Bucky, release by release. In Discord, use ", maak("code", {}, "+changelog"), ".")),
-                    // Een eigen kind van #cl-lijst (niet in de kop): anders heeft `sticky` geen ruimte om te blijven staan.
                     maak("form", { class: "cl-filters", id: "cl-filters", role: "search", "aria-label": "Filter updates" },
                         maak("fieldset", { class: "cl-veld" }, maak("legend", {}, "Show"),
                             maak("div", { class: "cl-chips", id: "cl-soorten" }, soortKnoppen())),
@@ -39,18 +72,7 @@ export default function ({ maak, soortKnoppen, laadBlok, meerVak, statusRegel })
                         maak("div", { id: "cl-detail", class: "cl-los", hidden: true }),
                         laadBlok(), maak("div", { id: "cl-releases", class: "cl-tijdlijn" })),
                     meerVak()));
-            // Toetsenbordfocus in het kader mag niet achter de vastgeplakte filters verdwijnen (de pagina zelf kan
-            // nog een stuk schuiven, tot de voet): dan schuift de pagina terug.
-            document.getElementById("cl-kader").addEventListener("focusin", (e) => {
-                const doel = e.target;
-                requestAnimationFrame(() => {
-                    const filters = document.getElementById("cl-filters");
-                    if (getComputedStyle(filters).position !== "sticky" || !doel.isConnected || !doel.matches(":focus-visible")) return;
-                    const vak = (doel.matches(".cl-kaart-link") ? doel.closest(".cl-kaart") : doel).getBoundingClientRect();
-                    const onder = filters.getBoundingClientRect().bottom + 8;
-                    if (vak.top < onder) window.scrollBy({ top: vak.top - onder, behavior: "instant" });
-                });
-            });
+            volgKader(document.getElementById("cl-kader"));
         },
         /** Het bericht staat in de eigen regel; zonder regel (nog niet geladen, of niet in de lijst) boven de lijst. */
         plek(slug) {

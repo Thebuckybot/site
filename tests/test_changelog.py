@@ -351,12 +351,12 @@ def test_een_verwant_bericht_dat_nog_niet_in_beeld_was_opent_in_zijn_regel(tab):
     expect(t.page.locator('[data-rij="p-5"] .cl-kaart-titel')).to_be_in_viewport()
 
 
-def test_een_directe_link_verder_in_de_lijst_staat_in_beeld_onder_de_filters(tab):
+def test_een_directe_link_verder_in_de_lijst_staat_in_beeld_onder_de_uitloop(tab):
     t = tab(api=NepApi(veel(30, per_release=3))).open("/v2/changelog.html#p-5", wacht='[data-rij="p-5"] .cl-bericht')
     expect(t.page.locator('[data-rij="p-5"] .cl-kaart-titel')).to_be_in_viewport()
     assert t.page.locator("#cl-kader").evaluate("k => k.scrollTop") > 0
-    filters = t.page.locator("#cl-filters").bounding_box()
-    assert t.page.locator('[data-rij="p-5"]').bounding_box()["y"] >= filters["y"] + filters["height"] - 1
+    kader = t.page.locator("#cl-kader").bounding_box()
+    assert t.page.locator('[data-rij="p-5"]').bounding_box()["y"] >= kader["y"] + 24 - 1
 
 
 # ---- Het kader en de tijdlijn ---------------------------------------------------
@@ -370,17 +370,97 @@ def _maten(page):
     }""")
 
 
-def test_breed_scherm_heeft_een_eigen_kader_met_plakkende_filters(tab):
+def test_breed_scherm_heeft_een_eigen_kader_dat_in_het_eerste_scherm_past(tab):
     t = tab(api=NepApi(veel(30)), breed=1280, hoog=900).open()
+    wacht_tot(t.page, lambda: t.page.locator("#cl-tags button").count() > 1)
     m = _maten(t.page)
-    assert m["overflow"] == "auto" and m["plak"] == "sticky" and m["breed"] and m["dwars"], m
-    assert abs(m["hoog"] - 0.7 * m["scherm"]) <= 2 and m["inhoud"] > m["hoog"], m
+    assert m["overflow"] == "auto" and m["plak"] == "static" and m["breed"] and m["dwars"], m
+    assert m["inhoud"] > m["hoog"] >= 0.5 * m["scherm"] and m["hoog"] <= 0.7 * m["scherm"] + 1, m
     assert m["voet"] < 140, m
+    vak = t.page.locator("#cl-kader").bounding_box()
+    assert vak["y"] <= 400 and vak["y"] + vak["height"] <= 900, vak
     t.page.locator("#cl-kader").evaluate("k => k.scrollTop = k.scrollHeight")
     assert t.page.evaluate("scrollY") == 0
-    t.page.evaluate("window.scrollTo({top: 260, behavior: 'instant'})")
-    nav = t.page.locator("[data-nav]").bounding_box()["height"]
-    assert abs(t.page.locator("#cl-filters").bounding_box()["y"] - nav) <= 1
+
+
+# ---- De uitloop boven en onder ---------------------------------------------------
+def _uitloop(t, boven, onder):
+    """Wacht tot de twee klassen kloppen; geeft het masker zoals de browser het ziet."""
+    kader = t.page.locator("#cl-kader")
+    wacht_tot(t.page, lambda: kader.evaluate(
+        "k => [k.classList.contains('is-meer-boven'), k.classList.contains('is-meer-onder')]") == [boven, onder])
+    return kader.evaluate("""k => { const s = getComputedStyle(k);
+        return [s.maskImage, s.getPropertyValue('--cl-uitloop-boven').trim(), s.getPropertyValue('--cl-uitloop-onder').trim()]; }""")
+
+
+def _schuif(t, waar):
+    t.page.locator("#cl-kader").evaluate(f"k => k.scrollTop = {waar}")
+
+
+@pytest.mark.parametrize("thema", ["licht", "donker"])
+def test_de_uitloop_volgt_het_schuiven(tab, thema):
+    t = tab(api=NepApi(veel(30)), thema=thema).open()
+    masker, boven, onder = _uitloop(t, False, True)
+    assert "linear-gradient" in masker and (boven, onder) == ("0px", "64px")
+    _schuif(t, 200)
+    assert _uitloop(t, True, True)[1:] == ["24px", "64px"]
+    _schuif(t, "k.scrollHeight - k.clientHeight - 3")
+    _uitloop(t, True, True)
+    _schuif(t, "k.scrollHeight - k.clientHeight - 2")
+    assert _uitloop(t, True, False)[2] == "0px"
+    _schuif(t, "k.scrollHeight")
+    _uitloop(t, True, False)
+    laatste = t.page.locator("#cl-releases .cl-kaart").last.bounding_box()
+    vak = t.page.locator("#cl-kader").bounding_box()
+    assert laatste["y"] + laatste["height"] <= vak["y"] + vak["height"]
+    _schuif(t, 0)
+    _uitloop(t, False, True)
+
+
+@pytest.mark.parametrize("n", [0, 1, 3])
+def test_geen_uitloop_als_het_kader_niet_schuift(tab, n):
+    posts = veel(n, per_release=3)
+    t = tab(api=NepApi(posts), breed=1280, hoog=900).open(wacht="#cl-releases > *")
+    t.page.wait_for_timeout(200)
+    if n < 3:
+        _uitloop(t, False, False)
+    else:
+        m = _maten(t.page)
+        _uitloop(t, False, m["inhoud"] > m["hoog"] + 2)
+        assert m["inhoud"] <= m["hoog"] + 2, ("drie berichten passen in het kader", m)
+
+
+def test_de_uitloop_komt_terug_na_meer_laden_en_volgt_filteren_zoeken_en_openen(tab):
+    posts = veel(30)
+    for p in posts[-2:]:
+        p["kind"] = "security"
+    t = tab(api=NepApi(posts)).open()
+    _schuif(t, "k.scrollHeight")
+    _uitloop(t, True, False)
+    t.page.locator("#cl-meer").click()
+    expect(t.page.locator("#cl-releases .cl-kaart")).to_have_count(20)
+    _uitloop(t, True, True)
+    t.page.locator('#cl-soorten [data-soort="security"]').click()
+    expect(t.page.locator("#cl-releases .cl-kaart")).to_have_count(2)
+    _uitloop(t, False, False)
+    t.page.locator('#cl-releases a[data-slug="p-2"]').click()           # open: nu is het te hoog voor het kader
+    expect(t.page.locator(".cl-bericht")).to_be_visible()
+    t.page.locator('#cl-releases a[data-slug="p-1"]').scroll_into_view_if_needed()
+    t.page.get_by_role("button", name="Clear filters").click()
+    wacht_tot(t.page, lambda: len(t.titels()) >= 10)
+    _uitloop(t, t.page.locator("#cl-kader").evaluate("k => k.scrollTop > 0"), True)
+    t.page.get_by_label("Search loaded updates").fill("Post 30")
+    expect(t.page.locator("#cl-releases .cl-kaart")).to_have_count(1)
+    wacht_tot(t.page, lambda: not t.page.locator("#cl-kader").evaluate("k => k.classList.contains('is-meer-boven')"))
+
+
+def test_de_uitloop_verdwijnt_als_het_venster_smal_wordt(tab):
+    t = tab(api=NepApi(veel(30))).open()
+    _uitloop(t, False, True)
+    t.page.set_viewport_size({"width": 900, "height": 900})
+    assert _uitloop(t, False, False)[0] == "none"
+    t.page.set_viewport_size({"width": 1280, "height": 900})
+    _uitloop(t, False, True)
 
 
 @pytest.mark.parametrize("breed,hoog", [(375, 800), (1032, 1376), (1280, 500)])
@@ -427,20 +507,46 @@ def test_de_lijn_en_de_punten_blijven_kloppen(tab, breed, n):
 
 
 @pytest.mark.parametrize("paginascroll", [0, 5000])
-def test_toetsenbordfocus_in_het_kader_blijft_in_beeld_en_niet_achter_de_filters(tab, paginascroll):
-    t = tab(api=NepApi(veel(30, per_release=3)), breed=1280, hoog=800).open()
+def test_toetsenbordfocus_in_het_kader_blijft_buiten_de_uitloop(tab, paginascroll):
+    t = tab(api=NepApi(veel(30, per_release=3)), breed=1280, hoog=900).open()
     t.page.locator("#cl-meer").click()
     expect(t.page.locator("#cl-releases .cl-kaart")).to_have_count(20)
     t.page.locator("#cl-titel").focus()
+    _schuif(t, 0)
     t.page.evaluate(f"window.scrollTo({{top: {paginascroll}, behavior: 'instant'}})")
+
+    def vrij(stap):
+        t.page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))))")
+        u = t.page.evaluate("""() => { const a = document.activeElement, k = document.getElementById('cl-kader');
+            const kr = k.getBoundingClientRect(), s = getComputedStyle(k);
+            const r = (a.matches('.cl-kaart-link') ? a.closest('.cl-kaart') : a).getBoundingClientRect();
+            const boven = parseFloat(s.getPropertyValue('--cl-uitloop-boven')), onder = parseFloat(s.getPropertyValue('--cl-uitloop-onder'));
+            const nav = document.querySelector('[data-nav]').getBoundingClientRect().bottom;
+            return {wie: a.dataset.slug || a.dataset.tag || a.tagName, ring: a.matches(':focus-visible'), in_kader: k.contains(a),
+                    boven: r.top - (kr.top + boven), onder: (kr.bottom - onder) - r.bottom, scherm: r.top >= nav - 1 && r.bottom <= innerHeight + 1}; }""")
+        if u["in_kader"]:
+            assert u["ring"] and u["boven"] >= -1 and u["onder"] >= -1 and u["scherm"], (stap, u)
+        return u
+
     for toets in ["j"] * 20 + ["k"] * 19:
         t.page.keyboard.press(toets)
-        t.page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
-        vrij = t.page.evaluate("""() => { const a = document.activeElement, r = a.getBoundingClientRect();
-            const boven = document.elementFromPoint(r.left + 4, r.top + r.height / 2);
-            return [a.dataset.slug, a.matches(':focus-visible'), Boolean(boven && a.closest('.cl-kaart').contains(boven))]; }""")
-        assert vrij[1] and vrij[2], (toets, vrij)
-    assert vrij[0] == "p-30"
+        u = vrij(toets)
+    assert u["wie"] == "p-30" and u["in_kader"]
+    gezien = 0
+    for toets in ["Tab"] * 24 + ["Shift+Tab"] * 12:
+        t.page.keyboard.press(toets)
+        gezien += vrij(toets)["in_kader"]
+    assert gezien >= 30
+
+
+def test_na_meer_laden_met_het_toetsenbord_staat_het_eerste_nieuwe_buiten_de_uitloop(tab):
+    t = tab(api=NepApi(veel(30))).open()
+    t.page.locator("#cl-meer").focus()
+    t.page.keyboard.press("Enter")
+    expect(t.page.locator('#cl-releases a[data-slug="p-20"]')).to_be_focused()
+    _uitloop(t, True, True)
+    rij, vak = t.page.locator('[data-rij="p-20"]').bounding_box(), t.page.locator("#cl-kader").bounding_box()
+    assert rij["y"] >= vak["y"] + 24 - 1 and rij["y"] + rij["height"] <= vak["y"] + vak["height"] - 64 + 1, (rij, vak)
 
 
 # ---- De filters --------------------------------------------------------------
