@@ -224,7 +224,7 @@ def test_de_uitgeleverde_site_werkt_zonder_de_andere_varianten(browser, tmp_path
         t.open("/v2/changelog.html")
         assert t.page.evaluate("document.documentElement.dataset.variant") == "c"
         assert t.titels()[0] == "See where your shards came from"
-        t.page.locator('#cl-releases a[data-slug="payout-history"]').click()
+        t.page.locator('#cl-releases a.cl-kaart-link[data-slug="payout-history"]').click()
         expect(t.page.locator(".cl-bericht")).to_be_visible()
         assert sorted({u.rsplit("/", 1)[1] for u in gevraagd}) == ["changelog-c.css", "changelog-var-c.js"]
         assert not t.fouten
@@ -343,7 +343,7 @@ def test_een_verwant_bericht_dat_nog_niet_in_beeld_was_opent_in_zijn_regel(tab):
     posts = veel(30, per_release=3)
     posts[0]["related"] = ["p-5"]
     t = tab(api=NepApi(posts)).open()
-    t.page.locator('#cl-releases a[data-slug="p-30"]').click()
+    t.page.locator('#cl-releases a.cl-kaart-link[data-slug="p-30"]').click()
     t.page.locator('.cl-verwant a[data-slug="p-5"]').click()
     expect(kop_ok(t)).to_have_text("Post 5")
     expect(t.page.locator('[data-rij="p-5"] .cl-bericht')).to_be_visible()
@@ -443,9 +443,9 @@ def test_de_uitloop_komt_terug_na_meer_laden_en_volgt_filteren_zoeken_en_openen(
     t.page.locator('#cl-soorten [data-soort="security"]').click()
     expect(t.page.locator("#cl-releases .cl-kaart")).to_have_count(2)
     _uitloop(t, False, False)
-    t.page.locator('#cl-releases a[data-slug="p-2"]').click()           # open: nu is het te hoog voor het kader
+    t.page.locator('#cl-releases a.cl-kaart-link[data-slug="p-2"]').click()           # open: nu is het te hoog voor het kader
     expect(t.page.locator(".cl-bericht")).to_be_visible()
-    t.page.locator('#cl-releases a[data-slug="p-1"]').scroll_into_view_if_needed()
+    t.page.locator('#cl-releases a.cl-kaart-link[data-slug="p-1"]').scroll_into_view_if_needed()
     t.page.get_by_role("button", name="Clear filters").click()
     wacht_tot(t.page, lambda: len(t.titels()) >= 10)
     _uitloop(t, t.page.locator("#cl-kader").evaluate("k => k.scrollTop > 0"), True)
@@ -543,7 +543,7 @@ def test_na_meer_laden_met_het_toetsenbord_staat_het_eerste_nieuwe_buiten_de_uit
     t = tab(api=NepApi(veel(30))).open()
     t.page.locator("#cl-meer").focus()
     t.page.keyboard.press("Enter")
-    expect(t.page.locator('#cl-releases a[data-slug="p-20"]')).to_be_focused()
+    expect(t.page.locator('#cl-releases a.cl-kaart-link[data-slug="p-20"]')).to_be_focused()
     _uitloop(t, True, True)
     rij, vak = t.page.locator('[data-rij="p-20"]').bounding_box(), t.page.locator("#cl-kader").bounding_box()
     assert rij["y"] >= vak["y"] + 24 - 1 and rij["y"] + rij["height"] <= vak["y"] + vak["height"] - 64 + 1, (rij, vak)
@@ -675,7 +675,7 @@ def test_een_directe_link_opent_het_bericht(tab):
 
 def test_more_like_this_is_aanklikbaar_en_terug_gaat_in_een_keer(tab):
     t = tab().open()
-    t.page.locator('#cl-releases a[data-slug="payout-history"]').click()
+    t.page.locator('#cl-releases a.cl-kaart-link[data-slug="payout-history"]').click()
     expect(t.page.get_by_role("heading", name="More like this")).to_be_visible()
     assert verwant(t) == ["A clearer challenge board", "A faster shop"]
     t.page.locator('.cl-verwant a[data-slug="faster-shop"]').click()
@@ -829,7 +829,7 @@ def test_een_traag_oud_antwoord_overschrijft_niets(tab):
     api = NepApi()
     t = tab(api=api).open()
     api.storing["bericht"] = ["hang"]
-    t.page.locator('#cl-releases a[data-slug="faster-shop"]').click()
+    t.page.locator('#cl-releases a.cl-kaart-link[data-slug="faster-shop"]').click()
     expect(t.page.locator(".cl-detail-skelet")).to_be_visible()
     t.page.go_back()
     expect(t.page.locator("#cl-lijst")).to_be_visible()
@@ -932,7 +932,7 @@ def test_vijandige_tekst_voert_niets_uit_en_blijft_tekst(tab):
     assert VIES in lijst and "traversal" not in lijst and "scheme" not in lijst and "reserved" not in lijst
     expect(t.page.locator("#cl-meer")).to_be_hidden()
     expect(t.page.locator("[data-platform-versie]")).to_be_hidden()
-    t.page.locator('#cl-releases a[data-slug="nasty"]').click()
+    t.page.locator('#cl-releases a.cl-kaart-link[data-slug="nasty"]').click()
     expect(kop_ok(t)).to_have_text(VIES)
     expect(t.page.get_by_role("heading", name="More like this")).to_be_visible()
     schoon()
@@ -945,7 +945,7 @@ def test_vijandige_tekst_voert_niets_uit_en_blijft_tekst(tab):
 def test_er_gaat_alleen_verkeer_naar_openbare_routes_en_er_blijft_niets_achter(tab, api):
     t = tab(api=_vijandig() if api else NepApi()).open()
     eerste = "nasty" if api else "payout-history"
-    t.page.locator(f'#cl-releases a[data-slug="{eerste}"]').click()
+    t.page.locator(f'#cl-releases a.cl-kaart-link[data-slug="{eerste}"]').click()
     expect(t.page.locator(".cl-bericht")).to_be_visible()
     if not api:
         terug(t).click()
@@ -1013,7 +1013,7 @@ def test_alles_kan_met_het_toetsenbord_en_de_focus_is_zichtbaar(tab):
     t.page.keyboard.press("Shift+Tab")
     assert "See where your shards" in _focus(t.page)[2]
     t.page.keyboard.press("Enter")
-    expect(t.page.locator('#cl-releases a[data-slug="payout-history"]')).to_be_focused()
+    expect(t.page.locator('#cl-releases a.cl-kaart-link[data-slug="payout-history"]')).to_be_focused()
     expect(t.page.locator(".cl-bericht")).to_have_count(0)
 
 
