@@ -359,6 +359,78 @@ def test_een_directe_link_verder_in_de_lijst_staat_in_beeld_onder_de_uitloop(tab
     assert t.page.locator('[data-rij="p-5"]').bounding_box()["y"] >= kader["y"] + 24 - 1
 
 
+# ---- Doorklikken vanuit een bericht ----------------------------------------------
+def _verwante_posts():
+    posts = veel(30, per_release=3)
+    posts[0]["related"] = ["p-22"]          # p-30 -> p-22: ver naar beneden, de regel staat er al
+    posts[8]["related"] = ["p-30"]          # p-22 -> p-30: ver naar boven
+    return posts
+
+
+def _volg(t, link, slug, toetsen):
+    """Volg `link` en controleer: de regel van `slug` is open, in beeld buiten de uitloop, en heeft de focus."""
+    if toetsen:
+        link.focus()
+        t.page.keyboard.press("Enter")
+    else:
+        link.click()
+    expect(t.page.locator(f'[data-rij="{slug}"] .cl-bericht')).to_be_visible()
+    expect(t.page.locator(f'#cl-releases a.cl-kaart-link[data-slug="{slug}"]')).to_be_focused()
+
+    def in_beeld():
+        return t.page.evaluate("""(slug) => {
+            const k = document.getElementById('cl-kader'), kr = k.getBoundingClientRect();
+            const r = document.querySelector(`[data-rij="${slug}"]`).getBoundingClientRect();
+            const schuift = getComputedStyle(k).overflowY === 'auto';
+            const boven = schuift ? kr.top + 24 : document.querySelector('[data-nav]').getBoundingClientRect().bottom;
+            const onder = schuift ? Math.min(kr.bottom - 64, innerHeight) : innerHeight;
+            return r.top >= boven - 1 && r.top + 40 <= onder + 1; }""", slug)
+
+    wacht_tot(t.page, in_beeld, 5)
+
+
+@pytest.mark.parametrize("toetsen", [False, True], ids=["muis", "toetsenbord"])
+@pytest.mark.parametrize("breed,hoog", [(1280, 900), (375, 800)])
+def test_doorklikken_naar_een_regel_die_er_al_staat_brengt_hem_in_beeld_met_de_focus(tab, breed, hoog, toetsen):
+    t = tab(api=NepApi(_verwante_posts()), breed=breed, hoog=hoog).open()
+    t.page.locator('#cl-releases a.cl-kaart-link[data-slug="p-30"]').click()
+    _volg(t, t.page.locator('.cl-verwant a[data-slug="p-22"]'), "p-22", toetsen)
+    _volg(t, t.page.locator('.cl-verwant a[data-slug="p-30"]'), "p-30", toetsen)
+    _volg(t, t.page.locator(".cl-buur.is-ouder"), "p-27", toetsen)
+    _volg(t, t.page.locator(".cl-buur.is-nieuwer"), "p-30", toetsen)
+    assert len(t.titels()) == 10
+
+
+def test_de_terugknop_vanuit_een_bericht_houdt_de_focus(tab):
+    t = tab(api=NepApi(_verwante_posts())).open()
+    t.page.locator('#cl-releases a.cl-kaart-link[data-slug="p-30"]').click()
+    _volg(t, t.page.locator('.cl-verwant a[data-slug="p-22"]'), "p-22", False)
+    t.page.locator("#cl-kopieer").focus()
+    t.page.go_back()
+    expect(t.page.locator('[data-rij="p-30"] .cl-bericht')).to_be_visible()
+    expect(t.page.locator('#cl-releases a.cl-kaart-link[data-slug="p-30"]')).to_be_focused()
+
+
+def test_doorklikken_naar_een_bericht_buiten_de_lijst_zet_de_focus_op_dat_bericht(tab):
+    posts = veel(30)
+    posts[0]["related"] = ["p-2"]           # nog niet geladen
+    t = tab(api=NepApi(posts)).open()
+    t.page.locator('#cl-releases a.cl-kaart-link[data-slug="p-30"]').click()
+    t.page.locator('.cl-verwant a[data-slug="p-2"]').click()
+    expect(t.page.locator("#cl-detail .cl-bericht")).to_be_visible()
+    expect(t.page.locator("#cl-detail")).to_be_focused()
+    expect(t.page.locator("#cl-detail .cl-bericht-label")).to_be_in_viewport()
+    assert t.page.locator("#cl-kader").evaluate("k => k.scrollTop") == 0
+
+
+def test_een_klik_op_een_regel_zelf_verschuift_niets(tab):
+    t = tab(api=NepApi(veel(30))).open()
+    t.page.locator('#cl-releases a.cl-kaart-link[data-slug="p-29"]').click()
+    expect(t.page.locator(".cl-bericht")).to_be_visible()
+    t.page.wait_for_timeout(200)
+    assert t.page.locator("#cl-kader").evaluate("k => k.scrollTop") == 0 and t.page.evaluate("scrollY") == 0
+
+
 # ---- Het kader en de tijdlijn ---------------------------------------------------
 def _maten(page):
     return page.evaluate("""() => {
