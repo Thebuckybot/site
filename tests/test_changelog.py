@@ -10,6 +10,7 @@ DRAAIEN:  python -m pytest tests/test_changelog.py
 """
 from __future__ import annotations
 
+import io
 import json
 import re
 from urllib.parse import parse_qs, urlsplit
@@ -132,11 +133,17 @@ def server():
 
 
 @pytest.fixture(scope="module")
-def browser():
+def motor():
+    """Een Playwright voor alle browsers van dit bestand: twee naast elkaar kan niet."""
     with playwright_api.sync_playwright() as p:
-        b = p.chromium.launch()
-        yield b
-        b.close()
+        yield p
+
+
+@pytest.fixture(scope="module")
+def browser(motor):
+    b = motor.chromium.launch()
+    yield b
+    b.close()
 
 
 def _tabs(browser, server):
@@ -442,17 +449,81 @@ def _maten(page):
     }""")
 
 
-def test_breed_scherm_heeft_een_eigen_kader_dat_in_het_eerste_scherm_past(tab):
-    t = tab(api=NepApi(veel(30)), breed=1280, hoog=900).open()
+@pytest.mark.parametrize("breed,hoog,minstens", [(1280, 900, 601), (1280, 800, 480), (1920, 1080, 750), (1100, 720, 420)])
+def test_breed_scherm_heeft_een_hoog_kader_tot_vlak_boven_de_onderrand(tab, breed, hoog, minstens):
+    t = tab(api=NepApi(veel(30)), breed=breed, hoog=hoog).open()
     wacht_tot(t.page, lambda: t.page.locator("#cl-tags button").count() > 1)
     m = _maten(t.page)
     assert m["overflow"] == "auto" and m["plak"] == "static" and m["breed"] and m["dwars"], m
-    assert m["inhoud"] > m["hoog"] >= 0.5 * m["scherm"] and m["hoog"] <= 0.7 * m["scherm"] + 1, m
-    assert m["voet"] < 140, m
+    assert m["inhoud"] > m["hoog"] >= minstens and m["voet"] < 140, m
     vak = t.page.locator("#cl-kader").bounding_box()
-    assert vak["y"] <= 400 and vak["y"] + vak["height"] <= 900, vak
+    assert 900 <= vak["width"] <= 940 or breed < 1100 + 40, vak
+    assert 40 <= hoog - (vak["y"] + vak["height"]) <= 60, (vak, hoog)
+    _uitloop(t, False, True)
     t.page.locator("#cl-kader").evaluate("k => k.scrollTop = k.scrollHeight")
+    _uitloop(t, True, False)
+    expect(t.page.locator("#cl-meer")).to_be_in_viewport(ratio=1)
     assert t.page.evaluate("scrollY") == 0
+
+
+def test_het_kader_heeft_geen_rand_en_geen_eigen_achtergrond_en_de_tekst_blijft_smal(tab):
+    posts = veel(12)
+    posts[0]["summary"] = "word " * 80
+    t = tab(api=NepApi(posts)).open()
+    stijl = t.page.locator("#cl-kader").evaluate("""k => { const s = getComputedStyle(k);
+        return [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth, s.borderTopLeftRadius,
+                s.backgroundColor, s.backgroundImage, s.boxShadow, s.maskImage.split('linear-gradient').length - 1]; }""")
+    assert stijl == ["0px"] * 5 + ["rgba(0, 0, 0, 0)", "none", "none", 1], stijl
+    tekst = t.page.locator(".cl-kaart-tekst").first
+    maat = tekst.evaluate("n => [n.getBoundingClientRect().width, parseFloat(getComputedStyle(n).fontSize)]")
+    assert maat[0] <= 48 * maat[1], maat
+
+
+@pytest.fixture(scope="module")
+def browser_met_balk(motor):
+    """Headless Chromium verbergt schuifbalken; deze niet."""
+    b = motor.chromium.launch(ignore_default_args=["--hide-scrollbars"])
+    yield b
+    b.close()
+
+
+@pytest.mark.parametrize("thema", ["licht", "donker"])
+def test_de_schuifbalk_is_er_alleen_bij_aanwijzen_of_focus_en_heeft_geen_pijltjes(browser_met_balk, server, thema):
+    Image = pytest.importorskip("PIL.Image")
+    t = Tab(browser_met_balk, server, api=NepApi(veel(30)), thema=thema)
+    try:
+        t.open()
+        k = t.page.locator("#cl-kader")
+        assert k.evaluate("k => k.offsetWidth - k.clientWidth") == 8, "een dunne balk met een vaste ruimte"
+        _schuif(t, 200)
+        _uitloop(t, True, True)
+        vak = k.bounding_box()
+        strook = {"x": vak["x"] + vak["width"] - 8, "y": vak["y"] + 26, "width": 8, "height": vak["height"] - 94}
+
+        def kleuren(hoogte=None):
+            t.page.wait_for_timeout(250)
+            beeld = Image.open(io.BytesIO(t.page.screenshot(clip={**strook, "height": hoogte or strook["height"]}))).convert("RGB")
+            return {c for _n, c in beeld.getcolors(100000)}
+
+        t.page.mouse.move(5, 5)
+        rust = kleuren()
+        assert len(rust) == 1, ("in rust is er niets te zien", rust)
+        t.page.mouse.move(vak["x"] + 200, vak["y"] + 200)
+        assert len(kleuren()) > 1, "bij aanwijzen is de balk er"
+        assert kleuren(10) == rust, "geen pijltje bovenaan"
+        t.page.mouse.move(5, 5)
+        assert kleuren() == rust
+        t.page.locator("#cl-releases a.cl-kaart-link").nth(3).focus()
+        _schuif(t, 200)
+        assert len(kleuren()) > 1, "met de focus in het kader ook"
+        t.page.locator("#cl-zoek").focus()
+        t.page.mouse.move(vak["x"] + 200, vak["y"] + 200)
+        voor = k.evaluate("k => k.scrollTop")
+        t.page.mouse.wheel(0, 300)
+        wacht_tot(t.page, lambda: k.evaluate("k => k.scrollTop") >= voor + 250)
+        assert not t.fouten, t.fouten
+    finally:
+        t.sluit()
 
 
 # ---- De uitloop boven en onder ---------------------------------------------------
