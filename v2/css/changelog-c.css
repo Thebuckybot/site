@@ -88,18 +88,31 @@ html.v2[data-variant="c"] .cl-detail-titel + .lead { font-size: 16px; }
 }
 @keyframes cl-c-open { from { opacity: 0; } }
 
-/* ---- Breed scherm: de tijdlijn in een eigen kader, de filters blijven staan ------------------ */
+/* ---- Breed scherm: de tijdlijn in een eigen kader -------------------------------------------- */
 /* Alleen met genoeg breedte EN hoogte; op een telefoon (en een tablet rechtop) schuift gewoon de pagina. */
 @media (min-width: 1100px) and (min-height: 600px) {
-  html.v2[data-variant="c"] .cl { padding-bottom: 40px; min-height: 0; }
-  html.v2[data-variant="c"] .cl-filters { position: sticky; top: var(--nav-h); z-index: 5; padding: 6px 0; background: var(--canvas); }
-  html.v2[data-variant="c"] .cl-status { margin-top: 14px; }
-  html.v2[data-variant="c"] .cl-kader { max-height: 70vh; overflow-y: auto; margin-top: 10px; padding: 0 16px 16px;
-    border: 1px solid var(--line); border-radius: var(--radius-sm); }
+  /* een compacte kop: het kader begint in het eerste scherm en eindigt er ook, zodat de uitloop te zien is */
+  html.v2[data-variant="c"] .cl { padding: calc(var(--nav-h) + 16px) 0 40px; min-height: 0; }
+  html.v2[data-variant="c"] .cl-kop h1 { font-size: 40px; line-height: 1.15; }
+  html.v2[data-variant="c"] .cl-kop .lead { margin-top: 6px; max-width: none; font-size: 16px; }
+  html.v2[data-variant="c"] .cl-filters { margin-top: 8px; gap: 0; }
+  html.v2[data-variant="c"] .cl-sneltoetsen { margin-top: 4px; }
+  html.v2[data-variant="c"] .cl-status { margin-top: 6px; }
+  /* De uitloop is een masker op het kader zelf (alleen alfa, dus in licht en donker hetzelfde). Hoe hoog hij is, staat in
+     de twee variabelen; 0 = geen uitloop. De tweede laag houdt de rechterstrook (de schuifbalk en de rand) dekkend.
+     scroll-padding: wat in beeld geschoven wordt, komt buiten de uitloop te staan. */
+  html.v2[data-variant="c"] .cl-kader { --cl-uitloop-boven: 0px; --cl-uitloop-onder: 0px;
+    max-height: clamp(320px, calc(100vh - 390px), 70vh); overflow-y: auto; margin-top: 8px; padding: 0 16px 16px;
+    border: 1px solid var(--line); border-radius: var(--radius-sm); scroll-padding: 32px 0 72px;
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--cl-uitloop-boven), #000 calc(100% - var(--cl-uitloop-onder)), transparent),
+      linear-gradient(#000, #000);
+    mask-size: 100% 100%, 17px 100%; mask-position: left top, right top; mask-repeat: no-repeat; }
+  html.v2[data-variant="c"] .cl-kader.is-meer-boven { --cl-uitloop-boven: 24px; }
+  html.v2[data-variant="c"] .cl-kader.is-meer-onder { --cl-uitloop-onder: 64px; }
   /* in een schuivend kader is er geen marge naast de tekst: de pijltjes blijven rechtsboven in het bericht */
   html.v2[data-variant="c"] .cl-buren { right: 0; flex-direction: row; }
   html.v2[data-variant="c"] .cl-bericht-label { padding-right: 100px; }
-  html.v2[data-variant="c"] .cl-meer-vak { margin-top: 14px; }
+  html.v2[data-variant="c"] .cl-meer-vak { margin-top: 10px; }
 }
 
 /* ---- Staten ------------------------------------------------------------------------------- */
