@@ -632,14 +632,30 @@ function hashSlug() {
 }
 
 const smal = () => window.matchMedia(`(max-width: ${V.stapelTot || 0}px)`).matches;
-const rijLink = (slug) => [...document.querySelectorAll("#cl-releases a[data-slug]")].find((a) => a.dataset.slug === slug);
+/** De link van de regel zelf: een releasepijl of "More like this" met dezelfde slug telt niet. */
+const rijLink = (slug) => [...document.querySelectorAll("#cl-releases a.cl-kaart-link")].find((a) => a.dataset.slug === slug);
 
-function route() {
+/** Na een link binnen een bericht (pijl, "More like this") of de terugknop daarvandaan: die link verdwijnt. De focus gaat
+ *  naar de regel van het nieuwe bericht; staat het niet in de lijst, dan naar het vak erboven waarin het opent. */
+function volgNaar(slug) {
+    const link = rijLink(slug);
+    if (link) { link.focus({ preventScroll: true }); return; }
+    const los = $("cl-detail");
+    los.setAttribute("tabindex", "-1");
+    los.focus({ preventScroll: true });
+    naarRij(los);
+}
+
+/** `vanBinnen`: de stap komt van een link in een geopend bericht. */
+function route(vanBinnen) {
     const slug = hashSlug();
     if (slug === "main") return;                          // de skiplink is geen bericht
     if (slug === stand.getoond) return;
     const eerste = stand.getoond === undefined;
     const vorige = stand.getoond;
+    // Voor het dichtklappen gemeten: daarna is de link (en de focus) weg.
+    const volg = !eerste && slug !== null
+        && (vanBinnen === true || Boolean(document.activeElement && document.activeElement.closest(".cl-open, #cl-detail")));
     stand.getoond = slug;
     $("cl-root").dataset.scherm = slug === null ? "lijst" : "bericht";
     if (V.markeer) V.markeer(slug);
@@ -653,8 +669,9 @@ function route() {
         if (slug !== null) {
             stand.laatste = slug;
             toonBericht(slug);
-            stand.scrollNaar = eerste || erbij ? slug : null;
+            stand.scrollNaar = eerste || erbij || volg ? slug : null;
             mik(slug);
+            if (volg && stand.fase === "klaar") volgNaar(slug);
         } else {
             huidig = null;
             document.title = "Changelog - Bucky";
@@ -739,7 +756,7 @@ async function start() {
         if (V.model === "inline" && a.dataset.slug === stand.getoond && a.classList.contains("cl-kaart-link")) { terugNaarLijst(); return; }
         const diep = (window.history.state && window.history.state.cl) || 0;
         window.history.pushState({ cl: diep + 1 }, "", `#${a.dataset.slug}`);
-        route();
+        route(Boolean(a.closest(".cl-open, #cl-detail")));
     });
     document.querySelector(".skip").addEventListener("click", (e) => {
         e.preventDefault();
