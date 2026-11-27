@@ -3,6 +3,7 @@
  * als gewone tekst eronder. Geen kaarten, geen pillen, geen knoppen met rand. Een hele regel is klikbaar en klapt op de
  * plaats open (model "inline"), zonder dat de pagina verspringt. Filters zijn gewone woorden en de tags in de tekst zelf.
  * Toetsenbord: / zoekt, j en k bewegen, Enter opent, Esc sluit; een klein rustig hulpje toont dat.
+ * Op een breed scherm staat de tijdlijn in een eigen kader (#cl-kader) dat zelf schuift, met de filters sticky erboven.
  * Alle logica zit in changelog.js; dit bestand bouwt alleen de pagina. Uiterlijk: css/changelog-c.css.
  */
 const ZONDER_INVOER = /^(INPUT|TEXTAREA|SELECT)$/;
@@ -20,20 +21,36 @@ export default function ({ maak, soortKnoppen, laadBlok, meerVak, statusRegel })
                 maak("div", { id: "cl-lijst" },
                     maak("header", { class: "cl-kop" },
                         maak("h1", { class: "title-l", id: "cl-titel", tabindex: "-1" }, "Changelog"),
-                        maak("p", { class: "lead" }, "What changed in Bucky, release by release. In Discord, use ", maak("code", {}, "+changelog"), "."),
-                        maak("form", { class: "cl-filters", id: "cl-filters", role: "search", "aria-label": "Filter updates" },
-                            maak("fieldset", { class: "cl-veld" }, maak("legend", {}, "Show"),
-                                maak("div", { class: "cl-chips", id: "cl-soorten" }, soortKnoppen())),
-                            maak("fieldset", { class: "cl-veld", id: "cl-tagveld", hidden: true }, maak("legend", {}, "Tags"),
-                                maak("div", { class: "cl-chips", id: "cl-tags" })),
-                            maak("div", { class: "cl-zoekrij" },
-                                maak("label", { for: "cl-zoek", class: "sr-only" }, "Search loaded updates"),
-                                maak("input", { type: "search", id: "cl-zoek", placeholder: "Search", autocomplete: "off", maxlength: "80" }),
-                                maak("button", { type: "button", class: "cl-knop", id: "cl-wis", hidden: true }, "Clear filters"))),
-                        maak("p", { class: "cl-sneltoetsen" }, "Keys: ", maak("kbd", {}, "/"), " search · ", maak("kbd", {}, "j"), " ", maak("kbd", {}, "k"),
-                            " move · ", maak("kbd", {}, "Enter"), " open · ", maak("kbd", {}, "Esc"), " close")),
-                    maak("div", { id: "cl-detail", class: "cl-los", hidden: true }),
-                    statusRegel(), laadBlok(), maak("div", { id: "cl-releases", class: "cl-tijdlijn" }), meerVak()));
+                        maak("p", { class: "lead" }, "What changed in Bucky, release by release. In Discord, use ", maak("code", {}, "+changelog"), ".")),
+                    // Een eigen kind van #cl-lijst (niet in de kop): anders heeft `sticky` geen ruimte om te blijven staan.
+                    maak("form", { class: "cl-filters", id: "cl-filters", role: "search", "aria-label": "Filter updates" },
+                        maak("fieldset", { class: "cl-veld" }, maak("legend", {}, "Show"),
+                            maak("div", { class: "cl-chips", id: "cl-soorten" }, soortKnoppen())),
+                        maak("fieldset", { class: "cl-veld", id: "cl-tagveld", hidden: true }, maak("legend", {}, "Tags"),
+                            maak("div", { class: "cl-chips", id: "cl-tags" })),
+                        maak("div", { class: "cl-zoekrij" },
+                            maak("label", { for: "cl-zoek", class: "sr-only" }, "Search loaded updates"),
+                            maak("input", { type: "search", id: "cl-zoek", placeholder: "Search", autocomplete: "off", maxlength: "80" }),
+                            maak("button", { type: "button", class: "cl-knop", id: "cl-wis", hidden: true }, "Clear filters"))),
+                    maak("p", { class: "cl-sneltoetsen" }, "Keys: ", maak("kbd", {}, "/"), " search · ", maak("kbd", {}, "j"), " ", maak("kbd", {}, "k"),
+                        " move · ", maak("kbd", {}, "Enter"), " open · ", maak("kbd", {}, "Esc"), " close"),
+                    statusRegel(),
+                    maak("div", { id: "cl-kader", class: "cl-kader" },
+                        maak("div", { id: "cl-detail", class: "cl-los", hidden: true }),
+                        laadBlok(), maak("div", { id: "cl-releases", class: "cl-tijdlijn" })),
+                    meerVak()));
+            // Toetsenbordfocus in het kader mag niet achter de vastgeplakte filters verdwijnen (de pagina zelf kan
+            // nog een stuk schuiven, tot de voet): dan schuift de pagina terug.
+            document.getElementById("cl-kader").addEventListener("focusin", (e) => {
+                const doel = e.target;
+                requestAnimationFrame(() => {
+                    const filters = document.getElementById("cl-filters");
+                    if (getComputedStyle(filters).position !== "sticky" || !doel.isConnected || !doel.matches(":focus-visible")) return;
+                    const vak = (doel.matches(".cl-kaart-link") ? doel.closest(".cl-kaart") : doel).getBoundingClientRect();
+                    const onder = filters.getBoundingClientRect().bottom + 8;
+                    if (vak.top < onder) window.scrollBy({ top: vak.top - onder, behavior: "instant" });
+                });
+            });
         },
         /** Het bericht staat in de eigen regel; zonder regel (nog niet geladen, of niet in de lijst) boven de lijst. */
         plek(slug) {

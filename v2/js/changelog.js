@@ -27,7 +27,8 @@ const SOORTEN = { added: "Added", changed: "Changed", fixed: "Fixed", security: 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MAANDEN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
     "November", "December"];
-const PER_BLADZIJDE = 5;        // releases per verzoek
+const PER_KEER = 10;            // zoveel berichten komen er per keer bij; ook het aantal releases per verzoek (elke release
+                                // telt minstens een bericht, dus een verzoek is altijd genoeg voor de volgende stap)
 const TRAAG_MS = 4000;          // daarna zegt de pagina dat het nog laadt
 const GEDULD_MS = 12000;        // daarna geeft hij het op en biedt Retry
 const MAX_INDEX = 10;           // hoogstens zoveel bladzijden voor Previous/Next release
@@ -99,7 +100,8 @@ async function haalLijst({ limiet, soort = null, tag = null, voor = null }) {
 /* ---- De stand ---------------------------------------------------------------- */
 const stand = {
     soort: null, tag: null, zoek: "",
-    releases: [], next: null,
+    releases: [], next: null,     // alles wat geladen is
+    aantal: PER_KEER,             // zoveel berichten daarvan staan er (zonder zoekwoord)
     fase: "leeg",            // "leeg" (nog niet gevraagd), "laden", "klaar", "fout"
     meer: "stil",            // "stil", "laden", "fout"
     tags: null,              // null = nog niet binnen
@@ -200,19 +202,47 @@ function heropen() {
     if (V.zet) V.zet(slug, null);
     if (huidig && huidig.slug === slug) plek(slug).replaceChildren(...huidig.nodes);     // dezelfde knopen: niets wordt opnieuw gevraagd
     else if (berichten.has(slug)) toonBericht(slug);
-    if (stand.scrollNaar === slug) {
-        stand.scrollNaar = null;
-        const rij = document.querySelector(`[data-rij="${CSS.escape(slug)}"]`);
-        if (rij) rij.scrollIntoView({ block: "start", behavior: "instant" });
+    mik(slug);
+}
+
+/** Het kader om de tijdlijn; op een breed scherm schuift het zelf (css/changelog-c.css), anders de pagina. */
+const kader = () => $("cl-kader");
+
+/** Moet `slug` nog in beeld gebracht worden (directe link, of een regel die er net bij kwam)? Zodra de lijst en het
+ *  bericht er allebei zijn; tot die tijd na elke stap opnieuw. */
+function mik(slug) {
+    if (stand.scrollNaar !== slug) return;
+    const rij = document.querySelector(`[data-rij="${CSS.escape(slug)}"]`);
+    if (!rij) return;
+    if (rij.querySelector(".cl-bericht, .cl-detail-titel")) stand.scrollNaar = null;
+    naarRij(rij);
+}
+
+/** Een regel bovenaan in beeld. In een schuivend kader schuift eerst het kader; de pagina alleen als de regel dan nog
+ *  onder de vouw of achter de vastgeplakte filters staat. */
+function naarRij(rij) {
+    const k = kader();
+    if (getComputedStyle(k).overflowY !== "auto") { rij.scrollIntoView({ block: "start", behavior: "instant" }); return; }
+    k.scrollTop += rij.getBoundingClientRect().top - k.getBoundingClientRect().top - 8;
+    const filters = $("cl-filters");
+    const vrij = parseFloat(getComputedStyle(filters).top) + filters.offsetHeight + 8;     // onder de nav en de filters
+    const top = rij.getBoundingClientRect().top;
+    if (top > window.innerHeight - 160 || top < filters.getBoundingClientRect().bottom) {
+        window.scrollBy({ top: top - vrij, behavior: "instant" });
     }
 }
+
+const geladen = () => stand.releases.flatMap((r) => r.entries);
+
+/** Is `slug` al geladen maar nog niet in beeld? */
+const verstopt = (slug) => !stand.zoek.trim() && geladen().findIndex((e) => e.slug === slug) >= stand.aantal;
 
 function tekenLijstBinnen() {
     const doos = $("cl-releases");
     const status = $("cl-status");
     $("cl-laden").hidden = stand.fase !== "laden";
     $("cl-wis").hidden = !wisbaar();
-    $("cl-meer-vak").hidden = true;
+    tekenMeer();
     doos.setAttribute("aria-busy", String(stand.fase === "laden"));
     if (stand.fase === "laden" || stand.fase === "leeg") {
         doos.replaceChildren();
@@ -228,8 +258,19 @@ function tekenLijstBinnen() {
     }
 
     const vraag = stand.zoek.trim();
+    // Een open bericht blijft in zijn eigen regel: de lijst loopt dan minstens tot daar.
+    if (stand.getoond && verstopt(stand.getoond)) {
+        stand.aantal = Math.ceil((geladen().findIndex((e) => e.slug === stand.getoond) + 1) / PER_KEER) * PER_KEER;
+    }
+    // Zoeken gaat door alles wat geladen is; zonder zoekwoord staan de eerste `aantal` berichten er.
+    let over = stand.aantal;
     const zichtbaar = stand.releases
-        .map((r) => ({ ...r, entries: vraag ? r.entries.filter((e) => past(e, vraag)) : r.entries }))
+        .map((r) => {
+            if (vraag) return { ...r, entries: r.entries.filter((e) => past(e, vraag)) };
+            const entries = r.entries.slice(0, Math.max(0, over));
+            over -= entries.length;
+            return { ...r, entries };
+        })
         .filter((r) => r.entries.length);
     const aantal = zichtbaar.reduce((n, r) => n + r.entries.length, 0);
 
@@ -253,26 +294,33 @@ function tekenLijstBinnen() {
                 maak("ul", { class: "cl-kaarten" }, r.entries.map((e) => kaart(e))));
         }));
         status.textContent = `${aantal} ${aantal === 1 ? "update" : "updates"} in ${zichtbaar.length} `
-            + `${zichtbaar.length === 1 ? "release" : "releases"}${stand.next ? ", more available" : ""}.`;
+            + `${zichtbaar.length === 1 ? "release" : "releases"}${kanMeer() ? ", more available" : ""}.`;
     }
+    tekenMeer();
+}
 
-    if (stand.next) {
-        $("cl-meer-vak").hidden = false;
-        const meer = $("cl-meer");
-        meer.disabled = stand.meer === "laden";
-        meer.textContent = stand.meer === "laden" ? "Loading…" : stand.meer === "fout" ? "Retry" : "Load more";
-        $("cl-meer-fout").hidden = stand.meer !== "fout";
-    }
+/** Is er nog iets te tonen: op de server (`next`), of al geladen maar nog niet in beeld. */
+const kanMeer = () => stand.fase === "klaar"
+    && Boolean(stand.next || (!stand.zoek.trim() && geladen().length > stand.aantal));
+
+/** Alleen de knop onder de lijst: tijdens het laden en na een fout blijft de lijst zelf staan. */
+function tekenMeer() {
+    $("cl-meer-vak").hidden = !kanMeer();
+    const meer = $("cl-meer");
+    meer.disabled = stand.meer === "laden";
+    meer.textContent = stand.meer === "laden" ? "Loading…" : stand.meer === "fout" ? "Retry" : "Load more";
+    $("cl-meer-fout").hidden = stand.meer !== "fout";
 }
 
 async function laad() {
     const ronde = ++stand.ronde;
-    Object.assign(stand, { fase: "laden", meer: "stil", releases: [], next: null });
+    Object.assign(stand, { fase: "laden", meer: "stil", releases: [], next: null, aantal: PER_KEER });
+    kader().scrollTop = 0;
     $("cl-traag").hidden = true;
     const klok = setTimeout(() => { if (ronde === stand.ronde) $("cl-traag").hidden = false; }, TRAAG_MS);
     tekenLijst();
     try {
-        const uit = await haalLijst({ limiet: PER_BLADZIJDE, soort: stand.soort, tag: stand.tag });
+        const uit = await haalLijst({ limiet: PER_KEER, soort: stand.soort, tag: stand.tag });
         if (ronde !== stand.ronde) return;
         Object.assign(stand, { releases: uit.releases, next: uit.next, fase: "klaar" });
     } catch {
@@ -285,34 +333,45 @@ async function laad() {
 }
 
 async function laadMeer() {
-    if (!stand.next || stand.meer === "laden") return;
+    if (!kanMeer() || stand.meer === "laden") return;
     const ronde = stand.ronde;
-    const eerder = new Set(stand.releases.flatMap((r) => r.entries.map((e) => e.slug)));
-    stand.meer = "laden";
-    tekenLijst();
-    try {
-        const uit = await haalLijst({ limiet: PER_BLADZIJDE, soort: stand.soort, tag: stand.tag, voor: stand.next });
-        if (ronde !== stand.ronde) return;
-        for (const r of uit.releases) {
-            const nieuw = r.entries.filter((e) => !eerder.has(e.slug));
-            const bestaand = stand.releases.find((x) => x.version === r.version);
-            if (bestaand) bestaand.entries.push(...nieuw);
-            else if (nieuw.length) stand.releases.push({ ...r, entries: nieuw });
+    const links = () => [...document.querySelectorAll("#cl-releases a.cl-kaart-link")];
+    const eerder = new Set(links().map((a) => a.dataset.slug));
+    const doel = stand.aantal + PER_KEER;
+    // Eerst wat al binnen is; de API pas als dat niet genoeg is (bij zoeken staat alles al in beeld: dan altijd).
+    if (stand.next && (stand.zoek.trim() || geladen().length < doel)) {
+        stand.meer = "laden";
+        tekenMeer();
+        try {
+            const uit = await haalLijst({ limiet: PER_KEER, soort: stand.soort, tag: stand.tag, voor: stand.next });
+            if (ronde !== stand.ronde) return;
+            const bekend = new Set(geladen().map((e) => e.slug));
+            for (const r of uit.releases) {
+                const nieuw = r.entries.filter((e) => !bekend.has(e.slug));
+                const bestaand = stand.releases.find((x) => x.version === r.version);
+                if (bestaand) bestaand.entries.push(...nieuw);
+                else if (nieuw.length) stand.releases.push({ ...r, entries: nieuw });
+            }
+            stand.next = uit.next;
+        } catch (e) {
+            if (ronde !== stand.ronde) return;
+            // Het startpunt bestaat niet meer (het logboek is intussen veranderd): opnieuw beginnen.
+            if (e.status === 400) { laad(); return; }
+            stand.meer = "fout";
+            tekenMeer();
+            $("cl-meer").focus();
+            return;
         }
-        stand.next = uit.next;
-        stand.meer = "stil";
-        tekenLijst();
-        // De knop schuift naar beneden (of verdwijnt): de focus gaat naar het eerste nieuwe bericht.
-        const eerste = [...document.querySelectorAll("#cl-releases a[data-slug]")].find((a) => !eerder.has(a.dataset.slug));
-        if (eerste) eerste.focus();
-    } catch (e) {
-        if (ronde !== stand.ronde) return;
-        // Het startpunt bestaat niet meer (het logboek is intussen veranderd): opnieuw beginnen.
-        if (e.status === 400) { laad(); return; }
-        stand.meer = "fout";
-        tekenLijst();
-        $("cl-meer").focus();
     }
+    stand.meer = "stil";
+    stand.aantal = doel;
+    const plekInKader = kader().scrollTop;
+    tekenLijst();
+    kader().scrollTop = plekInKader;
+    // De focus gaat naar het eerste nieuwe bericht; kwam er niets bij (zoeken), dan blijft hij bij de knop.
+    const eerste = links().find((a) => !eerder.has(a.dataset.slug));
+    if (eerste) eerste.focus();
+    else (kanMeer() ? $("cl-meer") : $("cl-zoek")).focus();
 }
 
 /* ---- De filters -------------------------------------------------------------- */
@@ -561,6 +620,7 @@ async function toonBericht(slug) {
                 V.verwantTekst && r.summary ? maak("span", { class: "cl-verwant-tekst" }, r.summary) : null)))) : "");
     document.title = `${b.title} - Changelog - Bucky`;
     if (titel) titel.focus({ preventScroll: true });
+    mik(slug);
     tekenBuren(b, buurVak, ronde);
 }
 
@@ -587,11 +647,14 @@ function route() {
     if (V.model === "inline") {            // de lijst blijft staan; het bericht klapt open in zijn rij
         detailRonde++;
         if (stand.fase === "leeg") laad();
+        const erbij = slug !== null && stand.fase === "klaar" && verstopt(slug);
+        if (erbij) { tekenLijstBinnen(); if (V.na) V.na(stand); }       // al geladen, nog niet in beeld: de regel komt erbij
         if (V.zet) V.zet(slug, vorige);
         if (slug !== null) {
             stand.laatste = slug;
             toonBericht(slug);
-            if (eerste) stand.scrollNaar = slug;
+            stand.scrollNaar = eerste || erbij ? slug : null;
+            mik(slug);
         } else {
             huidig = null;
             document.title = "Changelog - Bucky";
@@ -660,6 +723,7 @@ async function start() {
     }
     $("cl-zoek").addEventListener("input", (e) => {
         stand.zoek = e.target.value;
+        kader().scrollTop = 0;
         if (stand.fase === "klaar") tekenLijst();
         else $("cl-wis").hidden = !wisbaar();
     });
