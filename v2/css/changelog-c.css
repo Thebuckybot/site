@@ -88,31 +88,59 @@ html.v2[data-variant="c"] .cl-detail-titel + .lead { font-size: 16px; }
 }
 @keyframes cl-c-open { from { opacity: 0; } }
 
-/* ---- Breed scherm: de tijdlijn in een eigen kader -------------------------------------------- */
+/* ---- Breed scherm: een bredere kolom, en de tijdlijn schuift zelf ----------------------------- */
 /* Alleen met genoeg breedte EN hoogte; op een telefoon (en een tablet rechtop) schuift gewoon de pagina. */
 @media (min-width: 1100px) and (min-height: 600px) {
-  /* een compacte kop: het kader begint in het eerste scherm en eindigt er ook, zodat de uitloop te zien is */
-  html.v2[data-variant="c"] .cl { padding: calc(var(--nav-h) + 16px) 0 40px; min-height: 0; }
+  html.v2[data-variant="c"] .cl-breed { max-width: calc(940px + 2 * var(--gutter)); }
+  html.v2[data-variant="c"] .cl { padding: calc(var(--nav-h) + 8px) 0 40px; min-height: 0; }
+  html.v2[data-variant="c"] .cl-kaart-tekst,
+  html.v2[data-variant="c"] .cl-verwant-tekst { max-width: 68ch; }
+
+  /* een lage kop, zodat de lijst het scherm krijgt: titel en uitleg op een regel, zoeken naast de tags, de stand en de
+     sneltoetsen samen op een regel */
+  html.v2[data-variant="c"] #cl-lijst { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; }
+  html.v2[data-variant="c"] #cl-lijst > * { grid-column: 1 / -1; }
+  html.v2[data-variant="c"] .cl-kop { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 20px; }
   html.v2[data-variant="c"] .cl-kop h1 { font-size: 40px; line-height: 1.15; }
-  html.v2[data-variant="c"] .cl-kop .lead { margin-top: 6px; max-width: none; font-size: 16px; }
-  html.v2[data-variant="c"] .cl-filters { margin-top: 8px; gap: 0; }
-  html.v2[data-variant="c"] .cl-sneltoetsen { margin-top: 4px; }
-  html.v2[data-variant="c"] .cl-status { margin-top: 6px; }
-  /* De uitloop is een masker op het kader zelf (alleen alfa, dus in licht en donker hetzelfde). Hoe hoog hij is, staat in
-     de twee variabelen; 0 = geen uitloop. De tweede laag houdt de rechterstrook (de schuifbalk en de rand) dekkend.
-     scroll-padding: wat in beeld geschoven wordt, komt buiten de uitloop te staan. */
+  html.v2[data-variant="c"] .cl-kop .lead { margin-top: 0; max-width: 68ch; font-size: 16px; }
+  html.v2[data-variant="c"] .cl-filters { margin-top: 4px; gap: 0 16px; grid-template-columns: minmax(0, 1fr) 280px; }
+  html.v2[data-variant="c"] .cl-filters > fieldset { grid-column: 1; }
+  html.v2[data-variant="c"] .cl-filters > fieldset:first-child { grid-column: 1 / -1; }
+  html.v2[data-variant="c"] .cl-zoekrij { grid-column: 2; grid-row: 2; flex-wrap: nowrap; align-self: start; }
+  html.v2[data-variant="c"] .cl-zoekrij input[type="search"] { flex-basis: 0; }
+  html.v2[data-variant="c"] #cl-wis { flex: none; font-size: 14px; }
+  html.v2[data-variant="c"] #cl-lijst > .cl-status { grid-column: 1; grid-row: 3; margin-top: 4px; }
+  html.v2[data-variant="c"] #cl-lijst > .cl-sneltoetsen { grid-column: 2; grid-row: 3; margin-top: 4px; align-self: center; }
+
+  /* Geen doos: geen rand en geen eigen achtergrond, alleen de tijdlijn die onder en boven uitloopt. Het masker gebruikt
+     alleen alfa (licht en donker hetzelfde); 0 = geen uitloop. scroll-padding: wat in beeld geschoven wordt, komt buiten de
+     uitloop te staan. Rechts 8 px ruimte, anders knipt het kader de focusring af. De hoogte: tot 48 px boven de onderrand
+     van het scherm (daar past Load more in); 296 = wat erboven staat plus die 48. */
   html.v2[data-variant="c"] .cl-kader { --cl-uitloop-boven: 0px; --cl-uitloop-onder: 0px;
-    max-height: clamp(320px, calc(100vh - 390px), 70vh); overflow-y: auto; margin-top: 8px; padding: 0 16px 16px;
-    border: 1px solid var(--line); border-radius: var(--radius-sm); scroll-padding: 32px 0 72px;
-    mask-image: linear-gradient(to bottom, transparent, #000 var(--cl-uitloop-boven), #000 calc(100% - var(--cl-uitloop-onder)), transparent),
-      linear-gradient(#000, #000);
-    mask-size: 100% 100%, 17px 100%; mask-position: left top, right top; mask-repeat: no-repeat; }
+    max-height: clamp(420px, calc(100vh - 296px), 880px); overflow-y: auto; margin-top: 6px; padding: 0 8px 16px 0;
+    scroll-padding: 32px 0 72px;
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--cl-uitloop-boven), #000 calc(100% - var(--cl-uitloop-onder)), transparent); }
   html.v2[data-variant="c"] .cl-kader.is-meer-boven { --cl-uitloop-boven: 24px; }
   html.v2[data-variant="c"] .cl-kader.is-meer-onder { --cl-uitloop-onder: 64px; }
+
+  /* De schuifbalk: in rust onzichtbaar (de ruimte blijft, dus niets verspringt), bij aanwijzen of focus dun en rustig.
+     Chromium, Edge en Safari: eigen balk zonder pijltjes. De kleur loopt via een variabele op het kader: een :hover voor
+     ::-webkit-scrollbar-thumb zelf tekent Chromium niet opnieuw. scrollbar-width en -color zetten die eigen balk uit (en
+     tonen in Chromium pijltjes), daarom staan ze alleen voor de andere browsers (Firefox). */
+  html.v2[data-variant="c"] .cl-kader { --cl-balk: transparent; }
+  html.v2[data-variant="c"] .cl-kader:hover,
+  html.v2[data-variant="c"] .cl-kader:focus-within { --cl-balk: var(--line-strong); }
+  html.v2[data-variant="c"] .cl-kader::-webkit-scrollbar { width: 8px; background: transparent; }
+  html.v2[data-variant="c"] .cl-kader::-webkit-scrollbar-button { display: none; }
+  html.v2[data-variant="c"] .cl-kader::-webkit-scrollbar-thumb { background: var(--cl-balk); border-radius: 4px; }
+  @supports not selector(::-webkit-scrollbar) {
+    html.v2[data-variant="c"] .cl-kader { scrollbar-width: thin; scrollbar-color: var(--cl-balk) transparent; }
+  }
+
   /* in een schuivend kader is er geen marge naast de tekst: de pijltjes blijven rechtsboven in het bericht */
   html.v2[data-variant="c"] .cl-buren { right: 0; flex-direction: row; }
   html.v2[data-variant="c"] .cl-bericht-label { padding-right: 100px; }
-  html.v2[data-variant="c"] .cl-meer-vak { margin-top: 10px; }
+  html.v2[data-variant="c"] .cl-meer-vak { margin-top: 2px; gap: 4px; }
 }
 
 /* ---- Staten ------------------------------------------------------------------------------- */
