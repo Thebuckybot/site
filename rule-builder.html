@@ -9,12 +9,9 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://api.buckybot.app; base-uri 'self'; form-action 'none'; object-src 'none'" />
   <title>Rule Builder - Bucky Security Center</title>
   <!--
-    DEPRECATED SHELL - kept only as a temporary compatibility redirector.
-    The Rule Builder is now a first-class Security Center workspace page
-    (js/security/pages/rulebuilder.js). This page forwards to
-    security.html#rulebuilder, preserving the guild_id / token query params.
-    The old shell and js/rule-builder.js are legacy and scheduled for removal
-    after Shadow Mode (do not delete yet).
+    Bookmark redirect. There is one Rule Builder now (js/security/pages/rulebuilder2.js). This page forwards to
+    security.html#rulebuilder, preserving the guild_id query, and the Security Center turns #rulebuilder into
+    #rulebuilder2 (js/security/app.js, currentKey). The old builder and js/rule-builder.js are gone.
   -->
   <script src="js/legacy-redirect.js" data-section="rulebuilder"></script>
   <meta http-equiv="refresh" content="0; url=security.html#rulebuilder" />

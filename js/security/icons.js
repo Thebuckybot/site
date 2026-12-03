@@ -26,7 +26,7 @@ export const ICONS = {
   recovery: [["path", {d: "M4 12a8 8 0 1 1 2.3 5.6"}], ["path", {d: "M4 20v-4h4"}]],
   rules: [["path", {d: "M6 3h9l5 5v13H6z"}], ["path", {d: "M9 12h7M9 16h5"}], ["path", {d: "M9 8h3"}]],
   liveevents: [["circle", {cx: "12", cy: "12", r: "2.5"}], ["path", {d: "M5 12a7 7 0 0 1 14 0"}], ["path", {d: "M2 12a10 10 0 0 1 20 0"}]],
-  rulebuilder: [["path", {d: "M4 7h16M4 12h10M4 17h7"}], ["path", {d: "M17 14l4 4-4 4", transform: "translate(0 -7)"}]],
+  rulebuilder2: [["path", {d: "M4 7h16M4 12h10M4 17h7"}], ["path", {d: "M17 14l4 4-4 4", transform: "translate(0 -7)"}]],
   rollback: [["path", {d: "M4 12a8 8 0 1 1 2.3 5.6"}], ["path", {d: "M4 20v-4h4"}], ["path", {d: "M12 8v4l3 2"}]],
 };
 

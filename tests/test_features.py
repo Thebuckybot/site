@@ -183,7 +183,7 @@ def main():
         page = ctx.new_page()
         aan = security_zijbalk(page, {"security_center": True, "soc": True,
                                       "rule_builder": True})
-        if "soc" in aan and "rulebuilder" in aan:
+        if "soc" in aan and "rulebuilder2" in aan:
             print("  OK   met de vlaggen aan staan SOC en de Rule Builder erin")
         else:
             print(f"  FOUT SOC of de Rule Builder ontbreekt terwijl ze aan staan: {aan}")
@@ -194,7 +194,7 @@ def main():
         page = ctx.new_page()
         uit = security_zijbalk(page, {"security_center": True, "soc": False,
                                       "rule_builder": False})
-        weg = [k for k in ("soc", "rulebuilder", "rules", "liveevents") if k in uit]
+        weg = [k for k in ("soc", "rulebuilder2", "rules", "liveevents") if k in uit]
         if weg:
             print(f"  FOUT deze secties staan er nog terwijl SOC uit staat: {weg}")
             mislukt.append("soc zichtbaar")

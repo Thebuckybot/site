@@ -21,8 +21,7 @@ export const NAV = [
   ] },
   { type: "group", key: "soc", label: "SOC", items: [
     { key: "soc", label: "Overview" },
-    { key: "rulebuilder", label: "Rule Builder" },
-    { key: "rulebuilder2", label: "Rule Builder (new)" },
+    { key: "rulebuilder2", label: "Rule Builder" },
     { key: "rules", label: "Detection Rules" },
     { key: "liveevents", label: "Live Events" },
   ] },
