@@ -437,61 +437,6 @@ body.sec-readonly .sec-write { display: none !important; }
   .sec-guild { display: none; }        /* de servernaam staat al in het kruimelpad */
 }
 
-/* ---------------------------------------------------------------------------
-   Rule Builder (SOC) — WHEN / IF / THEN flow. Ported from the old standalone
-   rule-builder shell into the Security Center design language (crimson accent,
-   panels, rounded cards). Same tokens as everything else.
-   --------------------------------------------------------------------------- */
-.sec-rb-flow { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin: 16px 0; }
-.sec-rb-flow-label { color: var(--sec-muted); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
-.sec-rb-block {
-  position: relative; background: var(--sec-panel-2); border: 1px solid var(--sec-border-strong);
-  border-left: 3px solid var(--sec-border-strong); border-radius: var(--sec-radius-sm);
-  padding: 16px 16px 16px 18px; display: flex; flex-direction: column; gap: 10px;
-}
-.sec-rb-block.when { border-left-color: var(--sec-amber); }
-.sec-rb-block.if   { border-left-color: var(--bucky-red-light); }
-.sec-rb-block.then { border-left-color: var(--sec-green); }
-.sec-rb-tag {
-  align-self: flex-start; font-size: 11px; font-weight: 800; letter-spacing: .08em;
-  padding: 3px 12px; border-radius: 999px; background: var(--bucky-red-soft); color: var(--bucky-red-light);
-}
-.sec-rb-block.when .sec-rb-tag { background: rgba(224,165,58,.15); color: var(--sec-amber); }
-.sec-rb-block.then .sec-rb-tag { background: rgba(63,185,107,.15); color: var(--sec-green); }
-.sec-rb-connector { text-align: center; color: var(--sec-muted); font-size: 18px; line-height: 1; }
-.sec-rb-container { display: flex; flex-direction: column; gap: 10px; }
-.sec-rb-item {
-  position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
-  background: var(--sec-panel); border: 1px solid var(--sec-border); border-radius: var(--sec-radius-sm);
-  padding: 12px 40px 12px 12px; animation: secfade .2s ease;
-}
-.sec-rb-fields { display: flex; flex-wrap: wrap; gap: 10px; }
-.sec-rb-remove {
-  position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 50%;
-  border: 1px solid var(--sec-border-strong); background: var(--sec-panel-2); color: var(--sec-muted);
-  cursor: pointer; font-size: 12px; line-height: 1; transition: all .2s ease;
-}
-.sec-rb-remove:hover { color: #fff; background: linear-gradient(135deg, #b0303a, var(--sec-red)); border-color: transparent; }
-.sec-rb-add {
-  align-self: flex-start; background: transparent; border: 1px dashed var(--sec-border-strong);
-  color: var(--sec-muted); padding: 8px 14px; border-radius: 999px; cursor: pointer;
-  font: inherit; font-size: 13px; font-weight: 700; transition: all .2s ease;
-}
-.sec-rb-add:hover { color: var(--sec-text); border-color: var(--bucky-red-light); }
-.sec-rb-event { min-width: 260px; }
-
-/* Rule list */
-.sec-rb-rules { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
-.sec-rb-rule { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 16px; }
-.sec-rb-rule-main { min-width: 0; }
-.sec-rb-rule-title { font-weight: 800; }
-.sec-rb-rule-ctl { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; }
-.sec-rb-code-label { color: var(--sec-muted); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-top: 12px; }
-.sec-rb-code {
-  background: #0a0e15; border: 1px solid var(--sec-border); border-radius: 10px; padding: 12px;
-  font-size: 12px; color: var(--sec-text); overflow-x: auto; margin: 6px 0 0; white-space: pre-wrap; word-break: break-word;
-}
-
 /* SNAPSHOT-2.0 — virtual-Discord snapshot preview */
 .sec-preview-col { min-width: 0; }
 .sec-preview-cat { margin: 10px 0 2px; font-size: 11px; letter-spacing: .06em;
@@ -630,9 +575,6 @@ body.sec-readonly .sec-write { display: none !important; }
   .sec-btn, .sec-nav-item, .sec-tab, .sec-menu-item { min-height: 40px; }
   .sec-btn-sm { min-height: 36px; }
 }
-@media (pointer: coarse) {
-  .sec-info, .sec-rb-remove { min-width: 32px; min-height: 32px; }
-}
 
 /* Sticky summary / action-bar helpers (used by the Recovery redesign). */
 .sec-sticky-top { position: sticky; top: 64px; z-index: 2; }
@@ -701,11 +643,6 @@ body.sec-readonly .sec-write { display: none !important; }
   /* Quarantine external-member cards */
   .sec-ext-card { flex-direction: column; align-items: stretch; }
   .sec-ext-left { width: 100%; }
-
-  /* SOC rule-list rows + builder inputs that force a min-width */
-  .sec-rb-rule { flex-direction: column; align-items: stretch; }
-  .sec-rb-rule-ctl { justify-content: space-between; }
-  #sec-rb-name, .sec-rb-event { min-width: 0 !important; width: 100%; }
 
   /* Snapshot preview: long channel/role names never overflow */
   .sec-preview-ch-name, .sec-role-name { overflow-wrap: anywhere; }
@@ -913,7 +850,7 @@ a.srv-dept-btn:hover, button.srv-dept-btn:hover { color: var(--dv2-kop); backgro
 .sec-btn-primary { background: linear-gradient(180deg, #DE1431, #BE0A25); border-color: transparent; color: #fff;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 8px 20px -10px rgba(232, 16, 46, 0.7); }
 .sec-btn-primary:hover { background: linear-gradient(180deg, #E8102E, #C40D27); border-color: transparent; }
-.sec-btn-danger, .sec-rb-remove:hover { background: var(--dv2-gevaar-vul); border-color: transparent; color: #fff; }
+.sec-btn-danger { background: var(--dv2-gevaar-vul); border-color: transparent; color: #fff; }
 .sec-btn-danger:hover { background: #D10F2B; }
 .sec-btn-ghost { background: transparent; box-shadow: none; }
 .sec-btn:focus-visible { outline: 2px solid var(--dv2-focus); outline-offset: 2px; }
@@ -1364,15 +1301,6 @@ button.dv2-server[aria-expanded="true"] .dv2-server-pijl { transform: rotate(180
 .sec-body .srv-empty h3, .sec-body .sec-empty-title, .sec-body .srv-warn strong { color: var(--dv2-kop); }
 .sec-body .srv-empty p, .sec-body .sec-empty-card p, .sec-body .srv-warn p { color: var(--dv2-tekst-2); }
 
-/* De blokken van de Rule Builder (When / If / Then): dezelfde tint, geen streep. */
-.sec-body .sec-rb-block { border: 1px solid rgba(var(--dv2-t, 255, 255, 255), 0.22); border-radius: 18px;
-  background: linear-gradient(135deg, rgba(var(--dv2-t, 255, 255, 255), 0.12), rgba(var(--dv2-t, 255, 255, 255), 0.03) 65%), var(--dv2-vlak);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); padding: 16px 18px; }
-.sec-body .sec-rb-block.when { --dv2-t: var(--dv2-t-let); }
-.sec-body .sec-rb-block.if { --dv2-t: 255, 112, 133; }
-.sec-body .sec-rb-block.then { --dv2-t: var(--dv2-t-goed); }
-.sec-body .sec-rb-add { border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.04); color: var(--dv2-tekst-2); min-height: 36px; }
-.sec-body .sec-rb-add:hover { border-color: rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.08); color: var(--dv2-kop); }
 
 /* Overige strepen en stippels in de schermen zelf. */
 .sec-body .srv-answers { border: 1px solid var(--dv2-rand); border-radius: 16px; background: rgba(255, 255, 255, 0.03); }
@@ -1387,8 +1315,6 @@ button.dv2-server[aria-expanded="true"] .dv2-server-pijl { transform: rotate(180
 
 /* Een lege tabel: de melding over de hele breedte, niet als smal blokje. */
 .sec-body .sec-table td > .sec-empty { max-width: none; margin: 4px 0; }
-/* De labels When / If / Then: leesbaar op hun eigen tint (If was rood op rood). */
-.sec-body .sec-rb-tag { background: rgba(var(--dv2-t, 255, 255, 255), 0.2); color: rgb(var(--dv2-t, 230, 230, 236)); }
 
 /* Vinkjes, keuzerondjes en het bestandsveld in de taal van B. */
 .sec-body { accent-color: var(--dv2-accent-vul); }
@@ -1585,7 +1511,6 @@ html[data-thema="licht"] .sec-toast { color: var(--dv2-tekst); }
 
 /* Meldingen en lege toestanden: dezelfde tint, de tekstkleur van licht. */
 html[data-thema="licht"] .sec-body .srv-fout { color: #8E0A1E; }
-html[data-thema="licht"] .sec-body .sec-rb-add { border-color: rgba(15, 16, 22, 0.14); background: #FFFFFF; }
 html[data-thema="licht"] .sec-body .srv-answers { background: rgba(15, 16, 22, 0.03); }
 html[data-thema="licht"] .sec-body .srv-banner-klein.leeg { border-color: rgba(15, 16, 22, 0.14); }
 html[data-thema="licht"] .sec-body { --dv2-t-let: 196, 116, 20; --dv2-t-fout: 196, 22, 50; --dv2-t-info: 60, 100, 210; --dv2-t-goed: 30, 140, 90; }
@@ -1606,10 +1531,6 @@ html[data-thema="licht"] .srv-sticky { background: linear-gradient(180deg, var(-
 html[data-thema="licht"] .sec-body { --srv-state: #4A6684; }
 html[data-thema="licht"] .srv-sub-hint { color: var(--dv2-licht-link); }
 html[data-thema="licht"] .srv-row.is-active { background: rgba(176, 12, 36, 0.06); }
-html[data-thema="licht"] .sec-body .sec-rb-block.if { --dv2-t: 176, 12, 36; }
-html[data-thema="licht"] .sec-body .sec-rb-tag { background: rgba(var(--dv2-t, 15, 16, 22), 0.1); }
-html[data-thema="licht"] .sec-body .sec-rb-block.when .sec-rb-tag { color: #8A5100; }
-html[data-thema="licht"] .sec-body .sec-rb-block.then .sec-rb-tag { color: #17643F; }
 
 /* "Show N answers" in donker: het rood haalde 4,33:1 op het paneel; #F23A50 haalt
    5,24:1 (en 4,59 op de donkerste rode tint). Licht heeft zijn eigen regel hierboven,

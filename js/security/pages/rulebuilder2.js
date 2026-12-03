@@ -215,9 +215,7 @@ export default {
     const ui = {};
     const mk = (name, tag = "div", attrs = {}) => { ui[name] = el(tag, attrs); return ui[name]; };
 
-    root.appendChild(el("p", { class: "rb2-lead", text: "New rules start as Log only. Compare with the " }, [
-      el("a", { href: "#rulebuilder", text: "current builder" }), " if you need it.",
-    ]));
+    root.appendChild(el("p", { class: "rb2-lead", text: "New rules start as Log only." }));
     if (readOnly) root.appendChild(alertBox({ kind: "warn", icon: el("span", { text: "🔒" }), title: "Look only", message: readOnlyNote }));
     mk("premium"); root.appendChild(ui.premium);
     mk("blocked"); root.appendChild(ui.blocked);
@@ -1722,6 +1720,25 @@ export default {
     drawViewSwitch();
     drawRuleCard(); drawUsage(); drawTree(); drawReads(); drawActions(); drawTest(); drawSaveBar(); drawList(); fitSide();
     blockTools.ready.then(() => { if (!stale()) drawList(); });     // the buttons depend on GET /rules/transfer
+    // The onboarding tour fills in a small rule through this event (`emit` of the step `soc-create`). Only on a NEW rule,
+    // always as Log only whatever the template says, and shown as Rows so the visitor sees the whole rule and Save rule.
+    // A newer render replaces this listener (the token), so a stale page never fills a form that is gone.
+    if (document.__rb2Template) document.removeEventListener("bucky:rulebuilder-template", document.__rb2Template);
+    document.__rb2Template = (e) => {
+      const t = e && e.detail;
+      if (stale() || readOnly || S.ruleId || !t || typeof t !== "object") return;
+      const parsed = B.fromTree(t.conditions, registry);
+      S.root = parsed.root; S.notes = parsed.notes || [];
+      S.name = typeof t.name === "string" ? t.name : "";
+      if (registry.events.some((x) => x.value === t.event_type)) S.eventType = t.event_type;
+      if (SEVERITIES.some(([v]) => v === Number(t.severity))) S.severity = Number(t.severity);
+      S.actions = B.actionsFromTree(t.actions || []);
+      S.runState = "log_only";
+      S.view = "rows";
+      S.nodeErrors.clear(); S.summary = []; S.fieldErrors = {}; S.test.result = null; S.test.stale = false; S.undo = null;
+      redrawAll();
+    };
+    document.addEventListener("bucky:rulebuilder-template", document.__rb2Template);
     // which view? A new rule starts in Steps; an existing one in the view you used last when it fits, otherwise Rows.
     const pref = readViewPref();
     let start = "steps";
@@ -1737,8 +1754,8 @@ function unavailableNotice(kind) {
   return el("div", { class: "rb2-unavailable" }, [
     alertBox({ kind: "warn", icon: el("span", { text: "ⓘ" }), title: "The new rule builder is not available yet", message: el("div", {}, [
       el("p", { text: why }),
-      el("p", { class: "sec-muted", text: "Nothing is wrong with your rules. The current Rule Builder keeps working in the meantime." }),
+      el("p", { class: "sec-muted", text: "Nothing is wrong with your rules: the rules you have keep running. You can see and switch them on the Detection Rules page." }),
     ]) }),
-    el("div", { class: "sec-actions" }, [el("a", { class: "sec-btn sec-btn-primary", id: "rb2-old-builder", href: "#rulebuilder", text: "Open the current Rule Builder" })]),
+    el("div", { class: "sec-actions" }, [el("a", { class: "sec-btn sec-btn-primary", id: "rb2-to-rules", href: "#rules", text: "Open Detection Rules" })]),
   ]);
 }

@@ -1,12 +1,11 @@
 """Previews van elke stap van de tour, desktop en telefoon, als contactblad.
 
-Speelt de API na (zoals test_tour.py), loopt de echte configuratie van beide
+Gebruikt de lokale testbackend en de echte nieuwe bouwer (zoals test_tour.py), loopt de echte configuratie van beide
 pagina's door met een SOC-server waar de bezoeker mag schrijven, maakt per stap
 een schermafbeelding, en zet ze in volgorde op één plaat per apparaat.
 
 DRAAIEN:
-    cd site && python -m http.server 8899
-    python tests/tour_previews.py <uitvoermap>
+    python tests/tour_previews.py <uitvoermap>      (start zelf de site op :8899 en de backend op :8897)
 Schrijft <uitvoermap>/desktop.png, <uitvoermap>/mobile.png en de losse platen in
 <uitvoermap>/stappen/.
 """
@@ -22,7 +21,8 @@ from PIL import Image, ImageDraw, ImageFont            # noqa: E402
 from playwright.sync_api import sync_playwright        # noqa: E402
 
 sys.path.insert(0, os.path.dirname(__file__))
-from test_tour import BASIS, GID, SocStub, stub, wacht_titel  # noqa: E402
+import soc_bouwer_hulp as H  # noqa: E402
+from test_tour import BASIS, GID, NA_HOUDEN, VOOR_MAKEN, Soc, stub, wacht_titel  # noqa: E402
 
 UIT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "..", "docs", "tour-previews")
 STAPPEN = os.path.join(UIT, "stappen")
@@ -47,7 +47,7 @@ def wacht_ander(page, was, timeout=12000):
 
 
 def loop_security(ctx, label, platen):
-    soc = SocStub()
+    soc = Soc()
     page = ctx.new_page()
     stub(page, soc=soc)
     page.goto(f"{BASIS}/security.html?guild_id={GID}#overview", wait_until="domcontentloaded")
@@ -63,38 +63,31 @@ def loop_security(ctx, label, platen):
         platen.append((f"Security · {naam}", pad))
 
     schiet(titel(page))
-    # welkom -> secties -> snapshots -> regels -> create
-    for _ in range(4):
+    # welkom -> secties -> snapshots -> regels -> presets, weergaven, expressie -> create
+    for _ in range(4 + len(VOOR_MAKEN) + 1):
         was = titel(page)
         page.locator("#bucky-tour .tour-next").click()
         wacht_ander(page, was)
         schiet(titel(page))
-    # de bezoeker drukt Create Rule
+    # de bezoeker drukt Save rule
     was = titel(page)
-    page.get_by_role("button", name="Create Rule").click()
+    page.locator("#rb2-save").click()
     wacht_ander(page, was)
     schiet(titel(page))
-    # Delete it -> de verwijderstap
+    # Keep it -> groepen, test, importeren, modus -> boost -> slot
     was = titel(page)
-    page.locator("#bucky-tour .tour-btn-choice").nth(1).click()
+    page.locator("#bucky-tour .tour-btn-choice").nth(0).click()
     wacht_ander(page, was)
     schiet(titel(page))
-    # verwijderen: Delete + bevestigen -> boost
-    was = titel(page)
-    page.locator(".tour-target").first.click()
-    page.wait_for_selector('[aria-modal="true"]', timeout=5000)
-    page.locator('[aria-modal="true"] button', has_text="Delete").click()
-    wacht_ander(page, was)
-    schiet(titel(page))
-    # slot
-    was = titel(page)
-    page.locator("#bucky-tour .tour-next").click()
-    wacht_ander(page, was)
-    schiet(titel(page))
+    while titel(page) != SLOT:
+        was = titel(page)
+        page.locator("#bucky-tour .tour-next").click()
+        wacht_ander(page, was)
+        schiet(titel(page))
     # en de twee poortstappen, apart: alleen-lezen en limiet vol
-    for naam, kw in (("read_only", dict(can_edit=False)), ("limit", dict(soc=SocStub(at_limit=True)))):
+    for naam, kw in (("read_only", dict(can_edit=False)), ("limit", dict(soc=Soc(at_limit=True)))):
         p2 = ctx.new_page()
-        stub(p2, **({"soc": SocStub()} | kw))
+        stub(p2, **({"soc": Soc()} | kw))
         p2.goto(f"{BASIS}/security.html?guild_id={GID}#overview", wait_until="domcontentloaded")
         p2.wait_for_selector("#bucky-tour.tour-in", timeout=15000)
         for _ in range(4):
@@ -158,7 +151,13 @@ def contactblad(platen, pad, kolommen, breedte):
     print("contactblad:", pad, blad.size, len(platen), "platen")
 
 
+SLOT = None
+
+
 def main():
+    global SLOT
+    from test_tour import SLOT as _slot
+    SLOT = _slot
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         desktop = []
@@ -175,4 +174,11 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import secrets
+    os.environ["SOC_EXPORT_HMAC_KEYS"] = "k1:" + secrets.token_urlsafe(48)        # eenmalig, nergens opgeslagen
+    os.environ["SOC_EXPORT_ACTIVE_KID"] = "k1"
+    H.start_servers()
+    try:
+        main()
+    finally:
+        H.stop_servers()

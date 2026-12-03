@@ -45,7 +45,7 @@ export default {
       const head = root.querySelector("#soc-rules-head");
       const headKids = [usageBadge()];
       if (!canEdit) headKids.push(el("span", { class: "sec-muted", title: READONLY_TIP, text: "🔒 read-only" }));
-      else if (canCreate) headKids.push(el("a", { class: "sec-btn sec-btn-primary", href: "#rulebuilder", text: "Open Rule Builder" }));
+      else if (canCreate) headKids.push(el("a", { class: "sec-btn sec-btn-primary", href: "#rulebuilder2", text: "Open Rule Builder" }));
       else headKids.push(el("button", { class: "sec-btn", disabled: true, text: "Rule limit reached" }));
       head.replaceChildren(el("div", { class: "sec-actions", style: "align-items:center;gap:12px" }, headKids));
       // The tour reads these BEFORE it offers to create a rule: no rights or a
@@ -59,7 +59,7 @@ export default {
         body.replaceChildren(pc || emptyCard({
           title: "No detection rules yet",
           message: "SOC rules are custom automations you build in the Rule Builder - WHEN an event fires, IF conditions match, THEN run actions. They complement the built-in modules.",
-          actionLabel: canCreate ? "Open Rule Builder" : null, onAction: () => { window.location.hash = "#rulebuilder"; },
+          actionLabel: canCreate ? "Open Rule Builder" : null, onAction: () => { window.location.hash = "#rulebuilder2"; },
         }));
         return;
       }

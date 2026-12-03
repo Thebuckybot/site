@@ -3,7 +3,7 @@
 // feel and behaviour stay consistent and pages stay small.
 
 // GEEN `html:` MEER (28 september 2026). De bouwer had een sleutel die zijn
-// waarde door innerHTML haalde; in security/pages/rulebuilder.js ging daar een
+// waarde door innerHTML haalde; in de toenmalige Rule Builder-pagina ging daar een
 // `event_type` uit een API-antwoord doorheen, en een <img onerror> in dat veld
 // voerde echt uit. Tekst gaat via `text:`, iconen als kind-knoop (icon(key)
 // levert een <svg>-element), opmaak in losse elementen. Wie `html:` toch

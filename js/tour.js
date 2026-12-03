@@ -471,6 +471,9 @@ class Tour {
     // dán scrollen en plaatsen, zodat het onderdeel staat waar we heen scrollen
     if (s.emit && s.emit.event) {
       document.dispatchEvent(new CustomEvent(s.emit.event, { detail: s.emit.detail || {} }));
+      // De luisteraar kan de pagina opnieuw getekend hebben (de bouwer tekent zijn knoppen opnieuw).
+      this.retarget(s);
+      target = this.target || target;
     }
 
     // scrollen en plaatsen
@@ -528,9 +531,21 @@ class Tour {
   }
 
   // -- plaatsen: de spot om het onderdeel, de kaart ernaast -------------------------------
+  // Een element dat de pagina vervangt terwijl de stap openstaat (een lijst die opnieuw getekend wordt zodra zijn
+  // gegevens binnen zijn) wordt met dezelfde selector teruggevonden. Anders wijst de tour naar iets wat er niet meer is.
+  retarget(s) {
+    if (!s || !this.target || this.target.isConnected || this.isCenter(s)) return;
+    const opnieuw = find(this.fill(s.selector));
+    if (!opnieuw) return;
+    this.target.classList.remove("tour-target");
+    this.target = opnieuw;
+    opnieuw.classList.add("tour-target");
+  }
+
   place() {
     if (!this.card.isConnected) return;
     const s = this.steps[this.i];
+    this.retarget(s);
     const b = this.card;
     if (this.isCenter(s) || !this.target) {
       // kaart in het midden, geen gaten: alles gedempt

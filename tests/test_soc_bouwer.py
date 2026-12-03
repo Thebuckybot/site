@@ -421,7 +421,8 @@ def test_beschikbaarheid(browser):
         H.reset()
         H.open_builder(page, **opties)
         check(f"{naam}: duidelijke melding", page.locator(".rb2-unavailable").is_visible() and "not available yet" in page.locator(".rb2-unavailable").inner_text())
-        check(f"{naam}: knop naar de oude bouwer", page.locator("#rb2-old-builder").get_attribute("href") == "#rulebuilder")
+        check(f"{naam}: knop naar de regellijst, geen verwijzing naar een oude bouwer", page.locator("#rb2-to-rules").get_attribute("href") == "#rules"
+              and page.locator("#rb2-old-builder").count() == 0 and "current Rule Builder" not in page.locator(".rb2-unavailable").inner_text())
         check(f"{naam}: geen halve bouwer erachter", page.locator("#rb2-save").count() == 0)
         page.context.close()
     page = nieuwe_pagina(browser)

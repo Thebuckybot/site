@@ -31,7 +31,7 @@ export default {
       root.appendChild(el("div", { class: "sec-actions", style: "margin-top:16px" }, [
         el("a", { class: "sec-btn sec-btn-primary", href: "#rules", text: "Manage Detection Rules" }),
         el("a", { class: "sec-btn", href: "#liveevents", text: "Live Events" }),
-        el("a", { class: "sec-btn", href: "#rulebuilder", text: "Open Rule Builder" }),
+        el("a", { class: "sec-btn", href: "#rulebuilder2", text: "Open Rule Builder" }),
       ]));
     } catch (err) { errorState(root, err, () => this.render(root)); }
   },

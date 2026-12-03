@@ -51,7 +51,7 @@ if hasattr(sys.stdout, "reconfigure"):
 from playwright.sync_api import sync_playwright        # noqa: E402
 
 sys.path.insert(0, os.path.dirname(__file__))
-from test_tour import stub as security_stub            # noqa: E402
+from test_tour import stub_zonder_backend as security_stub            # noqa: E402
 import welcome_previews as wp                           # noqa: E402
 
 BASIS = os.environ.get("WELCOME_BASIS", "http://127.0.0.1:8899")
@@ -203,12 +203,12 @@ import dashboard_v2_data as dd                          # noqa: E402
 SERVER_PAGINAS = ["overview", "commands", "tickets", "welcome", "applications", "submissions",
                   "autorole", "verify", "botprofile"]
 SECURITY_PAGINAS = ["overview", "modules", "thresholds", "punishments", "protection", "ignore", "quarantine",
-                    "incidents", "audit", "analytics", "health", "soc", "rulebuilder", "rules", "liveevents",
+                    "incidents", "audit", "analytics", "health", "soc", "rulebuilder2", "rules", "liveevents",
                     "snapshots", "rollback", "emergency", "settings", "advanced"]
 SERVERS = [{"id": GID, "name": "Bucky HQ", "icon": None}, {"id": "222222222222222222", "name": "Design Guild", "icon": None},
            {"id": "333333333333333333", "name": "A very long server name that keeps going and going", "icon": None}]
 # Meldingen en lege toestanden: een tint, geen streep en geen stippellijn.
-MELDINGEN = ".srv-empty, .sec-empty, .sec-empty-card, .srv-warn, .sec-warn-card, .sec-alert, .srv-fout, .sec-warn-banner, .sec-toast, .sec-rb-block, .dv2-foutkaart"
+MELDINGEN = ".srv-empty, .sec-empty, .sec-empty-card, .srv-warn, .sec-warn-card, .sec-alert, .srv-fout, .sec-warn-banner, .sec-toast, .dv2-foutkaart"
 
 
 def ingelogd(page, servers=SERVERS):
