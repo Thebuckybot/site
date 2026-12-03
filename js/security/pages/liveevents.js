@@ -18,6 +18,8 @@ export default {
         { label: "Severity", render: (i) => badge("sev " + (i.severity ?? "?"), "warn") },
         { label: "User", render: (i) => el("code", { text: i.user_id || "?" }) },
         { label: "Channel", render: (i) => el("code", { text: i.channel_id || "-" }) },
+        // An incident from a rule in Log only mode (`dry_run`): nothing was done, it is a test.
+        { label: "Kind", render: (i) => (Number(i.dry_run) === 1 ? badge("Test", "brand") : el("span", { class: "sec-muted", text: "-" })) },
         { label: "When", render: (i) => el("span", { text: fmtTime(i.created_at) }) },
       ], list.slice(0, 25)));
       if (!list.length) root.appendChild(el("p", { class: "sec-muted", text: "No recent SOC events." }));

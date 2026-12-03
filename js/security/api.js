@@ -107,7 +107,11 @@ async function socCall(method, path, body, { scoped = true } = {}) {
   try { json = await res.json(); } catch (_) { /* non-JSON */ }
   if (!res.ok) {
     const err = new Error((json && json.error) || `Request failed (${res.status}).`);
-    err.status = res.status; throw err;
+    err.status = res.status;
+    // SOC rules v2: the backend names the problems per field as `errors: [{path, message}]`.
+    // Older routes send none, so this is undefined for them and nothing else changes.
+    if (json && Array.isArray(json.errors)) err.errors = json.errors;
+    throw err;
   }
   return json;
 }
@@ -116,7 +120,11 @@ export const soc = {
   get: (p) => socCall("GET", p),
   post: (p, b) => { assertWritable(); return socCall("POST", p, b); },
   patch: (p, b) => { assertWritable(); return socCall("PATCH", p, b); },
+  put: (p, b) => { assertWritable(); return socCall("PUT", p, b); },
   del: (p) => { assertWritable(); return socCall("DELETE", p); },
   // Rule contract / vocabulary — guild-independent, so not guild-scoped.
   registry: () => socCall("GET", "/rule-registry", undefined, { scoped: false }),
+  // SOC rules v2 (D15): the same route with ?v=2. An OLD backend ignores the parameter and
+  // answers the v1 shape, so callers must check `version === 2` themselves.
+  registryV2: () => socCall("GET", "/rule-registry?v=2", undefined, { scoped: false }),
 };

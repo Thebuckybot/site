@@ -1,0 +1,737 @@
+{
+ "version": 2,
+ "limits": {
+  "max_depth": 4,
+  "max_leaves": 12,
+  "max_children": 8,
+  "max_regex": 3,
+  "max_images": 2,
+  "max_bytes": 8192,
+  "max_actions": 5,
+  "max_pattern_length": 200
+ },
+ "operators": [
+  {
+   "value": "AND",
+   "label": "All of these",
+   "explain": "True when every part is true.",
+   "children": "1 to 8"
+  },
+  {
+   "value": "OR",
+   "label": "Any of these",
+   "explain": "True when at least one part is true.",
+   "children": "1 to 8"
+  },
+  {
+   "value": "NOT",
+   "label": "None of these",
+   "explain": "True when its single part is false. If that part is unknown, the result stays unknown.",
+   "children": "exactly 1"
+  }
+ ],
+ "run_states": [
+  {
+   "value": "log_only",
+   "label": "Test mode",
+   "explain": "The rule runs and records what it would have done, but does nothing."
+  },
+  {
+   "value": "enforce",
+   "label": "Active",
+   "explain": "The rule runs and takes its actions."
+  }
+ ],
+ "events": [
+  {
+   "value": "message_create",
+   "label": "When message is sent"
+  },
+  {
+   "value": "message_edit",
+   "label": "When message is edited"
+  },
+  {
+   "value": "message_delete",
+   "label": "When message is deleted"
+  },
+  {
+   "value": "member_join",
+   "label": "When member joins"
+  },
+  {
+   "value": "member_leave",
+   "label": "When member leaves"
+  },
+  {
+   "value": "member_update",
+   "label": "When member updates"
+  },
+  {
+   "value": "role_create",
+   "label": "When role is created"
+  },
+  {
+   "value": "role_delete",
+   "label": "When role is deleted"
+  },
+  {
+   "value": "role_update",
+   "label": "When role is updated"
+  },
+  {
+   "value": "channel_create",
+   "label": "When channel is created"
+  },
+  {
+   "value": "channel_delete",
+   "label": "When channel is deleted"
+  },
+  {
+   "value": "channel_update",
+   "label": "When channel is updated"
+  },
+  {
+   "value": "webhook_create",
+   "label": "When webhook is created"
+  },
+  {
+   "value": "reaction_add",
+   "label": "When reaction is added"
+  },
+  {
+   "value": "reaction_remove",
+   "label": "When reaction is removed"
+  }
+ ],
+ "event_condition_map": {
+  "message_create": [
+   "content_contains",
+   "content_matches_regex",
+   "contains_link",
+   "has_attachment",
+   "caps_percentage_greater",
+   "mentions_greater_equal",
+   "duplicate_message",
+   "rate_limit",
+   "account_age_less_than",
+   "user_has_role",
+   "user_is_bot",
+   "user_in_global_blacklist"
+  ],
+  "message_edit": [
+   "content_contains",
+   "content_matches_regex",
+   "contains_link",
+   "caps_percentage_greater",
+   "mentions_greater_equal",
+   "account_age_less_than",
+   "user_has_role",
+   "user_is_bot"
+  ],
+  "message_delete": [
+   "user_has_role",
+   "user_is_bot"
+  ],
+  "member_join": [
+   "account_age_less_than",
+   "user_is_bot",
+   "user_in_global_blacklist",
+   "rate_limit"
+  ],
+  "member_leave": [],
+  "member_update": [
+   "user_has_role"
+  ],
+  "role_create": [],
+  "role_delete": [],
+  "role_update": [
+   "role_permission_added",
+   "role_has_permission"
+  ],
+  "channel_create": [],
+  "channel_delete": [],
+  "channel_update": [],
+  "webhook_create": [],
+  "reaction_add": [
+   "rate_limit",
+   "user_has_role",
+   "user_is_bot"
+  ],
+  "reaction_remove": [
+   "rate_limit",
+   "user_has_role",
+   "user_is_bot"
+  ]
+ },
+ "event_action_map": {
+  "message_create": [
+   "delete_message",
+   "timeout_user",
+   "kick_user",
+   "ban_user",
+   "lock_channel",
+   "set_slowmode",
+   "send_message",
+   "increase_risk_score",
+   "notify_owner",
+   "notify_whitelist"
+  ],
+  "message_edit": [
+   "delete_message",
+   "timeout_user",
+   "kick_user",
+   "increase_risk_score",
+   "notify_owner",
+   "notify_whitelist"
+  ],
+  "message_delete": [
+   "increase_risk_score",
+   "notify_owner"
+  ],
+  "member_join": [
+   "kick_user",
+   "ban_user",
+   "timeout_user",
+   "lock_server",
+   "increase_risk_score",
+   "notify_owner",
+   "notify_whitelist"
+  ],
+  "member_leave": [
+   "increase_risk_score",
+   "notify_owner"
+  ],
+  "member_update": [
+   "timeout_user",
+   "kick_user",
+   "increase_risk_score",
+   "notify_owner"
+  ],
+  "role_create": [
+   "delete_role",
+   "lock_server",
+   "increase_risk_score",
+   "notify_owner"
+  ],
+  "role_delete": [
+   "lock_server",
+   "increase_risk_score",
+   "notify_owner"
+  ],
+  "role_update": [
+   "delete_role",
+   "lock_server",
+   "increase_risk_score",
+   "notify_owner"
+  ],
+  "channel_create": [
+   "delete_channel",
+   "lock_channel",
+   "lock_server",
+   "increase_risk_score",
+   "notify_owner"
+  ],
+  "channel_delete": [
+   "lock_server",
+   "increase_risk_score",
+   "notify_owner"
+  ],
+  "channel_update": [
+   "lock_channel",
+   "increase_risk_score",
+   "notify_owner"
+  ],
+  "webhook_create": [
+   "delete_webhook",
+   "increase_risk_score",
+   "notify_owner",
+   "notify_whitelist"
+  ],
+  "reaction_add": [
+   "timeout_user",
+   "kick_user",
+   "increase_risk_score",
+   "notify_owner"
+  ],
+  "reaction_remove": [
+   "timeout_user",
+   "kick_user",
+   "increase_risk_score"
+  ]
+ },
+ "conditions": [
+  {
+   "label": "Message contains keywords",
+   "field": "Message text",
+   "operator": "contains any word of",
+   "value_type": "keywords",
+   "explain": "True when the message contains at least one of the words, as a whole word (so 'spam' does not match 'spammer'). Not case-sensitive.",
+   "cost": "cheap",
+   "params": [
+    {
+     "name": "keywords",
+     "type": "keywords",
+     "required": true,
+     "explain": "Words separated by commas, for example: scam, free nitro.",
+     "placeholder": "spam,scam",
+     "max_items": 50,
+     "max_length": 100
+    }
+   ],
+   "type": "content_contains",
+   "events": [
+    "message_create",
+    "message_edit"
+   ]
+  },
+  {
+   "label": "Message matches regex",
+   "field": "Message text",
+   "operator": "matches pattern",
+   "value_type": "pattern",
+   "explain": "True when the pattern is found anywhere in the message. A pattern that takes too long to run switches the whole rule off.",
+   "cost": "regex",
+   "params": [
+    {
+     "name": "pattern",
+     "type": "pattern",
+     "required": true,
+     "explain": "A regular expression, at most 200 characters.",
+     "placeholder": "^https?://",
+     "max_length": 200
+    },
+    {
+     "name": "ignore_case",
+     "type": "bool",
+     "required": false,
+     "explain": "Ignore upper and lower case."
+    },
+    {
+     "name": "multiline",
+     "type": "bool",
+     "required": false,
+     "explain": "Let ^ and $ match at every line."
+    }
+   ],
+   "type": "content_matches_regex",
+   "events": [
+    "message_create",
+    "message_edit"
+   ]
+  },
+  {
+   "label": "Message contains link",
+   "field": "Message text",
+   "operator": "contains a link",
+   "value_type": "none",
+   "explain": "True when the message contains an http:// or https:// link.",
+   "cost": "cheap",
+   "params": [],
+   "type": "contains_link",
+   "events": [
+    "message_create",
+    "message_edit"
+   ]
+  },
+  {
+   "label": "Message has attachment",
+   "field": "Message",
+   "operator": "has an attachment",
+   "value_type": "none",
+   "explain": "True when at least one file or image is attached.",
+   "cost": "cheap",
+   "params": [],
+   "type": "has_attachment",
+   "events": [
+    "message_create"
+   ]
+  },
+  {
+   "label": "Caps percentage \u2265",
+   "field": "Message text",
+   "operator": "has capitals of at least (%)",
+   "value_type": "number",
+   "explain": "True when at least this percentage of the letters is a capital. A message without letters is unknown, not false.",
+   "cost": "cheap",
+   "params": [
+    {
+     "name": "percentage",
+     "type": "number",
+     "required": true,
+     "explain": "Percentage, 1 to 100.",
+     "min": 1,
+     "max": 100,
+     "placeholder": "70"
+    }
+   ],
+   "type": "caps_percentage_greater",
+   "events": [
+    "message_create",
+    "message_edit"
+   ]
+  },
+  {
+   "label": "Mentions \u2265",
+   "field": "Message",
+   "operator": "has at least this many mentions",
+   "value_type": "number",
+   "explain": "True when the message mentions at least this many people.",
+   "cost": "cheap",
+   "params": [
+    {
+     "name": "count",
+     "type": "number",
+     "required": true,
+     "explain": "Number of mentions, 1 to 100.",
+     "min": 1,
+     "max": 100,
+     "placeholder": "3"
+    }
+   ],
+   "type": "mentions_greater_equal",
+   "events": [
+    "message_create",
+    "message_edit"
+   ]
+  },
+  {
+   "label": "Duplicate messages",
+   "field": "Author's recent messages",
+   "operator": "sent the same text this often",
+   "value_type": "number",
+   "explain": "True when the author repeats the same text this many times within the window. It needs a history of messages, so the test panel cannot judge it from one sample.",
+   "cost": "stateful",
+   "params": [
+    {
+     "name": "limit",
+     "type": "number",
+     "required": false,
+     "explain": "How many repeats, 2 to 50.",
+     "min": 2,
+     "max": 50,
+     "placeholder": "3"
+    },
+    {
+     "name": "seconds",
+     "type": "number",
+     "required": false,
+     "explain": "Within how many seconds, 1 to 3600.",
+     "min": 1,
+     "max": 3600,
+     "placeholder": "15"
+    }
+   ],
+   "type": "duplicate_message",
+   "events": [
+    "message_create"
+   ]
+  },
+  {
+   "label": "Rate limit",
+   "field": "Activity",
+   "operator": "happens more often than",
+   "value_type": "number",
+   "explain": "True when the same user, channel or server causes more than this many events within the window. It needs a history, so the test panel cannot judge it from one sample.",
+   "cost": "stateful",
+   "params": [
+    {
+     "name": "limit",
+     "type": "number",
+     "required": true,
+     "explain": "How many events, 1 to 1000.",
+     "min": 1,
+     "max": 1000,
+     "placeholder": "5"
+    },
+    {
+     "name": "seconds",
+     "type": "number",
+     "required": true,
+     "explain": "Within how many seconds, 1 to 3600.",
+     "min": 1,
+     "max": 3600,
+     "placeholder": "10"
+    },
+    {
+     "name": "scope",
+     "type": "select",
+     "required": false,
+     "explain": "Who is counted.",
+     "options": [
+      "user",
+      "channel",
+      "guild"
+     ],
+     "default": "user"
+    }
+   ],
+   "type": "rate_limit",
+   "events": [
+    "message_create",
+    "member_join",
+    "reaction_add",
+    "reaction_remove"
+   ]
+  },
+  {
+   "label": "Account age < days",
+   "field": "Author's account",
+   "operator": "is younger than (days)",
+   "value_type": "number",
+   "explain": "True when the Discord account is younger than this many full days. Works when someone joins and on messages and edits (it looks at the person who wrote the message); unknown when Discord gives no account date.",
+   "cost": "cheap",
+   "params": [
+    {
+     "name": "days",
+     "type": "number",
+     "required": true,
+     "explain": "Days, 1 to 3650.",
+     "min": 1,
+     "max": 3650,
+     "placeholder": "7"
+    }
+   ],
+   "type": "account_age_less_than",
+   "events": [
+    "message_create",
+    "message_edit",
+    "member_join"
+   ]
+  },
+  {
+   "label": "User has role",
+   "field": "Author",
+   "operator": "has the role",
+   "value_type": "role_id",
+   "explain": "True when the person has the role with this id.",
+   "cost": "cheap",
+   "params": [
+    {
+     "name": "role_id",
+     "type": "role_id",
+     "required": true,
+     "explain": "The numeric id of the role.",
+     "placeholder": "Role ID"
+    }
+   ],
+   "type": "user_has_role",
+   "events": [
+    "message_create",
+    "message_edit",
+    "message_delete",
+    "member_update",
+    "reaction_add",
+    "reaction_remove"
+   ]
+  },
+  {
+   "label": "User is a bot",
+   "field": "Author",
+   "operator": "is a bot",
+   "value_type": "none",
+   "explain": "True when the account is a bot.",
+   "cost": "cheap",
+   "params": [],
+   "type": "user_is_bot",
+   "events": [
+    "message_create",
+    "message_edit",
+    "message_delete",
+    "member_join",
+    "reaction_add",
+    "reaction_remove"
+   ]
+  },
+  {
+   "label": "User is globally blacklisted",
+   "field": "Author",
+   "operator": "is on the global blacklist",
+   "value_type": "none",
+   "explain": "True when the account is on Bucky's global blacklist. The test panel cannot judge it (that list is not for looking people up).",
+   "cost": "database",
+   "params": [],
+   "type": "user_in_global_blacklist",
+   "events": [
+    "message_create",
+    "member_join"
+   ]
+  },
+  {
+   "label": "Role permission added",
+   "field": "Role",
+   "operator": "just gained a permission",
+   "value_type": "permissions",
+   "explain": "True when this update gave the role at least one of the permissions it did not have before.",
+   "cost": "cheap",
+   "params": [
+    {
+     "name": "permissions",
+     "type": "permissions",
+     "required": true,
+     "explain": "Permission names separated by commas.",
+     "placeholder": "ban_members,kick_members,administrator",
+     "max_items": 30,
+     "max_length": 60
+    }
+   ],
+   "type": "role_permission_added",
+   "events": [
+    "role_update"
+   ]
+  },
+  {
+   "label": "Role has permission",
+   "field": "Role",
+   "operator": "has a permission",
+   "value_type": "permissions",
+   "explain": "True when the role has at least one of the permissions.",
+   "cost": "cheap",
+   "params": [
+    {
+     "name": "permissions",
+     "type": "permissions",
+     "required": true,
+     "explain": "Permission names separated by commas.",
+     "placeholder": "administrator",
+     "max_items": 30,
+     "max_length": 60
+    }
+   ],
+   "type": "role_has_permission",
+   "events": [
+    "role_update"
+   ]
+  }
+ ],
+ "actions": [
+  {
+   "action": "timeout_user",
+   "label": "Timeout user",
+   "fields": [
+    {
+     "name": "duration_seconds",
+     "type": "number",
+     "placeholder": "60"
+    }
+   ]
+  },
+  {
+   "action": "kick_user",
+   "label": "Kick user",
+   "fields": []
+  },
+  {
+   "action": "ban_user",
+   "label": "Ban user",
+   "fields": []
+  },
+  {
+   "action": "delete_message",
+   "label": "Delete message",
+   "fields": []
+  },
+  {
+   "action": "send_message",
+   "label": "Send message in channel",
+   "fields": [
+    {
+     "name": "message",
+     "type": "text",
+     "placeholder": "Warning message"
+    }
+   ]
+  },
+  {
+   "action": "lock_channel",
+   "label": "Lock channel",
+   "fields": [
+    {
+     "name": "duration_seconds",
+     "type": "number",
+     "placeholder": "120"
+    }
+   ]
+  },
+  {
+   "action": "set_slowmode",
+   "label": "Set channel slowmode",
+   "fields": [
+    {
+     "name": "seconds",
+     "type": "number",
+     "placeholder": "10"
+    }
+   ]
+  },
+  {
+   "action": "delete_channel",
+   "label": "Delete channel",
+   "fields": []
+  },
+  {
+   "action": "lock_server",
+   "label": "Lock entire server",
+   "fields": [
+    {
+     "name": "duration_seconds",
+     "type": "number",
+     "placeholder": "300"
+    }
+   ]
+  },
+  {
+   "action": "delete_role",
+   "label": "Delete role",
+   "fields": []
+  },
+  {
+   "action": "delete_webhook",
+   "label": "Delete webhook",
+   "fields": []
+  },
+  {
+   "action": "increase_risk_score",
+   "label": "Increase risk score",
+   "fields": [
+    {
+     "name": "amount",
+     "type": "number",
+     "placeholder": "5"
+    }
+   ]
+  },
+  {
+   "action": "notify_owner",
+   "label": "Notify owner",
+   "fields": [
+    {
+     "name": "title",
+     "type": "text",
+     "placeholder": "Security Alert"
+    },
+    {
+     "name": "message",
+     "type": "text",
+     "placeholder": "Rule triggered"
+    }
+   ]
+  },
+  {
+   "action": "notify_whitelist",
+   "label": "Notify whitelist",
+   "fields": [
+    {
+     "name": "title",
+     "type": "text",
+     "placeholder": "Security Alert"
+    },
+    {
+     "name": "message",
+     "type": "text",
+     "placeholder": "Rule triggered"
+    }
+   ]
+  }
+ ]
+}

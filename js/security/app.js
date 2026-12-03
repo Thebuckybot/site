@@ -41,7 +41,8 @@ const content = document.getElementById("sec-content");
 const breadcrumb = document.getElementById("sec-breadcrumb");
 
 function currentKey() {
-  const key = (window.location.hash || "#overview").slice(1);
+  // "#rulebuilder2/12" opens the new builder on rule 12: only what comes before the first "/" is the section.
+  const key = (window.location.hash || "#overview").slice(1).split("/")[0];
   return isInternal(key) ? key : "overview";
 }
 
@@ -132,7 +133,7 @@ async function start() {
     // De Rule Builder heeft een EIGEN vlag naast die van het SOC, want hij is
     // nieuw en de rest niet. `soc` uit haalt hem sowieso mee: hij bouwt regels
     // die zonder SOC nergens heen gaan.
-    if (stand.soc === false || stand.rule_builder === false) uit.push("rulebuilder");
+    if (stand.soc === false || stand.rule_builder === false) uit.push("rulebuilder", "rulebuilder2");
     verbergSecties(uit);
   } catch {
     /* niets verbergen; zie hierboven */

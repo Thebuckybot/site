@@ -22,6 +22,8 @@ export default {
           { label: "#", key: "id" },
           { label: "Event", render: (i) => i.event_type || i.event || "-" },
           { label: "Severity", render: (i) => badge("sev " + (i.severity ?? "?"), "warn") },
+          // An incident from a rule in Log only mode (`dry_run`): nothing was done, it is a test.
+          { label: "Kind", render: (i) => (Number(i.dry_run) === 1 ? badge("Test", "brand") : el("span", { class: "sec-muted", text: "-" })) },
           { label: "User", render: (i) => el("code", { text: i.user_id || "?" }) },
           { label: "When", render: (i) => el("span", { text: fmtTime(i.created_at) }) },
         ], list.slice(0, 15)),
