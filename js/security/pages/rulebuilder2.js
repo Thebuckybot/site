@@ -29,6 +29,7 @@ import * as TX from "../soc_tekst.js";
 import * as PR from "../soc_presets.js";
 import { PRESET_DATA } from "../soc_presets_data.js";
 import { CARDS, ANY_OPTIONS, STEPS } from "../soc_stappen_data.js";
+import { createBlockTools } from "./soc_blok_scherm.js";
 
 const ariaBool = (b) => (b ? "true" : "false");
 const VIEW_KEY = "bucky_soc_view";
@@ -290,6 +291,13 @@ export default {
     // 6. the list
     const listCard = el("section", { class: "sec-card rb2-card", "aria-labelledby": "rb2-h-list" });
     root.appendChild(listCard);
+    // B6: Export block / Import block. The screen and its panel live in soc_blok_scherm.js; the list only hosts the toolbar and the ticks.
+    const blockTools = createBlockTools({ soc, registry, canEdit, onImported: async () => {
+      const r = await soc.get("/rules");
+      rules = Array.isArray(r) ? r : (r && r.rules) || [];
+      drawList();
+    } });
+    root.appendChild(blockTools.panel);
 
     // ---- focus helpers ----------------------------------------------------------------------
     // Which step holds the control with this key? (a save error on a condition sits on step 2, the mode on step 5, ...)
@@ -374,6 +382,10 @@ export default {
       if (!usage) return;
       const u = usage;
             ui.usage.appendChild(el("p", { class: "rb2-usage" }, [el("span", { class: u.at_limit ? "rb2-full" : "", text: u.unlimited ? `${u.used} rules · Unlimited` : `${u.used} / ${u.limit} rules used` })]));
+      // B8, display only: the image-scanning (OCR) budget. The numbers are provisional until the O0 measurement, so while it is off the page says only that.
+      if (typeof u.ocr_enabled === "boolean") {
+        ui.usage.appendChild(el("p", { class: "rb2-usage", id: "rb2-ocr-budget", text: u.ocr_enabled ? `Image scanning budget: ${u.ocr_used_today} of ${u.ocr_daily_budget} today (provisional)` : "Image scanning budget: not active yet" }));
+      }
       if (u.at_limit && !S.ruleId && canEdit) {
         const line = u.boosted
           ? `This server is using all ${u.limit} of its rules. Disable or delete one to add another.`
@@ -1653,12 +1665,14 @@ export default {
     function drawList() {
       clear(listCard);
       listCard.appendChild(el("h2", { class: "rb2-h", id: "rb2-h-list", text: "Your rules" }));
+      listCard.appendChild(blockTools.toolbar);
       if (!rules.length) { listCard.appendChild(el("p", { class: "rb2-hint", text: "No rules yet. The rule you build above will show up here." })); return; }
       const ul = el("ul", { class: "rb2-rules" });
       rules.forEach((r) => {
         const old = Array.isArray(r.conditions_json);
         ul.appendChild(el("li", { class: "rb2-rule" + (S.ruleId === Number(r.id) ? " rb2-rule-current" : ""), "data-rule-id": String(r.id) }, [
           el("div", { class: "rb2-rule-main" }, [
+            blockTools.pick(r),
             el("span", { class: "rb2-rule-name", text: r.name }),
             el("span", { class: "rb2-note", text: ` ${r.event_type} · severity ${r.severity}` }),
           ]),
@@ -1707,6 +1721,7 @@ export default {
     if (window.ResizeObserver) new ResizeObserver(fitSide).observe(side);
     drawViewSwitch();
     drawRuleCard(); drawUsage(); drawTree(); drawReads(); drawActions(); drawTest(); drawSaveBar(); drawList(); fitSide();
+    blockTools.ready.then(() => { if (!stale()) drawList(); });     // the buttons depend on GET /rules/transfer
     // which view? A new rule starts in Steps; an existing one in the view you used last when it fits, otherwise Rows.
     const pref = readViewPref();
     let start = "steps";
