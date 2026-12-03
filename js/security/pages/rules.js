@@ -67,11 +67,17 @@ export default {
         { label: "Name", key: "name" },
         { label: "Event", render: (r) => r.event_type || "-" },
         { label: "Severity", render: (r) => badge("sev " + (r.severity ?? "?"), "muted") },
+        // SOC rules v2: a rule is either testing (Log only) or active (Enforce). Rules without the
+        // field (a backend before migration 0141) are Enforce, which is what they always were.
+        { label: "Mode", render: (r) => badge(r.run_state === "log_only" ? "Log only" : "Enforce", r.run_state === "log_only" ? "muted" : "warn") },
         { label: "Enabled", render: (r) => canEdit ? toggle(!!r.enabled, async (v) => {
           try { await soc.patch(`/rules/${r.id}/toggle`); r.enabled = v; toast("Rule updated."); }
           catch (e) { toast(e.message, "err"); draw(); }
         }) : badge(r.enabled ? "On" : "Off", r.enabled ? "ok" : "muted") },
-        { label: "", render: (r) => canEdit ? el("button", { class: "sec-btn sec-btn-sm sec-btn-danger", text: "Delete", onclick: () => del(r) }) : el("span", { class: "sec-muted", text: "-" }) },
+        { label: "", render: (r) => canEdit ? el("div", { class: "sec-actions" }, [
+          el("a", { class: "sec-btn sec-btn-sm", href: `#rulebuilder2/${r.id}`, "aria-label": `Edit ${r.name}`, text: "Edit" }),
+          el("button", { class: "sec-btn sec-btn-sm sec-btn-danger", text: "Delete", onclick: () => del(r) }),
+        ]) : el("span", { class: "sec-muted", text: "-" }) },
       ], rules, (r) => ({ "data-rule-id": String(r.id) }));
       body.replaceChildren(...(pc ? [pc, tbl] : [tbl]));
     };
