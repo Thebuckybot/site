@@ -111,6 +111,8 @@ async function socCall(method, path, body, { scoped = true } = {}) {
     // SOC rules v2: the backend names the problems per field as `errors: [{path, message}]`.
     // Older routes send none, so this is undefined for them and nothing else changes.
     if (json && Array.isArray(json.errors)) err.errors = json.errors;
+    // Rule blocks (B6): a short machine-readable reason next to the sentence (`not_configured`, `bad_signature`, ...).
+    if (json && typeof json.code === "string") err.code = json.code;
     throw err;
   }
   return json;

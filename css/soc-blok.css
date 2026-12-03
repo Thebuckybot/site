@@ -1,0 +1,50 @@
+/* Export block / Import block (js/security/pages/soc_blok_scherm.js, B6). Same visual language as the rule builder
+   (css/soc-bouwer.css): the tokens --rb2-* are defined there on #sec-content, light and dark follow the theme. No inline
+   styles (the CSP forbids them). Loaded by the screen when it starts.
+
+   Nothing here may make the page scroll sideways at 390, 768, 1024 or 1280: every block can shrink (min-width: 0) and long
+   words wrap. A destructive action is said in WORDS and with a symbol, never by colour alone. */
+
+.rb2-blk-bar { margin: 0 0 16px; }
+.rb2-blk-bar[hidden], .rb2-blk[hidden] { display: none; }
+.rb2-blk-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.rb2-blk-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.rb2-blk-bar .sec-btn, .rb2-blk .sec-btn:not(.sec-btn-primary) { border: 1px solid var(--rb2-ctl); border-radius: 6px; background: transparent; min-height: 40px; box-shadow: none; }
+.rb2-blk-bar .sec-btn[aria-disabled="true"], .rb2-blk .sec-btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+.rb2-blk-bar .sec-btn:hover:not([aria-disabled="true"]) { background: var(--rb2-hover); }
+/* the builder's card rule `.rb2-card .sec-btn:hover` tints EVERY button on hover, the primary one included, which left white text
+   on a light tint when a primary button appeared under the pointer (found by the contrast measurement). The primary keeps its red. */
+.rb2-blk .sec-btn-primary:hover:not(:disabled) { background: linear-gradient(180deg, #E8102E, #C40D27); color: #fff; }
+.rb2-blk-alert { margin-top: 8px; }
+.rb2-blk-line { margin: 0 0 4px; overflow-wrap: anywhere; }
+
+/* the tick next to a rule: a 24 px target around the 20 px box */
+.rb2-blk-pick { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; margin-right: 8px; vertical-align: middle; }
+.rb2-blk-pick .rb2-check { margin: 0; }
+.rb2-blk-pick .rb2-check:focus-visible { outline: 2px solid var(--dv2-accent); outline-offset: 2px; }
+
+.rb2-blk .rb2-field { margin: 0 0 16px; min-width: 0; }
+.rb2-blk-text { display: block; width: 100%; box-sizing: border-box; min-height: 160px; resize: vertical; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rb2-blk-file { width: 100%; box-sizing: border-box; min-width: 0; padding: 8px; }
+.rb2-blk .sec-input:focus-visible, .rb2-blk .sec-btn:focus-visible { outline: 2px solid var(--dv2-accent); outline-offset: 2px; }
+.rb2-blk .sec-input[aria-invalid="true"] { border-color: var(--dv2-gevaar); }
+
+/* one rule in the preview: whitespace and a hairline, not a box */
+.rb2-blk-rule { padding: 16px 0; border-top: 1px solid var(--rb2-hair); min-width: 0; }
+.rb2-blk-rule:first-of-type { margin-top: 8px; }
+.rb2-blk-name { margin: 0 0 4px; overflow-wrap: anywhere; }
+.rb2-blk-lbl { margin: 12px 0 4px; }
+.rb2-blk-rule .rb2-reads { margin: 0 0 8px; overflow-wrap: anywhere; }
+.rb2-blk-destructive { margin: 8px 0; overflow-wrap: anywhere; }
+.rb2-blk-warn { font-weight: 800; color: var(--dv2-let); }
+.rb2-blk-ph { margin-top: 12px; }
+.rb2-blk-first { margin-bottom: 8px; }
+.rb2-blk-list { margin: 8px 0 16px; padding-left: 20px; }
+.rb2-blk-list li { margin: 4px 0; overflow-wrap: anywhere; }
+
+@media (max-width: 480px) {
+  .rb2-blk-btns .sec-btn, .rb2-blk .rb2-savebar .sec-btn { flex: 1 1 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rb2-blk * { transition: none !important; animation: none !important; }
+}
