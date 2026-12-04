@@ -1546,3 +1546,69 @@ html[data-thema="licht"] .srv-row.is-active { background: rgba(176, 12, 36, 0.06
    5,24:1 (en 4,59 op de donkerste rode tint). Licht heeft zijn eigen regel hierboven,
    die wint op specificiteit (4-11-2026). */
 .sec-body .srv-sub-hint { color: #F23A50; }
+
+/* ---- Incidents: de lijst en het detailpaneel (sessie 27) ------------------------------------------------------
+   De rij is focusbaar en klikbaar; het paneel is een dialoog die vanaf rechts openschuift (op een smal scherm de volle
+   breedte), DICHT (geen glas: de tabel schijnt er niet doorheen), met een dimlaag erachter en boven alles. */
+.sec-table tr.inc-row { cursor: pointer; }
+.sec-table tr.inc-row:focus-visible { outline: 2px solid var(--dv2-focus, var(--sec-text)); outline-offset: -2px; }
+.inc-rule-cell { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.inc-rule { font-weight: 700; color: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+.inc-gone { font-size: 12px; }
+.inc-actor-name { font-size: 12px; overflow-wrap: anywhere; }
+
+/* de pagina erachter staat stil zolang het paneel open is */
+html.inc-lock, html.inc-lock body { overflow: hidden !important; }
+
+/* de dimlaag (de host) en de hoogte boven alles */
+.sec-modal-host.open:has(.sec-drawer) { z-index: 2147482000; padding: 0; align-items: stretch; justify-content: flex-end;
+  background: rgba(3, 4, 8, .62); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-thema="licht"] .sec-modal-host.open:has(.sec-drawer) { background: rgba(14, 16, 28, .5); }
+
+.sec-modal.sec-drawer, html .sec-modal.sec-drawer, html[data-thema="licht"] .sec-modal.sec-drawer {
+  position: relative; display: flex; flex-direction: column; width: min(540px, 100vw); max-width: none; height: 100%; max-height: none;
+  margin: 0; padding: 0; border: 0; border-left: 1px solid var(--sec-border-strong); border-radius: 0; overflow: hidden;
+  background: var(--dv2-bg, #0b0f16) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  box-shadow: -18px 0 40px rgba(0, 0, 0, .35); }
+html .sec-modal.sec-drawer::before { display: none; }
+.sec-drawer > * { position: static; }
+
+/* kopbalk: titel links (mag afbreken), Close op een vaste plek rechts */
+.sec-drawer .inc-d-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 16px 22px; border-bottom: 1px solid var(--sec-border-strong); background: inherit; }
+.inc-d-title { margin: 0; min-width: 0; font-size: 20px; font-weight: 800; overflow-wrap: anywhere; }
+.sec-drawer .inc-d-head .sec-btn { flex: none; }
+.sec-drawer .inc-d-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 22px 32px; }
+
+.inc-d-badges { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.inc-d-reason { margin: 0 0 20px; line-height: 1.5; overflow-wrap: anywhere; }
+
+/* gegevens: vaste labelbreedte, de waarde breekt af in plaats van te overlappen */
+.inc-dl { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 0; margin: 0 0 16px; border-top: 1px solid var(--sec-border); }
+.inc-dl dt, .inc-dl dd { margin: 0; padding: 10px 0; border-bottom: 1px solid var(--sec-border); min-width: 0; }
+.inc-dl dt { color: var(--sec-muted); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding-top: 12px; }
+.inc-dl dd { overflow-wrap: anywhere; word-break: break-word; }
+.inc-dl dd code { word-break: break-all; }
+.inc-gone-note, .inc-note { margin: 8px 0 0; font-size: 12.5px; line-height: 1.45; }
+
+/* h3 van de pagina-opmaak zet margin 0 met meer gewicht: daarom dit voorvoegsel */
+html .sec-drawer h3.inc-d-h { margin: 32px 0 12px; font-size: 15px; font-weight: 800; }
+.inc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.inc-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px;
+  padding: 10px 12px; border: 1px solid var(--sec-border); border-radius: var(--sec-radius-sm); }
+.inc-cond-name { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.inc-list li .sec-badge { justify-self: end; white-space: nowrap; }
+.inc-explain { grid-column: 1 / -1; font-size: 12.5px; line-height: 1.4; }
+.inc-link { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.inc-link:focus-visible, .inc-rule:focus-visible { outline: 2px solid var(--dv2-focus, var(--sec-text)); outline-offset: 2px; border-radius: 4px; }
+@media (max-width: 699px) {
+  .sec-modal.sec-drawer, html .sec-modal.sec-drawer { width: 100vw; border-left: 0; }
+  .sec-drawer .inc-d-head { padding: 12px 16px; }
+  .sec-drawer .inc-d-body { padding: 16px 16px 28px; }
+  .inc-dl { grid-template-columns: 1fr; }
+  .inc-dl dt { border-bottom: 0; padding: 12px 0 0; }
+  .inc-dl dd { padding: 2px 0 10px; }
+  .inc-list li { grid-template-columns: 1fr; }
+  .inc-list li .sec-badge { justify-self: start; }
+}
+.sec-drawer, .sec-drawer * { transition: none !important; }

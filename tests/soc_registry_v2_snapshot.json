@@ -708,12 +708,12 @@
     {
      "name": "title",
      "type": "text",
-     "placeholder": "Security Alert"
+     "placeholder": "Optional: filled in automatically"
     },
     {
      "name": "message",
      "type": "text",
-     "placeholder": "Rule triggered"
+     "placeholder": "Optional: filled in automatically"
     }
    ]
   },
@@ -724,12 +724,12 @@
     {
      "name": "title",
      "type": "text",
-     "placeholder": "Security Alert"
+     "placeholder": "Optional: filled in automatically"
     },
     {
      "name": "message",
      "type": "text",
-     "placeholder": "Rule triggered"
+     "placeholder": "Optional: filled in automatically"
     }
    ]
   }

@@ -104,6 +104,18 @@ t("Reads as: eenheid achter de waarde, haakjes bij een groep, NOT, nooit HTML", 
   const xss = B.readsAs({ tree: g("AND", { type: "content_contains", keywords: ["<img src=x onerror=alert(1)>"] }), registry: reg, eventType: "message_create", runState: "log_only", actions: [] });
   assert.ok(xss.includes("<img"));   // blijft tekst; de pagina zet het met textContent
 });
+t("Reads as: een notify zonder tekst zegt dat de melding vanzelf wordt ingevuld, met tekst blijft het zoals het was", () => {
+  const regN = { ...reg, actions: [...(reg.actions || []), { action: "notify_owner", label: "Notify owner" }, { action: "notify_whitelist", label: "Notify whitelist" }] };
+  const lees = (actions) => B.readsAs({ tree: g("AND", LINK), registry: regN, eventType: "message_create", runState: "enforce", actions });
+  assert.match(lees([{ action: "notify_owner" }]), /then notify owner \(text is filled in automatically\)\./);
+  assert.match(lees([{ action: "notify_whitelist" }]), /notify whitelist \(text is filled in automatically\)/);
+  assert.match(lees([{ action: "notify_owner", title: "Let op" }]), /notify owner \(title Let op, the message is filled in automatically\)/);
+  assert.match(lees([{ action: "notify_owner", message: "Hoi" }]), /notify owner \(message Hoi, the title is filled in automatically\)/);
+  const met = lees([{ action: "notify_owner", title: "A", message: "B" }]);
+  assert.match(met, /notify owner \(title A, message B\)/);
+  assert.ok(!met.includes("automatically"));
+  assert.ok(!lees([{ action: "delete_message" }]).includes("automatically"));
+});
 t("acties: lege velden gaan niet mee, een getal wordt een getal", () => {
   const rows = [{ action: "timeout_user", values: { duration_seconds: "600" } }, { action: "delete_message", values: {} }];
   assert.deepEqual(B.actionsToTree(rows, reg), [{ action: "timeout_user", duration_seconds: 600 }, { action: "delete_message" }]);
