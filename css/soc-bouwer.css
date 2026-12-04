@@ -202,7 +202,7 @@ html[data-thema="licht"] .rb2-card .sec-input, html[data-thema="licht"] .rb2-car
 .rb2-soonbtn { opacity: .6; cursor: not-allowed; }
 .rb2-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
 .rb2-chips[hidden] { display: none; }
-.rb2-meter { margin: 0 0 16px; line-height: 1.5; }
+.rb2-meter { margin: 0 0 12px; font-size: 12.5px; line-height: 1.45; }   /* "Limits: ..." is its own compact line */
 
 /* Reads as: a quiet, readable sentence */
 .rb2-reads { padding: 0; border-left: 0; font-size: 15px; line-height: 1.6; color: var(--sec-text); }
@@ -335,10 +335,17 @@ html[data-thema="licht"] #sec-content {
 
 /* the expression: a real textarea with a colour layer behind it */
 .rb2-codebox { position: relative; min-width: 0; }
-.rb2-layer { position: absolute; inset: 0; margin: 0; padding: 12px; overflow: hidden; pointer-events: none; white-space: pre; line-height: 20px; tab-size: 2; letter-spacing: 0; font-variant-ligatures: none; color: var(--sec-text); background: transparent; }
-.rb2-code { position: relative; tab-size: 2; letter-spacing: 0; font-variant-ligatures: none; }
-.rb2-layered .rb2-code { color: transparent; caret-color: var(--sec-text); }
-.rb2-layered .rb2-code::selection { background: rgba(110, 140, 255, 0.4); color: transparent; }
+/* Layer and textarea share ONE set of text metrics (font, size, line height, padding, tab size, wrapping, no
+   iOS text inflation, no ligatures), so every glyph lands on the same pixel. */
+.rb2-layer, textarea.rb2-code { font: 13px/20px var(--font-mono, ui-monospace, Menlo, Consolas, monospace); letter-spacing: 0; word-spacing: 0; tab-size: 2; font-variant-ligatures: none; font-kerning: none; text-rendering: auto; white-space: pre; overflow-wrap: normal; word-break: normal; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; box-sizing: border-box; padding: 12px; border: 0; margin: 0; }
+.rb2-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; color: var(--sec-text); background: transparent; }
+.rb2-layer-in { display: block; will-change: transform; transition: none !important; }
+textarea.rb2-code { position: relative; -webkit-appearance: none; appearance: none; border-radius: 0; }
+/* The light theme paints every textarea white with dark text (html[data-thema=licht] .sec-body textarea), which hid
+   the layer behind it: so these rules carry that same weight, and -webkit-text-fill-color is what Safari honours. */
+html .rb2-layered .rb2-code, html[data-thema] .sec-body .rb2-layered textarea.rb2-code { background: transparent; color: transparent; -webkit-text-fill-color: transparent; caret-color: var(--sec-text); }
+html .rb2-layered .rb2-code::selection { background: rgba(110, 140, 255, 0.4); color: transparent; -webkit-text-fill-color: transparent; }
+html .rb2-layered .rb2-code::placeholder { color: transparent; }
 .rb2-t-kw { color: var(--rb2-t-kw); font-weight: 700; }
 .rb2-t-fn { color: var(--rb2-t-fn); }
 .rb2-t-key { color: var(--rb2-t-key); }
@@ -349,7 +356,7 @@ html[data-thema="licht"] #sec-content {
 .rb2-t-bad { text-decoration: underline wavy var(--dv2-gevaar); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 @media (forced-colors: active) {
   .rb2-layer { display: none; }
-  .rb2-layered .rb2-code { color: CanvasText; caret-color: auto; }
+  html .rb2-layered .rb2-code, html[data-thema] .sec-body .rb2-layered textarea.rb2-code { color: CanvasText; -webkit-text-fill-color: CanvasText; background: Canvas; caret-color: auto; }
 }
 .rb2-edwrap { position: relative; }
 .rb2-ac { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; list-style: none; margin: 4px 0 0; padding: 4px; max-height: 240px; overflow: auto; background: var(--rb2-pop); border: 1px solid var(--rb2-ctl); border-radius: 6px; }

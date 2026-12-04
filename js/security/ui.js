@@ -129,12 +129,94 @@ export function badge(text, kind = "muted") {
   return el("span", { class: `sec-badge ${kind}`, text });
 }
 
-// Accessible, pure-CSS info tooltip: an ⓘ icon that reveals `text` on hover/focus.
+// ONE tooltip for the whole security area: every ⓘ button (info()) and every tooltip() wrapper carries its text in
+// `data-sec-tip`; a single popup element lives on <body>, so no table, card or scroll box can clip it and it never
+// sits behind a title. Shown on hover (mouse), on keyboard focus and on a tap; Escape, a tap elsewhere, scrolling the
+// page or leaving closes it. It flips under the trigger when there is no room above and is kept inside the screen.
+// The look is in css/security.css (.sec-tipbox) and is the same dark surface in the light and the dark theme.
+const TIP = { box: null, owner: null, hideTimer: 0, ready: false, sticky: false, lastType: "mouse", openedBy: "" };
+function tipBox() {
+  if (TIP.box) return TIP.box;
+  const b = document.createElement("div");
+  b.className = "sec-tipbox"; b.id = "sec-tipbox"; b.setAttribute("role", "tooltip"); b.setAttribute("aria-hidden", "true");
+  b.hidden = true;
+  document.body.appendChild(b);
+  return (TIP.box = b);
+}
+function tipPlace() {
+  const box = TIP.box, t = TIP.owner;
+  if (!box || !t || !t.isConnected) { tipHide(); return; }
+  const r = t.getBoundingClientRect();
+  const vw = document.documentElement.clientWidth, vh = window.innerHeight, M = 8, GAP = 8;
+  box.style.maxWidth = `${Math.min(320, vw - 2 * M)}px`;
+  const w = box.offsetWidth, h = box.offsetHeight;
+  const above = r.top - GAP - h >= M, below = r.bottom + GAP + h <= vh - M;
+  const placeAbove = above || !below ? (above || r.top > vh - r.bottom) : false;     // prefer above; flip below when there is no room
+  let top = placeAbove ? r.top - GAP - h : r.bottom + GAP;
+  top = Math.max(M, Math.min(top, vh - h - M));
+  const cx = r.left + r.width / 2;
+  const left = Math.max(M, Math.min(cx - w / 2, vw - w - M));
+  box.style.top = `${Math.round(top)}px`; box.style.left = `${Math.round(left)}px`;
+  box.dataset.side = placeAbove ? "top" : "bottom";
+}
+function tipShow(t) {
+  const text = t.getAttribute("data-sec-tip");
+  if (!text) return;
+  clearTimeout(TIP.hideTimer);
+  const box = tipBox();
+  if (TIP.owner && TIP.owner !== t) TIP.owner.removeAttribute("aria-describedby");
+  TIP.owner = t;
+  box.textContent = text;
+  box.style.visibility = "hidden"; box.hidden = false;
+  tipPlace();
+  box.style.visibility = "";
+  t.setAttribute("aria-expanded", "true");
+}
+function tipHide() {
+  clearTimeout(TIP.hideTimer);
+  if (TIP.box) TIP.box.hidden = true;
+  if (TIP.owner) TIP.owner.removeAttribute("aria-expanded");
+  TIP.owner = null; TIP.openedBy = ""; TIP.sticky = false;
+}
+function tipTarget(node) { return node && node.closest ? node.closest("[data-sec-tip]") : null; }
+function tipInit() {
+  if (TIP.ready || typeof document === "undefined") return;
+  TIP.ready = true;
+  const doc = document;
+  doc.addEventListener("pointerover", (e) => { if (e.pointerType !== "mouse") return; const t = tipTarget(e.target); if (t) tipShow(t); });
+  doc.addEventListener("pointerout", (e) => {
+    if (e.pointerType !== "mouse") return;
+    const t = tipTarget(e.target); if (!t || t.contains(e.relatedTarget)) return;
+    if (t === doc.activeElement || TIP.sticky) return;        // keyboard focus, or a tap, keeps it open
+    TIP.hideTimer = setTimeout(tipHide, 80);
+  });
+  doc.addEventListener("focusin", (e) => { const t = tipTarget(e.target); if (t) tipShow(t); });
+  doc.addEventListener("focusout", (e) => { if (tipTarget(e.target)) tipHide(); });
+  // A tap (or click) opens it; a second tap on the same button, or a tap anywhere else, closes it.
+  doc.addEventListener("click", (e) => {
+    const t = tipTarget(e.target);
+    if (t && t.matches("button.sec-info")) {
+      e.preventDefault(); e.stopPropagation();
+      if (TIP.owner === t && !TIP.box.hidden && e.detail !== 0 && TIP.openedBy === "tap") { tipHide(); TIP.openedBy = ""; return; }
+      tipShow(t); TIP.openedBy = "tap"; TIP.sticky = TIP.lastType !== "mouse";   // a touch tap stays until the next tap
+    }
+  }, true);
+  doc.addEventListener("pointerdown", (e) => {
+    TIP.lastType = e.pointerType || "mouse";
+    if (!TIP.owner) return;
+    if (tipTarget(e.target) === TIP.owner) return;
+    tipHide();
+  }, true);
+  doc.addEventListener("keydown", (e) => { if (e.key === "Escape" && TIP.owner && !TIP.box.hidden) { tipHide(); } }, true);
+  window.addEventListener("scroll", () => { if (TIP.owner) tipPlace(); }, true);
+  window.addEventListener("resize", () => { if (TIP.owner) tipPlace(); });
+}
+tipInit();
+
+// The ⓘ button. A real <button>: it can be focused, and tapped on a touch screen.
 export function info(text) {
   if (!text) return document.createTextNode("");
-  return el("span", { class: "sec-info", tabindex: "0", "aria-label": text, role: "note" }, [
-    "ⓘ", el("span", { class: "sec-tip", text }),
-  ]);
+  return el("button", { type: "button", class: "sec-info", "aria-label": text, "data-sec-tip": text }, [el("span", { "aria-hidden": "true", text: "i" })]);
 }
 
 // A page/section title with a trailing info tooltip.
@@ -413,11 +495,10 @@ export function dropdown(triggerLabel, items) {
   return el("div", { class: "sec-menu-wrap" }, [trigger, menu]);
 }
 
-// Positional hover/focus tooltip wrapping any child.
+// Tooltip wrapping any child: the same popup as info() (see above).
 export function tooltip(child, text) {
-  return el("span", { class: "sec-tt", tabindex: "0" }, [
+  return el("span", { class: "sec-tt", tabindex: "0", "data-sec-tip": text }, [
     child instanceof Node ? child : document.createTextNode(String(child)),
-    el("span", { class: "sec-tt-pop", role: "tooltip", text }),
   ]);
 }
 

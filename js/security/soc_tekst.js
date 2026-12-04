@@ -127,3 +127,62 @@ export function placeOfError(text, tree, path) {
   if (!call) return null;
   return field === "type" ? { start: call.start, end: call.nameEnd } : { start: call.start, end: call.end };
 }
+
+/**
+ * Lay a (one-line) expression out over several lines when it is longer than `width`: every AND/OR operand on its own
+ * line with the operator in front, and a group that does not fit between its brackets opens with "(" and is indented
+ * two spaces per level. The backend formatter returns one line; this is only about reading it. The result means exactly
+ * the same (a newline is white space for the parser). Text it cannot read as a whole is returned unchanged.
+ */
+export function layoutExpression(text, width = 72) {
+  const s = String(text);
+  const toks = tokenize(s).filter((t) => t.kind !== "ws");
+  let i = 0;
+  const isBr = (t, c) => !!t && t.kind === "br" && s[t.start] === c;
+  function seq() {
+    const items = [];
+    let op = null; let nots = [];
+    while (i < toks.length) {
+      const t = toks[i];
+      if (isBr(t, ")")) break;
+      if (t.kind === "kw") { const w = s.slice(t.start, t.end); if (w.toUpperCase() === "NOT") nots.push(w); else op = w; i++; continue; }
+      let body;
+      if (isBr(t, "(")) { i++; const inner = seq(); if (isBr(toks[i], ")")) i++; body = { group: inner }; }
+      else {
+        const start = t.start; let end = t.end; i++;
+        if (t.kind === "fn" && isBr(toks[i], "(")) {
+          let depth = 0;
+          while (i < toks.length) {
+            const q = toks[i];
+            if (q.kind === "br") { if (s[q.start] === "(" || s[q.start] === "[") depth++; else depth--; }
+            end = q.end; i++;
+            if (depth <= 0) break;
+          }
+        }
+        body = { text: s.slice(start, end) };
+      }
+      items.push({ op, prefix: nots.join(" "), body });
+      op = null; nots = [];
+    }
+    return items;
+  }
+  const head = (it) => (it.op ? it.op + " " : "") + (it.prefix ? it.prefix + " " : "");
+  const bodyInline = (b) => (b.text !== undefined ? b.text : "(" + inline(b.group) + ")");
+  const inline = (items) => items.map((it) => head(it) + bodyInline(it.body)).join(" ");
+  function lay(items, indent) {
+    const pad = " ".repeat(indent);
+    const one = pad + inline(items);
+    if (one.length <= width) return [one];
+    const out = [];
+    for (const it of items) {
+      if (it.body.text !== undefined) { out.push(pad + head(it) + it.body.text); continue; }
+      const inl = pad + head(it) + bodyInline(it.body);
+      if (inl.length <= width) out.push(inl);
+      else { out.push(pad + head(it) + "("); out.push(...lay(it.body.group, indent + 2)); out.push(pad + ")"); }
+    }
+    return out;
+  }
+  const items = seq();
+  if (i < toks.length || !items.length) return s;
+  return lay(items, 0).join("\n");
+}

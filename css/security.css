@@ -307,16 +307,35 @@ html { background: var(--sec-bg1); }
 .sec-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .sec-spacer { flex: 1; }
 
-/* Info tooltips */
-.sec-info { position: relative; display: inline-flex; align-items: center; justify-content: center;
-  width: 16px; height: 16px; border-radius: 50%; background: var(--bucky-red-soft);
-  color: var(--bucky-red-light); font-size: 11px; font-weight: 700; cursor: help; vertical-align: middle; margin-left: 5px; }
-.sec-info:hover, .sec-info:focus { outline: none; background: var(--bucky-red); color: #fff; }
-.sec-tip { display: none; position: absolute; bottom: 135%; left: 50%; transform: translateX(-50%);
-  background: #0a0e15; border: 1px solid var(--sec-border-strong); color: var(--sec-text);
-  padding: 9px 11px; border-radius: 10px; font-size: 12px; font-weight: 400; width: max-content;
-  max-width: 260px; box-shadow: var(--sec-shadow); z-index: 30; white-space: normal; text-align: left; line-height: 1.45; }
-.sec-info:hover .sec-tip, .sec-info:focus .sec-tip { display: block; }
+/* Info tooltips: the ⓘ button is in the page; its popup (.sec-tipbox) is ONE element on <body>, positioned with
+   position:fixed from the script, so no overflow box clips it. Same dark surface in every theme. */
+.sec-info { position: relative; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+  width: 22px; height: 22px; padding: 0; margin: 0 0 0 6px; border: 1.5px solid currentColor; border-radius: 50%;
+  background: var(--sec-info-bg, rgba(255,255,255,.10)); color: var(--sec-info-fg, #ffc2d1);
+  font: 800 13px/1 var(--font-sans, system-ui, sans-serif); cursor: help; vertical-align: middle;
+  -webkit-appearance: none; appearance: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.sec-info::after { content: ""; position: absolute; inset: -11px; }              /* a 44px touch target around the 22px circle */
+.sec-info:hover, .sec-info[aria-expanded="true"] { background: var(--sec-info-bg-on, #8b1e3f); color: #fff; border-color: #fff; }
+.sec-info:focus-visible, .sec-tt:focus-visible { outline: 2px solid var(--sec-info-ring, #ffffff); outline-offset: 2px; box-shadow: 0 0 0 4px #8b1e3f; }
+html[data-thema="licht"] .sec-info { --sec-info-bg: #f7e4ea; --sec-info-fg: #7a1635; --sec-info-bg-on: #7a1635; --sec-info-ring: #7a1635; }
+html[data-thema="licht"] .sec-info:hover, html[data-thema="licht"] .sec-info[aria-expanded="true"] { color: #fff; border-color: #7a1635; }
+html[data-thema="licht"] .sec-info:focus-visible, html[data-thema="licht"] .sec-tt:focus-visible { box-shadow: 0 0 0 4px #f7e4ea; }
+.sec-tt { display: inline-flex; cursor: help; }
+.sec-tipbox { position: fixed; top: 0; left: 0; z-index: 2147483000; box-sizing: border-box; width: max-content; max-width: 320px;
+  padding: 9px 12px; border-radius: 10px; background: #141824; color: #f5f6fa; border: 1px solid #5d6580;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .35); font: 400 13px/1.45 var(--font-sans, system-ui, sans-serif); text-align: left;
+  white-space: normal; overflow-wrap: anywhere; pointer-events: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+  transition: none !important; animation: none !important; }   /* with Reduce Motion, tokens.css gives every element a 1µs transition on "all", and WebKit then showed the box flying in from the top-left corner */
+.sec-tipbox[hidden] { display: none; }
+@media (prefers-contrast: more) {
+  .sec-tipbox { background: #000; color: #fff; border: 2px solid #fff; box-shadow: none; }
+  .sec-info { border-width: 2px; }
+}
+@media (forced-colors: active) {
+  .sec-tipbox { background: Canvas; color: CanvasText; border: 1px solid CanvasText; box-shadow: none; }
+  .sec-info { background: ButtonFace; color: ButtonText; border-color: ButtonText; }
+  .sec-info:focus-visible { outline: 2px solid Highlight; box-shadow: none; }
+}
 
 /* Sidebar icons */
 .sec-nav-item .ic, .sec-group-head .ic { width: 18px; height: 18px; flex: 0 0 18px; opacity: .9; display: inline-flex; }
@@ -539,14 +558,6 @@ body.sec-readonly .sec-write { display: none !important; }
 .sec-menu-item:hover { background: var(--sec-panel-2); }
 .sec-menu-item.danger { color: #f0a3a3; }
 
-/* Generalised positional tooltip (distinct from the inline ⓘ info tooltip). */
-.sec-tt { position: relative; display: inline-flex; }
-.sec-tt-pop { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
-  background: #0a0e15; border: 1px solid var(--sec-border-strong); color: var(--sec-text); padding: 8px 10px;
-  border-radius: 9px; font-size: 12px; font-weight: 500; max-width: 260px; box-shadow: var(--sec-shadow);
-  z-index: var(--z-tooltip, 70); opacity: 0; visibility: hidden; transition: opacity var(--dur, .25s) var(--ease, ease); }
-.sec-tt:hover .sec-tt-pop, .sec-tt:focus-within .sec-tt-pop { opacity: 1; visibility: visible; }
-
 /* Sticky table headers (opt-in via .sec-table-sticky on the wrap). */
 .sec-table-sticky { max-height: min(70vh, 640px); overflow: auto; }
 .sec-table-sticky thead th { position: sticky; top: 0; background: var(--sec-panel-2); z-index: 1; }
@@ -658,7 +669,6 @@ body.sec-readonly .sec-write { display: none !important; }
   .sec-empty, .sec-loading { padding: 28px 16px; }
 
   /* Tooltips never exceed the screen width */
-  .sec-tip, .sec-tt-pop { max-width: min(260px, 82vw); }
 }
 
 /* Active-server chip in the top bar (icon + name) — always visible. */
