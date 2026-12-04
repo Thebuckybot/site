@@ -165,8 +165,8 @@ def test_bouwer(browser, motor, venster, thema):
     m = page.evaluate("""() => {
       const a = document.querySelector('#rb2-expression'), l = document.querySelector('.rb2-layer'), ed = document.querySelector('.rb2-ed');
       const cs = (e) => getComputedStyle(e);
-      const kw = [...l.querySelectorAll('span span')].find(s => s.className.includes('rb2-t-kw'));
-      const fn = [...l.querySelectorAll('span span')].find(s => s.className.includes('rb2-t-fn'));
+      const kw = [...l.querySelectorAll('.rb2-layer-in span')].find(s => s.className.includes('rb2-t-kw'));
+      const fn = [...l.querySelectorAll('.rb2-layer-in span')].find(s => s.className.includes('rb2-t-fn'));
       const first = l.querySelector('.rb2-layer-in span');
       const lr = l.querySelector('.rb2-layer-in').getBoundingClientRect(), ar = a.getBoundingClientRect();
       const pick = (e) => ({ f: cs(e).fontFamily, s: cs(e).fontSize, lh: cs(e).lineHeight, p: cs(e).padding, t: cs(e).tabSize, ls: cs(e).letterSpacing, lig: cs(e).fontVariantLigatures });
@@ -191,14 +191,14 @@ def test_bouwer(browser, motor, venster, thema):
         for naam in ("kw", "fn"):
             check(f"[{voor}] kleur {naam} haalt 4,5:1 op het veld", contrast(_rgb(m[naam]), _rgb(bgv)) >= 4.5, f"{m[naam]} op {bgv}: {contrast(_rgb(m[naam]), _rgb(bgv)):.2f}")
 
-    # lang: scroll-sync
+    # lang: breekt om (geen horizontale scroll), de laag blijft over de tekst
     page.fill("#rb2-expression", LANG)
     page.wait_for_timeout(300)
     page.evaluate("() => { const a = document.querySelector('#rb2-expression'); a.scrollLeft = 120; a.dispatchEvent(new Event('scroll')); }")
     page.wait_for_timeout(120)
-    tr = page.evaluate("() => document.querySelector('.rb2-layer-in').style.transform")
     sl = page.evaluate("() => document.querySelector('#rb2-expression').scrollLeft")
-    check(f"[{voor}] de laag volgt het horizontaal scrollen van de textarea", sl > 0 and f"translate({-sl}px" in tr, f"{sl} {tr}")
+    ov = page.evaluate("() => getComputedStyle(document.querySelector('#rb2-expression')).overflowX")
+    check(f"[{voor}] de textarea scrolt niet horizontaal (de regel breekt om)", sl == 0 and ov == "hidden", f"{sl} {ov}")
 
     # Format
     page.wait_for_function("() => document.querySelector('#rb2-text-status .rb2-ok')", timeout=8000)
@@ -231,8 +231,8 @@ def test_forced_colors(browser, motor):
     page.fill("#rb2-expression", "contains_link AND\nNOT user_is_bot")
     page.wait_for_timeout(400)
     r = page.evaluate("""() => ({ layered: document.querySelector('.rb2-ed').classList.contains('rb2-layered'), spans: document.querySelectorAll('.rb2-layer-in span').length,
-       layer: getComputedStyle(document.querySelector('.rb2-layer')).display, v: document.querySelector('#rb2-expression').value })""")
-    check(f"[{motor}/forced-colors] geen kleurlaag, de textarea toont zelf zijn tekst, met regeleinden", not r["layered"] and r["spans"] == 0 and "\n" in r["v"], str(r))
+       layer: getComputedStyle(document.querySelector('.rb2-layer')).visibility, v: document.querySelector('#rb2-expression').value })""")
+    check(f"[{motor}/forced-colors] geen kleurlaag, de textarea toont zelf zijn tekst, met regeleinden", not r["layered"] and r["layer"] == "hidden" and "\n" in r["v"], str(r))
     ctx.close()
 
 

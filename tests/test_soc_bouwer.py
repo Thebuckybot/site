@@ -221,7 +221,8 @@ def test_tekstmodus(browser):
     page.wait_for_selector("#rb2-expression")
     page.wait_for_selector(".rb2-ok", timeout=8000)
     tekst = page.locator("#rb2-expression").input_value()
-    check("de tekst komt van /rules/format", "has_attachment AND content_matches_regex(" in tekst and 'NOT user_has_role(role_id="123456789012345678")' in tekst, tekst)
+    plat = " ".join(tekst.split())          # sinds sessie 28 staat de tekst over meerdere regels
+    check("de tekst komt van /rules/format", "has_attachment AND content_matches_regex(" in plat and 'NOT user_has_role(role_id="123456789012345678")' in plat, tekst)
     check("de status zegt dat de tekst geldig is", "Valid" in page.locator("#rb2-text-status").inner_text())
     check("de rijen zijn verborgen in de tekstmodus", page.locator("#rb2-expression-pane").locator("xpath=preceding-sibling::*[contains(@class,'rb2-meter')]").count() >= 0 and not page.locator(".rb2-root").is_visible())
 
@@ -581,7 +582,7 @@ def test_tekstweergave_in_c_stijl(browser):
     page.locator("#rb2-expression").fill('content_matches_regex(pattern="(")')
     page.wait_for_selector(".rb2-errlist", timeout=8000)
     check("een validatiefout staat ook in het vak, met telling", "1 problem" in page.locator(".rb2-errbox").inner_text())
-    page.locator("#rb2-expression").fill(chr(10).join(["contains_link AND"] * 12) + " user_is_bot")
+    page.locator("#rb2-expression").fill(chr(10).join(["contains_link AND"] * 60) + " user_is_bot")
     page.wait_for_timeout(700)
     page.locator("#rb2-expression").evaluate("e => { e.scrollTop = 80; e.dispatchEvent(new Event('scroll')); }")
     check("de goot scrolt mee met de tekst", page.locator(".rb2-gut").evaluate("g => g.scrollTop") > 0)
