@@ -363,6 +363,10 @@ function actionSentence(a, registry) {
   const label = (def ? def.label : a.action || "an action").toLowerCase();
   const bits = Object.entries(a).filter(([k, v]) => k !== "action" && v !== "" && v !== undefined && v !== null)
     .map(([k, v]) => `${k.replace(/_/g, " ")} ${String(v).length > 40 ? String(v).slice(0, 40) + "…" : v}`);
+  // Notify-acties: een lege titel en een leeg bericht zijn toegestaan; de bot schrijft dan zelf de melding.
+  const melding = typeof a.action === "string" && a.action.startsWith("notify_");
+  if (melding && !a.title && !a.message) return `${label} (text is filled in automatically)`;
+  if (melding && (!a.title || !a.message)) bits.push(`the ${a.title ? "message" : "title"} is filled in automatically`);
   return bits.length ? `${label} (${bits.join(", ")})` : label;
 }
 
