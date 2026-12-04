@@ -737,7 +737,7 @@ export default {
       if (T.status !== "ok") return;
       try {
         const r = await soc.post("/rules/format", { conditions: T.tree });
-        T.value = r.expression || T.value;
+        T.value = TX.layoutExpression(r.expression || T.value);    // the backend gives one line; lay it out over lines, indented per group
         T.marks = [];
         const area = root.querySelector("#rb2-expression");
         if (area) area.value = T.value;
@@ -803,12 +803,13 @@ export default {
       if (forcedHandler && forcedColors) { forcedColors.removeEventListener("change", forcedHandler); forcedHandler = null; }
       drawGutter = () => {}; paintLayer = () => {};
       if (S.view !== "text") return;
-      const area = el("textarea", { class: "rb2-code rb2-mono", id: "rb2-expression", rows: "9", wrap: "off", spellcheck: "false", autocomplete: "off", autocapitalize: "off",
+      const area = el("textarea", { class: "rb2-code rb2-mono", id: "rb2-expression", rows: "9", wrap: "off", spellcheck: "false", autocomplete: "off", autocapitalize: "off", autocorrect: "off", inputmode: "text", enterkeyhint: "enter",
         role: "combobox", "aria-autocomplete": "list", "aria-haspopup": "listbox", "aria-expanded": "false", "aria-controls": "rb2-ac",
-        "aria-describedby": "rb2-text-status rb2-text-help", "aria-label": "Rule expression (several lines)", "data-fk": "expression" });
+        "aria-describedby": "rb2-text-status", "aria-label": "Rule expression (several lines)", "data-fk": "expression" });
       area.value = T.value;
       const gut = el("div", { class: "rb2-gut rb2-mono", "aria-hidden": "true" });
-      const layer = el("pre", { class: "rb2-layer rb2-mono", "aria-hidden": "true" });
+      const layerIn = el("span", { class: "rb2-layer-in" });                   // the coloured text; it is moved with a transform, so it follows the textarea scroll without lag
+      const layer = el("div", { class: "rb2-layer", "aria-hidden": "true" }, [layerIn]);
       const list = el("ul", { class: "rb2-ac", id: "rb2-ac", role: "listbox", "aria-label": "Suggestions", hidden: "" });
       const count = el("p", { class: "rb2-sr", id: "rb2-ac-count", role: "status" });
       const ed = el("div", { class: "rb2-ed" }, [gut, el("div", { class: "rb2-codebox" }, [layer, area])]);
@@ -821,7 +822,7 @@ export default {
       paintLayer = () => {
         const on = layerOk();
         ed.classList.toggle("rb2-layered", on);
-        if (!on) { layer.replaceChildren(); return; }
+        if (!on) { layerIn.replaceChildren(); return; }
         const frag = document.createDocumentFragment();
         for (const p of TX.pieces(T.value, T.marks)) {
           const span = document.createElement("span");
@@ -830,28 +831,29 @@ export default {
           frag.appendChild(span);
         }
         frag.appendChild(document.createTextNode("\n"));                   // the textarea can scroll one line past the end
-        layer.replaceChildren(frag);
-        layer.scrollTop = area.scrollTop; layer.scrollLeft = area.scrollLeft;
+        layerIn.replaceChildren(frag);
+        syncLayer();
       };
+      function syncLayer() { layerIn.style.transform = `translate(${-area.scrollLeft}px, ${-area.scrollTop}px)`; }
       if (forcedColors) { forcedHandler = () => paintLayer(); forcedColors.addEventListener("change", forcedHandler); }
 
       // ---- the combobox
-      const ac = { items: [], idx: -1, open: false, start: 0 };
-      const closeAc = () => { ac.open = false; ac.idx = -1; list.hidden = true; list.replaceChildren(); area.setAttribute("aria-expanded", "false"); area.removeAttribute("aria-activedescendant"); count.textContent = ""; };
+      const ac = { items: [], idx: -1, open: false, start: 0, nav: false };
+      const closeAc = () => { ac.open = false; ac.idx = -1; ac.nav = false; list.hidden = true; list.replaceChildren(); area.setAttribute("aria-expanded", "false"); area.removeAttribute("aria-activedescendant"); count.textContent = ""; };
       const markIdx = () => {
         [...list.children].forEach((li, i) => li.setAttribute("aria-selected", ariaBool(i === ac.idx)));
         if (ac.idx >= 0) { area.setAttribute("aria-activedescendant", `rb2-ac-o${ac.idx}`); const li = list.children[ac.idx]; if (li && li.scrollIntoView) li.scrollIntoView({ block: "nearest" }); }
       };
       const openAc = (res) => {
         if (!res || !res.items.length) { closeAc(); return; }
-        ac.items = res.items; ac.start = res.start; ac.idx = 0; ac.open = true;
+        ac.items = res.items; ac.start = res.start; ac.idx = 0; ac.open = true; ac.nav = false;
         list.replaceChildren(...res.items.map((it, i) => {
           const li = el("li", { role: "option", id: `rb2-ac-o${i}`, "aria-selected": "false" }, [el("span", { class: "rb2-ac-name rb2-mono", text: it.label }), el("small", { text: it.detail })]);
           li.addEventListener("mousedown", (e) => { e.preventDefault(); accept(i); });
           return li;
         }));
         list.hidden = false; area.setAttribute("aria-expanded", "true"); markIdx();
-        count.textContent = `${res.items.length} suggestion${res.items.length === 1 ? "" : "s"}. Use the up and down arrow keys, Enter or Tab to take one, Escape to close.`;
+        count.textContent = `${res.items.length} suggestion${res.items.length === 1 ? "" : "s"}. Tab takes the first one, or use the up and down arrow keys and Enter. Escape closes the list. Enter alone starts a new line.`;
       };
       const update = (force) => {
         if (area.selectionStart !== area.selectionEnd) { closeAc(); return; }
@@ -871,21 +873,25 @@ export default {
       }
       area.addEventListener("keydown", (e) => {
         if (ac.open) {
-          if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); ac.idx = (ac.idx + (e.key === "ArrowDown" ? 1 : -1) + ac.items.length) % ac.items.length; markIdx(); return; }
-          if (e.key === "Enter" || e.key === "Tab") { if (ac.idx >= 0) { e.preventDefault(); accept(ac.idx); return; } }
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); ac.idx = (ac.idx + (e.key === "ArrowDown" ? 1 : -1) + ac.items.length) % ac.items.length; ac.nav = true; markIdx(); return; }
+          // Tab takes the highlighted suggestion; Enter only does so once you chose one with the arrow keys, otherwise Enter is a new line
+          if (e.key === "Tab" || (e.key === "Enter" && ac.nav)) { if (ac.idx >= 0) { e.preventDefault(); accept(ac.idx); return; } }
           if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeAc(); return; }
         } else if (e.key === " " && e.ctrlKey) { e.preventDefault(); update(true); }
       });
       area.addEventListener("keyup", (e) => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) update(false); });
       area.addEventListener("click", () => closeAc());
       area.addEventListener("blur", () => closeAc());
-      area.addEventListener("scroll", () => { gut.scrollTop = area.scrollTop; layer.scrollTop = area.scrollTop; layer.scrollLeft = area.scrollLeft; });
+      area.addEventListener("scroll", () => { gut.scrollTop = area.scrollTop; syncLayer(); }, { passive: true });
+      // iOS Safari scrolls a textarea with momentum and fires "scroll" late: keep the layer in step while a finger is on it
+      let raf = 0; const follow = () => { gut.scrollTop = area.scrollTop; syncLayer(); raf = requestAnimationFrame(follow); };
+      area.addEventListener("touchstart", () => { if (!raf) raf = requestAnimationFrame(follow); }, { passive: true });
+      area.addEventListener("touchend", () => { setTimeout(() => { cancelAnimationFrame(raf); raf = 0; }, 900); }, { passive: true });
       area.addEventListener("input", () => {
         T.seq++;                                                          // an answer for older text is dropped
         T.value = area.value; T.status = String(area.value).trim() ? "pending" : "empty"; T.tree = null; T.marks = [];
         drawTextStatus(); refreshDerived(); parseSoon(); update(false);
       });
-      ui.textPane.appendChild(el("p", { class: "rb2-hint", id: "rb2-text-help", text: "This is the same rule as the rows, written as text. Changes are checked as you type; nothing is saved until you press Save." }));
       ui.textPane.appendChild(el("div", { class: "rb2-edwrap" }, [ed, list]));     // the list floats over what is below, so closing it moves nothing
       ui.textPane.appendChild(count);
       ui.textPane.appendChild(el("div", { id: "rb2-text-status", class: "rb2-text-status", "aria-live": "polite" }));

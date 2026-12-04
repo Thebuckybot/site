@@ -10,8 +10,18 @@
 // Hooks for other code and tests: data-soc-export (Export block), data-soc-import (Import block). Nothing else was renamed.
 import { el, clear, toast, alertBox } from "../ui.js";
 import * as K from "../soc_blok.js";
+import { SUPPORT_SERVER_URL } from "../../config.js";
 
 const ariaBool = (b) => (b ? "true" : "false");
+
+// "Stuck? Share and find rule blocks in our support server." The link is the support invite from js/config.js.
+function supportLine() {
+  return el("p", { class: "rb2-hint rb2-blk-support", "data-soc-support": "" }, [
+    "Stuck? Share and find rule blocks in our ",
+    el("a", { href: SUPPORT_SERVER_URL, target: "_blank", rel: "noopener noreferrer", text: "support server" }),
+    ".",
+  ]);
+}
 
 function loadCss() {
   if (document.getElementById("rb2-blk-css")) return Promise.resolve();
@@ -56,6 +66,7 @@ export function createBlockTools({ soc, registry, canEdit, onImported }) {
       el("span", { class: "rb2-blk-btns", role: "group", "aria-labelledby": "rb2-blk-label" }, [exportBtn, importBtn]),
     ]));
     toolbar.appendChild(el("p", { class: "rb2-hint", id: "rb2-blk-why", role: "status", text: why || (picked.size ? `${picked.size} rule${picked.size === 1 ? "" : "s"} ticked for export.` : sel.why) }));
+    toolbar.appendChild(supportLine());
     if (S.exportError) {
       const e = K.explainError(S.exportError, "export");
       const box = errorBox(e, "danger");
@@ -149,7 +160,8 @@ export function createBlockTools({ soc, registry, canEdit, onImported }) {
   // --- step 1: paste or upload
   function drawPaste() {
     panel.appendChild(head("Import block"));
-    panel.appendChild(el("p", { class: "rb2-sub", text: "Paste a rule block or choose its file. Bucky checks the signature and every rule first; nothing is saved until you confirm." }));
+    panel.appendChild(el("p", { class: "rb2-sub", text: "Paste a rule block or choose its file. Bucky checks the signature and every rule first; nothing is saved until you confirm. Only import blocks from people you trust. A block is always added as Log only, and you review it before it runs." }));
+    panel.appendChild(supportLine());
     const ta = el("textarea", { class: "sec-input rb2-mono rb2-blk-text", id: "rb2-blk-text", rows: "8", spellcheck: "false", autocomplete: "off", autocapitalize: "off",
       "data-soc-block-text": "", "aria-describedby": "rb2-blk-text-hint" });
     ta.value = S.text;
