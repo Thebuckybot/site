@@ -718,7 +718,15 @@ export default {
         const r = await soc.post("/rules/parse", { expression: sent, event_type: S.eventType });
         if (seq !== T.seq) return;
         T.marks = []; T.rawTree = null;
-        if (r && r.ok) { T.status = "ok"; T.tree = r.tree; T.rawTree = r.tree; T.syntax = null; T.errors = []; T.notes = B.fromTree(r.tree, registry).notes; }
+        if (r && r.ok) {
+          T.status = "ok"; T.tree = r.tree; T.rawTree = r.tree; T.syntax = null; T.errors = []; T.notes = B.fromTree(r.tree, registry).notes;
+          if (T.pasted && sent === T.value) {                                // a valid paste is laid out; an invalid one stays as pasted
+            T.pasted = false;
+            const laid = TX.layoutExpression(sent);
+            const area = root.querySelector("#rb2-expression");
+            if (area && laid !== sent && area.value === sent) { T.value = laid; area.value = laid; area.setSelectionRange(laid.length, laid.length); }
+          }
+        }
         else if (r && r.syntax_error) { T.status = "syntax"; T.syntax = r.syntax_error; T.tree = null; const m = syntaxMark(r.syntax_error); T.marks = m ? [m] : []; }
         else {
           T.status = "invalid"; T.tree = null; T.rawTree = (r && r.tree) || null;
@@ -803,38 +811,59 @@ export default {
       if (forcedHandler && forcedColors) { forcedColors.removeEventListener("change", forcedHandler); forcedHandler = null; }
       drawGutter = () => {}; paintLayer = () => {};
       if (S.view !== "text") return;
-      const area = el("textarea", { class: "rb2-code rb2-mono", id: "rb2-expression", rows: "9", wrap: "off", spellcheck: "false", autocomplete: "off", autocapitalize: "off", autocorrect: "off", inputmode: "text", enterkeyhint: "enter",
+      const area = el("textarea", { class: "rb2-code rb2-mono", id: "rb2-expression", rows: "6", wrap: "soft", spellcheck: "false", autocomplete: "off", autocapitalize: "off", autocorrect: "off", inputmode: "text", enterkeyhint: "enter",
         role: "combobox", "aria-autocomplete": "list", "aria-haspopup": "listbox", "aria-expanded": "false", "aria-controls": "rb2-ac",
         "aria-describedby": "rb2-text-status", "aria-label": "Rule expression (several lines)", "data-fk": "expression" });
       area.value = T.value;
       const gut = el("div", { class: "rb2-gut rb2-mono", "aria-hidden": "true" });
-      const layerIn = el("span", { class: "rb2-layer-in" });                   // the coloured text; it is moved with a transform, so it follows the textarea scroll without lag
+      const layerIn = el("div", { class: "rb2-layer-in" });                   // the coloured text; it is moved with a transform, so it follows the textarea scroll without lag
       const layer = el("div", { class: "rb2-layer", "aria-hidden": "true" }, [layerIn]);
       const list = el("ul", { class: "rb2-ac", id: "rb2-ac", role: "listbox", "aria-label": "Suggestions", hidden: "" });
       const count = el("p", { class: "rb2-sr", id: "rb2-ac-count", role: "status" });
       const ed = el("div", { class: "rb2-ed" }, [gut, el("div", { class: "rb2-codebox" }, [layer, area])]);
-      drawGutter = () => {
-        const n = Math.max(1, String(T.value).split("\n").length);
-        const bad = new Set((T.status === "syntax" && T.syntax ? [T.syntax.line] : []).concat((T.marks || []).map((m) => TX.lineColumn(T.value, m.start).line)));
-        gut.replaceChildren(...Array.from({ length: n }, (_, i) => el("div", { class: "rb2-gl" + (bad.has(i + 1) ? " rb2-gl-bad" : ""), text: String(i + 1) })));
-        gut.scrollTop = area.scrollTop;
-      };
-      paintLayer = () => {
+      // The layer, the line numbers and the height of the field are all worked out from ONE measurement: the layer wraps
+      // exactly like the textarea (same font, padding and wrapping), so each logical line's height says how many numbers
+      // rows it takes. The field grows with the text (at least 6 lines, at most 60% of the window) and then scrolls.
+      const LINE = 20; const PAD = 12;
+      const paint = () => {
         const on = layerOk();
         ed.classList.toggle("rb2-layered", on);
-        if (!on) { layerIn.replaceChildren(); return; }
-        const frag = document.createDocumentFragment();
+        const lines = [document.createElement("div")]; lines[0].className = "rb2-ll";
         for (const p of TX.pieces(T.value, T.marks)) {
-          const span = document.createElement("span");
-          span.className = `rb2-t-${p.kind}${p.bad ? " rb2-t-bad" : ""}`;
-          span.textContent = p.text;                                       // text, never markup
-          frag.appendChild(span);
+          p.text.split("\n").forEach((part, k) => {
+            if (k > 0) { const d = document.createElement("div"); d.className = "rb2-ll"; lines.push(d); }
+            if (!part) return;
+            const span = document.createElement("span");
+            span.className = `rb2-t-${p.kind}${p.bad ? " rb2-t-bad" : ""}`;
+            span.textContent = part;                                       // text, never markup
+            lines[lines.length - 1].appendChild(span);
+          });
         }
-        frag.appendChild(document.createTextNode("\n"));                   // the textarea can scroll one line past the end
-        layerIn.replaceChildren(frag);
+        layerIn.replaceChildren(...lines);
+        fit();
+        const bad = new Set((T.status === "syntax" && T.syntax ? [T.syntax.line] : []).concat((T.marks || []).map((m) => TX.lineColumn(T.value, m.start).line)));
+        gut.replaceChildren(...lines.map((ln, i) => {
+          const h = Math.max(LINE, Math.round(ln.getBoundingClientRect().height));
+          const g = el("div", { class: "rb2-gl" + (bad.has(i + 1) ? " rb2-gl-bad" : ""), text: String(i + 1) });
+          g.style.height = `${h}px`;
+          return g;
+        }));
         syncLayer();
       };
-      function syncLayer() { layerIn.style.transform = `translate(${-area.scrollLeft}px, ${-area.scrollTop}px)`; }
+      // grow the field to its text; a scrollbar takes width from the textarea, so the layer gives up the same width
+      function fit() {
+        const max = Math.max(6 * LINE + 2 * PAD, Math.round(window.innerHeight * 0.6));
+        const min = 6 * LINE + 2 * PAD;
+        for (let pass = 0; pass < 2; pass++) {
+          layer.style.right = `${Math.max(0, area.offsetWidth - area.clientWidth)}px`;
+          area.style.height = "auto";
+          const want = Math.min(max, Math.max(min, layerIn.getBoundingClientRect().height + 2 * PAD));
+          area.style.height = `${Math.ceil(want)}px`;
+        }
+      }
+      drawGutter = () => {};
+      paintLayer = paint;
+      function syncLayer() { layerIn.style.transform = `translate(${-area.scrollLeft}px, ${-area.scrollTop}px)`; gut.scrollTop = area.scrollTop; }
       if (forcedColors) { forcedHandler = () => paintLayer(); forcedColors.addEventListener("change", forcedHandler); }
 
       // ---- the combobox
@@ -887,7 +916,14 @@ export default {
       let raf = 0; const follow = () => { gut.scrollTop = area.scrollTop; syncLayer(); raf = requestAnimationFrame(follow); };
       area.addEventListener("touchstart", () => { if (!raf) raf = requestAnimationFrame(follow); }, { passive: true });
       area.addEventListener("touchend", () => { setTimeout(() => { cancelAnimationFrame(raf); raf = 0; }, 900); }, { passive: true });
-      area.addEventListener("input", () => {
+      // a new width wraps the lines differently: measure again (only the width is watched, so growing the field cannot loop)
+      if (window.ResizeObserver) {
+        let lastW = 0;
+        const ro = new ResizeObserver(() => { const w = Math.round(area.getBoundingClientRect().width); if (w && w !== lastW) { lastW = w; paint(); } });
+        ro.observe(area);
+      }
+      area.addEventListener("input", (e) => {
+        T.pasted = !!(e && e.inputType === "insertFromPaste");           // typing never re-lays the text out (the caret would jump); a valid paste may
         T.seq++;                                                          // an answer for older text is dropped
         T.value = area.value; T.status = String(area.value).trim() ? "pending" : "empty"; T.tree = null; T.marks = [];
         drawTextStatus(); refreshDerived(); parseSoon(); update(false);
@@ -966,6 +1002,7 @@ export default {
         try { value = (await soc.post("/rules/format", { conditions: tree })).expression || ""; }
         catch (err) { toast(err.message || "The rule could not be written as text.", "err"); return false; }
       }
+      value = TX.layoutExpression(value);                                  // the backend gives one line; the editor shows it over several
       T.value = value; T.status = value ? "pending" : "empty"; T.tree = null; T.rawTree = null; T.marks = []; T.errors = []; T.notes = [];
       return true;
     }

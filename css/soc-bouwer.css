@@ -213,7 +213,7 @@ html[data-thema="licht"] .rb2-card .sec-input, html[data-thema="licht"] .rb2-car
 .rb2-gut { padding: 12px 8px 12px 0; text-align: right; color: var(--sec-muted); border-right: 1px solid var(--rb2-hair); user-select: none; overflow: hidden; line-height: 20px; contain: size; }
 .rb2-gl { height: 20px; }
 .rb2-gl-bad { color: var(--dv2-gevaar); font-weight: 800; box-shadow: inset 2px 0 0 var(--dv2-gevaar); }
-.rb2-code { display: block; width: 100%; box-sizing: border-box; min-height: 200px; margin: 0; padding: 12px; border: 0; border-radius: 0; background: transparent; color: var(--sec-text); line-height: 20px; white-space: pre; overflow: auto; resize: vertical; outline: none; }
+.rb2-code { display: block; width: 100%; box-sizing: border-box; min-height: 144px; margin: 0; padding: 12px; border: 0; border-radius: 0; background: transparent; color: var(--sec-text); line-height: 20px; white-space: pre-wrap; overflow-x: hidden; overflow-y: auto; resize: none; outline: none; }
 .rb2-errbox { margin-top: 8px; padding: 12px 16px; border: 1px solid var(--dv2-gevaar); border-left-width: 4px; border-radius: 6px; background: transparent; }
 .rb2-errbox > strong { display: block; margin-bottom: 4px; }
 .rb2-errbox .rb2-err { margin: 0 0 4px; }
@@ -337,9 +337,11 @@ html[data-thema="licht"] #sec-content {
 .rb2-codebox { position: relative; min-width: 0; }
 /* Layer and textarea share ONE set of text metrics (font, size, line height, padding, tab size, wrapping, no
    iOS text inflation, no ligatures), so every glyph lands on the same pixel. */
-.rb2-layer, textarea.rb2-code { font: 13px/20px var(--font-mono, ui-monospace, Menlo, Consolas, monospace); letter-spacing: 0; word-spacing: 0; tab-size: 2; font-variant-ligatures: none; font-kerning: none; text-rendering: auto; white-space: pre; overflow-wrap: normal; word-break: normal; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; box-sizing: border-box; padding: 12px; border: 0; margin: 0; }
+.rb2-layer, textarea.rb2-code { font: 13px/20px var(--font-mono, ui-monospace, Menlo, Consolas, monospace); letter-spacing: 0; word-spacing: 0; tab-size: 2; font-variant-ligatures: none; font-kerning: none; text-rendering: auto; white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; box-sizing: border-box; padding: 12px; border: 0; margin: 0; }
 .rb2-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; color: var(--sec-text); background: transparent; }
 .rb2-layer-in { display: block; will-change: transform; transition: none !important; }
+.rb2-ll { min-height: 20px; }
+.rb2-ed:not(.rb2-layered) .rb2-layer { visibility: hidden; }
 textarea.rb2-code { position: relative; -webkit-appearance: none; appearance: none; border-radius: 0; }
 /* The light theme paints every textarea white with dark text (html[data-thema=licht] .sec-body textarea), which hid
    the layer behind it: so these rules carry that same weight, and -webkit-text-fill-color is what Safari honours. */
@@ -355,7 +357,7 @@ html .rb2-layered .rb2-code::placeholder { color: transparent; }
 .rb2-t-br { color: var(--rb2-t-br); }
 .rb2-t-bad { text-decoration: underline wavy var(--dv2-gevaar); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 @media (forced-colors: active) {
-  .rb2-layer { display: none; }
+  .rb2-layer { visibility: hidden; }
   html .rb2-layered .rb2-code, html[data-thema] .sec-body .rb2-layered textarea.rb2-code { color: CanvasText; -webkit-text-fill-color: CanvasText; background: Canvas; caret-color: auto; }
 }
 .rb2-edwrap { position: relative; }

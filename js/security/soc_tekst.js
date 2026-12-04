@@ -129,16 +129,64 @@ export function placeOfError(text, tree, path) {
 }
 
 /**
- * Lay a (one-line) expression out over several lines when it is longer than `width`: every AND/OR operand on its own
- * line with the operator in front, and a group that does not fit between its brackets opens with "(" and is indented
- * two spaces per level. The backend formatter returns one line; this is only about reading it. The result means exactly
- * the same (a newline is white space for the parser). Text it cannot read as a whole is returned unchanged.
+ * Lay an expression out over lines (white space and line breaks in the input do not matter, except inside "text"):
+ *  - a group that fits on one line stays on one line;
+ *  - otherwise every AND/OR operand gets its own line with the operator in front, and a group that does not fit opens
+ *    with "(", indents its operands two spaces and closes with ")" on its own line;
+ *  - a condition that is still too long is broken per argument, and a long list (words=[...]) is packed a few items
+ *    to a line, so nothing needs horizontal scrolling.
+ * The result means exactly the same as the input (the pieces are the same, only the white space between them changes),
+ * and laying out the result again changes nothing. Text it cannot read as a whole is returned unchanged.
  */
 export function layoutExpression(text, width = 72) {
   const s = String(text);
-  const toks = tokenize(s).filter((t) => t.kind !== "ws");
+  const all = tokenize(s);
+  if (all.some((t) => t.kind === "other" || (t.kind === "str" && (t.end - t.start < 2 || s[t.end - 1] !== '"')))) return s;                    // something we do not understand (or a line break inside a string)
+  const toks = all.filter((t) => t.kind !== "ws");
+  const hadSpace = new Map();                                            // token index (in toks) -> was there white space before it?
+  { let prevWs = false; let n = 0; for (const t of all) { if (t.kind === "ws") { prevWs = true; continue; } hadSpace.set(n++, prevWs); prevWs = false; } }
   let i = 0;
+  const ch = (t) => (t ? s[t.start] : "");
   const isBr = (t, c) => !!t && t.kind === "br" && s[t.start] === c;
+  const WIDE = width + 8;                                                // a single condition may be a little longer than a group
+
+  // tokens a..b (exclusive) written on one line: one space after a comma, none around = ( ) [ ], one where there was white space
+  function flat(a, b) {
+    let out = "";
+    for (let n = a; n < b; n++) {
+      const t = toks[n]; const c = ch(t);
+      if (n > a) {
+        const p = toks[n - 1]; const pc = ch(p);
+        const tight = (t.kind === "op" && c === "=") || (p.kind === "op" && pc === "=") || (t.kind === "op" && c === ",")
+          || (p.kind === "br" && (pc === "(" || pc === "[")) || (t.kind === "br" && (c === ")" || c === "]"))
+          || (t.kind === "br" && (c === "(" || c === "[") && p.kind === "fn");
+        if (p.kind === "op" && pc === ",") out += " ";
+        else if (!tight && hadSpace.get(n)) out += " ";
+      }
+      out += s.slice(t.start, t.end);
+    }
+    return out;
+  }
+  // the end (exclusive) of the bracket group that opens at token n
+  function closeOf(n) {
+    let depth = 0;
+    for (let q = n; q < toks.length; q++) {
+      if (toks[q].kind === "br") { if (ch(toks[q]) === "(" || ch(toks[q]) === "[") depth++; else { depth--; if (depth === 0) return q + 1; } }
+    }
+    return toks.length;
+  }
+  // split tokens a..b at top-level commas -> [[a,b), ...]
+  function splitArgs(a, b) {
+    const parts = []; let depth = 0; let from = a;
+    for (let n = a; n < b; n++) {
+      const t = toks[n];
+      if (t.kind === "br") depth += (ch(t) === "(" || ch(t) === "[") ? 1 : -1;
+      else if (t.kind === "op" && ch(t) === "," && depth === 0) { parts.push([from, n]); from = n + 1; }
+    }
+    if (from < b || parts.length) parts.push([from, b]);
+    return parts;
+  }
+
   function seq() {
     const items = [];
     let op = null; let nots = [];
@@ -149,17 +197,9 @@ export function layoutExpression(text, width = 72) {
       let body;
       if (isBr(t, "(")) { i++; const inner = seq(); if (isBr(toks[i], ")")) i++; body = { group: inner }; }
       else {
-        const start = t.start; let end = t.end; i++;
-        if (t.kind === "fn" && isBr(toks[i], "(")) {
-          let depth = 0;
-          while (i < toks.length) {
-            const q = toks[i];
-            if (q.kind === "br") { if (s[q.start] === "(" || s[q.start] === "[") depth++; else depth--; }
-            end = q.end; i++;
-            if (depth <= 0) break;
-          }
-        }
-        body = { text: s.slice(start, end) };
+        const a = i; i++;
+        if (t.kind === "fn" && isBr(toks[i], "(")) { const e = closeOf(i); body = { call: toks[a], a: i, b: e, text: flat(a, e) }; i = e; }
+        else body = { text: flat(a, i) };
       }
       items.push({ op, prefix: nots.join(" "), body });
       op = null; nots = [];
@@ -167,20 +207,52 @@ export function layoutExpression(text, width = 72) {
     return items;
   }
   const head = (it) => (it.op ? it.op + " " : "") + (it.prefix ? it.prefix + " " : "");
-  const bodyInline = (b) => (b.text !== undefined ? b.text : "(" + inline(b.group) + ")");
+  const bodyInline = (b) => (b.group ? "(" + inline(b.group) + ")" : b.text);
   const inline = (items) => items.map((it) => head(it) + bodyInline(it.body)).join(" ");
+
+  // pack list items a few to a line
+  function packItems(parts, pad) {
+    const lines = []; let cur = ""; let n = 0;
+    parts.forEach((p, k) => {
+      const piece = flat(p[0], p[1]) + (k < parts.length - 1 ? "," : "");
+      if (cur && (n >= 4 || (pad + cur + " " + piece).length > width)) { lines.push(pad + cur); cur = ""; n = 0; }
+      cur = cur ? cur + " " + piece : piece; n++;
+    });
+    if (cur) lines.push(pad + cur);
+    return lines;
+  }
+  // one condition that does not fit: name( / one argument per line / )
+  function layCall(prefix, body, indent) {
+    const pad = " ".repeat(indent); const inner = " ".repeat(indent + 2);
+    const out = [pad + prefix + s.slice(body.call.start, body.call.end) + "("];
+    const args = splitArgs(body.a + 1, body.b - 1);
+    args.forEach(([a, b], k) => {
+      const comma = k < args.length - 1 ? "," : "";
+      const one = flat(a, b);
+      const eq = toks[a + 1] && toks[a + 1].kind === "op" && ch(toks[a + 1]) === "=" && isBr(toks[a + 2], "[") && closeOf(a + 2) === b;
+      if (inner.length + one.length + comma.length <= WIDE || !eq) { out.push(inner + one + comma); return; }
+      out.push(inner + flat(a, a + 3));                             // key=[
+      out.push(...packItems(splitArgs(a + 3, b - 1), " ".repeat(indent + 4)));
+      out.push(inner + "]" + comma);
+    });
+    out.push(pad + ")");
+    return out;
+  }
+  function layItem(it, indent) {
+    const pad = " ".repeat(indent); const h = head(it); const b = it.body;
+    const inl = pad + h + bodyInline(b);
+    if (b.group) {
+      if (inl.length <= width) return [inl];
+      return [pad + h + "(", ...lay(b.group, indent + 2), pad + ")"];
+    }
+    if (inl.length <= WIDE || !b.call) return [inl];
+    return layCall(h, b, indent);
+  }
   function lay(items, indent) {
     const pad = " ".repeat(indent);
     const one = pad + inline(items);
     if (one.length <= width) return [one];
-    const out = [];
-    for (const it of items) {
-      if (it.body.text !== undefined) { out.push(pad + head(it) + it.body.text); continue; }
-      const inl = pad + head(it) + bodyInline(it.body);
-      if (inl.length <= width) out.push(inl);
-      else { out.push(pad + head(it) + "("); out.push(...lay(it.body.group, indent + 2)); out.push(pad + ")"); }
-    }
-    return out;
+    return items.flatMap((it) => layItem(it, indent));
   }
   const items = seq();
   if (i < toks.length || !items.length) return s;
