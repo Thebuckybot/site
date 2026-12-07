@@ -128,7 +128,7 @@ function paramToTree(p, value) {
   const text = String(value);
   if (!text.trim()) return undefined;
   if (p.type === "number") return /^-?\d{1,9}$/.test(text.trim()) ? parseInt(text.trim(), 10) : text.trim();
-  if (p.type === "role_id") return text.trim();
+  if (p.type === "role_id" || p.type === "channel_id") return text.trim();
   if (p.type === "select") return text;
   return text;                                   // pattern, text: exactly as typed
 }
@@ -195,6 +195,46 @@ function prune(node) {
   if (!isGroupNode(node)) return node;
   const kids = node.conditions.map(prune).filter((k) => !(isGroupNode(k) && k.conditions.length === 0));
   const out = { operator: node.operator, conditions: kids };
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------
+// Half-made rows
+// ---------------------------------------------------------------------------------------
+function missingHint(p) {
+  if (p.type === "role_id") return "choose a role";
+  if (p.type === "channel_id") return "choose a channel";
+  return `fill in ${p.name.replace(/_/g, " ")}`;
+}
+
+/** The hints of a row as one phrase: "fill in limit and seconds". */
+export const missingWords = (missing) => missing.map((m, i) => (i && m.hint.startsWith("fill in ") ? m.hint.slice(8) : m.hint)).join(" and ");
+
+/** What a row still needs, as `[{part, hint}]` (`part`: "field", "op" or "p:<name>"). Empty = nothing is missing.
+ *  This only points the person at the gap; the backend stays the one that accepts or refuses a rule. */
+export function missingParts(leaf, registry) {
+  if (!leaf || leaf.legacy) return [];
+  const cond = conditionOf(registry, leaf.type);
+  if (!cond) {
+    if (leaf.type) return [];
+    return [leaf.pickedField ? { part: "op", hint: "choose an operator" } : { part: "field", hint: "choose a field" }];
+  }
+  return (cond.params || []).filter((p) => p.required && p.type !== "bool" && paramToTree(p, (leaf.params || {})[p.name]) === undefined)
+    .map((p) => ({ part: `p:${p.name}`, hint: missingHint(p) }));
+}
+
+/** A row nothing has been chosen in yet (just added). It is not "half" until the person tries to save. */
+export const isUntouched = (leaf) => !!leaf && !leaf.legacy && !leaf.type && !leaf.pickedField;
+
+/** Every row of the model that still misses something, in screen order: `[{leaf, missing}]`. */
+export function incompleteLeaves(root, registry) {
+  const out = [];
+  const walk = (n) => {
+    if (n.kind === "group") { n.children.forEach(walk); return; }
+    const missing = missingParts(n, registry);
+    if (missing.length) out.push({ leaf: n, missing });
+  };
+  walk(root);
   return out;
 }
 
@@ -368,6 +408,32 @@ function actionSentence(a, registry) {
   if (melding && !a.title && !a.message) return `${label} (text is filled in automatically)`;
   if (melding && (!a.title || !a.message)) bits.push(`the ${a.title ? "message" : "title"} is filled in automatically`);
   return bits.length ? `${label} (${bits.join(", ")})` : label;
+}
+
+/**
+ * The same rule as a list: every condition and every action on a line of its own, with the groups kept as headings.
+ * `{conditions: [{text, children?}], actions: [text]}`, written with the same words as the sentence.
+ */
+export function readsList({ tree, registry, actions }) {
+  const walk = (n) => {
+    if (!isGroupNode(n)) return { text: leafSentence(n || {}, registry) };
+    const kids = n.conditions || [];
+    if (n.operator === "NOT") {
+      const only = kids.length === 1 ? kids[0] : null;
+      if (only && !isGroupNode(only)) return { text: `not: ${leafSentence(only, registry)}` };
+      if (only && only.operator === "OR") return { text: "None of these:", children: (only.conditions || []).map(walk) };
+      return { text: "Not all of these together:", children: (only ? only.conditions || [] : kids).map(walk) };
+    }
+    return { text: n.operator === "OR" ? "At least one of these:" : "All of these:", children: kids.map(walk) };
+  };
+  let conditions = [];
+  if (tree) {
+    const top = walk(tree);
+    const plain = isGroupNode(tree) && tree.operator !== "NOT";
+    if (!top.children) conditions = [top];
+    else if (top.children.length) conditions = plain && top.children.length === 1 ? top.children : [top];
+  }
+  return { conditions, actions: (actions || []).map((a) => actionSentence(a, registry)) };
 }
 
 /**

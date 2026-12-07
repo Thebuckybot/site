@@ -132,4 +132,27 @@ t("skipBlank laat lege rijen en lege groepen weg", () => {
   const sub = B.newGroup("OR"); sub.children.push(B.newLeaf()); root.children.push(sub);
   assert.deepEqual(B.toTree(root, reg, { skipBlank: true }).tree, g("AND", LINK));
 });
+t("halve rijen: wat er mist, en een onaangeraakte rij apart", () => {
+  const leeg = B.newLeaf();
+  assert.deepEqual(B.missingParts(leeg, reg).map((m) => m.part), ["field"]);
+  assert.equal(B.isUntouched(leeg), true);
+  const veld = Object.assign(B.newLeaf(), { pickedField: "Message text" });
+  assert.deepEqual(B.missingParts(veld, reg).map((m) => m.part), ["op"]);
+  assert.equal(B.isUntouched(veld), false);
+  const woorden = B.newLeaf("content_contains"); woorden.params.keywords = " , ";
+  assert.deepEqual(B.missingParts(woorden, reg).map((m) => m.part), ["p:keywords"]);
+  assert.equal(B.missingWords([{ hint: "fill in limit" }, { hint: "fill in seconds" }]), "fill in limit and seconds");
+  const root = B.newGroup("AND"); root.children.push(B.newLeaf("contains_link"), woorden, B.newLeaf("user_is_bot"));
+  assert.equal(B.incompleteLeaves(root, reg).length, 1);
+});
+t("de lijst onder Reads as: elke voorwaarde en actie een eigen regel, groepen als kop", () => {
+  const tree = g("AND", LINK, g("OR", { type: "user_is_bot" }, g("NOT", LINK)));
+  const l = B.readsList({ tree, registry: reg, actions: [{ action: "delete_message" }] });
+  assert.deepEqual(l.conditions, [{ text: "All of these:", children: [{ text: "Message text contains a link" },
+    { text: "At least one of these:", children: [{ text: "Author is a bot" }, { text: "not: Message text contains a link" }] }] }]);
+  assert.deepEqual(l.actions, ["delete message"]);
+  assert.deepEqual(B.readsList({ tree: g("AND", LINK), registry: reg }).conditions, [{ text: "Message text contains a link" }]);
+  assert.deepEqual(B.readsList({ tree: g("AND"), registry: reg }), { conditions: [], actions: [] });
+  assert.equal(B.readsList({ tree: g("AND", g("NOT", g("OR", LINK, LINK))), registry: reg }).conditions[0].text, "None of these:");
+});
 console.log(`${n} tests geslaagd`);

@@ -30,6 +30,7 @@ import * as PR from "../soc_presets.js";
 import { PRESET_DATA } from "../soc_presets_data.js";
 import { CARDS, ANY_OPTIONS, STEPS } from "../soc_stappen_data.js";
 import { createBlockTools } from "./soc_blok_scherm.js";
+import { createDirectory, pickerControl } from "../soc_kiezer.js";
 
 const ariaBool = (b) => (b ? "true" : "false");
 const VIEW_KEY = "bucky_soc_view";
@@ -189,6 +190,7 @@ export default {
       generalErrors: [],
       summary: [],
       openInfo: new Set(),
+      saveTried: false,          // after a Save, rows nothing was chosen in count as incomplete too
       blocked: null,
       sample: { content: "", attachments: "0", mentions: "0", age: "", isBot: false, roles: "", channel: "", before: "", after: "" },
       sampleErrors: {},
@@ -203,6 +205,7 @@ export default {
       : "Read-only: only the Server Owner or a Trusted Administrator can create or edit SOC rules. You can open a rule to look at it; nothing here can be saved.";
 
     // ---- derived values ---------------------------------------------------------------
+    const directory = createDirectory();
     const allowedTypes = () => registry.event_condition_map[S.eventType] || [];
     const allowedActions = () => registry.event_action_map[S.eventType] || [];
     const hasImageConditions = registry.conditions.some((c) => B.isImageType(c.type));
@@ -509,14 +512,17 @@ export default {
       const value = leaf.params[p.name];
       const bad = errs && errs.fields[p.name];
       let control;
+      const focusable = () => (control.matches(".rb2-pick") ? control.querySelector("[data-fk]") : control);
       const onInput = (read) => () => {
         leaf.params[p.name] = read();
+        const holder = control.closest(".rb2-row, .rb2-sline");
         const e = S.nodeErrors.get(leaf.id);
         if (e && e.fields[p.name]) {
           delete e.fields[p.name];
           const box = root.querySelector(`[data-err="${leaf.id}:${p.name}"]`); if (box) box.remove();
-          control.removeAttribute("aria-invalid");
+          focusable().removeAttribute("aria-invalid");
         }
+        if (holder) markHalf(holder, leaf);
         refreshDerived();
       };
       if (p.type === "bool") {
@@ -525,7 +531,10 @@ export default {
         control.addEventListener("change", onInput(() => control.checked));
         return el("div", { class: "rb2-param rb2-param-bool" }, [control, el("label", { for: id, text: p.name.replace(/_/g, " ") })]);
       }
-      if (p.type === "select") {
+      if (p.type === "role_id" || p.type === "channel_id") {
+        control = pickerControl({ directory, kind: p.type === "role_id" ? "role" : "channel", id, fk: `${leaf.id}:p:${p.name}`, label, value,
+          onPick: (v) => onInput(() => v)() });
+      } else if (p.type === "select") {
         control = selectEl((p.options || []).map((o) => ({ value: o, label: o })), value || p.default || p.options[0], { id, "data-fk": `${leaf.id}:p:${p.name}`, "aria-label": label });
         if (!value) leaf.params[p.name] = control.value;
         control.addEventListener("change", onInput(() => control.value));
@@ -533,18 +542,74 @@ export default {
         const attrs = { class: "sec-input" + (p.type === "pattern" ? " rb2-mono" : ""), id, type: p.type === "number" ? "number" : "text",
           placeholder: p.placeholder || "", "data-fk": `${leaf.id}:p:${p.name}`, "aria-label": label, autocomplete: "off", spellcheck: "false" };
         if (p.type === "number") { attrs.inputmode = "numeric"; if (p.min !== undefined) attrs.min = String(p.min); if (p.max !== undefined) attrs.max = String(p.max); }
-        if (p.type === "role_id") attrs.inputmode = "numeric";
         control = el("input", attrs);
         control.value = value || "";
         control.addEventListener("input", onInput(() => control.value));
       }
-      if (bad) { control.setAttribute("aria-invalid", "true"); control.setAttribute("aria-describedby", `${leaf.id}-err-${p.name}`); }
+      if (bad) { focusable().setAttribute("aria-invalid", "true"); focusable().setAttribute("aria-describedby", `${leaf.id}-err-${p.name}`); }
       const multi = cond.params.length > 1;
       return el("div", { class: "rb2-param" + (opts.inline ? ` rb2-inline rb2-in-${p.type}` : (p.type === "pattern" ? " rb2-param-wide" : "")) }, [
         el("label", { class: multi && !opts.inline ? "rb2-sublabel" : "rb2-sr", for: id, text: p.name.replace(/_/g, " ") }),
         control,
         ...(bad || []).map((m) => el("p", { class: "rb2-err", role: "alert", id: `${leaf.id}-err-${p.name}`, "data-err": `${leaf.id}:${p.name}`, text: m })),
       ]);
+    }
+
+    // A half-made row: a warning border, a readable line that says what is missing, and aria-invalid on that control.
+    // A row nothing was chosen in yet only counts after a Save.
+    function markHalf(row, leaf) {
+      const missing = B.missingParts(leaf, registry);
+      const half = missing.length > 0 && (S.saveTried || !B.isUntouched(leaf));
+      const hintFor = `${leaf.id}-half`;
+      row.classList.toggle("rb2-half", half);
+      row.querySelectorAll("[data-miss]").forEach((c) => {
+        c.removeAttribute("data-miss"); c.removeAttribute("aria-invalid");
+        if (c.getAttribute("aria-describedby") === hintFor) c.removeAttribute("aria-describedby");
+      });
+      let hint = row.querySelector(".rb2-halfhint");
+      if (!missing.length) { if (hint) hint.remove(); return; }
+      if (!hint) { hint = el("p", { class: "rb2-halfhint", id: hintFor }); (row.querySelector(".rb2-c-val") || row).appendChild(hint); }
+      hint.classList.toggle("rb2-halfhint-on", half);
+      const words = B.missingWords(missing);
+      hint.textContent = half ? `Incomplete: ${words}.` : words;
+      if (!half) return;
+      for (const m of missing) {
+        const c = row.querySelector(`[data-fk="${leaf.id}:${m.part}"]`);
+        if (!c) continue;
+        c.setAttribute("data-miss", ""); c.setAttribute("aria-invalid", "true");
+        if (!c.getAttribute("aria-describedby")) c.setAttribute("aria-describedby", hintFor);
+      }
+    }
+
+    // The operators of a field as an open list, right after the field was chosen. The select next to it stays for later.
+    function openOpMenu(lid) {
+      const sel = root.querySelector(`[data-fk="${CSS.escape(`${lid}:op`)}"]`);
+      if (!sel || sel.tagName !== "SELECT" || sel.matches(":disabled")) return;
+      const menu = el("div", { class: "rb2-opmenu", role: "listbox", "aria-label": "Choose an operator" });
+      const close = (refocus) => { document.removeEventListener("pointerdown", outside, true); menu.remove(); if (refocus && sel.isConnected) sel.focus(); };
+      const outside = (e) => { if (!menu.contains(e.target)) close(false); };
+      const items = [...sel.options].filter((o) => o.value).map((o) => el("button", {
+        type: "button", role: "option", class: "rb2-opitem", tabindex: "-1", "data-value": o.value, text: o.textContent,
+        "aria-selected": "false", "aria-disabled": o.disabled ? "true" : null,
+        onclick: () => { if (o.disabled) return; close(false); sel.value = o.value; sel.dispatchEvent(new Event("change")); },
+      }));
+      menu.append(...items);
+      menu.addEventListener("keydown", (e) => {
+        const i = items.indexOf(document.activeElement);
+        let j = null;
+        if (e.key === "ArrowDown") j = (i + 1) % items.length;
+        else if (e.key === "ArrowUp") j = (i - 1 + items.length) % items.length;
+        else if (e.key === "Home") j = 0; else if (e.key === "End") j = items.length - 1;
+        else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(true); return; }
+        else if (e.key === "Tab") { close(true); return; }
+        if (j === null) return;
+        e.preventDefault(); items[j].focus();
+      });
+      menu.addEventListener("focusout", (e) => { if (e.relatedTarget && !menu.contains(e.relatedTarget)) close(false); });
+      document.addEventListener("pointerdown", outside, true);
+      sel.parentElement.appendChild(menu);
+      const first = items.find((b) => b.getAttribute("aria-disabled") !== "true");
+      if (first) first.focus();
     }
 
     function leafView(leaf, parent, index) {
@@ -567,11 +632,20 @@ export default {
         const fieldOptions = [{ value: "", label: "Choose a field…" }, ...order.map((f) => ({ value: f, label: f }))];
         if (cond && !order.includes(cond.field)) fieldOptions.push({ value: cond.field, label: `${cond.field} (not for this event)` });
         const field = selectEl(fieldOptions, pickedField, { class: "sec-select", id: `${leaf.id}-field`, "data-fk": `${leaf.id}:field`, "aria-label": `Condition ${index + 1}, field` });
+        // Arrow keys and letters on a CLOSED select choose at once; then the operator list must not steal the focus.
+        let browsing = false;
+        field.addEventListener("pointerdown", () => { browsing = false; });
+        field.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && !leaf.type && leaf.pickedField) { e.preventDefault(); openOpMenu(leaf.id); return; }
+          if (!e.altKey && !e.ctrlKey && !e.metaKey && (e.key.startsWith("Arrow") || e.key === "Home" || e.key === "End" || (e.key.length === 1 && e.key !== " "))) browsing = true;
+        });
         field.addEventListener("change", () => {
+          const byKeys = browsing;
           leaf.pickedField = field.value; leaf.type = ""; leaf.params = {};
           const conds = map.get(field.value) || [];
           if (conds.length === 1) { leaf.type = conds[0].type; setDefaults(leaf); }
           structural(`${leaf.id}:field`);
+          if (conds.length > 1 && !byKeys) openOpMenu(leaf.id);
         });
         row.appendChild(el("div", { class: "rb2-c-field" }, [field]));
 
@@ -582,8 +656,14 @@ export default {
           opOptions.push({ value: c.type, label: c.operator + (would ? " (limit reached)" : ""), disabled: !!would });
         }
         if (cond && !conds.includes(cond)) opOptions.push({ value: cond.type, label: cond.operator });
-        const op = selectEl(opOptions, leaf.type, { class: "sec-select", id: `${leaf.id}-op`, "data-fk": `${leaf.id}:op`, "aria-label": `Condition ${index + 1}, operator`, disabled: pickedField ? null : "" });
-        op.addEventListener("change", () => { leaf.type = op.value; leaf.params = {}; setDefaults(leaf); structural(`${leaf.id}:op`); });
+        // A field with one operator has nothing to choose: the operator is there as text.
+        let op;
+        if (conds.length === 1 && conds[0].type === leaf.type) {
+          op = el("span", { class: "rb2-optext", id: `${leaf.id}-op`, "data-fk": `${leaf.id}:op`, tabindex: "-1", text: conds[0].operator });
+        } else {
+          op = selectEl(opOptions, leaf.type, { class: "sec-select", id: `${leaf.id}-op`, "data-fk": `${leaf.id}:op`, "aria-label": `Condition ${index + 1}, operator`, disabled: pickedField ? null : "" });
+          op.addEventListener("change", () => { leaf.type = op.value; leaf.params = {}; setDefaults(leaf); structural(`${leaf.id}:op`); });
+        }
         row.appendChild(el("div", { class: "rb2-c-op" }, [op]));
 
         const val = el("div", { class: "rb2-c-val" });
@@ -591,7 +671,7 @@ export default {
           if (!cond.params.length) val.appendChild(el("span", { class: "rb2-none", text: "no value needed" }));
           cond.params.forEach((p) => val.appendChild(paramControl(leaf, cond, p, errs)));
           if (Object.keys(leaf.extra).length) val.appendChild(el("p", { class: "rb2-err", text: `Unknown field${Object.keys(leaf.extra).length > 1 ? "s" : ""}: ${Object.keys(leaf.extra).join(", ")}` }));
-        } else val.appendChild(el("span", { class: "rb2-none", text: "choose an operator" }));
+        }
         row.appendChild(val);
         if (!typeOk) row.appendChild(el("p", { class: "rb2-err rb2-c-full", text: "This condition is not available for the chosen event. Pick another or change the event." }));
       }
@@ -608,6 +688,7 @@ export default {
       if (cond && (readOnly || S.openInfo.has(leaf.id))) row.appendChild(el("p", { class: "rb2-explain rb2-c-full", id: `${leaf.id}-explain`, text: cond.explain }));
       if (errs) errs.node.forEach((m) => row.appendChild(el("p", { class: "rb2-err rb2-c-full", role: "alert", text: m })));
       if (errs && errs.fields.type) errs.fields.type.forEach((m) => row.appendChild(el("p", { class: "rb2-err rb2-c-full", role: "alert", text: m })));
+      markHalf(row, leaf);
       return row;
     }
 
@@ -640,7 +721,14 @@ export default {
       const tree = currentTree({ skipBlank: true });
       const text = B.readsAs({ tree, registry, eventType: S.eventType, runState: S.runState, actions: cleanActions() });
       ui.reads.appendChild(el("p", { class: "rb2-reads", id: "rb2-reads", "aria-labelledby": "rb2-h-reads", text }));
-      ui.reads.appendChild(el("p", { class: "rb2-note", text: "This sentence is written from the rule itself, so it always says what Bucky will do." }));
+      const parts = B.readsList({ tree, registry, actions: cleanActions() });
+      const items = (nodes) => el("ul", {}, nodes.map((n) => el("li", {}, [el("span", { text: n.text }), n.children ? items(n.children) : null])));
+      const section = (title, nodes, none) => [el("p", { class: "rb2-rl-title", text: title }), nodes.length ? items(nodes) : el("p", { class: "rb2-note", text: none })];
+      ui.reads.appendChild(el("div", { class: "rb2-readslist", id: "rb2-reads-list", role: "group", "aria-label": "The rule line by line" }, [
+        ...section("If", parts.conditions, "No condition yet."),
+        ...section("Then", parts.actions.map((t) => ({ text: t })), "No action yet."),
+      ]));
+      ui.reads.appendChild(el("p", { class: "rb2-note", text: "This is written from the rule itself, so it always says what Bucky will do." }));
     }
 
     // ---- the text view (Expression) -----------------------------------------------------------------------------
@@ -1192,6 +1280,7 @@ export default {
           onclick: () => { removeStepLeaves((l) => l.id === leaf.id); stepsChanged("more"); } }),
       ]));
       if (errs) { errs.node.forEach((m) => row.appendChild(el("p", { class: "rb2-err rb2-c-full", role: "alert", text: m }))); (errs.fields.type || []).forEach((m) => row.appendChild(el("p", { class: "rb2-err rb2-c-full", role: "alert", text: m }))); }
+      markHalf(row, leaf);
       return row;
     }
 
@@ -1625,6 +1714,7 @@ export default {
 
     async function save(confirmed = false) {
       S.fieldErrors = {}; S.nodeErrors.clear(); S.summary = []; S.generalErrors = [];
+      S.saveTried = true;
       let tree; let paths = {};
       if (S.view === "text") {
         for (let i = 0; i < 3 && S.text.status === "pending"; i++) await runParse();
@@ -1690,10 +1780,23 @@ export default {
         drawTextStatus();
       }
       if (!summary.length) summary.push({ text: err.message, key: null });
+      // Half-made rows come first, with a jump to the first one.
+      const half = S.view === "text" ? [] : B.incompleteLeaves(S.root, registry);
+      let jump = null; let halfText = "";
+      if (half.length) {
+        jump = `${half[0].leaf.id}:${half[0].missing[0].part}`;
+        halfText = half.length === 1 ? "1 row is incomplete" : `${half.length} rows are incomplete`;
+        summary.unshift({ text: halfText, key: jump });
+      }
       S.summary = summary;
       if (!err.errors) toast(err.message || "Failed to save the rule", "err");
       drawRuleCard(); drawTree(); drawStepsIf(); drawActions(); drawSummary(); renderIfErrors(); if (S.view === "steps") drawReview();
-      ui.summary.focus();
+      if (jump) toast(halfText, "err");
+      // In Steps the message list is on Review: stay there, the first line jumps to the row.
+      if (!jump || S.view === "steps") { ui.summary.focus(); return; }
+      focusKey(jump);
+      const row = root.querySelector(`[data-lid="${half[0].leaf.id}"]`);
+      if (row) row.scrollIntoView({ block: "center" });
     }
     const actionKey = (p) => { const m = p.match(/^actions\[(\d+)\](?:\.(\w+))?/); const a = m && S.actions[Number(m[1])]; return a ? (m[2] && m[2] !== "action" ? `${a.id}:f:${m[2]}` : `${a.id}:action`) : null; };
 
@@ -1756,8 +1859,8 @@ export default {
     ifCard.appendChild(el("div", { id: "rb2-expression-pane" }, [ui.textPane]));
     readsCard.appendChild(ui.reads);
     ui.textPane.hidden = true;
-    // keep the right column in view while scrolling, but only when it fits on the screen
-    const fitSide = () => { if (!root.contains(side)) { window.removeEventListener("resize", fitSide); return; } side.classList.toggle("rb2-stick", side.offsetHeight <= window.innerHeight - 32); };
+    // keep the right column in view while scrolling when it fits the screen, or nearly (then it scrolls on its own)
+    const fitSide = () => { if (!root.contains(side)) { window.removeEventListener("resize", fitSide); return; } side.classList.toggle("rb2-stick", side.scrollHeight <= (window.innerHeight - 32) * 1.25); };
     window.addEventListener("resize", fitSide);
     if (window.ResizeObserver) new ResizeObserver(fitSide).observe(side);
     drawViewSwitch();
