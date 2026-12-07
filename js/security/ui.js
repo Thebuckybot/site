@@ -125,6 +125,9 @@ export function statCard(label, value) {
   ]);
 }
 
+/** The number people see for an incident or ticket: `number` when the API gives one, else the id. Links and calls keep the id. */
+export const shownNumber = (item) => (item && item.number !== undefined && item.number !== null && item.number !== "" ? item.number : item && item.id);
+
 export function badge(text, kind = "muted") {
   return el("span", { class: `sec-badge ${kind}`, text });
 }
