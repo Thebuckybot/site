@@ -486,7 +486,7 @@ function feit(label, waarde, onder) {
 function kop(data) {
   const t = data.ticket || {};
   const titel = el("div", { class: "tr-head-title" }, [
-    el("h1", { text: `Ticket #${t.id ?? ""}` }),
+    el("h1", { text: `Ticket #${t.number ?? t.id ?? ""}` }),
     el("span", { class: "tr-type", text: t.type_label || "Ticket" }),
   ]);
   const plaats = el("p", { class: "tr-head-sub" }, [
@@ -572,7 +572,7 @@ function loginKnop(id) {
 function toon(data) {
   clear(main);
   main.setAttribute("aria-busy", "false");
-  document.title = `Ticket #${(data.ticket || {}).id ?? ""} · Bucky`;
+  document.title = `Ticket #${(data.ticket || {}).number ?? (data.ticket || {}).id ?? ""} · Bucky`;
 
   viewPill.hidden = false;
   viewPill.textContent = data.view === "staff" ? "Staff view" : "Your copy";

@@ -1,5 +1,5 @@
 import { soc } from "../api.js";
-import { el, pageHeader, table, badge, errorState, fmtTime } from "../ui.js";
+import { el, pageHeader, table, badge, errorState, fmtTime, shownNumber } from "../ui.js";
 
 export default {
   async render(root) {
@@ -13,7 +13,7 @@ export default {
         el("button", { class: "sec-btn", text: "Refresh", onclick: () => this.render(root) }),
       ]));
       root.appendChild(table([
-        { label: "#", key: "id" },
+        { label: "#", render: (i) => String(shownNumber(i) ?? "-") },
         { label: "Event", render: (i) => i.event_type || i.event || "-" },
         { label: "Severity", render: (i) => badge("sev " + (i.severity ?? "?"), "warn") },
         { label: "User", render: (i) => el("code", { text: i.user_id || "?" }) },

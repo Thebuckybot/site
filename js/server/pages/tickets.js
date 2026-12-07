@@ -458,7 +458,7 @@ export default {
                 el("th", { text: "Member ID" }), el("th", { text: "Claimed" }),
               ])]),
               el("tbody", {}, open.map((t) => el("tr", {}, [
-                el("td", { text: `#${t.id}` }),
+                el("td", { text: `#${t.number ?? t.id}` }),
                 el("td", { text: t.type }),
                 el("td", {}, [el("code", { text: t.owner_id })]),
                 el("td", {}, [el("span", {
