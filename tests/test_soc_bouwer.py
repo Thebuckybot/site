@@ -58,7 +58,10 @@ def kies_voorwaarde(page, groep_locator, veld, operator, waarden=None):
     groep_locator.get_by_role("button", name="+ Condition").first.click()
     laatste = groep_locator.locator(".rb2-kids > .rb2-row").last
     laatste.locator("select").nth(0).select_option(label=veld)
-    laatste.locator("select").nth(1).select_option(label=operator)
+    if laatste.locator(".rb2-c-op .rb2-optext").count():          # een veld met een operator: die staat er als tekst
+        assert laatste.locator(".rb2-c-op .rb2-optext").inner_text() == operator
+    else:
+        laatste.locator("select").nth(1).select_option(label=operator)
     for naam, w in (waarden or {}).items():
         laatste.get_by_label(naam, exact=False).first.fill(w)
     return laatste
