@@ -65,6 +65,8 @@ html[data-thema="licht"] #sec-content {
 .rb2-sublabel { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--sec-muted); }
 .rb2-hint { margin: 8px 0 0; font-size: 13px; color: var(--sec-muted); overflow-wrap: anywhere; }
 .rb2-note { font-size: 13px; color: var(--sec-muted); }
+.rb2-savewarn { margin: 0 0 16px; overflow-wrap: anywhere; }
+.rb2-savewarn ul { margin: 4px 0 0; padding-left: 18px; }
 .rb2-test-off { margin: 8px 0 0; font-weight: 700; overflow-wrap: anywhere; }
 .rb2-err { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--dv2-gevaar); overflow-wrap: anywhere; }
 .rb2-ok { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--dv2-goed); }

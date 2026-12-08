@@ -45,6 +45,11 @@ const MODE_LINE = {
   log_only: "Log only: the rule runs but nothing happens. Each match is recorded as a test in the incidents list.",
   enforce: "Enforce: the rule runs and takes its actions. A change reaches the bot within about 30 seconds.",
 };
+// The backend only runs these as Log only for now (it answers 409 on Enforce), so Enforce is not offered.
+const LOG_ONLY_EVENTS = new Set(["member_ban", "member_unban", "member_kick"]);
+const LOG_ONLY_ACTION = "quarantine_user";
+// Warnings from a save. Saving draws the page again, so they wait here for that next draw.
+let savedNotice = null;
 const MESSAGE_EVENTS = new Set(["message_create", "message_edit", "message_delete"]);
 // The backend cannot run a sample for these yet (POST /rules/test answers 400).
 const UNTESTABLE_EVENTS = new Set(["member_ban", "member_unban", "member_kick"]);
@@ -216,6 +221,16 @@ export default {
       : B.toTree(S.root, registry, opts).tree);
     const cleanActions = () => B.actionsToTree(S.actions, registry);
 
+    // Why this rule cannot be enforced yet ("" when it can).
+    const logOnlyWhy = () => {
+      if (LOG_ONLY_EVENTS.has(S.eventType)) return "Log only for now: Enforce is not available yet for ban, unban and kick rules.";
+      if (S.actions.some((a) => a.action === LOG_ONLY_ACTION)) return "Log only for now: Enforce is not available yet for rules with the action Quarantine user.";
+      return "";
+    };
+    // The mode shown and saved. The choice in S.runState is kept, so it comes back when the restriction is gone.
+    // A look-only page shows what is stored.
+    const mode = () => (!readOnly && logOnlyWhy() ? "log_only" : S.runState);
+
     // ---- layout containers --------------------------------------------------------------
     const ui = {};
     const mk = (name, tag = "div", attrs = {}) => { ui[name] = el(tag, attrs); return ui[name]; };
@@ -224,6 +239,10 @@ export default {
     if (readOnly) root.appendChild(alertBox({ kind: "warn", icon: el("span", { text: "🔒" }), title: "Look only", message: readOnlyNote }));
     mk("premium"); root.appendChild(ui.premium);
     mk("blocked"); root.appendChild(ui.blocked);
+    const notice = savedNotice;
+    savedNotice = null;
+    if (notice && notice.gid === guildId() && notice.id === editId) root.appendChild(warningNotice(notice.items));
+    mk("saved"); root.appendChild(ui.saved);
     if (S.notes.length) root.appendChild(alertBox({ kind: "info", title: "This rule was opened in a slightly different shape", message: S.notes.join(" ") }));
     if (existing && S.legacyList) root.appendChild(alertBox({ kind: "info", title: "Old rule", message: "This rule was made in the old builder. It is shown as a group and keeps its state (" + (S.runState === "enforce" ? "Enforce" : "Log only") + ") until you change it. Saving stores it in the new form, which the old builder cannot show." }));
 
@@ -370,13 +389,17 @@ export default {
     }
     function drawMode() {
       clear(ui.modeBox);
+      const why = logOnlyWhy();
+      const value = mode();
+      S.shownLock = why;
       ui.modeBox.appendChild(el("div", { class: "rb2-mode" }, [
         el("span", { class: "rb2-label", id: "rb2-mode-label", text: "Mode" }),
         radioGroup({
-          label: "Mode", options: MODES, value: S.runState, fk: "mode", disabled: readOnly,
+          label: "Mode", options: why && value === "log_only" ? MODES.filter((m) => m.value === "log_only") : MODES, value, fk: "mode", disabled: readOnly,
           onChange: (v, fk) => { S.runState = v; clearFieldError("run_state"); drawMode(); drawSaveBar(); refreshDerived(); focusKey(fk); },
         }),
-        el("p", { class: "rb2-hint rb2-mode-line", role: "status", text: MODE_LINE[S.runState] + (S.loadedRunState && S.runState !== S.loadedRunState ? " The mode changes when you save." : "") }),
+        el("p", { class: "rb2-hint rb2-mode-line", role: "status", text: MODE_LINE[value] + (S.loadedRunState && value !== S.loadedRunState ? " The mode changes when you save." : "") }),
+        why ? el("p", { class: "rb2-hint rb2-mode-why", id: "rb2-mode-why", text: why }) : null,
         ...fe("run_state").map((m) => el("p", { class: "rb2-err", role: "alert", text: m })),
       ]));
     }
@@ -721,7 +744,7 @@ export default {
       clear(ui.reads);
       ui.reads.appendChild(el("h2", { class: "rb2-h", id: "rb2-h-reads", text: "Reads as" }));
       const tree = currentTree({ skipBlank: true });
-      const text = B.readsAs({ tree, registry, eventType: S.eventType, runState: S.runState, actions: cleanActions() });
+      const text = B.readsAs({ tree, registry, eventType: S.eventType, runState: mode(), actions: cleanActions() });
       ui.reads.appendChild(el("p", { class: "rb2-reads", id: "rb2-reads", "aria-labelledby": "rb2-h-reads", text }));
       const parts = B.readsList({ tree, registry, actions: cleanActions() });
       const items = (nodes) => el("ul", {}, nodes.map((n) => el("li", {}, [el("span", { text: n.text }), n.children ? items(n.children) : null])));
@@ -1555,7 +1578,8 @@ export default {
         reason ? el("p", { class: "rb2-hint rb2-limit", id: "rb2-act-limit", text: reason }) : null,
       ]));
       (S.fieldErrors.actions || []).forEach((m) => ui.actions.appendChild(el("p", { class: "rb2-err", role: "alert", text: m })));
-      ui.actions.appendChild(el("p", { class: "rb2-hint", text: S.runState === "log_only" ? "In Log only these actions do not run; they are listed as what the rule would have done." : "These actions run when the rule matches." }));
+      if (logOnlyWhy()) ui.actions.appendChild(el("p", { class: "rb2-hint rb2-action-why", text: logOnlyWhy() }));
+      ui.actions.appendChild(el("p", { class: "rb2-hint", text: mode() === "log_only" ? "In Log only these actions do not run; they are listed as what the rule would have done." : "These actions run when the rule matches." }));
     }
 
     // ---- the test panel -----------------------------------------------------------------------------------------------
@@ -1648,7 +1672,7 @@ export default {
       (r.notes || []).forEach((n) => box.appendChild(el("p", { class: "rb2-hint", text: n })));
       if (r.would_do && r.would_do.length) {
         const label = (a) => ((registry.actions.find((x) => x.action === a) || {}).label || a);
-        box.appendChild(el("p", { class: "rb2-hint", text: `${S.runState === "log_only" ? "Would run (once Enforce is on)" : "Would run"}: ${r.would_do.map(label).join(", ")}${r.destructive && r.destructive.length ? ". Destructive: " + r.destructive.map(label).join(", ") : ""}.` }));
+        box.appendChild(el("p", { class: "rb2-hint", text: `${mode() === "log_only" ? "Would run (once Enforce is on)" : "Would run"}: ${r.would_do.map(label).join(", ")}${r.destructive && r.destructive.length ? ". Destructive: " + r.destructive.map(label).join(", ") : ""}.` }));
       }
     }
     function resultTree(node, sent, top) {
@@ -1693,9 +1717,17 @@ export default {
     }
 
     // ---- save ---------------------------------------------------------------------------------------------------------------
+    // `warnings` of a save: [{rule, path, message}]. The path points into the tree that was sent.
+    function warningItems(res, tree) {
+      const list = res && Array.isArray(res.warnings) ? res.warnings : [];
+      return list.filter((w) => w && w.message).map((w) => {
+        const leaf = nodeAtPath(tree, String(w.path || "").replace(/\.[a-z_]+$/, ""));
+        return { message: String(w.message), where: leaf && leaf.type ? B.leafSentence(leaf, registry) : "" };
+      });
+    }
     function drawSaveBar() {
       clear(ui.saveBar);
-      const label = S.ruleId ? "Save changes" : `Save rule (${S.runState === "enforce" ? "Enforce" : "Log only"})`;
+      const label = S.ruleId ? "Save changes" : `Save rule (${mode() === "enforce" ? "Enforce" : "Log only"})`;
       const textBad = S.view === "text" && S.text.status !== "ok";
       ui.saveBar.appendChild(el("button", {
         type: "button", class: "sec-btn sec-btn-primary", id: "rb2-save", "data-fk": "save", text: S.saving ? "Saving…" : label,
@@ -1729,7 +1761,7 @@ export default {
         tree = S.text.tree;
       } else ({ tree, paths } = B.toTree(S.root, registry));
       const body = { name: S.name.trim(), event_type: S.eventType, severity: S.severity, conditions: tree, actions: cleanActions() };
-      if (!S.ruleId || S.runState !== S.loadedRunState) body.run_state = S.runState;
+      if (!S.ruleId || mode() !== S.loadedRunState) body.run_state = mode();
       if (confirmed) body.confirm_enforce = true;
       S.saving = true; drawSaveBar();
       try {
@@ -1737,6 +1769,11 @@ export default {
         S.saving = false;
         toast(S.ruleId ? "Rule saved." : "Rule created.");
         const id = (res && res.id) || S.ruleId;
+        const items = warningItems(res, tree);
+        if (items.length && id) savedNotice = { gid: guildId(), id: Number(id), items };
+        // Without an id the page is not drawn again, so the warnings go on this one.
+        clear(ui.saved);
+        if (items.length && !id) { ui.saved.appendChild(warningNotice(items)); ui.saved.scrollIntoView({ block: "center" }); }
         document.dispatchEvent(new CustomEvent("bucky:soc-rule-created", { detail: { id, name: body.name } }));
         window.location.hash = id ? `#rulebuilder2/${id}` : "#rulebuilder2";
         if (id && S.ruleId === id) window.dispatchEvent(new HashChangeEvent("hashchange"));
@@ -1766,7 +1803,7 @@ export default {
       if (S.view !== "text") {
         const m = B.mapErrors(errs, paths);
         S.nodeErrors = m.byNode;
-        const fieldKey = { name: "rb2-name", event_type: "rb2-event", severity: "rb2-severity", run_state: `mode:${S.runState}` };
+        const fieldKey = { name: "rb2-name", event_type: "rb2-event", severity: "rb2-severity", run_state: `mode:${mode()}` };
         for (const e of m.general) {
           const p = String(e.path || "");
           (S.fieldErrors[p || "general"] = S.fieldErrors[p || "general"] || []).push(e.message);
@@ -1841,6 +1878,7 @@ export default {
 
     // ---- everything that depends on the current rule --------------------------------------------------------------------
     function refreshDerived() {
+      if (S.shownLock !== logOnlyWhy()) { drawMode(); drawSaveBar(); }
       drawMeter();
       drawReads();
       markStale();
@@ -1899,6 +1937,16 @@ export default {
     if (start !== "rows") { S.view = "rows"; await setView(start, { heading: false, remember: false }); }
   },
 };
+
+// Everything comes from the API, so it goes in as text.
+function warningNotice(items) {
+  return el("div", { class: "rb2-savewarn", id: "rb2-save-warnings", role: "alert" }, [
+    alertBox({ kind: "warn", title: `Rule saved, with ${items.length === 1 ? "1 warning" : `${items.length} warnings`}`, message: el("ul", {}, items.map((w) => el("li", {}, [
+      w.where ? el("strong", { text: `${w.where}: ` }) : null,
+      el("span", { text: w.message }),
+    ]))) }),
+  ]);
+}
 
 function unavailableNotice(kind) {
   const why = kind === "column"
