@@ -68,6 +68,18 @@
    "label": "When member updates"
   },
   {
+   "value": "member_ban",
+   "label": "When member is banned"
+  },
+  {
+   "value": "member_unban",
+   "label": "When member is unbanned"
+  },
+  {
+   "value": "member_kick",
+   "label": "When member is kicked"
+  },
+  {
    "value": "role_create",
    "label": "When role is created"
   },
@@ -117,7 +129,8 @@
    "account_age_less_than",
    "user_has_role",
    "user_is_bot",
-   "user_in_global_blacklist"
+   "user_in_global_blacklist",
+   "channel_equals"
   ],
   "message_edit": [
    "content_contains",
@@ -127,11 +140,13 @@
    "mentions_greater_equal",
    "account_age_less_than",
    "user_has_role",
-   "user_is_bot"
+   "user_is_bot",
+   "channel_equals"
   ],
   "message_delete": [
    "user_has_role",
-   "user_is_bot"
+   "user_is_bot",
+   "channel_equals"
   ],
   "member_join": [
    "account_age_less_than",
@@ -142,6 +157,25 @@
   "member_leave": [],
   "member_update": [
    "user_has_role"
+  ],
+  "member_ban": [
+   "actor_is_bot",
+   "actor_has_role",
+   "actor_action_rate",
+   "target_account_age_less_than",
+   "target_has_role"
+  ],
+  "member_unban": [
+   "actor_is_bot",
+   "actor_has_role",
+   "target_account_age_less_than"
+  ],
+  "member_kick": [
+   "actor_is_bot",
+   "actor_has_role",
+   "actor_action_rate",
+   "target_account_age_less_than",
+   "target_has_role"
   ],
   "role_create": [],
   "role_delete": [],
@@ -156,12 +190,14 @@
   "reaction_add": [
    "rate_limit",
    "user_has_role",
-   "user_is_bot"
+   "user_is_bot",
+   "channel_equals"
   ],
   "reaction_remove": [
    "rate_limit",
    "user_has_role",
-   "user_is_bot"
+   "user_is_bot",
+   "channel_equals"
   ]
  },
  "event_action_map": {
@@ -173,6 +209,7 @@
    "lock_channel",
    "set_slowmode",
    "send_message",
+   "quarantine_user",
    "increase_risk_score",
    "notify_owner",
    "notify_whitelist"
@@ -181,6 +218,7 @@
    "delete_message",
    "timeout_user",
    "kick_user",
+   "quarantine_user",
    "increase_risk_score",
    "notify_owner",
    "notify_whitelist"
@@ -194,6 +232,7 @@
    "ban_user",
    "timeout_user",
    "lock_server",
+   "quarantine_user",
    "increase_risk_score",
    "notify_owner",
    "notify_whitelist"
@@ -207,6 +246,27 @@
    "kick_user",
    "increase_risk_score",
    "notify_owner"
+  ],
+  "member_ban": [
+   "quarantine_user",
+   "lock_server",
+   "increase_risk_score",
+   "notify_owner",
+   "notify_whitelist"
+  ],
+  "member_unban": [
+   "quarantine_user",
+   "lock_server",
+   "increase_risk_score",
+   "notify_owner",
+   "notify_whitelist"
+  ],
+  "member_kick": [
+   "quarantine_user",
+   "lock_server",
+   "increase_risk_score",
+   "notify_owner",
+   "notify_whitelist"
   ],
   "role_create": [
    "delete_role",
@@ -348,7 +408,7 @@
    ]
   },
   {
-   "label": "Caps percentage \u2265",
+   "label": "Caps percentage ≥",
    "field": "Message text",
    "operator": "has capitals of at least (%)",
    "value_type": "number",
@@ -372,7 +432,7 @@
    ]
   },
   {
-   "label": "Mentions \u2265",
+   "label": "Mentions ≥",
    "field": "Message",
    "operator": "has at least this many mentions",
    "value_type": "number",
@@ -558,6 +618,149 @@
    ]
   },
   {
+   "label": "Message is in channel",
+   "field": "Channel",
+   "operator": "is",
+   "value_type": "channel_id",
+   "explain": "True when it happens in this channel. A thread counts as its own channel.",
+   "cost": "cheap",
+   "params": [
+    {
+     "name": "channel_id",
+     "type": "channel_id",
+     "required": true,
+     "explain": "The numeric id of the channel.",
+     "placeholder": "Channel ID"
+    }
+   ],
+   "type": "channel_equals",
+   "events": [
+    "message_create",
+    "message_edit",
+    "message_delete",
+    "reaction_add",
+    "reaction_remove"
+   ]
+  },
+  {
+   "label": "Done by a bot",
+   "field": "Who did it",
+   "operator": "is a bot",
+   "value_type": "none",
+   "explain": "True when a bot did the ban, unban or kick. Unknown when the audit log does not say who.",
+   "cost": "cheap",
+   "params": [],
+   "type": "actor_is_bot",
+   "events": [
+    "member_ban",
+    "member_unban",
+    "member_kick"
+   ]
+  },
+  {
+   "label": "Done by someone with role",
+   "field": "Who did it",
+   "operator": "has the role",
+   "value_type": "role_id",
+   "explain": "True when the person who did it has this role. Unknown when the audit log does not say who.",
+   "cost": "cheap",
+   "params": [
+    {
+     "name": "role_id",
+     "type": "role_id",
+     "required": true,
+     "explain": "The numeric id of the role.",
+     "placeholder": "Role ID"
+    }
+   ],
+   "type": "actor_has_role",
+   "events": [
+    "member_ban",
+    "member_unban",
+    "member_kick"
+   ]
+  },
+  {
+   "label": "Bans and kicks by the same person",
+   "field": "Who did it",
+   "operator": "banned or kicked at least this often",
+   "value_type": "number",
+   "explain": "True when the same person made at least this many bans and kicks together within the window, this one included. Unknown when the audit log does not say who. The count starts again when Bucky restarts.",
+   "cost": "cheap",
+   "params": [
+    {
+     "name": "limit",
+     "type": "number",
+     "required": true,
+     "explain": "How many bans and kicks, 1 to 100.",
+     "min": 1,
+     "max": 100,
+     "placeholder": "5"
+    },
+    {
+     "name": "seconds",
+     "type": "number",
+     "required": true,
+     "explain": "Within how many seconds, 1 to 3600.",
+     "min": 1,
+     "max": 3600,
+     "placeholder": "60"
+    }
+   ],
+   "type": "actor_action_rate",
+   "events": [
+    "member_ban",
+    "member_kick"
+   ]
+  },
+  {
+   "label": "Affected account age < days",
+   "field": "Banned or kicked account",
+   "operator": "is younger than (days)",
+   "value_type": "number",
+   "explain": "True when the account that was banned, unbanned or kicked is younger than this many full days.",
+   "cost": "cheap",
+   "params": [
+    {
+     "name": "days",
+     "type": "number",
+     "required": true,
+     "explain": "Days, 1 to 3650.",
+     "min": 1,
+     "max": 3650,
+     "placeholder": "7"
+    }
+   ],
+   "type": "target_account_age_less_than",
+   "events": [
+    "member_ban",
+    "member_unban",
+    "member_kick"
+   ]
+  },
+  {
+   "label": "Affected member had role",
+   "field": "Banned or kicked member",
+   "operator": "had the role",
+   "value_type": "role_id",
+   "explain": "True when the member who was banned or kicked had this role. Unknown when Discord no longer gives their roles, for example a ban of someone who was not in the server.",
+   "cost": "cheap",
+   "params": [
+    {
+     "name": "role_id",
+     "type": "role_id",
+     "required": true,
+     "explain": "The numeric id of the role.",
+     "placeholder": "Role ID"
+    }
+   ],
+   "type": "target_has_role",
+   "events": [
+    "member_ban",
+    "member_kick"
+   ]
+  },
+  {
    "label": "Role permission added",
    "field": "Role",
    "operator": "just gained a permission",
@@ -624,6 +827,11 @@
   {
    "action": "ban_user",
    "label": "Ban user",
+   "fields": []
+  },
+  {
+   "action": "quarantine_user",
+   "label": "Quarantine user",
    "fields": []
   },
   {

@@ -46,6 +46,8 @@ const MODE_LINE = {
   enforce: "Enforce: the rule runs and takes its actions. A change reaches the bot within about 30 seconds.",
 };
 const MESSAGE_EVENTS = new Set(["message_create", "message_edit", "message_delete"]);
+// The backend cannot run a sample for these yet (POST /rules/test answers 400).
+const UNTESTABLE_EVENTS = new Set(["member_ban", "member_unban", "member_kick"]);
 const IF_SUB = {
   rows: "The rule matches when these conditions are true. Build them as rows and group them.",
   text: "The same rule, written as text. It is checked as you type; nothing is saved until you press Save.",
@@ -1582,6 +1584,11 @@ export default {
     function drawTest() {
       clear(ui.testBody);
       testCard.replaceChildren(el("h2", { class: "rb2-h", id: "rb2-h-test", tabindex: "-1", text: "Test this rule" }), ui.testBody);
+      if (UNTESTABLE_EVENTS.has(S.eventType)) {
+        ui.testBody.appendChild(el("p", { class: "rb2-test-off", role: "status", text: `Testing is not possible yet for “${evLabel(S.eventType)}”.` }));
+        ui.testBody.appendChild(el("p", { class: "rb2-hint", text: "You can still save the rule. In Log only it records what it would have done, without doing it." }));
+        return;
+      }
       ui.testBody.appendChild(el("p", { class: "rb2-hint", text: "Try a made-up sample against the rule you are building. Nothing is saved and nothing is run: the real rule engine only answers true, false or unknown for each part." }));
       const s = S.sample;
       const inp = (id, key, attrs = {}) => {

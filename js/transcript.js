@@ -21,7 +21,7 @@
 // Toegang zit NIET hier: de backend beslist wie wat ziet (opener, staff, niemand).
 import { API_URL } from "./config.js";
 import { apiFetch } from "./dashboard.js";
-import { el, clear } from "./security/ui.js";
+import { el, clear, numberLabel } from "./security/ui.js";
 import { markdown, inline, emojiEl, mediaUrl, veiligeUrl, link } from "./transcript_md.js";
 
 const main = document.getElementById("tr-main");
@@ -486,7 +486,7 @@ function feit(label, waarde, onder) {
 function kop(data) {
   const t = data.ticket || {};
   const titel = el("div", { class: "tr-head-title" }, [
-    el("h1", { text: `Ticket #${t.number ?? t.id ?? ""}` }),
+    el("h1", { text: `Ticket ${numberLabel(t)}` }),
     el("span", { class: "tr-type", text: t.type_label || "Ticket" }),
   ]);
   const plaats = el("p", { class: "tr-head-sub" }, [
@@ -572,7 +572,7 @@ function loginKnop(id) {
 function toon(data) {
   clear(main);
   main.setAttribute("aria-busy", "false");
-  document.title = `Ticket #${(data.ticket || {}).number ?? (data.ticket || {}).id ?? ""} · Bucky`;
+  document.title = `Ticket ${numberLabel(data.ticket)} · Bucky`;
 
   viewPill.hidden = false;
   viewPill.textContent = data.view === "staff" ? "Staff view" : "Your copy";

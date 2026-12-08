@@ -19,7 +19,7 @@ export default {
       root.appendChild(el("div", { class: "sec-card", style: "margin-top:16px" }, [
         el("div", { class: "sec-page-title", text: "Recent SOC Incidents" }),
         table([
-          { label: "#", render: (i) => String(shownNumber(i) ?? "-") },
+          { label: "#", render: (i) => shownNumber(i) },
           { label: "Event", render: (i) => i.event_type || i.event || "-" },
           { label: "Severity", render: (i) => badge("sev " + (i.severity ?? "?"), "warn") },
           // An incident from a rule in Log only mode (`dry_run`): nothing was done, it is a test.

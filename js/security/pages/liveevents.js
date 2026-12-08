@@ -13,7 +13,7 @@ export default {
         el("button", { class: "sec-btn", text: "Refresh", onclick: () => this.render(root) }),
       ]));
       root.appendChild(table([
-        { label: "#", render: (i) => String(shownNumber(i) ?? "-") },
+        { label: "#", render: (i) => shownNumber(i) },
         { label: "Event", render: (i) => i.event_type || i.event || "-" },
         { label: "Severity", render: (i) => badge("sev " + (i.severity ?? "?"), "warn") },
         { label: "User", render: (i) => el("code", { text: i.user_id || "?" }) },

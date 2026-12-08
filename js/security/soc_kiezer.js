@@ -9,7 +9,7 @@ import { api } from "./api.js";
 import { el, debounce } from "./ui.js";
 
 const ID = /^\d{15,22}$/;
-const MAX_SHOWN = 100;
+const SERVER_PAGE = 50;       // the directory answers at most this many; `q` searches the rest by name
 
 const isItem = (i) => i && typeof i.id === "string" && typeof i.name === "string";
 
@@ -34,7 +34,7 @@ export function createDirectory() {
     if (waiting.has(kind)) return waiting.get(kind);
     state.set(kind, { status: "loading", items: [] });
     const p = fetchDirectory(kind, "").then(
-      (body) => ({ status: body.stale ? "stale" : "ok", items: sortItems(kind, body.items.filter(isItem)) }),
+      (body) => ({ status: body.stale ? "stale" : "ok", partial: body.items.length >= SERVER_PAGE, items: sortItems(kind, body.items.filter(isItem)) }),
       () => ({ status: "unavailable", items: [] }),
     ).then((s) => { state.set(kind, s); return s; });
     waiting.set(kind, p);
@@ -74,8 +74,12 @@ export function pickerControl({ directory, kind, id, fk, label, value, onPick })
     ]);
     trigger.addEventListener("click", () => (wrap.querySelector(".rb2-pick-pop") ? close(true) : open(state)));
     trigger.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); open(state); } });
-    const gone = current && !found && ID.test(current);
-    return [trigger, gone ? el("p", { class: "rb2-pick-warn", role: "status", text: `Warning: this ${kind} no longer exists on this server.` }) : null];
+    const missing = current && !found && ID.test(current);
+    // A full page is not the whole server: then a missing id proves nothing.
+    const note = !missing ? null : state.partial
+      ? el("p", { class: "rb2-pick-why", text: `This ${kind} is not among the first ${SERVER_PAGE} listed, so its name is not shown. The id is kept.` })
+      : el("p", { class: "rb2-pick-warn", role: "status", text: `Warning: this ${kind} no longer exists on this server.` });
+    return [trigger, note];
   }
 
   function draw() {
@@ -131,7 +135,7 @@ export function pickerControl({ directory, kind, id, fk, label, value, onPick })
       const q = search.value.trim().toLowerCase();
       const name = q.replace(/^[#@]/, "");
       const hits = pool.filter((i) => !q || i.name.toLowerCase().includes(name) || i.id.includes(q));
-      shown = hits.slice(0, MAX_SHOWN).map((i) => ({ id: i.id, name: displayName(kind, i), meta: metaOf(kind, i) }));
+      shown = hits.map((i) => ({ id: i.id, name: displayName(kind, i), meta: metaOf(kind, i) }));
       if (ID.test(q) && !pool.some((i) => i.id === q)) shown.push({ id: q, name: "Use this id", meta: "not in the list" });
       at = Math.max(0, shown.findIndex((i) => i.id === current));
       list.replaceChildren(...shown.map((it, n) => {
@@ -145,7 +149,7 @@ export function pickerControl({ directory, kind, id, fk, label, value, onPick })
         return li;
       }));
       note.textContent = !shown.length ? `No ${kind} matches. You can also paste a ${kind} id.`
-        : (hits.length > MAX_SHOWN ? `Showing ${MAX_SHOWN} of ${hits.length}. Type to narrow it down.` : `${shown.length} ${kind}${shown.length === 1 ? "" : "s"}`);
+        : (state.partial && !q ? `Showing the first ${hits.length}. Type a name to find others.` : `${shown.length} ${kind}${shown.length === 1 ? "" : "s"}`);
       mark();
     };
     // The backend may hold more than its first answer: ask it too and add what is new.
