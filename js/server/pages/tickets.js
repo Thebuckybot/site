@@ -11,7 +11,7 @@
 // zegt dat met zoveel woorden in plaats van een knop te tonen die stilletjes
 // niets doet.
 import { api } from "../api.js";
-import { el, clear, toast, openModal } from "../../security/ui.js";
+import { el, clear, toast, openModal, numberLabel } from "../../security/ui.js";
 
 function kaart(titel, uitleg, inhoud) {
   return el("div", { class: "sec-card", style: "margin-top:16px" }, [
@@ -458,7 +458,7 @@ export default {
                 el("th", { text: "Member ID" }), el("th", { text: "Claimed" }),
               ])]),
               el("tbody", {}, open.map((t) => el("tr", {}, [
-                el("td", { text: `#${t.number ?? t.id}` }),
+                el("td", { text: numberLabel(t) }),
                 el("td", { text: t.type }),
                 el("td", {}, [el("code", { text: t.owner_id })]),
                 el("td", {}, [el("span", {

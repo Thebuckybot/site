@@ -125,8 +125,10 @@ export function statCard(label, value) {
   ]);
 }
 
-/** The number people see for an incident or ticket: `number` when the API gives one, else the id. Links and calls keep the id. */
-export const shownNumber = (item) => (item && item.number !== undefined && item.number !== null && item.number !== "" ? item.number : item && item.id);
+/** The number people see for an incident or ticket: `number`, or a dash. Never the global id; links and calls keep the id. */
+export const shownNumber = (item) => (item && item.number !== undefined && item.number !== null && item.number !== "" ? String(item.number) : "-");
+/** The same inside a heading or cell: "#12", or a bare dash. */
+export const numberLabel = (item) => (shownNumber(item) === "-" ? "-" : `#${shownNumber(item)}`);
 
 export function badge(text, kind = "muted") {
   return el("span", { class: `sec-badge ${kind}`, text });

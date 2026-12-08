@@ -1,5 +1,5 @@
 import { api, soc } from "../api.js";
-import { el, pageHeader, table, badge, pager, errorState, fmtTime, debounce, openModal, shownNumber } from "../ui.js";
+import { el, pageHeader, table, badge, pager, errorState, fmtTime, debounce, openModal, shownNumber, numberLabel } from "../ui.js";
 
 const SEV = { 5: "bad", 4: "bad", 3: "warn", 2: "muted", 1: "muted" };
 const RESULT = {
@@ -79,7 +79,7 @@ export default {
       const body = el("div", { class: "inc-d-body", "aria-live": "polite" }, [el("p", { class: "sec-muted", text: "Loading the details..." })]);
       const closeBtn = el("button", { type: "button", class: "sec-btn sec-btn-ghost", "aria-label": "Close the incident details", text: "Close" });
       const panel = el("div", { class: "sec-modal sec-drawer", role: "dialog", "aria-modal": "true", "aria-labelledby": "inc-d-title" }, [
-        el("div", { class: "inc-d-head" }, [el("h2", { id: "inc-d-title", class: "inc-d-title", text: `Incident #${shownNumber(incident)}` }), closeBtn]),
+        el("div", { class: "inc-d-head" }, [el("h2", { id: "inc-d-title", class: "inc-d-title", text: `Incident ${numberLabel(incident)}` }), closeBtn]),
         body,
       ]);
       const onBackdrop = (e) => { if (e.target === host) sluit(); };
@@ -99,7 +99,7 @@ export default {
       closeBtn.focus();
       api.get(`/incidents/${encodeURIComponent(incident.id)}`).then(
         (d) => {
-          if (d && d.number != null) panel.querySelector("#inc-d-title").textContent = `Incident #${shownNumber(d)}`;
+          if (d && d.number != null) panel.querySelector("#inc-d-title").textContent = `Incident ${numberLabel(d)}`;
           body.replaceChildren(...detail(d, sluit));
         },
         (err) => body.replaceChildren(el("p", { class: "sec-muted", role: "alert",
@@ -168,7 +168,7 @@ export default {
     // ---- de lijst ------------------------------------------------------------------------------
     const draw = (data) => {
       const wrap = table([
-        { label: "#", render: (i) => String(shownNumber(i)) },
+        { label: "#", render: (i) => shownNumber(i) },
         { label: "Rule", render: ruleCell },
         { label: "Event / module", render: (i) => i.module_key || i.event_type },
         { label: "Severity", render: (i) => badge("sev " + i.severity, SEV[i.severity] || "muted") },

@@ -4,8 +4,9 @@
   * A2: een halve rij heeft een waarschuwingsrand, een hint met >= 4,5:1 en aria-invalid; Save zegt "1 row is incomplete"
     en springt erheen;
   * A3: onder de zin "Reads as" staat elke voorwaarde en elke actie op een eigen regel;
-  * A4: `number` wordt getoond waar de API hem geeft; URL's en aanroepen houden `id`;
-  * A5: de keuzelijst tegen het contract van GET /api/security/<gid>/directory, met fixtures (de backend bestaat nog niet).
+  * A4: `number` wordt getoond, zonder `number` een streep en nooit het id; URL's en aanroepen houden `id`;
+  * A5: de keuzelijst tegen het contract van GET /api/security/<gid>/directory, met fixtures (ook de grens van 50 items);
+  * het testpaneel zegt bij ban, unban en kick dat testen daar nog niet kan.
 Elke motor draait bureaublad licht en donker en een telefoon van 390 px (aanraking). SHOTS_DIR=... bewaart beelden.
 De registry en de opslag komen van tests/soc_bouwer_server.py; de directory, incidenten en tickets zijn vaste antwoorden.
 """
@@ -15,7 +16,6 @@ import json
 import os
 import re
 import sys
-import urllib.request
 from urllib.parse import parse_qs, urlparse
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -87,19 +87,6 @@ def directory(page, modus="ok", gezien=None):
         items = [i for i in (ROLLEN if kind == "role" else KANALEN) if zoek in i["name"].lower()]
         stuur(route, 200, {"kind": kind, "items": items, "stale": modus == "stale", "as_of": "2026-12-07T20:00:00Z"})
     page.route(re.compile(rf".*/api/security/{GID}/directory\?.*"), route_)
-
-
-def met_kanaalveld(route, request):
-    """Zet een voorwaarde met een kanaal in de registry (de echte komt van spoor B)."""
-    if "rule-registry" not in request.url:
-        return False
-    pad = request.url.split("/api/security/soc")[1]
-    reg = json.loads(urllib.request.urlopen(H.HARNAS + "/api/security/soc" + pad, timeout=15).read())
-    reg["conditions"].append({"type": "message_in_channel", "field": "Channel", "operator": "is", "value_type": "channel_id", "explain": "x",
-                              "params": [{"name": "channel_id", "type": "channel_id", "required": True}]})
-    reg["event_condition_map"]["message_create"].append("message_in_channel")
-    stuur(route, 200, reg)
-    return True
 
 
 def open_bouwer(page, hash_="rulebuilder2", weergave="rows", modus="ok", gezien_dir=None, **kw):
@@ -343,7 +330,7 @@ def test_terugval_en_kanaal(browser, tag):
 
     page = nieuwe_pagina(browser, "bureau", "donker")
     H.reset()
-    open_bouwer(page, onderschep=met_kanaalveld)
+    open_bouwer(page)
     r = voeg_rij(page, "Channel")
     knop = r.locator("button.rb2-pick-btn")
     knop.wait_for(timeout=8000)
@@ -354,6 +341,55 @@ def test_terugval_en_kanaal(browser, tag):
           and page.locator(".rb2-pick-meta").all_inner_texts() == ["text"])
     page.locator(".rb2-pick-list [role=option]").first.click()
     check(f"{tag} A5 kanaal gekozen, markering weg", knop.get_attribute("data-value") == KANAAL and knop.get_attribute("aria-invalid") is None)
+    page.context.close()
+
+
+def test_volle_pagina(browser, tag):
+    """De backend geeft hooguit 50 items: een id daarbuiten is niet 'verdwenen', en q vindt het op naam."""
+    veel = [{"id": str(500000000000000000 + i), "name": f"role{i:02d}", "position": 100 - i, "managed": False} for i in range(60)]
+    page = nieuwe_pagina(browser, "bureau", "donker")
+    H.reset(rules=[ROLREGEL])
+    open_bouwer(page, "rulebuilder2/1")
+
+    def vol(route):
+        zoek = parse_qs(urlparse(route.request.url).query, keep_blank_values=True).get("q", [""])[0].lower()
+        stuur(route, 200, {"kind": "role", "items": [i for i in veel if zoek in i["name"]][:50], "stale": False, "as_of": "2026-12-07T20:00:00+00:00"})
+    page.route(re.compile(rf".*/api/security/{GID}/directory\?.*"), vol)
+    page.reload(wait_until="domcontentloaded")
+    knop = page.locator("button.rb2-pick-btn")
+    knop.wait_for(timeout=20000)
+    check(f"{tag} A5 volle pagina: geen 'no longer exists'", page.locator(".rb2-pick-warn").count() == 0
+          and "not among the first 50" in page.locator(".rb2-pick-why").inner_text())
+    knop.click()
+    check(f"{tag} A5 volle pagina: de lijst zegt dat er meer is", page.locator(".rb2-pick-note").inner_text() == "Showing the first 50. Type a name to find others.")
+    page.keyboard.type("role55")
+    page.locator(".rb2-pick-list [role=option]").first.wait_for(timeout=8000)
+    page.keyboard.press("Enter")
+    check(f"{tag} A5 volle pagina: zoeken haalt een rol buiten de eerste 50 op", knop.get_attribute("data-value") == veel[55]["id"]
+          and knop.locator(".rb2-pick-name").inner_text() == "role55")
+    page.context.close()
+
+
+# ---- testpaneel ------------------------------------------------------------------------------------------------
+def test_testpaneel(browser, tag):
+    page = nieuwe_pagina(browser, "telefoon", "licht")
+    H.reset()
+    gezien = []
+    open_bouwer(page, gezien=gezien)
+    paneel = page.locator("#rb2-test")
+    for waarde, label in (("member_ban", "banned"), ("member_unban", "unbanned"), ("member_kick", "kicked")):
+        page.select_option("#rb2-event", waarde)
+        tekst = paneel.inner_text()
+        check(f"{tag} testpaneel {waarde}: zegt dat testen nog niet kan, zonder invoer of knop",
+              "Testing is not possible yet" in tekst and label in tekst.lower() and paneel.locator("input, textarea, #rb2-run-test").count() == 0, tekst)
+    H.kies_weergave(page, "steps")
+    page.locator("[data-fk='step:3']").click()
+    check(f"{tag} testpaneel: dezelfde melding in de stap Test", paneel.locator(".rb2-test-off").is_visible())
+    H.kies_weergave(page, "rows")
+    page.select_option("#rb2-event", "message_create")
+    check(f"{tag} testpaneel: bij een bericht weer gewoon te testen", paneel.locator("#rb2-run-test").count() == 1 and paneel.locator(".rb2-test-off").count() == 0)
+    check(f"{tag} testpaneel: niets naar /rules/test gestuurd", not any("/rules/test" in str(x) for x in gezien), str(gezien[-3:]))
+    check(f"{tag} geen scriptfouten", not page.fouten, str(page.fouten))
     page.context.close()
 
 
@@ -382,7 +418,7 @@ def test_nummers(browser, tag):
     page.goto(f"{H.BASIS}/security.html?guild_id={GID}#incidents", wait_until="domcontentloaded")
     page.wait_for_selector("tr.inc-row", timeout=15000)
     cellen = page.locator("tr.inc-row td:first-child").all_inner_texts()
-    check(f"{tag} A4 lijst: number als die er is, anders id", cellen == ["12", "9040"], str(cellen))
+    check(f"{tag} A4 lijst: number, anders een streep (nooit het id)", cellen == ["12", "-"], str(cellen))
     page.locator("tr.inc-row").first.click()
     page.wait_for_selector(".inc-dl", timeout=8000)
     check(f"{tag} A4 detailkop: #12", page.locator("#inc-d-title").inner_text() == "Incident #12")
@@ -391,10 +427,10 @@ def test_nummers(browser, tag):
         page.goto(f"{H.BASIS}/security.html?guild_id={GID}#{hash_}", wait_until="domcontentloaded")
         page.wait_for_selector("#sec-content table tbody tr", timeout=15000)
         cellen = page.locator("#sec-content table tbody tr td:first-child").all_inner_texts()
-        check(f"{tag} A4 {hash_}: dezelfde nummers", cellen == ["12", "9040"], str(cellen))
+        check(f"{tag} A4 {hash_}: dezelfde nummers", cellen == ["12", "-"], str(cellen))
     page.context.close()
 
-    for ticket, verwacht in (({"id": 901, "number": 12}, "Ticket #12"), ({"id": 901}, "Ticket #901")):
+    for ticket, verwacht in (({"id": 901, "number": 12}, "Ticket #12"), ({"id": 901}, "Ticket -")):
         page = nieuwe_pagina(browser, "bureau", "donker")
         H.installeer_routes(page)
         gevraagd = []
@@ -419,7 +455,7 @@ def test_nummers(browser, tag):
     page.wait_for_selector("text=Open tickets", timeout=15000)
     page.wait_for_selector(".sec-table tbody tr", timeout=8000)
     cellen = page.locator(".sec-table tbody tr td:first-child").all_inner_texts()
-    check(f"{tag} A4 open tickets: #12 en #902", cellen == ["#12", "#902"], str(cellen))
+    check(f"{tag} A4 open tickets: #12 en een streep", cellen == ["#12", "-"], str(cellen))
     page.close()
 
 
@@ -439,7 +475,7 @@ def main():
                                 test(browser, tag, venster, thema)
                             except Exception as e:                       # een kapotte stap mag de rest niet verbergen
                                 check(f"{tag} {test.__name__}", False, f"{type(e).__name__}: {e}"[:1500])
-                for test in (test_toetsenbord_op_het_veld, test_steps_halve_regel, test_terugval_en_kanaal, test_nummers):
+                for test in (test_toetsenbord_op_het_veld, test_steps_halve_regel, test_terugval_en_kanaal, test_volle_pagina, test_testpaneel, test_nummers):
                     print(f"\n== {test.__name__} [{motor}]")
                     try:
                         test(browser, f"[{motor}]")

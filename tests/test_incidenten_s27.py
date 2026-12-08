@@ -47,7 +47,7 @@ RULES = [{"id": 7, "name": "Linkregel"}, {"id": 8, "name": "Mentions"}]
 
 
 def inc(i, **kw):
-    d = {"id": i, "event_type": "message_create", "module_key": None, "mode": None, "severity": 3, "actor_id": ACTOR, "actor_name": None,
+    d = {"id": i, "number": i + 10, "event_type": "message_create", "module_key": None, "mode": None, "severity": 3, "actor_id": ACTOR, "actor_name": None,
          "channel_id": KANAAL, "attribution_confidence": None, "details": {}, "created_at": "2026-12-04T10:00:00", "rule_id": None,
          "rule": None, "dry_run": False, "reason": ""}
     d.update(kw)
@@ -276,7 +276,7 @@ def test_lijst_en_paneel(browser, motor, venster, thema):
     page.wait_for_selector(".sec-drawer .inc-dl", timeout=8000)
     dlg = page.locator(".sec-drawer")
     check(f"[{voor}] een klik op de rij opent een dialoog met een naam",
-          dlg.get_attribute("role") == "dialog" and dlg.get_attribute("aria-modal") == "true" and page.locator("#inc-d-title").inner_text() == "Incident #4")
+          dlg.get_attribute("role") == "dialog" and dlg.get_attribute("aria-modal") == "true" and page.locator("#inc-d-title").inner_text() == "Incident #14")
     check(f"[{voor}] de focus staat in het paneel", actief_in_paneel(page))
     tekst = dlg.inner_text()
     for stuk in ("Linkregel", "Test (Log only)", "message_create", KANAAL, BERICHT, ACTOR, "Spammer#0001", "contains link", "Matched",
