@@ -52,6 +52,8 @@ class Winkel:
         self.lezen = cfg.get("lezen", True)
         self.bot_weg = cfg.get("bot_weg", False)
         self.log = []
+        # De directory van de bot ({roles, channels, stale}); zonder: onbereikbaar, dus geen waarschuwingen.
+        self.directory = cfg.get("directory")
         for r in cfg.get("rules", []):
             rid = self.volgende
             self.volgende += 1
@@ -130,6 +132,8 @@ def toets_echt(event_type, conditions, sample):
 
 
 soc_gateway.toets = toets_echt
+if hasattr(soc_service, "soc_directory"):        # pas vanaf backend 1.1.0
+    soc_service.soc_directory.haal = lambda gid: winkel.directory
 
 app = Flask(__name__)
 app.secret_key = "test"
