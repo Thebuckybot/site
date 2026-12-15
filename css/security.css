@@ -1612,3 +1612,21 @@ html .sec-drawer h3.inc-d-h { margin: 32px 0 12px; font-size: 15px; font-weight:
   .inc-list li .sec-badge { justify-self: start; }
 }
 .sec-drawer, .sec-drawer * { transition: none !important; }
+
+/* 1.9.1: de tijdlijn van een incident (zoals Datadog en Sentry: een cel per stap, oudste eerst) en de eenmalige acties */
+.inc-tl { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--sec-border); display: grid; gap: 14px; }
+.inc-tl-cell { position: relative; display: grid; gap: 2px; min-width: 0; }
+.inc-tl-cell::before { content: ""; position: absolute; left: -20px; top: 5px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--sec-panel); border: 2px solid var(--sec-muted); }
+.inc-tl-when { color: var(--sec-muted); font-size: 12px; }
+.inc-tl-what { overflow-wrap: anywhere; line-height: 1.45; }
+.inc-tl-what .sec-badge { margin-right: 4px; }
+.inc-tl-note { margin: 4px 0 0; padding: 6px 10px; border-left: 3px solid var(--sec-border); white-space: pre-wrap; overflow-wrap: anywhere; }
+.inc-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.inc-report { display: grid; gap: 6px; margin-top: 12px; padding: 12px; border: 1px solid var(--sec-border); border-radius: var(--sec-radius-sm); }
+.inc-report label { font-weight: 700; font-size: 13px; }
+.inc-report-note { width: 100%; box-sizing: border-box; resize: vertical; }
+.inc-report-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.inc-act-err { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--sec-red); overflow-wrap: anywhere; }
+.inc-confirm-q { margin: 0; font-weight: 700; }
+.inc-report[hidden], .inc-act-err[hidden] { display: none; }
