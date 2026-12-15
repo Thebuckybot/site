@@ -88,7 +88,7 @@ def test_proberen(browser, thema="donker", breedte=1280, hoogte=900):
     page.fill("#rb2-fl-try-content", "hello there")
     check("onwaar: de Condition-kaart zegt False", badge(page, "fl:cond") == "False")
     check("onwaar: If false zou loggen", badges(page, "no") == ["Would be logged"] and badges(page, "yes") == ["Not this time", "Not this time"], str((badges(page, "yes"), badges(page, "no"))))
-    check("onwaar: het paneel noemt If false", page.inner_text("#rb2-fl-trydoes").startswith("If false"))
+    check("onwaar: het paneel noemt If false", page.inner_text("#rb2-fl-trydoes").startswith("Everything else"))
     schoot(page, f"10-proef-onwaar-{tag}.png")
 
     # Active: "Would run"

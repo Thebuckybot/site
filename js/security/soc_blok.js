@@ -81,7 +81,7 @@ export function destructiveLabels(rule, registry) {
   return (rule.destructive || []).map((a) => { const d = defs.find((x) => x.action === a); return d ? d.label : a; });
 }
 
-/** 1.9.0: the labels of the If false actions of a previewed rule ([] when it has none). */
+/** 1.9.0: the labels of the Everything else actions of a previewed rule ([] when it has none). */
 export function elseLabels(rule, registry) {
   const defs = (registry && registry.actions) || [];
   return (Array.isArray(rule.else_actions) ? rule.else_actions : []).map((a) => { const d = defs.find((x) => x.action === (a && a.action)); return d ? d.label : String((a && a.action) || ""); }).filter(Boolean);

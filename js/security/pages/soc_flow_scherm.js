@@ -108,6 +108,7 @@ export function createFlowScreen(ctx) {
   pane.append(bar, touchHint, body, live);
   let menu = null;          // the open plus menu: {el, plus}
   let treeHome = null;      // where ui.meter / ui.tree came from, to put them back
+  let filterHome = null;    // 1.9.1: where ui.filterBox came from (the rule card), to put it back
 
   const say = (msg) => { live.textContent = ""; window.setTimeout(() => { live.textContent = msg; }, 30); };
   const model = () => FL.flowModel({ root: S.root, registry, eventType: S.eventType, actions: S.actions, runState: ctx.mode() });
@@ -130,6 +131,12 @@ export function createFlowScreen(ctx) {
   function tryResult() {
     if (F.panel !== "try" || !P.canTry(S.eventType)) return null;
     const tree = B.toTree(S.root, registry, { skipBlank: true }).tree;
+    // 1.9.1: Only run when first. A sample that does not pass it for sure is ignored: no condition, no branch.
+    const gate = ctx.filterTree ? ctx.filterTree() : null;
+    if (gate && P.evaluate(gate, S.eventType, trySampleBody()).result !== "true") {
+      const r = P.evaluate(tree, S.eventType, trySampleBody());
+      return { ...r, sentTree: tree, filteredOut: true, would: { branch: null, actions: [] } };
+    }
     const r = P.evaluate(tree, S.eventType, trySampleBody());
     return { ...r, sentTree: tree, would: P.wouldDo(r.result, S.actions, S.elseActions) };
   }
@@ -225,8 +232,9 @@ export function createFlowScreen(ctx) {
       return;
     }
     const skips = ctx.exceptionsText ? ctx.exceptionsText().length : 0;
+    const only = ctx.filterText ? ctx.filterText() : [];
     col.appendChild(card({ fk: "fl:trigger", kind: "trigger", ic: FL.iconOf("trigger", S.eventType), title: f.trigger.label,
-      sub: `Trigger · ${FL.eventGroup(S.eventType).label}${skips ? ` · skips ${skips}` : ""}`, onOpen: () => open("trigger", "fl:trigger") }));
+      sub: `Trigger · ${FL.eventGroup(S.eventType).label}${only.length ? ` · only when ${only.length}` : ""}${skips ? ` · skips ${skips}` : ""}`, onOpen: () => open("trigger", "fl:trigger") }));
     const runs = (branch) => (tr ? (tr.would.branch === branch ? "run" : "skip") : null);
     const runBadge = (branch) => (runs(branch) === "run"
       ? { state: "run", text: ctx.mode() === "log_only" ? "Would be logged" : "Would run" }
@@ -236,7 +244,7 @@ export function createFlowScreen(ctx) {
         const c = FL.actionCard(a, registry);
         box.appendChild(card({ fk: actFk(branch, a), kind: "action", ic: FL.iconOf("action", a.action), title: c.title, sub: c.sub,
           badge: runBadge(branch), onOpen: () => open("action", actFk(branch, a)) }));
-        box.appendChild(ctx.readOnly ? line("rb2-fl-tail") : plus(i + 1, `after ${c.title}${branch === "else" ? " in If false" : ""}`, branch));
+        box.appendChild(ctx.readOnly ? line("rb2-fl-tail") : plus(i + 1, `after ${c.title}${branch === "else" ? " in Everything else" : ""}`, branch));
       });
     };
     if (f.conditions || F.showCondition || S.elseActions.length) {
@@ -247,15 +255,15 @@ export function createFlowScreen(ctx) {
       const split = el("div", { class: "rb2-fl-split" });
       const taken = (b) => (tr ? (tr.would.branch === b ? " rb2-fl-taken" : " rb2-fl-nottaken") : "");
       const yes = el("div", { class: "rb2-fl-branch rb2-fl-yes" + taken("then"), role: "group", "aria-label": "If true" });
-      const no = el("div", { class: "rb2-fl-branch rb2-fl-no" + taken("else"), role: "group", "aria-label": "If false" });
+      const no = el("div", { class: "rb2-fl-branch rb2-fl-no" + taken("else"), role: "group", "aria-label": "Everything else" });
       yes.appendChild(el("span", { class: "rb2-fl-pill rb2-fl-pill-yes", text: "If true" }));
-      no.appendChild(el("span", { class: "rb2-fl-pill rb2-fl-pill-no", text: "If false" }));
+      no.appendChild(el("span", { class: "rb2-fl-pill rb2-fl-pill-no", text: "Everything else" }));
       yes.appendChild(ctx.readOnly ? line() : plus(0, "at the start of If true"));
       actionsCol(yes);
       if (elseOn() || S.elseActions.length) {
         no.appendChild(el("p", { class: "rb2-fl-elsewarn", id: "rb2-fl-elsewarn", role: "note",
-          text: "Runs on events that do NOT match the condition. A rule with these actions starts in Test mode." }));
-        no.appendChild(ctx.readOnly || !elseOn() ? line() : plus(0, "at the start of If false", "else"));
+          text: "Everything that reached this step and does not match. A rule with these actions starts in Test mode." }));
+        no.appendChild(ctx.readOnly || !elseOn() ? line() : plus(0, "at the start of Everything else", "else"));
         actionsCol(no, "else");
         if (!S.elseActions.length) no.appendChild(card({ fk: "fl:nothing", kind: "nothing", ic: "nothing", title: "Nothing happens", sub: "Add an action with the plus to act when the condition is false", dim: true }));
       } else {
@@ -396,12 +404,17 @@ export function createFlowScreen(ctx) {
         panel.appendChild(el("p", { class: "rb2-fl-ptext", text: "Except here (set under Skip in the Rows view):" }));
         panel.appendChild(el("ul", { class: "rb2-exc-list" }, skipped.map((t) => el("li", { text: t }))));
       }
+      if (ctx.filterAvailable && ctx.filterAvailable()) {
+        filterHome = { parent: ctx.ui.filterBox.parentNode, next: ctx.ui.filterBox.nextSibling };
+        panel.appendChild(ctx.ui.filterBox);
+        ctx.drawFilter();
+      }
       if (!ctx.readOnly) panel.appendChild(el("button", { type: "button", class: "sec-btn", "data-fk": "fl:changetrigger", text: "Change trigger", onclick: () => open("trigger-pick", "fl:trigger") }));
     } else if (p === "condition") {
       const c = FL.conditionCard(model());
       panel.appendChild(panelHead("condition", "condition", "Condition", c.sub));
       panel.appendChild(el("p", { class: "rb2-fl-ptext", text: S.elseActions.length
-        ? "When these rows are true, Bucky does the actions under If true. When they are false, Bucky does the actions under If false. When Bucky cannot tell, nothing happens."
+        ? "When these rows are true, Bucky does the actions under If true. Everything else that reached this step, Bucky does the actions under Everything else. When Bucky cannot tell, nothing happens."
         : "When these rows are true, Bucky does the actions under If true. When they are not, nothing happens." }));
       const host = el("div", { class: "rb2-fl-tree" });
       panel.appendChild(host);
@@ -417,7 +430,7 @@ export function createFlowScreen(ctx) {
     } else if (p === "action-pick") {
       const branch = F.branch === "else" ? "else" : "then";
       const target = listOf(branch);
-      panel.appendChild(panelHead("bolt", "action", branch === "else" ? "Add an action to If false" : "Add an action",
+      panel.appendChild(panelHead("bolt", "action", branch === "else" ? "Add an action to Everything else" : "Add an action",
         branch === "else" ? "Choose what Bucky does when the condition is false." : "Choose what Bucky does."));
       if (branch === "else") panel.appendChild(el("p", { class: "rb2-fl-ptext rb2-fl-elsewarn", role: "note", text: "These actions run on events that do NOT match the condition, which can be almost every message. Bucky runs them at most 5 times a minute per rule." }));
       const list = el("div", { class: "rb2-fl-plist" });
@@ -432,7 +445,7 @@ export function createFlowScreen(ctx) {
             target.splice(Math.min(F.at || 0, target.length), 0, row);
             changed(branch);
             open("action", actFk(branch, row));
-            say(branch === "else" ? `Added ${a.label} to If false.` : `Added ${a.label}.`);
+            say(branch === "else" ? `Added ${a.label} to Everything else.` : `Added ${a.label}.`);
           } }))));
       };
       panel.appendChild(searchBox("Search actions", fill));
@@ -445,7 +458,7 @@ export function createFlowScreen(ctx) {
       if (!row) { close(false); return; }
       const c = FL.actionCard(row, registry);
       const def = (registry.actions || []).find((a) => a.action === row.action);
-      panel.appendChild(panelHead(FL.iconOf("action", row.action), "action", c.title, branch === "else" ? `If false · ${FL.ACTION_INFO[row.action] || "Action"}` : (FL.ACTION_INFO[row.action] || "Action")));
+      panel.appendChild(panelHead(FL.iconOf("action", row.action), "action", c.title, branch === "else" ? `Everything else · ${FL.ACTION_INFO[row.action] || "Action"}` : (FL.ACTION_INFO[row.action] || "Action")));
       if (branch === "else") panel.appendChild(el("p", { class: "rb2-fl-ptext rb2-fl-elsewarn", role: "note", text: "This action runs when the condition is false: on events that do NOT match." }));
       for (const f of (def && def.fields) || []) {
         const id = `rb2-fl-f-${row.id}-${f.name}`;
@@ -515,8 +528,9 @@ export function createFlowScreen(ctx) {
     const log = ctx.mode() === "log_only";
     let doing;
     if (r.would.branch === "then") doing = r.would.actions.length ? `${log ? "Bucky would log, in Test mode" : "Bucky would"}: ${r.would.actions.map(label).join(", ")}.` : "No actions under If true.";
-    else if (r.would.branch === "else") doing = r.would.actions.length ? `If false, ${log ? "Bucky would log, in Test mode" : "Bucky would"}: ${r.would.actions.map(label).join(", ")}.` : "Nothing happens: there are no actions under If false.";
+    else if (r.would.branch === "else") doing = r.would.actions.length ? `Everything else, ${log ? "Bucky would log, in Test mode" : "Bucky would"}: ${r.would.actions.map(label).join(", ")}.` : "Nothing happens: there are no actions under Everything else.";
     else doing = "Nothing happens: Bucky only acts when it is sure.";
+    if (r.filteredOut) doing = "Ignored: this message does not pass Only run when, so Bucky checks nothing and nothing happens.";
     out.append(
       el("p", { class: "rb2-fl-tryhead" }, [el("span", { class: `rb2-pill rb2-pill-${word}`, text: `The condition is ${word}` })]),
       el("p", { class: "rb2-fl-ptext", id: "rb2-fl-trydoes", text: doing }),
@@ -544,6 +558,12 @@ export function createFlowScreen(ctx) {
   }
 
   function putTreeBack() {
+    if (filterHome) {
+      const fh = filterHome;
+      filterHome = null;
+      if (fh.parent) fh.parent.insertBefore(ctx.ui.filterBox, fh.next && fh.next.parentNode === fh.parent ? fh.next : null);
+      else ctx.ui.filterBox.remove();
+    }
     if (!treeHome) return;
     const h = treeHome;
     treeHome = null;

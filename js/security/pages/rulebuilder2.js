@@ -198,6 +198,10 @@ export default {
       exceptions: existing && Array.isArray(existing.exceptions_json) ? existing.exceptions_json.map((x) => ({ target_type: x.target_type, ref_id: String(x.ref_id) })) : [],
       excKind: "channel",
       excPick: "",
+      // 1.9.1: "Only run when", the filter on the trigger. Plain conditions, all must hold. Only a 1.9.1 backend sends
+      // `trigger_filter` (and offers it in the registry).
+      filter: existing && existing.trigger_filter && typeof existing.trigger_filter === "object"
+        ? B.fromTree(existing.trigger_filter, registry).root.children.filter((n) => n.kind === "leaf") : [],
       view: "rows",
       step: 0,                  // the step Steps shows; kept when you switch views and come back
       undo: null,               // one level: what the rule was before the last preset
@@ -240,13 +244,24 @@ export default {
     const excAvailable = () => !!(registry.rule_exceptions && registry.rule_exceptions.available);
     const excMax = () => (registry.rule_exceptions && registry.rule_exceptions.max) || 25;
     const elseIsNew = () => S.elseActions.some((a) => a.action && !S.loadedElse.includes(a.action));
+    // 1.9.1: "Only run when". Shown only when the backend offers it (registry v2 trigger_filter, a 1.9.1 backend).
+    const filterAvailable = () => !!(registry.trigger_filter && registry.trigger_filter.available);
+    const filterMax = () => (registry.trigger_filter && registry.trigger_filter.max) || 3;
+    const filterTypes = () => (((registry.trigger_filter || {}).types_per_event || {})[S.eventType] || []).filter((t) => B.conditionOf(registry, t));
+    const cleanFilter = () => {
+      const leaves = S.filter.filter((l) => l.type);
+      return leaves.length ? { operator: "AND", conditions: leaves.map((l) => B.leafToTree(l, registry)) } : null;
+    };
+    // Everything else on a trigger that happens all the time, without Only run when: almost everyone on the server.
+    const broadNoFilter = () => S.elseActions.length > 0 && filterAvailable()
+      && ((registry.trigger_filter || {}).broad_events || []).includes(S.eventType) && !S.filter.some((l) => l.type);
 
     // Why this rule cannot be enforced yet ("" when it can).
     const logOnlyWhy = () => {
       if (LOG_ONLY_EVENTS.has(S.eventType)) return "Log only for now: Enforce is not available yet for ban, unban and kick rules.";
       if (S.actions.some((a) => a.action === LOG_ONLY_ACTION)) return "Log only for now: Enforce is not available yet for rules with the action Quarantine user.";
       if (S.elseActions.some((a) => a.action === LOG_ONLY_ACTION)) return "Log only for now: Enforce is not available yet for rules with the action Quarantine user.";
-      if (elseIsNew()) return "Test mode first: new If false actions are saved in Test mode. Check what they would do, then make the rule active.";
+      if (elseIsNew()) return "Test mode first: new Everything else actions are saved in Test mode. Check what they would do, then make the rule active.";
       return "";
     };
     // The mode shown and saved. The choice in S.runState is kept, so it comes back when the restriction is gone.
@@ -301,7 +316,7 @@ export default {
     // 1. the rule
     const ruleCard = el("section", { class: "sec-card rb2-card rb2-o1", "aria-labelledby": "rb2-h-rule" });
     main.appendChild(ruleCard);
-    mk("ruleBody"); mk("modeBox"); mk("usage"); mk("presetBox", "div", { class: "rb2-presetbox" });
+    mk("ruleBody"); mk("modeBox"); mk("usage"); mk("filterBox", "section", { class: "rb2-filter", id: "rb2-filter", "aria-labelledby": "rb2-filter-h" }); mk("presetBox", "div", { class: "rb2-presetbox" });
 
     // 2. conditions
     const ifCard = el("section", { class: "sec-card rb2-card rb2-o2", id: "rb2-if", "aria-labelledby": "rb2-h-if" });
@@ -397,7 +412,8 @@ export default {
       const ev = selectEl(registry.events.map((e) => ({ value: e.value, label: e.label })), S.eventType, { id: "rb2-event", "data-fk": "rb2-event" });
       ev.addEventListener("change", () => {
         S.eventType = ev.value; S.flow.triggerSet = true; S.nodeErrors.clear(); clearFieldError("event_type");
-        drawTree(); drawStepsIf(); drawActions(); drawTest(); refreshDerived();
+        S.filter = S.filter.filter((l) => !l.type || filterTypes().includes(l.type));
+        drawFilter(); drawTree(); drawStepsIf(); drawActions(); drawTest(); refreshDerived();
         if (S.presetsOpen) drawPresetBox();
       });
       const sev = selectEl(SEVERITIES.map(([v, l]) => ({ value: String(v), label: l })), String(S.severity), { id: "rb2-severity", "data-fk": "rb2-severity" });
@@ -408,6 +424,7 @@ export default {
         fieldBlock("rb2-severity", "Severity", sev, { errors: fe("severity") }),
       ]));
       drawExceptions();
+      if (filterAvailable() || S.filter.length) { ruleCard.appendChild(ui.filterBox); drawFilter(); }
       if (S.view !== "steps") ruleCard.appendChild(ui.modeBox);     // in Steps the mode belongs to the Review step
       drawMode();
     }
@@ -460,6 +477,51 @@ export default {
       }
       (S.fieldErrors.exceptions || []).forEach((m) => box.appendChild(el("p", { class: "rb2-err", role: "alert", text: m })));
       ruleCard.appendChild(box);
+    }
+    // ---- "Only run when" (1.9.1) ---------------------------------------------------------------------------------------------
+    // Power Automate's trigger conditions for one rule: an event that does not pass ALL of these does not exist for this
+    // rule. Same condition model and the same list per trigger, minus counters, regex and pictures. One box (ui.filterBox):
+    // the rule card holds it in Rows, Steps and Expression; Flow moves it into the trigger panel.
+    function filterLabel(t) { return (B.conditionOf(registry, t) || {}).label || t; }
+    function drawFilter() {
+      const box = ui.filterBox;
+      clear(box);
+      box.appendChild(el("h3", { class: "rb2-label", id: "rb2-filter-h", text: "Only run when" }));
+      box.appendChild(el("p", { class: "rb2-hint", id: "rb2-filter-hint", text: "Bucky ignores every event that does not pass all of these: no conditions are checked, nothing runs and nothing is counted. Empty: every event is checked." }));
+      const types = filterTypes();
+      const list = el("ul", { class: "rb2-filter-list", "aria-label": "Only run when" });
+      S.filter.forEach((leaf, i) => {
+        const cond = B.conditionOf(registry, leaf.type);
+        const opts = types.map((t) => ({ value: t, label: filterLabel(t) }));
+        if (leaf.type && !types.includes(leaf.type)) opts.unshift({ value: leaf.type, label: filterLabel(leaf.type) });
+        const sel = selectEl(opts, leaf.type, { id: `rb2-flt-type-${i}`, "data-fk": `flt:type:${i}`, "aria-label": `Only run when, condition ${i + 1}`, disabled: readOnly ? "" : null });
+        sel.addEventListener("change", () => { leaf.type = sel.value; leaf.params = {}; leaf.extra = {}; clearFieldError("trigger_filter"); drawFilter(); refreshDerived(); focusKey(`flt:type:${i}`); });
+        list.appendChild(el("li", { class: "rb2-filter-item" }, [
+          el("span", { class: "rb2-filter-and", "aria-hidden": "true", text: i ? "and" : "only when" }),
+          sel,
+          ...(cond ? cond.params.map((p) => paramControl(leaf, cond, p, null, { inline: true })) : []),
+          readOnly ? null : el("button", { type: "button", class: "sec-btn sec-btn-sm rb2-x", "data-fk": `flt:remove:${i}`, "aria-label": `Remove ${filterLabel(leaf.type)} from Only run when`, text: "✕",
+            onclick: () => { S.filter.splice(i, 1); clearFieldError("trigger_filter"); drawFilter(); refreshDerived(); focusKey(S.filter.length ? `flt:remove:${Math.min(i, S.filter.length - 1)}` : "flt:add"); } }),
+        ]));
+      });
+      if (!S.filter.length) list.appendChild(el("li", { class: "rb2-hint", text: "Every event is checked." }));
+      box.appendChild(list);
+      if (!readOnly && filterAvailable()) {
+        const full = S.filter.length >= filterMax();
+        const none = !types.length;
+        box.appendChild(el("button", { type: "button", class: "sec-btn rb2-addbtn", "data-fk": "flt:add", text: "+ Only when", "aria-disabled": ariaBool(full || none),
+          "aria-describedby": full || none ? "rb2-filter-why" : null,
+          onclick: () => {
+            if (full || none) return;
+            S.filter.push(B.newLeaf(types[0])); clearFieldError("trigger_filter"); drawFilter(); refreshDerived(); focusKey(`flt:type:${S.filter.length - 1}`);
+          } }));
+        if (full || none) box.appendChild(el("p", { class: "rb2-hint rb2-limit", id: "rb2-filter-why", text: none ? "This trigger has no conditions that can be used here." : `Only run when has at most ${filterMax()} conditions.` }));
+      }
+      if (broadNoFilter()) {
+        box.appendChild(el("p", { class: "rb2-filter-broad", id: "rb2-filter-broad", role: "note",
+          text: "Everything else runs on every event that reaches this rule and does not match, and this trigger happens all the time. Without Only run when, that is almost everyone on your server." }));
+      }
+      (S.fieldErrors.trigger_filter || []).forEach((m) => box.appendChild(el("p", { class: "rb2-err", role: "alert", text: m })));
     }
     function drawMode() {
       clear(ui.modeBox);
@@ -1510,7 +1572,8 @@ export default {
       reviewCard.appendChild(el("dl", { class: "rb2-review" }, [
         ...row("Rule", S.name.trim() || "Not named yet"), ...row("When", evLabel(S.eventType)), ...row("If", expr || "No conditions yet"),
         ...row("Then", acts.length ? acts.join(", ") : "No actions yet"),
-        ...((elseAvailable() || S.elseActions.length) ? row("If false", elseNames().length ? `${elseNames().join(", ")} (on events that do NOT match)` : "Nothing happens") : []),
+        ...(cleanFilter() ? row("Only when", cleanFilter().conditions.map((c) => B.leafSentence(B.fromTree({ operator: "AND", conditions: [c] }, registry).root.children[0], registry)).join(" and ")) : []),
+        ...((elseAvailable() || S.elseActions.length) ? row("Everything else", elseNames().length ? `${elseNames().join(", ")} (on everything that reached this rule and does not match)` : "Nothing happens") : []),
         ...row("Severity", sev),
       ]));
       const todo = [];
@@ -1658,7 +1721,7 @@ export default {
       });
       const full = S.actions.length + S.elseActions.length >= limits.max_actions;
       const none = defs.length === 0;
-      const reason = full ? (S.elseActions.length ? `A rule can have at most ${limits.max_actions} actions in If true and If false together.` : `A rule can have at most ${limits.max_actions} actions.`) : (none ? "This event has no actions." : "");
+      const reason = full ? (S.elseActions.length ? `A rule can have at most ${limits.max_actions} actions in If true and Everything else together.` : `A rule can have at most ${limits.max_actions} actions.`) : (none ? "This event has no actions." : "");
       ui.actions.appendChild(el("div", { class: "rb2-add" }, [
         el("button", { type: "button", class: "sec-btn rb2-addbtn", "data-fk": "addaction", text: "+ Action", "aria-disabled": ariaBool(!!reason), "aria-describedby": reason ? "rb2-act-limit" : null,
           onclick: () => { if (reason) return; const a = { id: B.newId(), action: "", values: {} }; S.actions.push(a); drawActions(); refreshDerived(); focusKey(`${a.id}:action`); } }),
@@ -1690,7 +1753,7 @@ export default {
       ]));
     }
 
-    // ---- the If false branch outside the Flow view (1.9.0) -----------------------------------------------------------------
+    // ---- the Everything else branch outside the Flow view (1.9.0; "If false" until 1.9.1) ---------------------------------------
     // Steps, Rows and Expression show the branch as one line and send you to Flow to edit it. The branch lives in
     // S.elseActions, which no view rebuilds, so switching views never loses it.
     function elseNames() { return cleanElse().map((a) => ((registry.actions.find((x) => x.action === a.action) || {}).label || a.action || "an action")); }
@@ -1698,12 +1761,12 @@ export default {
       if (!elseAvailable() && !S.elseActions.length) return;
       const names = elseNames();
       const text = names.length
-        ? `If false: ${names.join(", ")}. These run on events that do NOT match the condition.`
-        : "If false: nothing happens.";
+        ? `Everything else: ${names.join(", ")}. These run on everything that reached this rule and does not match the condition.`
+        : "Everything else: nothing happens.";
       ui.actions.appendChild(el("div", { class: "rb2-elsenote", role: "note", id: "rb2-elsenote" }, [
         el("p", { class: names.length ? "rb2-hint rb2-elsewarn" : "rb2-hint", text }),
         S.view === "flow" ? null : el("button", { type: "button", class: "rb2-linkbtn", "data-fk": "to-flow-else",
-          text: names.length ? "Edit If false in the Flow view" : "Add If false actions in the Flow view",
+          text: names.length ? "Edit Everything else in the Flow view" : "Add Everything else actions in the Flow view",
           onclick: () => setView("flow", { heading: true }) }),
       ]));
     }
@@ -1802,7 +1865,7 @@ export default {
       }
       if (r.would_do_else && r.would_do_else.length) {
         const label = (a) => ((registry.actions.find((x) => x.action === a) || {}).label || a);
-        box.appendChild(el("p", { class: "rb2-hint rb2-elsewarn", text: `If false, ${mode() === "log_only" ? "would run (once Enforce is on)" : "would run"}: ${r.would_do_else.map(label).join(", ")}.` }));
+        box.appendChild(el("p", { class: "rb2-hint rb2-elsewarn", text: `Everything else, ${mode() === "log_only" ? "would run (once Enforce is on)" : "would run"}: ${r.would_do_else.map(label).join(", ")}.` }));
       }
     }
     function resultTree(node, sent, top) {
@@ -1832,6 +1895,7 @@ export default {
       try {
         const tbody = { event_type: S.eventType, conditions: tree, actions: cleanActions(), sample: sampleBody() };
         if (elseAvailable()) tbody.else_actions = cleanElse();
+        if (filterAvailable() && cleanFilter()) tbody.trigger_filter = cleanFilter();
         const r = await soc.post("/rules/test", tbody);
         S.test.result = r; S.test.sentTree = tree; S.test.sent = testKey(); S.test.stale = false;
       } catch (err) {
@@ -1883,7 +1947,7 @@ export default {
       ui.blocked.appendChild(unavailableNotice(kind));
     }
 
-    async function save(confirmed = false) {
+    async function save(confirmed = false, elseCode = null) {
       S.fieldErrors = {}; S.nodeErrors.clear(); S.summary = []; S.generalErrors = [];
       S.saveTried = true;
       let tree; let paths = {};
@@ -1895,8 +1959,11 @@ export default {
       const body = { name: S.name.trim(), event_type: S.eventType, severity: S.severity, conditions: tree, actions: cleanActions() };
       if (elseAvailable()) body.else_actions = cleanElse();
       if (excAvailable()) body.exceptions = S.exceptions.slice();
+      // 1.9.1: always sent when offered (null = no filter), so clearing it is saved too
+      if (filterAvailable()) body.trigger_filter = cleanFilter();
       if (!S.ruleId || mode() !== S.loadedRunState) body.run_state = mode();
       if (confirmed) body.confirm_enforce = true;
+      if (elseCode) body.confirm_else = elseCode;
       S.saving = true; drawSaveBar();
       try {
         const res = S.ruleId ? await soc.put(`/rules/${S.ruleId}`, body) : await soc.post("/rules", body);
@@ -1905,7 +1972,7 @@ export default {
         if (res && Array.isArray(res.notes) && res.notes.length) toast(String(res.notes[0]));
         const id = (res && res.id) || S.ruleId;
         const items = warningItems(res, tree);
-        // 1.9.1: a change to a rule with If false actions put it back in Test mode. A backend of 1.9.0 never sends the flag.
+        // 1.9.1: a change to a rule with Everything else actions put it back in Test mode. A backend of 1.9.0 never sends the flag.
         const reset = !!(res && res.reset_to_test_mode === true);
         if ((items.length || reset) && id) savedNotice = { gid: guildId(), id: Number(id), items, reset };
         // Without an id the page is not drawn again, so the warnings go on this one.
@@ -1925,13 +1992,34 @@ export default {
             message: `This rule will start taking real action when it matches${names ? ": " + names : ""}. Members can lose messages or get a timeout. You can set it back to Log only at any time.`,
             danger: true, confirmLabel: "Make it active",
           });
-          if (go) return save(true);
+          if (go) return save(true, elseCode);
+          return;
+        }
+        // 1.9.1: Everything else punishes. The server sends what it counted in Test mode and a code bound to those numbers.
+        if (err.status === 409 && errs.some((e) => e.path === "confirm_else") && err.confirmElse) {
+          drawSaveBar();
+          const go = await confirmDialog({
+            title: "Make Everything else active?", message: elseConfirmText(err.elseTest || {}, err.elseDestructive || []),
+            danger: true, confirmLabel: "Make it active",
+          });
+          if (go) return save(true, err.confirmElse);
           return;
         }
         if (err.status === 503 && /0141/.test(err.message || "")) { showBlocked("column"); drawSaveBar(); window.scrollTo(0, 0); return; }
         handleSaveErrors(err, paths);
         drawSaveBar();
       }
+    }
+
+    // The Test mode numbers in one plain paragraph (confirmDialog shows text, never HTML).
+    function elseConfirmText(t, destructive) {
+      const label = (a) => ((registry.actions.find((x) => x.action === a) || {}).label || a);
+      const what = destructive.map(label).join(", ") || "real actions";
+      const n = (v) => (Number.isInteger(v) && v >= 0 ? v : 0);
+      const counted = n(t.evaluated)
+        ? `In Test mode, since your last change (at most ${n(t.days) || 7} days), ${n(t.evaluated)} events reached this rule. ${n(t.else)} of them (${t.else_percent ?? 0}%) went to Everything else, ${n(t.matched)} matched.`
+        : "Bucky has not counted any events for this rule in Test mode yet, so there are no numbers to check.";
+      return `${counted} Once active, Everything else will really do this on events like those: ${what}. The counts are in the incident list.`;
     }
 
     function handleSaveErrors(err, paths) {
@@ -1943,9 +2031,9 @@ export default {
         const fieldKey = { name: "rb2-name", event_type: "rb2-event", severity: "rb2-severity", run_state: `mode:${mode()}` };
         for (const e of m.general) {
           const p = String(e.path || "");
-          const slot = p.startsWith("exceptions") ? "exceptions" : (p || "general");
+          const slot = p.startsWith("exceptions") ? "exceptions" : (p.startsWith("trigger_filter") ? "trigger_filter" : (p || "general"));
           (S.fieldErrors[slot] = S.fieldErrors[slot] || []).push(e.message);
-          summary.push({ text: e.message, key: fieldKey[p] || (p.startsWith("actions[") ? actionKey(p) : (p === "actions" ? "addaction" : (slot === "exceptions" ? "exc:kind" : null))) });
+          summary.push({ text: e.message, key: fieldKey[p] || (p.startsWith("actions[") ? actionKey(p) : (p === "actions" ? "addaction" : (slot === "exceptions" ? "exc:kind" : (slot === "trigger_filter" ? (S.filter.length ? "flt:type:0" : "flt:add") : null)))) });
         }
         m.byNode.forEach((v, id) => {
           [...v.node, ...Object.entries(v.fields).flatMap(([f, ms]) => ms.map((x) => x))].forEach((text) => summary.push({ text, key: `${id}:${Object.keys(v.fields)[0] ? (v.fields.type ? "op" : "p:" + Object.keys(v.fields)[0]) : "field"}` }));
@@ -2044,7 +2132,16 @@ export default {
     flowScreen = createFlowScreen({
       S, registry, limits, readOnly, ui, allowedTypes, allowedActions, mode, logOnlyWhy,
       drawTree: () => drawTree(), structural: (fk) => structural(fk),
-      setEvent: (v) => { S.eventType = v; S.flow.triggerSet = true; S.nodeErrors.clear(); clearFieldError("event_type"); drawTree(); drawActions(); drawTest(); drawRuleCard(); refreshDerived(); },
+      setEvent: (v) => {
+        S.eventType = v; S.flow.triggerSet = true; S.nodeErrors.clear(); clearFieldError("event_type");
+        S.filter = S.filter.filter((l) => !l.type || filterTypes().includes(l.type));
+        drawTree(); drawActions(); drawTest(); drawRuleCard(); refreshDerived();
+      },
+      // 1.9.1: "Only run when" lives on the trigger card in Flow (the same box as in the other views, moved)
+      filterAvailable: () => filterAvailable() || S.filter.length > 0,
+      drawFilter: () => drawFilter(),
+      filterTree: () => cleanFilter(),
+      filterText: () => (cleanFilter() ? cleanFilter().conditions.map((c) => filterLabel(c.type)) : []),
       setName: (v) => { S.name = v; clearFieldError("name"); drawSaveBar(); },
       setRunState: (v) => { S.runState = v; clearFieldError("run_state"); drawMode(); drawSaveBar(); refreshDerived(); },
       actionsChanged: () => { S.fieldErrors = {}; S.summary = []; drawActions(); drawSummary(); refreshDerived(); },
@@ -2104,7 +2201,7 @@ function warningNotice(items) {
 function resetNotice() {
   return el("div", { class: "rb2-savewarn", id: "rb2-reset-notice", role: "alert" }, [
     alertBox({ kind: "warn", title: "Reset to Test mode", message: el("div", {}, [
-      el("p", { text: "You changed the conditions, the If false actions or the exceptions of a rule with If false actions. It now only records what it would do." }),
+      el("p", { text: "You changed the conditions, Only run when, the Everything else actions or the exceptions of a rule with Everything else actions. It now only records what it would do." }),
       el("p", { text: "Check what it records, then set it to Enforce again." }),
     ]) }),
   ]);

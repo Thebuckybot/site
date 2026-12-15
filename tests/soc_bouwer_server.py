@@ -17,6 +17,7 @@ Omgevingsvariabelen: SOC_BACKEND_DIR (standaard C:\\work\\bucky-logboek\\backend
 
 Besturing tijdens een test (POST JSON): /__h/reset  {rules, kolom, else_kolom, schrijven, lezen, limiet, bot_weg}
 1.9.0: `else_kolom` (standaard aan) speelt de kolom van migratie 0156 na; uit = een backend zonder If false-tak.
+1.9.1: `telling` = wat soc_provider.else_telling teruggeeft (de Test mode-cijfers van Everything else).
 Tegen een backend van 1.8.1 bestaat `has_else_column` niet; dan doet de winkel gewoon niets met de else-tak.
 """
 from __future__ import annotations
@@ -58,6 +59,9 @@ class Winkel:
         self.log = []
         # De directory van de bot ({roles, channels, stale}); zonder: onbereikbaar, dus geen waarschuwingen.
         self.directory = cfg.get("directory")
+        # 1.9.1: wat de bot in Test mode telde voor de Everything else-tak (soc_provider.else_telling). Nooit een database.
+        self.telling = cfg.get("telling") or {"evaluated": 0, "matched": 0, "else": 0, "unknown": 0, "examples": [],
+                                              "days": 7, "windows": 0, "else_percent": None}
         for r in cfg.get("rules", []):
             rid = self.volgende
             self.volgende += 1
@@ -129,10 +133,13 @@ class Winkel:
     def get_rule_enabled(self, *a):
         return {"enabled": 1}
 
+    def else_telling(self, guild_id, rule_id, dagen):
+        return dict(self.telling)
+
 
 winkel = Winkel()
 for naam in ("has_run_state", "has_else_column", "has_exceptions_column", "count_rules", "count_enabled_rules", "create_rule", "update_rule", "get_rule",
-             "list_rules", "delete_rule", "toggle_rule", "get_rule_enabled"):
+             "list_rules", "delete_rule", "toggle_rule", "get_rule_enabled", "else_telling"):
     setattr(soc_provider, naam, getattr(winkel, naam))
 plan_limits.soc_rule_limit = lambda gid: winkel.limiet
 plan_limits.plan_for_guild = lambda gid: plan_limits.FREE

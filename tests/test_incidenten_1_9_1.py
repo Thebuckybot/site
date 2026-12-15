@@ -120,7 +120,7 @@ def test_paneel(browser, venster, thema):
     stappen = page.eval_on_selector_all(".inc-tl > li", "els => els.map(e => e.dataset.step)")
     check(f"[{voor}] de tijdlijn: gebeurtenis, regel, actie, in die volgorde", stappen == ["event", "rule", "action"], str(stappen))
     tekst = page.inner_text(".inc-tl")
-    check(f"[{voor}] de regel noemt de If false-tak", "did not match, so its If false actions ran" in tekst, tekst[:300])
+    check(f"[{voor}] de regel noemt de If false-tak", "did not match, so its Everything else actions ran" in tekst, tekst[:300])
     check(f"[{voor}] Test mode met wat hij zou doen", "Test mode" in tekst and "It would have: Delete message, Timeout user." in tekst, tekst[:300])
     check(f"[{voor}] de stand van de regel nu", "Enforce now" in page.inner_text("#inc-rule-now"))
     check(f"[{voor}] twee acties aangeboden", page.locator("#inc-act-testmode").count() == 1 and page.locator("#inc-act-report").count() == 1)
@@ -210,6 +210,26 @@ def test_backend_1_9_0_en_periode(browser):
     page.context.close()
 
 
+def test_telling_van_everything_else(browser, venster="1280", thema="licht"):
+    """1.9.1 (aanvulling): een incident dat een venster van de telling in Test mode is, leest als telling: aantallen,
+    percentage en hooguit drie voorbeelden met id's. Geen inhoud, en de tekst komt als tekst in beeld."""
+    voor = f"{venster}/{thema}"
+    print(f"\n== telling {voor}")
+    page = nieuwe_pagina(browser, venster, thema)
+    gezien: list = []
+    d = detail_191(S.DETAIL[4], dry_run=True, actions_kind="would_do", actor={"id": None, "name": None}, channel_id=None,
+                   else_summary={"evaluated": 41, "matched": 1, "else": 40, "unknown": 0,
+                                 "examples": [{"user_id": "555555555555555555", "channel_id": "666666666666666666"}]})
+    open_paneel(page, venster, thema, gezien, {"detail": d})
+    tekst = page.inner_text(".inc-tl")
+    check(f"[{voor}] de telling met aantallen en percentage", "41 " in tekst and "40 (97.6%) went to Everything else" in tekst, tekst[:300])
+    check(f"[{voor}] de regel zegt dat hij telde", "counted its Everything else in Test mode" in tekst, tekst[:300])
+    check(f"[{voor}] een voorbeeld met id's", "member 555555555555555555 in channel 666666666666666666" in tekst, tekst[:300])
+    check(f"[{voor}] geen scriptfouten", not page.fouten, str(page.fouten))
+    shot(page, f"14-incident-telling-{venster}-{thema}")
+    page.context.close()
+
+
 def main():
     S.start_site()
     try:
@@ -217,6 +237,7 @@ def main():
             browser = pw.chromium.launch()
             taken = [(test_paneel, (browser, v, t)) for v in ("1280", "390") for t in ("licht", "donker")]
             taken += [(test_serverfout_en_lezer, (browser,)), (test_backend_1_9_0_en_periode, (browser,))]
+            taken += [(test_telling_van_everything_else, (browser, v, t)) for v in ("1280", "390") for t in ("licht", "donker")]
             for f, args in taken:
                 try:
                     f(*args)

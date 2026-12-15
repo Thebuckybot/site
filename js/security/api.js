@@ -115,6 +115,11 @@ async function socCall(method, path, body, { scoped = true } = {}) {
     if (json && Array.isArray(json.errors)) err.errors = json.errors;
     // Rule blocks (B6): a short machine-readable reason next to the sentence (`not_configured`, `bad_signature`, ...).
     if (json && typeof json.code === "string") err.code = json.code;
+    // 1.9.1: Enforce on a rule whose Everything else punishes: the Test mode numbers and the code to confirm with.
+    if (json && json.else_test && typeof json.confirm_else === "string") {
+      err.elseTest = json.else_test; err.confirmElse = json.confirm_else;
+      err.elseDestructive = Array.isArray(json.else_actions_destructive) ? json.else_actions_destructive : [];
+    }
     throw err;
   }
   return json;

@@ -235,13 +235,28 @@ export function createBlockTools({ soc, registry, canEdit, onImported }) {
         el("span", { text: ` — ${dest.join(", ")}. Nothing runs while it is Log only.` }),
       ]));
     }
-    // 1.9.0: a rule with an If false branch acts on events that do NOT match. The backend says so (acts_when_false);
+    // 1.9.0: a rule with an Everything else branch ("If false" until 1.9.1) acts on events that do NOT match. The backend says so (acts_when_false);
     // the page shows the warning in its own words and the actions of the branch.
     if (r.acts_when_false) {
       const names = K.elseLabels(r, registry);
       kids.push(el("p", { class: "rb2-blk-destructive rb2-blk-else", "data-soc-else": "" }, [
-        el("span", { class: "rb2-blk-warn", text: "⚠ Acts on events that do NOT match" }),
-        el("span", { text: ` (If false${names.length ? ": " + names.join(", ") : ""}). It arrives in Test mode; check what it would do before you make it active.` }),
+        el("span", { class: "rb2-blk-warn", text: "⚠ Also acts on everything else" }),
+        el("span", { text: ` (Everything else${names.length ? ": " + names.join(", ") : ""}): events that reach the rule and do NOT match. It arrives in Test mode; check what it would do before you make it active.` }),
+      ]));
+    }
+    // 1.9.1: Only run when travels with the rule; and the same warning as the builder when Everything else has no filter
+    // on a trigger that happens all the time.
+    if (r.trigger_filter && Array.isArray(r.trigger_filter.conditions)) {
+      const label = (t) => (((registry && registry.conditions) || []).find((c) => c.type === t) || {}).label || t;
+      kids.push(el("p", { class: "rb2-hint", "data-soc-filter": "" }, [
+        el("strong", { text: "Only run when: " }),
+        el("span", { text: r.trigger_filter.conditions.map((c) => label(c && c.type)).join(" and ") + "." }),
+      ]));
+    }
+    if (r.broad_warning) {
+      kids.push(el("p", { class: "rb2-blk-destructive rb2-blk-else", "data-soc-broad": "" }, [
+        el("span", { class: "rb2-blk-warn", text: "⚠ Reaches almost everyone" }),
+        el("span", { text: ` ${String(r.broad_warning)}` }),
       ]));
     }
     for (const ph of r.placeholders || []) {
@@ -288,7 +303,7 @@ export function createBlockTools({ soc, registry, canEdit, onImported }) {
     p.rules.forEach((r) => {
       const dest = K.destructiveLabels(r, registry);
       ul.appendChild(el("li", {}, [el("strong", { text: r.name }), dest.length ? el("span", { class: "rb2-blk-warn", text: ` ⚠ destructive when enforced: ${dest.join(", ")}` }) : null,
-        r.acts_when_false ? el("span", { class: "rb2-blk-warn", "data-soc-else": "", text: " ⚠ acts on events that do NOT match (If false)" }) : null]));
+        r.acts_when_false ? el("span", { class: "rb2-blk-warn", "data-soc-else": "", text: " ⚠ also acts on everything else (events that do NOT match)" }) : null]));
     });
     panel.appendChild(ul);
     panel.appendChild(el("p", { class: "rb2-hint", text: "Once added, a rule can be edited or deleted like any other. Switching it to Enforce is a separate step with its own confirmation." }));

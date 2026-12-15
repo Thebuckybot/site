@@ -579,6 +579,15 @@ html[data-thema="licht"] .rb2-fl-c-nothing { color: var(--sec-muted); }
 .rb2-exc-item { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; overflow-wrap: anywhere; }
 .rb2-exc-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .rb2-exc-add .rb2-pick { flex: 1 1 200px; min-width: 0; }
+/* 1.9.1: Only run when, the filter on the trigger (rule card; Flow moves the same box into the trigger panel) */
+.rb2-filter { margin: 12px 0 0; }
+.rb2-filter-list { margin: 6px 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.rb2-filter-item { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; overflow-wrap: anywhere; }
+.rb2-filter-item > select { flex: 0 1 240px; min-width: 0; }
+.rb2-filter-item .rb2-param { flex: 1 1 140px; min-width: 0; }
+.rb2-filter-and { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; min-width: 5.5em; }
+.rb2-filter-broad { margin: 8px 0 0; padding: 8px 10px; border-left: 3px solid var(--dv2-let); color: var(--dv2-let); font-weight: 700; line-height: 1.4; }
+.rb2-fl-panel .rb2-filter { margin-top: 4px; }
 .rb2-conflicts { margin: 12px 0 0; padding: 8px 10px; border: 1px dashed var(--rb2-ctl); border-radius: 8px; }
 .rb2-conflicts .rb2-elsewarn, .rb2-fl-conflicts summary { margin: 0; }
 .rb2-conflict-list { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; overflow-wrap: anywhere; }
