@@ -61,7 +61,7 @@ def zin_tekst(page, type_):
 
 
 def weergave(page):
-    for v in ("steps", "rows", "text"):
+    for v in ("steps", "rows", "text", "flow"):
         if page.get_attribute(f"#rb2-view-{v}", "aria-checked") == "true":
             return v
     return None
@@ -93,9 +93,9 @@ def test_weergaveschakelaar(browser):
     open_nieuw(page)
     check("een nieuwe regel start in Steps", weergave(page) == "steps")
     check("de schakelaar is een fieldset met een legend 'View'", page.evaluate("() => { const f = document.querySelector('fieldset.rb2-viewsw'); return !!f && f.querySelector('legend').textContent === 'View'; }"))
-    check("de keuzes zijn een radiogroep met drie radio's (geen tablist)", page.locator(".rb2-viewsw [role=radiogroup] [role=radio]").count() == 3 and page.locator("[role=tablist]").count() == 0)
+    check("de keuzes zijn een radiogroep met vier radio's (geen tablist; Flow sinds 1.8.0)", page.locator(".rb2-viewsw [role=radiogroup] [role=radio]").count() == 4 and page.locator("[role=tablist]").count() == 0)
     check("de radiogroep heeft de legend als naam", page.evaluate("() => { const r = document.querySelector('.rb2-viewsw [role=radiogroup]'); return document.getElementById(r.getAttribute('aria-labelledby')).textContent === 'View'; }"))
-    check("alleen de gekozen radio is bereikbaar met Tab (roving tabindex)", page.evaluate("() => [...document.querySelectorAll('.rb2-viewsw [role=radio]')].map(b => b.tabIndex).join()") == "0,-1,-1")
+    check("alleen de gekozen radio is bereikbaar met Tab (roving tabindex)", page.evaluate("() => [...document.querySelectorAll('.rb2-viewsw [role=radio]')].map(b => b.tabIndex).join()") == "0,-1,-1,-1")
     page.focus("#rb2-view-steps")
     page.keyboard.press("ArrowRight")
     page.wait_for_timeout(200)
@@ -106,10 +106,13 @@ def test_weergaveschakelaar(browser):
     check("pijl rechts kiest Expression", weergave(page) == "text")
     page.keyboard.press("ArrowRight")
     page.wait_for_timeout(300)
-    check("na Expression gaat het rondje naar Steps", weergave(page) == "steps")
+    check("na Expression komt Flow", weergave(page) == "flow")
+    page.keyboard.press("ArrowRight")
+    page.wait_for_timeout(300)
+    check("na Flow gaat het rondje naar Steps", weergave(page) == "steps")
     page.keyboard.press("End")
     page.wait_for_timeout(300)
-    check("End kiest de laatste (Expression)", weergave(page) == "text")
+    check("End kiest de laatste (Flow)", weergave(page) == "flow")
     page.keyboard.press("Home")
     page.wait_for_timeout(300)
     check("Home kiest de eerste (Steps)", weergave(page) == "steps")

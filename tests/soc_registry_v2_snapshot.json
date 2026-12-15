@@ -205,6 +205,7 @@
    "delete_message",
    "timeout_user",
    "kick_user",
+   "deny_channel_access",
    "ban_user",
    "lock_channel",
    "set_slowmode",
@@ -218,6 +219,7 @@
    "delete_message",
    "timeout_user",
    "kick_user",
+   "deny_channel_access",
    "quarantine_user",
    "increase_risk_score",
    "notify_owner",
@@ -229,6 +231,7 @@
   ],
   "member_join": [
    "kick_user",
+   "deny_channel_access",
    "ban_user",
    "timeout_user",
    "lock_server",
@@ -244,6 +247,7 @@
   "member_update": [
    "timeout_user",
    "kick_user",
+   "deny_channel_access",
    "increase_risk_score",
    "notify_owner"
   ],
@@ -311,6 +315,7 @@
   "reaction_add": [
    "timeout_user",
    "kick_user",
+   "deny_channel_access",
    "increase_risk_score",
    "notify_owner"
   ],
@@ -858,6 +863,22 @@
      "name": "duration_seconds",
      "type": "number",
      "placeholder": "120"
+    }
+   ]
+  },
+  {
+   "action": "deny_channel_access",
+   "label": "Deny channel access",
+   "fields": [
+    {
+     "name": "channel_id",
+     "type": "text",
+     "placeholder": "Channel ID"
+    },
+    {
+     "name": "duration_seconds",
+     "type": "number",
+     "placeholder": "3600"
     }
    ]
   },
