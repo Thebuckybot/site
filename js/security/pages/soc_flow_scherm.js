@@ -10,8 +10,8 @@
 //     (Power Automate: "Add an action" inside each branch; n8n: a false output with its own plus, empty = it stops.)
 //   * a bar on top with the rule name and Test mode / Active; zoom in, out, fit and full screen in the corner of the canvas;
 //   * a canvas of a FIXED size with a border: a bigger flow never shrinks by itself, you move it. Grab the dotted background
-//     and drag (mouse), swipe (touch), scroll with the wheel or a trackpad, zoom with Ctrl or Cmd plus the wheel, a pinch
-//     (touch, or a trackpad), + and -, or the zoom buttons; "Fit to screen" brings the whole flow into view. The scroll bars
+//     and drag (mouse), two fingers (touch; one finger scrolls the page, except in Full screen), scroll with the wheel or a
+//     trackpad, zoom with Ctrl or Cmd plus the wheel, a pinch (touch, or a trackpad), + and -, or the zoom buttons; "Fit to screen" brings the whole flow into view. The scroll bars
 //     are styled so they stay visible and show where you are; the canvas never scrolls far past the cards.
 //     (Like n8n, Node-RED and Figma: the wheel moves the canvas, Ctrl or Cmd plus the wheel zooms, dragging the background pans.)
 //   * Full screen: the button asks the browser for real full screen and always also lays the flow over the page (iPhone has
@@ -101,8 +101,11 @@ export function createFlowScreen(ctx) {
   const live = el("p", { class: "rb2-sr", role: "status", id: "rb2-fl-live" });
   zoomBox.appendChild(stage);
   canvas.append(zoomBox);
+  // 1.9.0 (review 1.8.1 punt 4): on a touch screen one finger scrolls the page, two fingers move the flow, a pinch zooms.
+  // Shown only on a touch screen (CSS, pointer: coarse); in Full screen one finger moves the flow again.
+  const touchHint = el("p", { class: "rb2-hint rb2-fl-touchhint", id: "rb2-fl-touchhint", text: "Use two fingers to move the flow and pinch to zoom, or open Full screen." });
   body.append(canvas, zoomCtl, panel);
-  pane.append(bar, body, live);
+  pane.append(bar, touchHint, body, live);
   let menu = null;          // the open plus menu: {el, plus}
   let treeHome = null;      // where ui.meter / ui.tree came from, to put them back
 
@@ -627,17 +630,12 @@ export function createFlowScreen(ctx) {
     zoomStep(dir, { x: e.clientX - box.left, y: e.clientY - box.top });
   }, { passive: false });
 
-  // Drag the dotted background to move the canvas (mouse and pen). A touch drag is the browser's own scrolling; two fingers
-  // are a pinch. A press on a card, a plus, a menu or the zoom buttons is not a drag, so they keep working.
-  const touches = new Map();
-  let drag = null, pinch = null;
+  // Drag the dotted background to move the canvas (mouse and pen). Touch is handled below with touch events, not here.
+  // A press on a card, a plus, a menu or the zoom buttons is not a drag, so they keep working.
+  let drag = null;
   const noDrag = "button, a, input, select, textarea, [role=menu], [role=menuitem], .rb2-fl-card, .rb2-fl-zoom";
   canvas.addEventListener("pointerdown", (e) => {
-    if (e.pointerType === "touch") {
-      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (touches.size === 2) pinch = { d: spread(), done: false };
-      return;
-    }
+    if (e.pointerType === "touch") return;
     if ((e.button !== 0 && e.button !== 1) || e.target.closest(noDrag)) return;
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: canvas.scrollLeft, top: canvas.scrollTop };
     try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* a synthetic pointer: no capture, the moves still arrive */ }
@@ -645,31 +643,46 @@ export function createFlowScreen(ctx) {
     e.preventDefault();
   });
   canvas.addEventListener("pointermove", (e) => {
-    if (e.pointerType === "touch") {
-      if (!touches.has(e.pointerId)) return;
-      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pinch && touches.size === 2) {
-        const d = spread(), r = d / (pinch.d || d);
-        if (r > 1.15 || r < 0.87) {
-          const m = middle(), box = canvas.getBoundingClientRect();
-          zoomStep(r > 1 ? 1 : -1, { x: m.x - box.left, y: m.y - box.top });
-          pinch.d = d;
-        }
-      }
-      return;
-    }
+    if (e.pointerType === "touch") return;
     if (!drag || e.pointerId !== drag.id) return;
     canvas.scrollLeft = drag.left - (e.clientX - drag.x);
     canvas.scrollTop = drag.top - (e.clientY - drag.y);
   });
   const endPointer = (e) => {
-    if (e.pointerType === "touch") { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; return; }
+    if (e.pointerType === "touch") return;
     if (drag && e.pointerId === drag.id) { drag = null; canvas.classList.remove("rb2-fl-grabbing"); }
   };
   canvas.addEventListener("pointerup", endPointer);
   canvas.addEventListener("pointercancel", endPointer);
-  function spread() { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); }
-  function middle() { const [a, b] = [...touches.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
+
+  // Touch (1.9.0). Like a map on a page (Google Maps "use two fingers"): outside Full screen the canvas does not take a
+  // one-finger swipe (CSS: overflow hidden and touch-action pan-y on a coarse pointer), so the page scrolls. Two fingers
+  // move the flow and a pinch zooms it; those moves are cancelled for the browser, so the page neither scrolls nor zooms.
+  // In Full screen one finger moves the flow (the browser's own scrolling) and two fingers do the same as here.
+  let two = null;
+  const spread = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const middle = (t) => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
+  const startTwo = (t) => { const m = middle(t); two = { d: spread(t), x: m.x, y: m.y, left: canvas.scrollLeft, top: canvas.scrollTop }; };
+  canvas.addEventListener("touchstart", (e) => {
+    if (e.touches.length === 2) { startTwo(e.touches); if (e.cancelable) e.preventDefault(); }
+    else if (e.touches.length > 2) two = null;
+  }, { passive: false });
+  canvas.addEventListener("touchmove", (e) => {
+    if (!two || e.touches.length !== 2) return;
+    if (e.cancelable) e.preventDefault();
+    const t = e.touches, m = middle(t), r = spread(t) / (two.d || 1);
+    if (r > 1.15 || r < 0.87) {
+      const box = canvas.getBoundingClientRect();
+      zoomStep(r > 1 ? 1 : -1, { x: m.x - box.left, y: m.y - box.top });
+      startTwo(t);                                   // a new baseline after each step, so the pan does not jump
+      return;
+    }
+    canvas.scrollLeft = two.left - (m.x - two.x);
+    canvas.scrollTop = two.top - (m.y - two.y);
+  }, { passive: false });
+  const endTouch = (e) => { if (e.touches.length < 2) two = null; };
+  canvas.addEventListener("touchend", endTouch);
+  canvas.addEventListener("touchcancel", endTouch);
 
   // + and - and 0 zoom when the focus is on the canvas (not in a field)
   pane.addEventListener("keydown", (e) => {

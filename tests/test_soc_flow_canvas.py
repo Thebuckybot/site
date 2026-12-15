@@ -150,11 +150,14 @@ def test_verschuiven(browser, thema, breedte, hoogte):
     z0 = zoom(page)
     cb = page.evaluate(BOX, "#rb2-fl-canvas")
     mx, my = cb["l"] + cb["w"] / 2, cb["t"] + 80
+    # 1.9.0: aanraken loopt via touch-events (twee vingers), zie test_soc_flow_touch.py voor echte aanraking
     page.evaluate("""([x, y]) => { const c = document.getElementById('rb2-fl-canvas');
-      const ev = (t, id, px) => c.dispatchEvent(new PointerEvent(t, { pointerId: id, pointerType: 'touch', clientX: px, clientY: y, bubbles: true, isPrimary: id === 1 }));
-      ev('pointerdown', 1, x - 30); ev('pointerdown', 2, x + 30);
-      for (let i = 1; i <= 6; i++) { ev('pointermove', 1, x - 30 - i * 12); ev('pointermove', 2, x + 30 + i * 12); }
-      ev('pointerup', 1, x - 100); ev('pointerup', 2, x + 100); }""", [mx, my])
+      const t = (id, px) => new Touch({ identifier: id, target: c, clientX: px, clientY: y });
+      const ev = (type, a, b) => c.dispatchEvent(new TouchEvent(type, { touches: type === 'touchend' ? [] : [t(1, a), t(2, b)],
+        changedTouches: [t(1, a), t(2, b)], bubbles: true, cancelable: true }));
+      ev('touchstart', x - 30, x + 30);
+      for (let i = 1; i <= 6; i++) ev('touchmove', x - 30 - i * 12, x + 30 + i * 12);
+      ev('touchend', x - 100, x + 100); }""", [mx, my])
     check("knijpen met twee vingers zoomt in", zoom(page) > z0, f"{z0} -> {zoom(page)}")
     # toetsenbord
     page.focus("[data-fk='fl:trigger']")
