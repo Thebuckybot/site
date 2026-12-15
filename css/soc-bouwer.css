@@ -564,6 +564,15 @@ html[data-thema="licht"] .rb2-fl-c-nothing { color: var(--sec-muted); }
 .rb2-elsenote .rb2-hint { margin: 0 0 4px; }
 .rb2-elsewarn { color: var(--dv2-let); font-weight: 700; }
 .rb2-elsenote .rb2-linkbtn { min-height: 40px; }
+/* 1.9.0 (review 1.8.1 point 4): touch. One finger scrolls the page (the canvas does not take it), two fingers move the
+   flow and a pinch zooms (soc_flow_scherm.js). Full screen gives one finger back to the canvas. */
+.rb2-fl-touchhint { display: none; margin: 0 0 8px; }
+@media (pointer: coarse) {
+  .rb2-fl-touchhint { display: block; }
+  .rb2-fl:not(.rb2-fl-full) .rb2-fl-canvas { overflow: hidden; overscroll-behavior: auto; touch-action: pan-y; }
+  .rb2-fl-full .rb2-fl-touchhint { display: none; }
+  .rb2-fl-full .rb2-fl-canvas { touch-action: pan-x pan-y; }
+}
 /* 1.9.0: exceptions per rule and rules that get in each other's way */
 .rb2-exc { margin: 12px 0 0; }
 .rb2-exc-list { margin: 6px 0; padding-left: 18px; display: grid; gap: 4px; }
