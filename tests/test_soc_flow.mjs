@@ -76,4 +76,45 @@ t("het aantal kaarten", () => {
   assert.equal(F.countCards(f), 1 + 5 + 1);
 });
 
+// --- het canvas -------------------------------------------------------------------------------
+t("events in de groepen van de kiezer, in vaste volgorde, met zoeken", () => {
+  const gr = F.groupedEvents(reg);
+  assert.deepEqual(gr.map((x) => x.label).slice(0, 6), ["Messages", "Members", "Roles", "Channels", "Webhooks", "Reactions"]);
+  assert.ok(gr[0].events.some((e) => e.value === "message_create"));
+  const zoek = F.groupedEvents(reg, "react");
+  assert.deepEqual(zoek.map((x) => x.label), ["Reactions"]);
+  assert.equal(F.groupedEvents(reg, "zzz").length, 0);
+});
+
+t("de korte regel van een actiekaart", () => {
+  const kaart = (a, values = {}) => F.actionCard({ action: a, values }, reg);
+  assert.deepEqual(kaart("deny_channel_access"), { title: "Deny channel access", sub: "1 hour" });
+  assert.equal(kaart("deny_channel_access", { duration_seconds: "5400" }).sub, "1 hour 30 minutes");
+  assert.equal(kaart("delete_message").title, "Delete message");
+  assert.equal(kaart("timeout_user", { duration_seconds: "600" }).sub, "10 minutes");
+  assert.equal(F.actionCard({ action: "", values: {} }, reg).title, "Choose an action");
+});
+
+t("de voorwaardekaart telt de rijen", () => {
+  const f = F.flowModel({ root: model(g("AND", LINK, g("OR", AGE, LINK))), registry: reg, eventType: "message_create", actions: [], runState: "log_only" });
+  assert.deepEqual(F.conditionCard(f), { title: "Condition", sub: "3 rows · All of these are true" });
+});
+
+t("de actiekiezer: alleen wat mag, met reden bij dubbel of vol", () => {
+  const lijst = F.pickableActions({ registry: reg, allowed: reg.event_action_map.message_create, used: ["delete_message"], max: 5 });
+  assert.ok(lijst.every((a) => reg.event_action_map.message_create.includes(a.action)));
+  assert.equal(lijst.find((a) => a.action === "delete_message").why, "Already in this rule.");
+  assert.equal(lijst.find((a) => a.action === "deny_channel_access").why, "");
+  assert.ok(lijst.every((a) => a.info.length > 0), "elke actie heeft een uitleg");
+  const vol = F.pickableActions({ registry: reg, allowed: reg.event_action_map.message_create, used: ["a", "b", "c", "d", "e"], max: 5 });
+  assert.ok(vol.every((a) => a.why));
+  assert.deepEqual(F.pickableActions({ registry: reg, allowed: reg.event_action_map.message_create, used: [], max: 5, query: "channel access" }).map((a) => a.action), ["deny_channel_access"]);
+});
+
+t("iconen per soort", () => {
+  assert.equal(F.iconOf("trigger", "reaction_add"), "reaction");
+  assert.equal(F.iconOf("action", "deny_channel_access"), "eyeoff");
+  assert.equal(F.iconOf("action", "onbekend"), "bolt");
+});
+
 console.log(`${n} tests OK`);

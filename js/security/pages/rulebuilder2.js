@@ -12,8 +12,8 @@
 //     destructive actions (confirm_enforce), a test panel (/rules/test) that stores and runs nothing;
 //   * editing with PUT. Old rules (a list, no run_state) are shown normalised and keep their state.
 //
-// 1.8.0 (D2): a fourth view, Flow (../soc_flow.js), reads the same model and writes nothing; its Edit buttons
-// take you to the control in Rows (conditions) or on the page (event, actions).
+// 1.8.0 (D2): a fourth view, Flow, drawn like the new Power Automate designer (./soc_flow_scherm.js): small cards
+// on a canvas and a settings panel. It edits the same S.root / S.actions through the same functions as the other views.
 // B5: ONE RULE, THREE VIEWS. The rule is always one tree (the model `S.root`; the text view holds the parsed
 // tree while you type). Steps, Rows and Expression are views of it: the view you leave writes the tree back,
 // the view you open reads it, and there is no second store. A rule Steps cannot show (nested groups, ...) keeps
@@ -29,7 +29,7 @@ import * as B from "../soc_boom.js";
 import * as SP from "../soc_stappen.js";
 import * as TX from "../soc_tekst.js";
 import * as PR from "../soc_presets.js";
-import * as FL from "../soc_flow.js";
+import { createFlowScreen } from "./soc_flow_scherm.js";
 import { PRESET_DATA } from "../soc_presets_data.js";
 import { CARDS, ANY_OPTIONS, STEPS } from "../soc_stappen_data.js";
 import { createBlockTools } from "./soc_blok_scherm.js";
@@ -59,7 +59,7 @@ const UNTESTABLE_EVENTS = new Set(["member_ban", "member_unban", "member_kick"])
 const IF_SUB = {
   rows: "The rule matches when these conditions are true. Build them as rows and group them.",
   text: "The same rule, written as text. It is checked as you type; nothing is saved until you press Save.",
-  flow: "The same rule as a flow: what starts it, what must be true, and what Bucky then does. When the conditions are not true, nothing happens. Edit a condition to change it in Rows.",
+  flow: "The same rule as a flow. Select a card to change it in the panel; use a plus to add a step.",
 };
 const EXAMPLE_MESSAGE = "FREE NITRO!! claim your gift now https://example.test/gift";
 
@@ -206,6 +206,7 @@ export default {
       sample: { content: "", attachments: "0", mentions: "0", age: "", isBot: false, roles: "", channel: "", before: "", after: "" },
       sampleErrors: {},
       test: { busy: false, result: null, sent: null, error: "", stale: false },
+      flow: { panel: null, sel: null, at: 0, zoom: 100, triggerSet: !!existing, showCondition: false },
     };
     if (existing) {
       const parsed = B.fromTree(existing.conditions_json, registry);
@@ -377,7 +378,7 @@ export default {
       name.addEventListener("input", () => { S.name = name.value; clearFieldError("name"); drawSaveBar(); });
       const ev = selectEl(registry.events.map((e) => ({ value: e.value, label: e.label })), S.eventType, { id: "rb2-event", "data-fk": "rb2-event" });
       ev.addEventListener("change", () => {
-        S.eventType = ev.value; S.nodeErrors.clear(); clearFieldError("event_type");
+        S.eventType = ev.value; S.flow.triggerSet = true; S.nodeErrors.clear(); clearFieldError("event_type");
         drawTree(); drawStepsIf(); drawActions(); drawTest(); refreshDerived();
         if (S.presetsOpen) drawPresetBox();
       });
@@ -731,7 +732,7 @@ export default {
       const key = fk || activeKey();
       drawMeter();
       clear(ui.tree);
-      if (S.view !== "rows") { ui.tree.hidden = true; return; }
+      if (S.view !== "rows" && S.view !== "flow") { ui.tree.hidden = true; return; }
       ui.tree.hidden = false;
       const noConditions = allowedTypes().length === 0;
       if (noConditions) ui.tree.appendChild(alertBox({ kind: "info", title: "No conditions for this event", message: "Conditions can only be combined for events that carry something to look at (messages, joins, role updates, reactions). Pick another event." }));
@@ -760,58 +761,13 @@ export default {
       ui.reads.appendChild(el("p", { class: "rb2-note", text: "This is written from the rule itself, so it always says what Bucky will do." }));
     }
 
-    // ---- the flow view (1.8.0, D2) ----------------------------------------------------------------------------------
-    // Cards top to bottom with a line between them: the trigger, the conditions (groups as a frame), the actions.
-    // There is no "False" branch: the engine has none. Everything is put in as text (textContent via el()).
-    async function editInRows(key) {
-      await setView("rows", { heading: false });
-      if (S.view === "rows") focusKey(key);
-    }
-    function drawFlow() {
-      if (!ui.flow) return;
-      const keep = activeKey();
-      clear(ui.flow);
-      if (S.view !== "flow") { ui.flow.hidden = true; return; }
-      ui.flow.hidden = false;
-      const f = FL.flowModel({ root: S.root, registry, eventType: S.eventType, actions: S.actions, runState: mode() });
-      const edit = (label, key, run) => el("button", {
-        type: "button", class: "sec-btn sec-btn-sm rb2-flow-edit", "data-fk": `flow:${key}`, text: "Edit", "aria-label": label, onclick: run,
-      });
-      const condition = (n) => {
-        if (n.kind === "leaf") {
-          return el("li", { class: "rb2-flow-cond" + (n.blank ? " rb2-flow-open" : "") }, [
-            el("span", { class: "rb2-flow-text", text: n.text }),
-            edit(`Edit the condition: ${n.text}`, n.id, () => editInRows(`${n.id}:field`)),
-          ]);
-        }
-        const kids = el("ul", { class: "rb2-flow-kids" }, n.children.map(condition));
-        const head = el("div", { class: "rb2-flow-ghead" }, [el("span", { class: "rb2-flow-gtitle", text: n.title })]);
-        if (!n.root) head.appendChild(edit(`Edit the group: ${n.title}`, n.id, () => editInRows(`${n.id}:not`)));
-        return el(n.root ? "div" : "li", { class: "rb2-flow-group", role: "group", "aria-label": n.title }, [head, kids]);
-      };
-      const stage = (kind, label, title, body) => el("li", { class: `rb2-flow-stage rb2-flow-${kind}` }, [
-        el("div", { class: "rb2-flow-card", role: "group", "aria-labelledby": `rb2-flow-h-${kind}` }, [
-          el("p", { class: "rb2-flow-label", text: label }),
-          el("h3", { class: "rb2-flow-h", id: `rb2-flow-h-${kind}`, text: title }),
-          ...body,
-        ]),
-      ]);
-      const list = el("ol", { class: "rb2-flow", id: "rb2-flow", "aria-label": `The rule as a flow, ${FL.countCards(f)} cards from top to bottom` });
-      list.appendChild(stage("trigger", "Trigger", f.trigger.label, [edit("Edit the event", "event", () => focusKey("rb2-event"))]));
-      const noConditions = allowedTypes().length === 0;
-      list.appendChild(stage("if", "Only if", f.conditions ? "These conditions are true" : "No condition yet", f.conditions
-        ? [condition(f.conditions)]
-        : [el("p", { class: "rb2-flow-text", text: noConditions ? "This event has no conditions to check." : "Add a condition in Rows to choose which events this rule acts on." }),
-          noConditions ? null : edit("Add a condition in Rows", "addcond", () => editInRows(`add:${S.root.id}`))]));
-      list.appendChild(stage("then", "Then", f.actions.length ? "Bucky does this" : "No action yet", [
-        f.actions.length ? el("ol", { class: "rb2-flow-kids rb2-flow-acts" }, f.actions.map((a, i) => el("li", { class: "rb2-flow-cond" }, [
-          el("span", { class: "rb2-flow-text", text: a.text }),
-          edit(`Edit action ${i + 1}: ${a.text}`, a.id, () => focusKey(`${a.id}:action`)),
-        ]))) : edit("Add an action", "addaction", () => focusKey("addaction")),
-        el("p", { class: "rb2-flow-mode", text: f.mode }),
-      ]));
-      ui.flow.appendChild(list);
-      if (keep && keep.startsWith("flow:")) focusKey(keep);
+    // ---- the flow view (1.8.0, D2): see ./soc_flow_scherm.js -------------------------------------------------------
+    let flowScreen = null;
+    function drawFlow(full = false) {
+      if (!flowScreen) return;
+      if (S.view !== "flow") { flowScreen.hide(); flowScreen.pane.hidden = true; return; }
+      flowScreen.pane.hidden = false;
+      if (full) flowScreen.draw(); else { flowScreen.drawCanvas(); flowScreen.drawBar(); }
     }
 
     // ---- the text view (Expression) -----------------------------------------------------------------------------
@@ -1217,6 +1173,7 @@ export default {
       } finally { switching = false; }
     }
     function focusViewHeading() {
+      if (S.view === "flow") { const c = root.querySelector("#rb2-fl-stage [data-fk]"); if (c) c.focus(); return; }
       const h = S.view === "steps" ? stepNodes()[0].querySelector("h2") : root.querySelector("#rb2-h-if");
       if (h) { h.setAttribute("tabindex", "-1"); h.focus(); }
     }
@@ -1224,7 +1181,7 @@ export default {
     // Move the cards to where the chosen view wants them. A card is moved, never copied, so every id exists once.
     function layout() {
       const steps = S.view === "steps";
-      cols.hidden = steps; stepsPane.hidden = !steps;
+      cols.hidden = steps || S.view === "flow"; stepsPane.hidden = !steps;
       const h = root.querySelector("#rb2-h-if"); if (h) h.textContent = S.view === "text" ? "Expression" : (S.view === "flow" ? "Flow" : "If");
       ui.ifSub.textContent = IF_SUB[S.view] || IF_SUB.rows;
       readsCard.classList.toggle("rb2-bar", steps);
@@ -1239,7 +1196,7 @@ export default {
     }
     function redrawAll() {
       layout();
-      drawRuleCard(); drawTree(); drawTextPane(); drawFlow(); drawActions(); drawTest(); drawReads(); drawSteps(false); drawSaveBar(); drawSummary(); refreshDerived(); fitSide();
+      drawRuleCard(); drawTree(); drawTextPane(); drawFlow(true); drawActions(); drawTest(); drawReads(); drawSteps(false); drawSaveBar(); drawSummary(); refreshDerived(); fitSide();
     }
     // After the model changed from outside the view (a preset): redraw, and keep the text in step with it.
     async function afterModelChange() {
@@ -1961,8 +1918,15 @@ export default {
     ifCard.appendChild(ui.ifErrors);
     ifCard.appendChild(ui.tree);
     ifCard.appendChild(el("div", { id: "rb2-expression-pane" }, [ui.textPane]));
-    ui.flow = el("div", { class: "rb2-flowpane", id: "rb2-flow-pane", hidden: "" });
-    ifCard.appendChild(ui.flow);
+    flowScreen = createFlowScreen({
+      S, registry, limits, readOnly, ui, allowedTypes, allowedActions, mode, logOnlyWhy,
+      drawTree: () => drawTree(), structural: (fk) => structural(fk),
+      setEvent: (v) => { S.eventType = v; S.flow.triggerSet = true; S.nodeErrors.clear(); clearFieldError("event_type"); drawTree(); drawActions(); drawTest(); drawRuleCard(); refreshDerived(); },
+      setName: (v) => { S.name = v; clearFieldError("name"); drawSaveBar(); },
+      setRunState: (v) => { S.runState = v; clearFieldError("run_state"); drawMode(); drawSaveBar(); refreshDerived(); },
+      actionsChanged: () => { S.fieldErrors = {}; S.summary = []; drawActions(); drawSummary(); refreshDerived(); },
+    });
+    fieldset.insertBefore(flowScreen.pane, stepsPane);
     readsCard.appendChild(ui.reads);
     ui.textPane.hidden = true;
     // keep the right column in view while scrolling when it fits the screen, or nearly (then it scrolls on its own)
