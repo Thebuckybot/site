@@ -190,6 +190,9 @@ export default {
       root: B.newGroup("AND"),
       notes: [],
       actions: existing ? B.actionsFromTree(existing.actions_json) : [],
+      // 1.9.0: the If false branch. Only a 1.9.0 backend sends `else_actions_json` (and offers the branch).
+      elseActions: existing && Array.isArray(existing.else_actions_json) ? B.actionsFromTree(existing.else_actions_json) : [],
+      loadedElse: existing && Array.isArray(existing.else_actions_json) ? existing.else_actions_json.map((a) => a && a.action).filter(Boolean) : [],
       view: "rows",
       step: 0,                  // the step Steps shows; kept when you switch views and come back
       undo: null,               // one level: what the rule was before the last preset
@@ -225,11 +228,18 @@ export default {
       ? S.text.tree
       : B.toTree(S.root, registry, opts).tree);
     const cleanActions = () => B.actionsToTree(S.actions, registry);
+    // 1.9.0: the backend says whether it can store an If false branch (migration 0156). Without it (or on a 1.8.1
+    // backend, which has no `else_branch`) the page never sends the field, so nothing is silently dropped.
+    const elseAvailable = () => !!(registry.else_branch && registry.else_branch.available);
+    const cleanElse = () => B.actionsToTree(S.elseActions, registry);
+    const elseIsNew = () => S.elseActions.some((a) => a.action && !S.loadedElse.includes(a.action));
 
     // Why this rule cannot be enforced yet ("" when it can).
     const logOnlyWhy = () => {
       if (LOG_ONLY_EVENTS.has(S.eventType)) return "Log only for now: Enforce is not available yet for ban, unban and kick rules.";
       if (S.actions.some((a) => a.action === LOG_ONLY_ACTION)) return "Log only for now: Enforce is not available yet for rules with the action Quarantine user.";
+      if (S.elseActions.some((a) => a.action === LOG_ONLY_ACTION)) return "Log only for now: Enforce is not available yet for rules with the action Quarantine user.";
+      if (elseIsNew()) return "Test mode first: new If false actions are saved in Test mode. Check what they would do, then make the rule active.";
       return "";
     };
     // The mode shown and saved. The choice in S.runState is kept, so it comes back when the restriction is gone.
@@ -1440,7 +1450,9 @@ export default {
       const row = (k, v) => [el("dt", { text: k }), el("dd", { text: v })];
       reviewCard.appendChild(el("dl", { class: "rb2-review" }, [
         ...row("Rule", S.name.trim() || "Not named yet"), ...row("When", evLabel(S.eventType)), ...row("If", expr || "No conditions yet"),
-        ...row("Then", acts.length ? acts.join(", ") : "No actions yet"), ...row("Severity", sev),
+        ...row("Then", acts.length ? acts.join(", ") : "No actions yet"),
+        ...((elseAvailable() || S.elseActions.length) ? row("If false", elseNames().length ? `${elseNames().join(", ")} (on events that do NOT match)` : "Nothing happens") : []),
+        ...row("Severity", sev),
       ]));
       const todo = [];
       if (!S.name.trim()) todo.push({ text: "Give the rule a name", step: 0, key: "rb2-name" });
@@ -1514,12 +1526,12 @@ export default {
       ui.presetBox.appendChild(panel);
     }
     function takeSnapshot() {
-      return { root: B.cloneModel(modelForPreset() || S.root), actions: JSON.parse(JSON.stringify(S.actions)), eventType: S.eventType, severity: S.severity, runState: S.runState, name: S.name };
+      return { root: B.cloneModel(modelForPreset() || S.root), actions: JSON.parse(JSON.stringify(S.actions)), elseActions: JSON.parse(JSON.stringify(S.elseActions)), eventType: S.eventType, severity: S.severity, runState: S.runState, name: S.name };
     }
     async function applyPreset(p, mode) {
       const base = modelForPreset();
       if (!base) return;
-      if (mode === "replace" && PR.ruleHasContent({ root: base, actions: S.actions })) {
+      if (mode === "replace" && PR.ruleHasContent({ root: base, actions: S.actions.concat(S.elseActions) })) {
         const go = await confirmDialog({ title: "Replace this rule?", message: `This replaces the conditions and the actions of your rule with “${p.name}”. Your rule name stays. You can undo it once.`, confirmLabel: "Replace the rule", danger: true });
         if (!go) { focusKey(`preset:${p.id}:replace`); return; }
       }
@@ -1530,7 +1542,8 @@ export default {
         S.root = r.root;
       } else {
         S.root = PR.presetModel(p, registry);
-        S.eventType = p.event_type; S.severity = p.severity; S.actions = B.actionsFromTree(p.actions); S.runState = p.run_state;
+        // a preset never has an If false branch (1.9.0: not in the rule pack), so replacing removes it
+        S.eventType = p.event_type; S.severity = p.severity; S.actions = B.actionsFromTree(p.actions); S.elseActions = []; S.runState = p.run_state;
         if (!S.name.trim()) S.name = p.name;
         S.test.result = null; S.test.stale = false;
       }
@@ -1542,7 +1555,7 @@ export default {
     }
     async function undoPreset() {
       const u = S.undo; if (!u) return;
-      S.root = u.root; S.actions = u.actions; S.eventType = u.eventType; S.severity = u.severity; S.runState = u.runState; S.name = u.name;
+      S.root = u.root; S.actions = u.actions; S.elseActions = u.elseActions || []; S.eventType = u.eventType; S.severity = u.severity; S.runState = u.runState; S.name = u.name;
       S.undo = null; S.presetNote = "Undone: the rule is as it was before the preset."; S.nodeErrors.clear(); S.summary = []; S.fieldErrors = {};
       S.test.result = null; S.test.stale = false;
       await afterModelChange();
@@ -1584,9 +1597,9 @@ export default {
         [...actionErrs(i), ...actionErrs(i, "action")].forEach((m) => row.appendChild(el("p", { class: "rb2-err rb2-c-full", role: "alert", text: m })));
         ui.actions.appendChild(row);
       });
-      const full = S.actions.length >= limits.max_actions;
+      const full = S.actions.length + S.elseActions.length >= limits.max_actions;
       const none = defs.length === 0;
-      const reason = full ? `A rule can have at most ${limits.max_actions} actions.` : (none ? "This event has no actions." : "");
+      const reason = full ? (S.elseActions.length ? `A rule can have at most ${limits.max_actions} actions in If true and If false together.` : `A rule can have at most ${limits.max_actions} actions.`) : (none ? "This event has no actions." : "");
       ui.actions.appendChild(el("div", { class: "rb2-add" }, [
         el("button", { type: "button", class: "sec-btn rb2-addbtn", "data-fk": "addaction", text: "+ Action", "aria-disabled": ariaBool(!!reason), "aria-describedby": reason ? "rb2-act-limit" : null,
           onclick: () => { if (reason) return; const a = { id: B.newId(), action: "", values: {} }; S.actions.push(a); drawActions(); refreshDerived(); focusKey(`${a.id}:action`); } }),
@@ -1595,6 +1608,25 @@ export default {
       (S.fieldErrors.actions || []).forEach((m) => ui.actions.appendChild(el("p", { class: "rb2-err", role: "alert", text: m })));
       if (logOnlyWhy()) ui.actions.appendChild(el("p", { class: "rb2-hint rb2-action-why", text: logOnlyWhy() }));
       ui.actions.appendChild(el("p", { class: "rb2-hint", text: mode() === "log_only" ? "In Log only these actions do not run; they are listed as what the rule would have done." : "These actions run when the rule matches." }));
+      drawElseNote();
+    }
+
+    // ---- the If false branch outside the Flow view (1.9.0) -----------------------------------------------------------------
+    // Steps, Rows and Expression show the branch as one line and send you to Flow to edit it. The branch lives in
+    // S.elseActions, which no view rebuilds, so switching views never loses it.
+    function elseNames() { return cleanElse().map((a) => ((registry.actions.find((x) => x.action === a.action) || {}).label || a.action || "an action")); }
+    function drawElseNote() {
+      if (!elseAvailable() && !S.elseActions.length) return;
+      const names = elseNames();
+      const text = names.length
+        ? `If false: ${names.join(", ")}. These run on events that do NOT match the condition.`
+        : "If false: nothing happens.";
+      ui.actions.appendChild(el("div", { class: "rb2-elsenote", role: "note", id: "rb2-elsenote" }, [
+        el("p", { class: names.length ? "rb2-hint rb2-elsewarn" : "rb2-hint", text }),
+        S.view === "flow" ? null : el("button", { type: "button", class: "rb2-linkbtn", "data-fk": "to-flow-else",
+          text: names.length ? "Edit If false in the Flow view" : "Add If false actions in the Flow view",
+          onclick: () => setView("flow", { heading: true }) }),
+      ]));
     }
 
     // ---- the test panel -----------------------------------------------------------------------------------------------
@@ -1615,7 +1647,7 @@ export default {
       }
       return body;
     };
-    const testKey = () => JSON.stringify([currentTree({ skipBlank: true }), cleanActions(), S.eventType]);
+    const testKey = () => JSON.stringify([currentTree({ skipBlank: true }), cleanActions(), cleanElse(), S.eventType]);
 
     function sampleField(id, label, control, name, hint) {
       return fieldBlock(id, label, control, { hint, errors: S.sampleErrors[name] || [] });
@@ -1689,6 +1721,10 @@ export default {
         const label = (a) => ((registry.actions.find((x) => x.action === a) || {}).label || a);
         box.appendChild(el("p", { class: "rb2-hint", text: `${mode() === "log_only" ? "Would run (once Enforce is on)" : "Would run"}: ${r.would_do.map(label).join(", ")}${r.destructive && r.destructive.length ? ". Destructive: " + r.destructive.map(label).join(", ") : ""}.` }));
       }
+      if (r.would_do_else && r.would_do_else.length) {
+        const label = (a) => ((registry.actions.find((x) => x.action === a) || {}).label || a);
+        box.appendChild(el("p", { class: "rb2-hint rb2-elsewarn", text: `If false, ${mode() === "log_only" ? "would run (once Enforce is on)" : "would run"}: ${r.would_do_else.map(label).join(", ")}.` }));
+      }
     }
     function resultTree(node, sent, top) {
       const real = nodeAtPath(sent, node.path);
@@ -1715,7 +1751,9 @@ export default {
       if (!B.stats(tree).leaves) { S.test.busy = false; S.test.error = "Add at least one condition to test."; drawTest(); return; }
       drawTest(); focusKey("runtest");
       try {
-        const r = await soc.post("/rules/test", { event_type: S.eventType, conditions: tree, actions: cleanActions(), sample: sampleBody() });
+        const tbody = { event_type: S.eventType, conditions: tree, actions: cleanActions(), sample: sampleBody() };
+        if (elseAvailable()) tbody.else_actions = cleanElse();
+        const r = await soc.post("/rules/test", tbody);
         S.test.result = r; S.test.sentTree = tree; S.test.sent = testKey(); S.test.stale = false;
       } catch (err) {
         S.test.result = null;
@@ -1776,6 +1814,7 @@ export default {
         tree = S.text.tree;
       } else ({ tree, paths } = B.toTree(S.root, registry));
       const body = { name: S.name.trim(), event_type: S.eventType, severity: S.severity, conditions: tree, actions: cleanActions() };
+      if (elseAvailable()) body.else_actions = cleanElse();
       if (!S.ruleId || mode() !== S.loadedRunState) body.run_state = mode();
       if (confirmed) body.confirm_enforce = true;
       S.saving = true; drawSaveBar();
@@ -1783,6 +1822,7 @@ export default {
         const res = S.ruleId ? await soc.put(`/rules/${S.ruleId}`, body) : await soc.post("/rules", body);
         S.saving = false;
         toast(S.ruleId ? "Rule saved." : "Rule created.");
+        if (res && Array.isArray(res.notes) && res.notes.length) toast(String(res.notes[0]));
         const id = (res && res.id) || S.ruleId;
         const items = warningItems(res, tree);
         if (items.length && id) savedNotice = { gid: guildId(), id: Number(id), items };
@@ -1925,6 +1965,8 @@ export default {
       setName: (v) => { S.name = v; clearFieldError("name"); drawSaveBar(); },
       setRunState: (v) => { S.runState = v; clearFieldError("run_state"); drawMode(); drawSaveBar(); refreshDerived(); },
       actionsChanged: () => { S.fieldErrors = {}; S.summary = []; drawActions(); drawSummary(); refreshDerived(); },
+      elseAvailable,
+      elseChanged: () => { S.fieldErrors = {}; S.summary = []; drawActions(); drawSummary(); refreshDerived(); },
     });
     fieldset.insertBefore(flowScreen.pane, stepsPane);
     readsCard.appendChild(ui.reads);

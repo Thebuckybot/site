@@ -2,8 +2,12 @@
 //   * small cards in the middle of a quiet dotted canvas, each an icon in a coloured square, a title and a short line;
 //   * a thin line between two cards with a small plus in a circle; the plus opens "Add a condition" / "Add an action";
 //   * selecting a card marks it and opens its settings in a panel next to the canvas (a sheet from below on a phone);
-//   * the Condition card splits into "If true" (the actions) and "If false" ("Nothing happens": the engine has no false
-//     branch, so that column has no plus), and the lines join again under it;
+//   * the Condition card splits into "If true" (the actions) and "If false", and the lines join again under it. Since
+//     1.9.0 the If false column has its own plus and real action cards (S.elseActions), like the If true column, with a
+//     warning that those actions run on events that do NOT match. A backend without migration 0156 (or of 1.8.1) does
+//     not offer the branch (registry.else_branch.available): the column then says "Nothing happens" and has no plus, so
+//     the page never sends something that backend would silently drop.
+//     (Power Automate: "Add an action" inside each branch; n8n: a false output with its own plus, empty = it stops.)
 //   * a bar on top with the rule name and Test mode / Active; zoom in, out, fit and full screen in the corner of the canvas;
 //   * a canvas of a FIXED size with a border: a bigger flow never shrinks by itself, you move it. Grab the dotted background
 //     and drag (mouse), swipe (touch), scroll with the wheel or a trackpad, zoom with Ctrl or Cmd plus the wheel, a pinch
@@ -96,6 +100,12 @@ export function createFlowScreen(ctx) {
 
   const say = (msg) => { live.textContent = ""; window.setTimeout(() => { live.textContent = msg; }, 30); };
   const model = () => FL.flowModel({ root: S.root, registry, eventType: S.eventType, actions: S.actions, runState: ctx.mode() });
+  // 1.9.0: the If false branch. `elseOn` = this backend can store it.
+  const elseOn = () => !!(ctx.elseAvailable && ctx.elseAvailable());
+  const listOf = (branch) => (branch === "else" ? S.elseActions : S.actions);
+  const changed = (branch) => (branch === "else" ? ctx.elseChanged() : ctx.actionsChanged());
+  const branchOfFk = (fk) => (String(fk || "").startsWith("fl:else:") ? "else" : "then");
+  const actFk = (branch, a) => `${branch === "else" ? "fl:else:" : "fl:act:"}${a.id}`;
   const focusFk = (fk) => { const n = pane.querySelector(`[data-fk="${CSS.escape(fk)}"]`); if (n) n.focus(); return !!n; };
 
   // ---- the bar: name and mode -----------------------------------------------------------------------------------------
@@ -148,11 +158,11 @@ export function createFlowScreen(ctx) {
 
   function line(cls = "") { return el("div", { class: "rb2-fl-line" + (cls ? ` ${cls}` : ""), "aria-hidden": "true" }); }
 
-  function plus(at, where) {
-    const fk = `fl:plus:${at}`;
-    const btn = el("button", { type: "button", class: "rb2-fl-plus", "data-fk": fk, "aria-label": `Add a step ${where}`,
+  function plus(at, where, branch = "then") {
+    const fk = branch === "else" ? `fl:eplus:${at}` : `fl:plus:${at}`;
+    const btn = el("button", { type: "button", class: "rb2-fl-plus", "data-fk": fk, "aria-label": branch === "else" ? `Add an action ${where}` : `Add a step ${where}`,
       "aria-haspopup": "menu", "aria-expanded": "false" }, [icon("plus", "rb2-fl-plic")]);
-    btn.addEventListener("click", () => openMenu(btn, at));
+    btn.addEventListener("click", () => openMenu(btn, at, branch));
     return el("div", { class: "rb2-fl-join" }, [line(), btn, line("rb2-fl-arrow")]);
   }
 
@@ -176,15 +186,15 @@ export function createFlowScreen(ctx) {
     }
     col.appendChild(card({ fk: "fl:trigger", kind: "trigger", ic: FL.iconOf("trigger", S.eventType), title: f.trigger.label,
       sub: `Trigger · ${FL.eventGroup(S.eventType).label}`, onOpen: () => open("trigger", "fl:trigger") }));
-    const actionsCol = (box) => {
-      S.actions.forEach((a, i) => {
+    const actionsCol = (box, branch = "then") => {
+      listOf(branch).forEach((a, i) => {
         const c = FL.actionCard(a, registry);
-        box.appendChild(card({ fk: `fl:act:${a.id}`, kind: "action", ic: FL.iconOf("action", a.action), title: c.title, sub: c.sub,
-          onOpen: () => open("action", `fl:act:${a.id}`) }));
-        box.appendChild(ctx.readOnly ? line("rb2-fl-tail") : plus(i + 1, `after ${c.title}`));
+        box.appendChild(card({ fk: actFk(branch, a), kind: "action", ic: FL.iconOf("action", a.action), title: c.title, sub: c.sub,
+          onOpen: () => open("action", actFk(branch, a)) }));
+        box.appendChild(ctx.readOnly ? line("rb2-fl-tail") : plus(i + 1, `after ${c.title}${branch === "else" ? " in If false" : ""}`, branch));
       });
     };
-    if (f.conditions || F.showCondition) {
+    if (f.conditions || F.showCondition || S.elseActions.length) {
       col.appendChild(ctx.readOnly ? line() : plus(-1, "before the condition"));
       const c = FL.conditionCard(f);
       col.appendChild(card({ fk: "fl:cond", kind: "condition", ic: "condition", title: c.title, sub: c.sub, onOpen: () => open("condition", "fl:cond") }));
@@ -195,8 +205,16 @@ export function createFlowScreen(ctx) {
       no.appendChild(el("span", { class: "rb2-fl-pill rb2-fl-pill-no", text: "If false" }));
       yes.appendChild(ctx.readOnly ? line() : plus(0, "at the start of If true"));
       actionsCol(yes);
-      no.appendChild(line());
-      no.appendChild(card({ fk: "fl:nothing", kind: "nothing", ic: "nothing", title: "Nothing happens", sub: "Bucky does nothing when the condition is false", dim: true }));
+      if (elseOn() || S.elseActions.length) {
+        no.appendChild(el("p", { class: "rb2-fl-elsewarn", id: "rb2-fl-elsewarn", role: "note",
+          text: "Runs on events that do NOT match the condition. A rule with these actions starts in Test mode." }));
+        no.appendChild(ctx.readOnly || !elseOn() ? line() : plus(0, "at the start of If false", "else"));
+        actionsCol(no, "else");
+        if (!S.elseActions.length) no.appendChild(card({ fk: "fl:nothing", kind: "nothing", ic: "nothing", title: "Nothing happens", sub: "Add an action with the plus to act when the condition is false", dim: true }));
+      } else {
+        no.appendChild(line());
+        no.appendChild(card({ fk: "fl:nothing", kind: "nothing", ic: "nothing", title: "Nothing happens", sub: "Bucky does nothing when the condition is false", dim: true }));
+      }
       // the lines come together again under the two columns
       for (const b of [yes, no]) b.append(el("div", { class: "rb2-fl-fill", "aria-hidden": "true" }), el("div", { class: "rb2-fl-foot", "aria-hidden": "true" }));
       split.append(yes, no);
@@ -233,13 +251,15 @@ export function createFlowScreen(ctx) {
   });
 
   // ---- the plus menu --------------------------------------------------------------------------------------------------
-  function openMenu(btn, at) {
+  function openMenu(btn, at, branch = "then") {
     if (menu && menu.plus === btn) { closeMenu(true); return; }
     closeMenu(false);
-    const items = [
-      { text: "Add a condition", run: () => addCondition() },
-      { text: "Add an action", run: () => open("action-pick", F.sel, { at: at < 0 ? 0 : at }) },
-    ];
+    const items = branch === "else"
+      ? [{ text: "Add an action", run: () => open("action-pick", F.sel, { at, branch: "else" }) }]
+      : [
+        { text: "Add a condition", run: () => addCondition() },
+        { text: "Add an action", run: () => open("action-pick", F.sel, { at: at < 0 ? 0 : at, branch: "then" }) },
+      ];
     const m = el("div", { class: "rb2-fl-menu", role: "menu", "aria-label": "Add a step" });
     const nodes = items.map((it, i) => el("button", { type: "button", class: "rb2-fl-mi", role: "menuitem", tabindex: i ? "-1" : "0", text: it.text,
       onclick: () => { closeMenu(false); it.run(); } }));
@@ -326,7 +346,9 @@ export function createFlowScreen(ctx) {
     } else if (p === "condition") {
       const c = FL.conditionCard(model());
       panel.appendChild(panelHead("condition", "condition", "Condition", c.sub));
-      panel.appendChild(el("p", { class: "rb2-fl-ptext", text: "When these rows are true, Bucky does the actions under If true. When they are not, nothing happens." }));
+      panel.appendChild(el("p", { class: "rb2-fl-ptext", text: S.elseActions.length
+        ? "When these rows are true, Bucky does the actions under If true. When they are false, Bucky does the actions under If false. When Bucky cannot tell, nothing happens."
+        : "When these rows are true, Bucky does the actions under If true. When they are not, nothing happens." }));
       const host = el("div", { class: "rb2-fl-tree" });
       panel.appendChild(host);
       treeHome = { meterNext: ctx.ui.meter.nextSibling, meterParent: ctx.ui.meter.parentNode, treeNext: ctx.ui.tree.nextSibling, treeParent: ctx.ui.tree.parentNode };
@@ -337,41 +359,53 @@ export function createFlowScreen(ctx) {
           onclick: () => { S.root.children = []; F.showCondition = false; ctx.structural(null); close(false); say("Condition removed. The actions now run on every event."); focusFk("fl:plus:0"); } }));
       }
     } else if (p === "action-pick") {
-      panel.appendChild(panelHead("bolt", "action", "Add an action", "Choose what Bucky does."));
+      const branch = F.branch === "else" ? "else" : "then";
+      const target = listOf(branch);
+      panel.appendChild(panelHead("bolt", "action", branch === "else" ? "Add an action to If false" : "Add an action",
+        branch === "else" ? "Choose what Bucky does when the condition is false." : "Choose what Bucky does."));
+      if (branch === "else") panel.appendChild(el("p", { class: "rb2-fl-ptext rb2-fl-elsewarn", role: "note", text: "These actions run on events that do NOT match the condition, which can be almost every message. Bucky runs them at most 5 times a minute per rule." }));
       const list = el("div", { class: "rb2-fl-plist" });
       const fill = (q) => {
         clear(list);
-        const items = FL.pickableActions({ registry, allowed: ctx.allowedActions(), used: S.actions.map((a) => a.action), max: ctx.limits.max_actions || 5, query: q });
+        const items = FL.pickableActions({ registry, allowed: ctx.allowedActions(), used: target.map((a) => a.action), max: ctx.limits.max_actions || 5, query: q,
+          count: S.actions.length + S.elseActions.length });
         if (!items.length) list.appendChild(el("p", { class: "rb2-hint", text: ctx.allowedActions().length ? "No action matches that search." : "This trigger has no actions." }));
         list.appendChild(el("div", { class: "rb2-fl-pgrid rb2-fl-pone" }, items.map((a) => pickItem({ ic: FL.iconOf("action", a.action), kind: "action", title: a.label, sub: a.info,
           why: a.why, fk: `fl:pick:${a.action}`, onPick: () => {
             const row = { id: B.newId(), action: a.action, values: {} };
-            S.actions.splice(Math.min(F.at || 0, S.actions.length), 0, row);
-            ctx.actionsChanged();
-            open("action", `fl:act:${row.id}`);
-            say(`Added ${a.label}.`);
+            target.splice(Math.min(F.at || 0, target.length), 0, row);
+            changed(branch);
+            open("action", actFk(branch, row));
+            say(branch === "else" ? `Added ${a.label} to If false.` : `Added ${a.label}.`);
           } }))));
       };
       panel.appendChild(searchBox("Search actions", fill));
       panel.appendChild(list);
       fill("");
     } else if (p === "action") {
-      const row = S.actions.find((a) => `fl:act:${a.id}` === F.sel);
+      const branch = branchOfFk(F.sel);
+      const rows = listOf(branch);
+      const row = rows.find((a) => actFk(branch, a) === F.sel);
       if (!row) { close(false); return; }
       const c = FL.actionCard(row, registry);
       const def = (registry.actions || []).find((a) => a.action === row.action);
-      panel.appendChild(panelHead(FL.iconOf("action", row.action), "action", c.title, FL.ACTION_INFO[row.action] || "Action"));
+      panel.appendChild(panelHead(FL.iconOf("action", row.action), "action", c.title, branch === "else" ? `If false · ${FL.ACTION_INFO[row.action] || "Action"}` : (FL.ACTION_INFO[row.action] || "Action")));
+      if (branch === "else") panel.appendChild(el("p", { class: "rb2-fl-ptext rb2-fl-elsewarn", role: "note", text: "This action runs when the condition is false: on events that do NOT match." }));
       for (const f of (def && def.fields) || []) {
         const id = `rb2-fl-f-${row.id}-${f.name}`;
         const inp = el("input", { class: "sec-input", id, type: f.type === "number" ? "number" : "text", placeholder: f.placeholder || "",
           autocomplete: "off", inputmode: f.type === "number" ? "numeric" : null, "data-fk": `fl:f:${f.name}`, disabled: ctx.readOnly ? "" : null });
         inp.value = row.values[f.name] || "";
-        inp.addEventListener("input", () => { row.values[f.name] = inp.value; ctx.actionsChanged(true); });
+        inp.addEventListener("input", () => { row.values[f.name] = inp.value; if (branch === "else") ctx.elseChanged(true); else ctx.actionsChanged(true); });
         panel.appendChild(el("div", { class: "rb2-field" }, [el("label", { class: "rb2-label", for: id, text: f.name.replace(/_/g, " ").replace(/^./, (x) => x.toUpperCase()) }), inp]));
       }
       if (!(def && def.fields && def.fields.length)) panel.appendChild(el("p", { class: "rb2-fl-ptext", text: "This action has no settings." }));
       if (!ctx.readOnly) panel.appendChild(el("button", { type: "button", class: "sec-btn rb2-fl-remove", "data-fk": "fl:removeact", text: "Remove this action",
-        onclick: () => { const i = S.actions.indexOf(row); S.actions.splice(i, 1); ctx.actionsChanged(); close(false); say(`Removed ${c.title}.`); focusFk(`fl:plus:${i}`) || focusFk("fl:plus:0"); } }));
+        onclick: () => {
+          const i = rows.indexOf(row); rows.splice(i, 1); changed(branch); close(false); say(`Removed ${c.title}.`);
+          const p0 = branch === "else" ? "fl:eplus:" : "fl:plus:";
+          focusFk(`${p0}${i}`) || focusFk(`${p0}0`);
+        } }));
     }
   }
 
@@ -384,7 +418,7 @@ export function createFlowScreen(ctx) {
   }
 
   function open(kind, sel, extra = {}) {
-    F.panel = kind; F.sel = sel || null; F.at = extra.at ?? F.at;
+    F.panel = kind; F.sel = sel || null; F.at = extra.at ?? F.at; F.branch = extra.branch || (kind === "action-pick" ? "then" : F.branch);
     drawCanvas();
     drawPanel();
     const h = panel.querySelector("#rb2-fl-ph");

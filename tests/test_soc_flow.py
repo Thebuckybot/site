@@ -169,8 +169,10 @@ def test_voorwaarde(browser, thema="donker", breedte=1280, hoogte=900):
     ja = page.evaluate("() => document.querySelector('.rb2-fl-yes').getBoundingClientRect().toJSON()")
     nee = page.evaluate("() => document.querySelector('.rb2-fl-no').getBoundingClientRect().toJSON()")
     check("de takken staan naast elkaar (links waar, rechts onwaar)", ja["right"] <= nee["left"] + 1 and abs(ja["top"] - nee["top"]) < 2, f"{ja} {nee}")
-    check("If false: een vaste, gedimde kaart Nothing happens, zonder plus",
-          page.locator(".rb2-fl-no .rb2-fl-plus").count() == 0 and page.locator(".rb2-fl-no .rb2-fl-dim").count() == 1)
+    # 1.9.0: de If false-tak heeft een eigen plus (de backend biedt hem aan); zonder actie staat er Nothing happens.
+    # Zonder kolom 0156 (of tegen 1.8.1) geen plus: tests/test_soc_flow_else.py.
+    check("If false: een plus en een gedimde kaart Nothing happens",
+          page.locator(".rb2-fl-no .rb2-fl-plus").count() == 1 and page.locator(".rb2-fl-no .rb2-fl-dim").count() == 1)
     check("de acties staan in If true", page.locator(".rb2-fl-yes .rb2-fl-k-action").count() == 3)
     check("de lijnen splitsen en komen weer samen", page.locator(".rb2-fl-split").count() == 1 and page.locator(".rb2-fl-end").count() == 1)
     check("geen Edit-knop per regel", "Edit" not in page.inner_text("#rb2-fl-stage"))
@@ -211,7 +213,7 @@ def test_voorwaarde(browser, thema="donker", breedte=1280, hoogte=900):
     page.keyboard.press("ArrowDown")
     check("en dan naar de Condition", actief(page) == "fl:cond", str(actief(page)))
     page.keyboard.press("End")
-    check("End gaat naar de laatste stap", (actief(page) or "").startswith(("fl:plus", "fl:act")), str(actief(page)))
+    check("End gaat naar de laatste stap", (actief(page) or "").startswith(("fl:plus", "fl:act", "fl:eplus")), str(actief(page)))
     page.focus("[data-fk='fl:trigger']")
     page.keyboard.press("Enter")
     check("Enter op een kaart opent het paneel met de focus op de kop", page.is_visible("#rb2-fl-panel") and actief(page) == "rb2-fl-ph", str(actief(page)))

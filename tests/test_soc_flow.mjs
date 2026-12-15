@@ -117,4 +117,25 @@ t("iconen per soort", () => {
   assert.equal(F.iconOf("action", "onbekend"), "bolt");
 });
 
+// 1.9.0: het plafond geldt voor If true en If false samen.
+t("pickableActions: met count telt het plafond beide takken", () => {
+  const allowed = reg.event_action_map.message_create;
+  const vol = F.pickableActions({ registry: reg, allowed, used: ["notify_owner"], max: 5, count: 5 });
+  assert.ok(vol.every((a) => a.why), "bij 5 acties over twee takken is alles uit");
+  assert.match(vol.find((a) => a.action === "delete_message").why, /If true and If false together/);
+  assert.equal(vol.find((a) => a.action === "notify_owner").why, "Already in this branch.");
+  const ruimte = F.pickableActions({ registry: reg, allowed, used: [], max: 5, count: 4 });
+  assert.ok(ruimte.some((a) => !a.why));
+  // zonder count: precies het gedrag van 1.8.1
+  const oud = F.pickableActions({ registry: reg, allowed, used: ["notify_owner"], max: 5 });
+  assert.equal(oud.find((a) => a.action === "notify_owner").why, "Already in this rule.");
+});
+
+// 1.9.0: else-regels blijven buiten de rule pack (de presets zijn de rule pack van de site).
+const { PRESET_DATA } = await import("../js/security/soc_presets_data.js");
+t("de rule pack heeft geen else_actions", () => {
+  assert.ok(PRESET_DATA.presets.length > 0);
+  for (const p of PRESET_DATA.presets) assert.ok(!("else_actions" in p) && !("else_actions_json" in p), p.id);
+});
+
 console.log(`${n} tests OK`);

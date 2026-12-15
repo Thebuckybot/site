@@ -235,6 +235,15 @@ export function createBlockTools({ soc, registry, canEdit, onImported }) {
         el("span", { text: ` — ${dest.join(", ")}. Nothing runs while it is Log only.` }),
       ]));
     }
+    // 1.9.0: a rule with an If false branch acts on events that do NOT match. The backend says so (acts_when_false);
+    // the page shows the warning in its own words and the actions of the branch.
+    if (r.acts_when_false) {
+      const names = K.elseLabels(r, registry);
+      kids.push(el("p", { class: "rb2-blk-destructive rb2-blk-else", "data-soc-else": "" }, [
+        el("span", { class: "rb2-blk-warn", text: "⚠ Acts on events that do NOT match" }),
+        el("span", { text: ` (If false${names.length ? ": " + names.join(", ") : ""}). It arrives in Test mode; check what it would do before you make it active.` }),
+      ]));
+    }
     for (const ph of r.placeholders || []) {
       const id = `rb2-ph-${i}-${ph.name}`;
       const input = el("input", { type: "text", class: "sec-input", id, inputmode: "numeric", autocomplete: "off", spellcheck: "false", placeholder: ph.kind === "channel" ? "Channel ID" : "Role ID",
@@ -278,7 +287,8 @@ export function createBlockTools({ soc, registry, canEdit, onImported }) {
     const ul = el("ul", { class: "rb2-blk-list" });
     p.rules.forEach((r) => {
       const dest = K.destructiveLabels(r, registry);
-      ul.appendChild(el("li", {}, [el("strong", { text: r.name }), dest.length ? el("span", { class: "rb2-blk-warn", text: ` ⚠ destructive when enforced: ${dest.join(", ")}` }) : null]));
+      ul.appendChild(el("li", {}, [el("strong", { text: r.name }), dest.length ? el("span", { class: "rb2-blk-warn", text: ` ⚠ destructive when enforced: ${dest.join(", ")}` }) : null,
+        r.acts_when_false ? el("span", { class: "rb2-blk-warn", "data-soc-else": "", text: " ⚠ acts on events that do NOT match (If false)" }) : null]));
     });
     panel.appendChild(ul);
     panel.appendChild(el("p", { class: "rb2-hint", text: "Once added, a rule can be edited or deleted like any other. Switching it to Enforce is a separate step with its own confirmation." }));
