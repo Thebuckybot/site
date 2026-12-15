@@ -564,6 +564,30 @@ html[data-thema="licht"] .rb2-fl-c-nothing { color: var(--sec-muted); }
 .rb2-elsenote .rb2-hint { margin: 0 0 4px; }
 .rb2-elsewarn { color: var(--dv2-let); font-weight: 700; }
 .rb2-elsenote .rb2-linkbtn { min-height: 40px; }
+/* 1.9.0: Try a message. The badge says the outcome in words (never colour alone); the branch that would not run fades. */
+.rb2-fl-bartry { display: flex; align-items: center; }
+.rb2-fl-trybtn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; }
+.rb2-fl-trybtn .rb2-fl-plic { width: 16px; height: 16px; fill: currentColor; stroke: none; }
+.rb2-fl-trybtn[aria-pressed="true"] { border-color: var(--dv2-focus); }
+.rb2-fl-badge { align-self: flex-start; margin-top: 4px; padding: 1px 8px; font-size: 12px; font-weight: 800; border-radius: 999px; border: 1px solid currentColor; background: var(--sec-panel); }
+.rb2-fl-badge-true, .rb2-fl-badge-run { color: var(--dv2-goed); }
+.rb2-fl-badge-false { color: var(--dv2-gevaar); }
+.rb2-fl-badge-unknown { color: var(--dv2-let); }
+.rb2-fl-badge-skip { color: var(--sec-muted); }
+.rb2-fl-try-true, .rb2-fl-try-run { box-shadow: 0 0 0 2px var(--dv2-goed); }
+.rb2-fl-try-false { box-shadow: 0 0 0 2px var(--dv2-gevaar); }
+.rb2-fl-try-unknown { box-shadow: 0 0 0 2px var(--dv2-let); }
+.rb2-fl-nottaken > .rb2-fl-card { opacity: 0.72; }
+.rb2-fl-trytext { width: 100%; min-height: 72px; resize: vertical; font: inherit; }
+.rb2-fl-trygrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0 12px; }
+.rb2-fl-trycheck { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.rb2-fl-trycheck input { width: 20px; height: 20px; margin: 0; }
+.rb2-fl-tryout { margin-top: 12px; border-top: 1px solid var(--rb2-hair); padding-top: 8px; }
+.rb2-fl-tryhead { margin: 4px 0; }
+.rb2-fl-trylist { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.rb2-fl-tryrow { display: flex; gap: 8px; align-items: flex-start; }
+.rb2-fl-trysym { flex: 0 0 18px; font-weight: 800; text-align: center; }
+.rb2-fl-trytxt { display: flex; flex-direction: column; color: var(--sec-text); overflow-wrap: anywhere; }
 .rb2-fl-panel .rb2-field { margin-bottom: 12px; }
 .rb2-fl-panel .rb2-field .sec-input { width: 100%; background: var(--rb2-fill); border: 1px solid var(--rb2-ctl); border-radius: 6px; }
 .rb2-fl-panel > .sec-btn { border: 1px solid var(--rb2-ctl); border-radius: 6px; box-shadow: none; }
