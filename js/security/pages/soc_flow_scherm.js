@@ -174,8 +174,8 @@ export function createFlowScreen(ctx) {
       el("div", { class: "rb2-fl-barname" }, [name]),
       el("div", { class: "rb2-fl-bartry" }, [tryBtn]),
       el("div", { class: "rb2-fl-barmode" }, [seg, why ? el("p", { class: "rb2-hint", id: "rb2-fl-modewhy", text: why }) : null]),
-      clBox,
     );
+    if (clBox) bar.append(clBox);                    // append(null) would write the text "null"
   }
 
   // ---- the canvas -----------------------------------------------------------------------------------------------------
