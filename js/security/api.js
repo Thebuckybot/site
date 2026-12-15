@@ -78,6 +78,8 @@ export const api = {
   post: (p, b) => { assertWritable(); return call("POST", p, b).then((j) => j.data); },
   patch: (p, b) => { assertWritable(); return call("PATCH", p, b).then((j) => j.data); },
   del: (p) => { assertWritable(); return call("DELETE", p).then((j) => j.data); },
+  // 1.9.1: a POST that a read-only viewer may also make ("This is not right" on an incident). The backend decides.
+  postAsViewer: (p, b) => call("POST", p, b).then((j) => j.data),
   // The caller's permission tier for this guild (owner / security_admin /
   // read_only), fetched once and cached. Purely cosmetic — the backend
   // re-authorizes every write regardless of what this returns.

@@ -1,7 +1,16 @@
 import { api, soc } from "../api.js";
-import { el, pageHeader, table, badge, pager, errorState, fmtTime, debounce, openModal, shownNumber, numberLabel } from "../ui.js";
+import { el, pageHeader, table, badge, pager, errorState, fmtTime, debounce, openModal, shownNumber, numberLabel, toast } from "../ui.js";
 
 const SEV = { 5: "bad", 4: "bad", 3: "warn", 2: "muted", 1: "muted" };
+// 1.9.1: the reasons of "This is not right" (the backend knows exactly these) and the periods of the filter.
+const REPORT_REASONS = [
+  ["should_not_match", "It should not have matched"],
+  ["wrong_action", "It matched, but the action was wrong"],
+  ["other", "Something else"],
+];
+const REPORT_LABEL = Object.fromEntries(REPORT_REASONS);
+const REPORT_MAX = 200;
+const PERIOD_HOURS = { "24h": 24, "7d": 24 * 7, "30d": 24 * 30 };
 const RESULT = {
   true: ["Matched", "ok", ""],
   false: ["Did not match", "muted", ""],
@@ -15,13 +24,18 @@ const RESULT = {
 // het paneel is een dialoog met een focusval, Escape sluit en de focus gaat terug naar de rij.
 export default {
   async render(root) {
-    let page = 0, filters = { module: "", actor: "", severity: "", rule: "", kind: "" }, items = [];
+    let page = 0, filters = { module: "", actor: "", severity: "", rule: "", kind: "", since: "" }, items = [];
 
     const load = async () => {
       const qs = new URLSearchParams({ page, per_page: 15 });
       for (const [k, v] of Object.entries(filters)) if (v) qs.set(k, v);
       const data = await api.get(`/incidents?${qs.toString()}`);
       items = data.items || [];
+      // 1.9.1: a backend of 1.9.0 does not know `since` and sends everything; filter here too, so the list is never wrong.
+      if (filters.since && PERIOD_HOURS[filters.since]) {
+        const grens = Date.now() - PERIOD_HOURS[filters.since] * 3600 * 1000;
+        items = items.filter((i) => !i.created_at || Date.parse(i.created_at) >= grens);
+      }
       draw(data);
     };
 
@@ -97,18 +111,128 @@ export default {
       if (host) host.addEventListener("click", onBackdrop);
       closeBtn.addEventListener("click", () => sluit());
       closeBtn.focus();
-      api.get(`/incidents/${encodeURIComponent(incident.id)}`).then(
+      const laad = (focusSel) => api.get(`/incidents/${encodeURIComponent(incident.id)}`).then(
         (d) => {
           if (d && d.number != null) panel.querySelector("#inc-d-title").textContent = `Incident ${numberLabel(d)}`;
-          body.replaceChildren(...detail(d, sluit));
+          body.replaceChildren(...detail(d, sluit, laad));
+          const doel = focusSel && body.querySelector(focusSel);
+          if (doel) doel.focus();
         },
         (err) => body.replaceChildren(el("p", { class: "sec-muted", role: "alert",
           text: err && err.status === 404 ? "This incident is no longer available." : (err && err.message) || "The details could not be loaded." })),
       );
+      laad();
+    };
+
+    // ---- 1.9.1: the timeline ----------------------------------------------------------------------
+    // After Datadog's incident timeline and Sentry's activity feed: one cell per step, oldest first, each with when,
+    // who and what. Only what the incident already holds; never the message itself.
+    const runLabel = (s) => (s === "log_only" ? "Test mode" : s === "enforce" ? "Enforce" : null);
+    const tijdlijn = (d) => {
+      const cellen = [];
+      const cel = (wanneer, soort, kids) => cellen.push(el("li", { class: "inc-tl-cell", "data-step": soort }, [
+        el("span", { class: "inc-tl-when", text: wanneer ? fmtTime(wanneer) : "" }),
+        el("div", { class: "inc-tl-what" }, kids),
+      ]));
+      const wie = d.actor && d.actor.id ? (d.actor.name ? `${d.actor.name} (${d.actor.id})` : d.actor.id) : "an unknown member";
+      cel(d.created_at, "event", [el("strong", { text: "Event: " }),
+        el("span", { text: `${String(d.event_type || "event").replace(/_/g, " ")} by ${wie}${d.channel_id ? ` in channel ${d.channel_id}` : ""}.` })]);
+      if (d.rule) {
+        const naam = d.rule.name ? `"${d.rule.name}"` : `#${d.rule.id}`;
+        const tak = d.branch === "if_false" ? "did not match, so its If false actions ran" : d.branch === "if_true" ? "matched (If true)" : "fired";
+        cel(d.created_at, "rule", [el("strong", { text: "Rule: " }), el("span", { text: `${naam} ${tak}.` })]);
+      }
+      const namen = (d.actions || []).map((a) => a.label + (a.outcome ? ` (${a.outcome})` : ""));
+      if (d.dry_run) {
+        cel(d.created_at, "action", [badge("Test mode", "brand"), el("span", { text: namen.length ? ` Nothing was done. It would have: ${namen.join(", ")}.` : " Nothing was done." })]);
+      } else if (d.actions_kind === "done") {
+        cel(d.created_at, "action", [badge("Enforce", "warn"), el("span", { text: namen.length ? ` Did: ${namen.join(", ")}.` : " No actions." })]);
+      }
+      for (const r of d.reports || []) {
+        cel(r.at, "report", [el("strong", { text: "Reported as not right" }),
+          el("span", { text: `${r.by ? ` by ${r.by}` : ""}: ${REPORT_LABEL[r.reason] || "Something else"}.` }),
+          r.note ? el("p", { class: "inc-tl-note", text: r.note }) : null]);
+      }
+      return el("ol", { class: "inc-tl", "aria-label": "Timeline, oldest first" }, cellen);
+    };
+
+    // ---- 1.9.1: one-off actions -------------------------------------------------------------------
+    // Only when the backend says it has them (`one_off`); a backend of 1.9.0 does not, and then there is nothing here.
+    const eenmalig = (d, laad) => {
+      const out = [el("h3", { class: "inc-d-h", text: "Act on this incident" })];
+      const fout = el("p", { class: "inc-act-err", role: "alert", hidden: "" });
+      const toonFout = (err) => { fout.textContent = (err && err.message) || "That did not work."; fout.hidden = false; };
+      const knoppen = el("div", { class: "sec-actions inc-acts" });
+      const uitklap = [];
+      // Same right as editing a rule; a read-only viewer does not get the button (the backend refuses it anyway).
+      if (d.one_off.rule_test_mode && !api.isReadOnly()) {
+        // The confirmation stays inside the panel: the page has one modal host, and a confirm dialog there would close it.
+        const b = el("button", { type: "button", class: "sec-btn", id: "inc-act-testmode", "aria-expanded": "false",
+          "aria-controls": "inc-testmode-confirm", text: "Put the rule in Test mode" });
+        const ja = el("button", { type: "button", class: "sec-btn sec-btn-primary", id: "inc-testmode-yes", text: "Put it in Test mode" });
+        const nee = el("button", { type: "button", class: "sec-btn sec-btn-ghost", id: "inc-testmode-no", text: "Cancel" });
+        const vraag = el("div", { class: "inc-report", id: "inc-testmode-confirm", role: "group", "aria-labelledby": "inc-testmode-q", hidden: "" }, [
+          el("p", { id: "inc-testmode-q", class: "inc-confirm-q", text: "Put this rule in Test mode?" }),
+          el("p", { class: "sec-muted inc-note", text: "The rule keeps running, but only records what it would do. You can set it to Enforce again in the Rule Builder." }),
+          el("div", { class: "inc-acts" }, [ja, nee]),
+        ]);
+        const zet = (open) => { vraag.hidden = !open; b.setAttribute("aria-expanded", open ? "true" : "false"); (open ? ja : b).focus(); };
+        b.addEventListener("click", () => zet(vraag.hidden));
+        nee.addEventListener("click", () => zet(false));
+        ja.addEventListener("click", async () => {
+          ja.disabled = true;           // one click is one request
+          try {
+            await api.post(`/incidents/${encodeURIComponent(d.id)}/rule-test-mode`, {});
+            toast("The rule is in Test mode now. The bot follows within about 30 seconds.");
+            laad("#inc-act-report");
+          } catch (err) { ja.disabled = false; toonFout(err); }
+        });
+        uitklap.push(vraag);
+        knoppen.appendChild(b);
+      }
+      const melden = el("button", { type: "button", class: "sec-btn", id: "inc-act-report", "aria-expanded": "false",
+        "aria-controls": "inc-report-form", text: "This is not right" });
+      knoppen.appendChild(melden);
+      out.push(knoppen, ...uitklap);
+
+      const reden = el("select", { class: "sec-select", id: "inc-report-reason" }, [
+        el("option", { value: "", text: "Pick a reason" }), ...REPORT_REASONS.map(([v, t]) => el("option", { value: v, text: t }))]);
+      const notitie = el("textarea", { class: "sec-input inc-report-note", id: "inc-report-note", maxlength: String(REPORT_MAX), rows: "3",
+        "aria-describedby": "inc-report-hint" });
+      const teller = el("span", { class: "sec-muted", text: `0 / ${REPORT_MAX}` });
+      notitie.addEventListener("input", () => { teller.textContent = `${notitie.value.length} / ${REPORT_MAX}`; });
+      const stuur = el("button", { type: "submit", class: "sec-btn sec-btn-primary", id: "inc-report-send", text: "Send to the rule managers" });
+      const form = el("form", { class: "inc-report", id: "inc-report-form", hidden: "", novalidate: "" }, [
+        el("label", { for: "inc-report-reason", text: "What is wrong?" }), reden,
+        el("label", { for: "inc-report-note", text: "Note (optional)" }), notitie,
+        el("p", { class: "sec-muted inc-note", id: "inc-report-hint", text: `Plain text, at most ${REPORT_MAX} characters. Do not paste the message itself.` }),
+        el("div", { class: "inc-report-row" }, [teller, stuur]),
+      ]);
+      melden.addEventListener("click", () => {
+        const open = form.hidden;
+        form.hidden = !open;
+        melden.setAttribute("aria-expanded", open ? "true" : "false");
+        if (open) reden.focus();
+      });
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        fout.hidden = true;
+        const tekst = notitie.value.trim();
+        if (!reden.value) { toonFout({ message: "Pick a reason first." }); reden.focus(); return; }
+        if (/[<>]/.test(tekst)) { toonFout({ message: "The note cannot contain < or >." }); notitie.focus(); return; }
+        stuur.disabled = true;          // one click is one report (the backend also keeps one per person per incident)
+        try {
+          const res = await api.postAsViewer(`/incidents/${encodeURIComponent(d.id)}/report`, tekst ? { reason: reden.value, note: tekst } : { reason: reden.value });
+          toast(res && res.already_reported ? "You already reported this incident." : "Sent. The rule managers can see it on this incident.");
+          laad("#inc-act-report");
+        } catch (err) { stuur.disabled = false; toonFout(err); }
+      });
+      out.push(form, fout);
+      return out;
     };
 
     const veld = (label, ...kids) => [el("dt", { text: label }), el("dd", {}, kids)];
-    const detail = (d, sluit) => {
+    const detail = (d, sluit, laad) => {
       const out = [];
       const ruleKids = [];
       if (!d.rule) {
@@ -126,6 +250,9 @@ export default {
         badge("sev " + d.severity, SEV[d.severity] || "muted"),
       ]));
       if (d.reason) out.push(el("p", { class: "inc-d-reason", text: d.reason }));
+      out.push(el("h3", { class: "inc-d-h", text: "Timeline" }), tijdlijn(d));
+      if (d.rule && runLabel(d.rule.run_state)) out.push(el("p", { class: "sec-muted inc-note", id: "inc-rule-now", text: `The rule is in ${runLabel(d.rule.run_state)} now.` }));
+      if (d.one_off && typeof d.one_off === "object") out.push(...eenmalig(d, laad));
       const exec = d.actor && d.actor.id ? [el("code", { text: d.actor.id }), d.actor.name ? el("span", { class: "sec-muted", text: ` ${d.actor.name}` }) : null]
         : [el("span", { class: "sec-muted", text: "Unknown" })];
       const msg = d.message_id ? [el("code", { text: d.message_id })] : [el("span", { class: "sec-muted", text: "No message on this event" })];
@@ -199,13 +326,16 @@ export default {
       const ruleSel = el("select", { class: "sec-select", "aria-label": "Filter by rule" }, [el("option", { value: "", text: "Any rule" })]);
       const kindSel = el("select", { class: "sec-select", "aria-label": "Filter by test or real" }, [
         el("option", { value: "", text: "Test and real" }), el("option", { value: "test", text: "Test only" }), el("option", { value: "real", text: "Real only" })]);
+      const sinceSel = el("select", { class: "sec-select", id: "inc-since", "aria-label": "Filter by period" }, [
+        el("option", { value: "", text: "Any time" }), el("option", { value: "24h", text: "Last 24 hours" }),
+        el("option", { value: "7d", text: "Last 7 days" }), el("option", { value: "30d", text: "Last 30 days" })]);
       const apply = debounce(() => {
-        filters = { module: modIn.value.trim(), actor: actIn.value.trim(), severity: sevSel.value, rule: ruleSel.value, kind: kindSel.value };
+        filters = { module: modIn.value.trim(), actor: actIn.value.trim(), severity: sevSel.value, rule: ruleSel.value, kind: kindSel.value, since: sinceSel.value };
         page = 0; load();
       });
       modIn.addEventListener("input", apply); actIn.addEventListener("input", apply);
-      for (const s of [sevSel, ruleSel, kindSel]) s.addEventListener("change", apply);
-      root.appendChild(el("div", { class: "sec-toolbar" }, [modIn, actIn, sevSel, ruleSel, kindSel]));
+      for (const s of [sevSel, ruleSel, kindSel, sinceSel]) s.addEventListener("change", apply);
+      root.appendChild(el("div", { class: "sec-toolbar" }, [modIn, actIn, sevSel, ruleSel, kindSel, sinceSel]));
       root.appendChild(el("div", { id: "inc-body" }));
       // De regels voor het filter: wie de lijst mag lezen mag ook de regels lezen. Lukt het niet, dan blijft het filter leeg.
       soc.get("/rules").then((r) => {
