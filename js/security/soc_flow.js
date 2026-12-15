@@ -180,6 +180,6 @@ export function pickableActions({ registry, allowed, used, max, query = "", coun
     .filter((a) => !q || a.label.toLowerCase().includes(q) || (ACTION_INFO[a.action] || "").toLowerCase().includes(q))
     .map((a) => ({
       action: a.action, label: a.label, info: ACTION_INFO[a.action] || "",
-      why: (used || []).includes(a.action) ? (count == null ? "Already in this rule." : "Already in this branch.") : (full ? (count == null ? `A rule has at most ${max} actions.` : `A rule has at most ${max} actions in If true and If false together.`) : ""),
+      why: (used || []).includes(a.action) ? (count == null ? "Already in this rule." : "Already in this branch.") : (full ? (count == null ? `A rule has at most ${max} actions.` : `A rule has at most ${max} actions in If true and Everything else together.`) : ""),
     }));
 }

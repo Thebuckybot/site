@@ -57,7 +57,7 @@ export function conflicts(me, rules, registry) {
       add("punish", `“${name}” also punishes the member (${theirP.map(label).join(", ")}). A member who matches both gets both.`);
     }
     if (myElse.length && theirThen.length) {
-      add("else", `“${name}” acts on the same event. With If false actions here, one message can get actions from both rules, also when it does not match this one.`);
+      add("else", `“${name}” acts on the same event. With Everything else actions here, one message can get actions from both rules, also when it does not match this one.`);
     }
   }
   const order = { same: 0, punish: 1, delete: 2, else: 3 };

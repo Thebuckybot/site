@@ -135,11 +135,21 @@ export default {
         el("div", { class: "inc-tl-what" }, kids),
       ]));
       const wie = d.actor && d.actor.id ? (d.actor.name ? `${d.actor.name} (${d.actor.id})` : d.actor.id) : "an unknown member";
-      cel(d.created_at, "event", [el("strong", { text: "Event: " }),
-        el("span", { text: `${String(d.event_type || "event").replace(/_/g, " ")} by ${wie}${d.channel_id ? ` in channel ${d.channel_id}` : ""}.` })]);
+      const telling = d.else_summary && Number.isInteger(d.else_summary.evaluated) ? d.else_summary : null;
+      if (telling) {
+        // 1.9.1: one row per window of Everything else in Test mode, not one per message. Numbers and ids only.
+        const pct = telling.evaluated ? Math.round((1000 * telling.else) / telling.evaluated) / 10 : 0;
+        cel(d.created_at, "event", [el("strong", { text: "Counted: " }),
+          el("span", { text: `${telling.evaluated} ${String(d.event_type || "event").replace(/_/g, " ")} events reached this rule in this window. ${telling.else} (${pct}%) went to Everything else, ${telling.matched || 0} matched.` })]);
+        const vb = (telling.examples || []).map((x) => [x.user_id && `member ${x.user_id}`, x.channel_id && `channel ${x.channel_id}`].filter(Boolean).join(" in ")).filter(Boolean);
+        if (vb.length) cel(null, "event", [el("strong", { text: "Examples: " }), el("span", { text: `${vb.join("; ")}.` })]);
+      } else {
+        cel(d.created_at, "event", [el("strong", { text: "Event: " }),
+          el("span", { text: `${String(d.event_type || "event").replace(/_/g, " ")} by ${wie}${d.channel_id ? ` in channel ${d.channel_id}` : ""}.` })]);
+      }
       if (d.rule) {
         const naam = d.rule.name ? `"${d.rule.name}"` : `#${d.rule.id}`;
-        const tak = d.branch === "if_false" ? "did not match, so its If false actions ran" : d.branch === "if_true" ? "matched (If true)" : "fired";
+        const tak = telling ? "counted its Everything else in Test mode" : d.branch === "if_false" ? "did not match, so its Everything else actions ran" : d.branch === "if_true" ? "matched (If true)" : "fired";
         cel(d.created_at, "rule", [el("strong", { text: "Rule: " }), el("span", { text: `${naam} ${tak}.` })]);
       }
       const namen = (d.actions || []).map((a) => a.label + (a.outcome ? ` (${a.outcome})` : ""));

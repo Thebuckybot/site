@@ -165,7 +165,7 @@ def test_voorwaarde(browser, thema="donker", breedte=1280, hoogte=900):
     check("trigger, Condition, drie acties en Nothing happens als kaarten",
           kaarten(page) == ["When message is sent", "Condition", "Delete message", "Deny channel access", "Notify owner", "Nothing happens"], str(kaarten(page)))
     check("de Condition-kaart telt de rijen", "3 rows" in page.inner_text("[data-fk='fl:cond']"))
-    check("twee takken: If true en If false", page.inner_text(".rb2-fl-pill-yes") == "If true" and page.inner_text(".rb2-fl-pill-no") == "If false")
+    check("twee takken: If true en If false", page.inner_text(".rb2-fl-pill-yes") == "If true" and page.inner_text(".rb2-fl-pill-no") == "Everything else")
     ja = page.evaluate("() => document.querySelector('.rb2-fl-yes').getBoundingClientRect().toJSON()")
     nee = page.evaluate("() => document.querySelector('.rb2-fl-no').getBoundingClientRect().toJSON()")
     check("de takken staan naast elkaar (links waar, rechts onwaar)", ja["right"] <= nee["left"] + 1 and abs(ja["top"] - nee["top"]) < 2, f"{ja} {nee}")

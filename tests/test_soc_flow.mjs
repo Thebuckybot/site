@@ -122,7 +122,7 @@ t("pickableActions: met count telt het plafond beide takken", () => {
   const allowed = reg.event_action_map.message_create;
   const vol = F.pickableActions({ registry: reg, allowed, used: ["notify_owner"], max: 5, count: 5 });
   assert.ok(vol.every((a) => a.why), "bij 5 acties over twee takken is alles uit");
-  assert.match(vol.find((a) => a.action === "delete_message").why, /If true and If false together/);
+  assert.match(vol.find((a) => a.action === "delete_message").why, /If true and Everything else together/);
   assert.equal(vol.find((a) => a.action === "notify_owner").why, "Already in this branch.");
   const ruimte = F.pickableActions({ registry: reg, allowed, used: [], max: 5, count: 4 });
   assert.ok(ruimte.some((a) => !a.why));
