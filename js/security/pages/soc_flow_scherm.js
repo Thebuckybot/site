@@ -4,7 +4,14 @@
 //   * selecting a card marks it and opens its settings in a panel next to the canvas (a sheet from below on a phone);
 //   * the Condition card splits into "If true" (the actions) and "If false" ("Nothing happens": the engine has no false
 //     branch, so that column has no plus), and the lines join again under it;
-//   * a bar on top with the rule name and Test mode / Active; zoom in, out and fit in the corner of the canvas.
+//   * a bar on top with the rule name and Test mode / Active; zoom in, out, fit and full screen in the corner of the canvas;
+//   * a canvas of a FIXED size with a border: a bigger flow never shrinks by itself, you move it. Grab the dotted background
+//     and drag (mouse), swipe (touch), scroll with the wheel or a trackpad, zoom with Ctrl or Cmd plus the wheel, a pinch
+//     (touch, or a trackpad), + and -, or the zoom buttons; "Fit to screen" brings the whole flow into view. The scroll bars
+//     are styled so they stay visible and show where you are; the canvas never scrolls far past the cards.
+//     (Like n8n, Node-RED and Figma: the wheel moves the canvas, Ctrl or Cmd plus the wheel zooms, dragging the background pans.)
+//   * Full screen: the button asks the browser for real full screen and always also lays the flow over the page (iPhone has
+//     no Fullscreen API for this). Escape or the same button goes back; the settings panel then floats over the canvas.
 //
 // ONE RULE: nothing here keeps its own copy. The cards are drawn from S.root, S.actions, S.eventType, S.name and
 // S.runState through ../soc_flow.js; every change goes through the same callbacks as the other views, so Steps,
@@ -19,7 +26,7 @@ import * as B from "../soc_boom.js";
 
 const ariaBool = (b) => (b ? "true" : "false");
 const SVG = "http://www.w3.org/2000/svg";
-const ZOOMS = [50, 75, 90, 100, 110, 125, 150];
+const ZOOMS = [25, 50, 75, 90, 100, 110, 125, 150, 200];
 
 // Simple 20x20 line icons (own drawings: stroke paths only).
 const ICONS = {
@@ -44,7 +51,9 @@ const ICONS = {
   bolt: "M11 2L4 11h5l-1 7 7-9h-5z",
   plus: "M10 4v12M4 10h12",
   minus: "M4 10h12",
-  fit: "M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4",
+  fit: "M3 3h14v14H3zM7.5 7.5h5v5h-5z",
+  expand: "M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4",
+  collapse: "M7 3v4H3M13 3v4h4M17 13h-4v4M3 13h4v4",
   close: "M5 5l10 10M15 5L5 15",
   search: "M9 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM13.5 13.5L17 17",
   nothing: "M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM6 10h8",
@@ -390,31 +399,150 @@ export function createFlowScreen(ctx) {
     if (S.view === "flow") ctx.drawTree();
   }
 
-  // ---- zoom ------------------------------------------------------------------------------------------------------------
+  // ---- zoom, move and full screen -------------------------------------------------------------------------------------
+  let full = false;         // the flow is laid over the page (and maybe in real full screen)
+  let fullReturn = null;    // what had focus before, to give it back
+  let inerted = [];         // the rest of the page, made inert while the flow is over it
+
   function drawZoom() {
     clear(zoomCtl);
     const i = ZOOMS.indexOf(F.zoom);
     zoomCtl.append(
-      el("button", { type: "button", class: "rb2-fl-iconbtn", "data-fk": "fl:zoomin", "aria-label": "Zoom in", "aria-disabled": ariaBool(i === ZOOMS.length - 1), onclick: () => setZoom(ZOOMS[Math.min(ZOOMS.length - 1, i + 1)]) }, [icon("plus")]),
+      el("button", { type: "button", class: "rb2-fl-iconbtn", "data-fk": "fl:zoomin", "aria-label": "Zoom in", title: "Zoom in", "aria-disabled": ariaBool(i === ZOOMS.length - 1), onclick: () => zoomStep(1) }, [icon("plus")]),
       el("span", { class: "rb2-fl-zval", "aria-live": "polite", text: `${F.zoom}%` }),
-      el("button", { type: "button", class: "rb2-fl-iconbtn", "data-fk": "fl:zoomout", "aria-label": "Zoom out", "aria-disabled": ariaBool(i === 0), onclick: () => setZoom(ZOOMS[Math.max(0, i - 1)]) }, [icon("minus")]),
-      el("button", { type: "button", class: "rb2-fl-iconbtn", "data-fk": "fl:fit", "aria-label": "Fit to screen", onclick: fit }, [icon("fit")]),
+      el("button", { type: "button", class: "rb2-fl-iconbtn", "data-fk": "fl:zoomout", "aria-label": "Zoom out", title: "Zoom out", "aria-disabled": ariaBool(i === 0), onclick: () => zoomStep(-1) }, [icon("minus")]),
+      el("button", { type: "button", class: "rb2-fl-iconbtn", "data-fk": "fl:fit", "aria-label": "Fit to screen", title: "Fit to screen", onclick: fit }, [icon("fit")]),
+      el("button", { type: "button", class: "rb2-fl-iconbtn", "data-fk": "fl:full", "aria-label": full ? "Exit full screen" : "Full screen",
+        title: full ? "Exit full screen (Esc)" : "Full screen", "aria-pressed": ariaBool(full), onclick: () => setFull(!full) }, [icon(full ? "collapse" : "expand")]),
     );
   }
-  function setZoom(z) {
+  function zoomStep(dir, at) {
+    const i = ZOOMS.indexOf(F.zoom);
+    setZoom(ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i + dir))], at);
+  }
+  /** at = {x, y} in the canvas's own pixels (from its top left): the card under it stays under it. */
+  function setZoom(z, at) {
+    const before = F.zoom / 100;
+    const ax = at ? at.x : canvas.clientWidth / 2, ay = at ? at.y : canvas.clientHeight / 2;
+    const cx = (canvas.scrollLeft + ax) / before, cy = (canvas.scrollTop + ay) / before;
     for (const v of ZOOMS) zoomBox.classList.remove(`rb2-fl-z${v}`);
     F.zoom = z;
     zoomBox.classList.add(`rb2-fl-z${z}`);
+    if (z !== before * 100) { canvas.scrollLeft = cx * (z / 100) - ax; canvas.scrollTop = cy * (z / 100) - ay; }
     const fk = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.fk : null;
     drawZoom();
     if (fk) focusFk(fk);
   }
   function fit() {
-    const w = stage.scrollWidth, h = stage.scrollHeight;
-    const cw = canvas.clientWidth - 32, ch = canvas.clientHeight - 32;
-    const best = ZOOMS.filter((z) => (w * z) / 100 <= cw && (h * z) / 100 <= ch);
+    // measure the flow at 100%: set it, read it, and let the next line pick the zoom (no paint in between)
+    for (const v of ZOOMS) zoomBox.classList.remove(`rb2-fl-z${v}`);
+    zoomBox.classList.add("rb2-fl-z100");
+    const col = stage.firstElementChild;
+    const r = col ? col.getBoundingClientRect() : { width: 0, height: 0 };
+    const cw = canvas.clientWidth - 48, ch = canvas.clientHeight - 96;
+    const best = ZOOMS.filter((z) => (r.width * z) / 100 <= cw && (r.height * z) / 100 <= ch);
+    F.zoom = 100;
     setZoom(best.length ? best[best.length - 1] : ZOOMS[0]);
+    canvas.scrollLeft = (canvas.scrollWidth - canvas.clientWidth) / 2;
+    canvas.scrollTop = 0;
+    say(`Zoom ${F.zoom}%. The whole flow is in view.`);
   }
+
+  // Ctrl or Cmd plus the wheel (also a trackpad pinch, which the browser sends as Ctrl plus the wheel) zooms where the pointer
+  // is; the plain wheel is left to the browser, so it scrolls the canvas up and down (Shift: sideways).
+  let wheelSum = 0;
+  canvas.addEventListener("wheel", (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    wheelSum += e.deltaY * (e.deltaMode === 1 ? 33 : 1);
+    if (Math.abs(wheelSum) < 40) return;
+    const dir = wheelSum < 0 ? 1 : -1;
+    wheelSum = 0;
+    const box = canvas.getBoundingClientRect();
+    zoomStep(dir, { x: e.clientX - box.left, y: e.clientY - box.top });
+  }, { passive: false });
+
+  // Drag the dotted background to move the canvas (mouse and pen). A touch drag is the browser's own scrolling; two fingers
+  // are a pinch. A press on a card, a plus, a menu or the zoom buttons is not a drag, so they keep working.
+  const touches = new Map();
+  let drag = null, pinch = null;
+  const noDrag = "button, a, input, select, textarea, [role=menu], [role=menuitem], .rb2-fl-card, .rb2-fl-zoom";
+  canvas.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch") {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2) pinch = { d: spread(), done: false };
+      return;
+    }
+    if ((e.button !== 0 && e.button !== 1) || e.target.closest(noDrag)) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: canvas.scrollLeft, top: canvas.scrollTop };
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* a synthetic pointer: no capture, the moves still arrive */ }
+    canvas.classList.add("rb2-fl-grabbing");
+    e.preventDefault();
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "touch") {
+      if (!touches.has(e.pointerId)) return;
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && touches.size === 2) {
+        const d = spread(), r = d / (pinch.d || d);
+        if (r > 1.15 || r < 0.87) {
+          const m = middle(), box = canvas.getBoundingClientRect();
+          zoomStep(r > 1 ? 1 : -1, { x: m.x - box.left, y: m.y - box.top });
+          pinch.d = d;
+        }
+      }
+      return;
+    }
+    if (!drag || e.pointerId !== drag.id) return;
+    canvas.scrollLeft = drag.left - (e.clientX - drag.x);
+    canvas.scrollTop = drag.top - (e.clientY - drag.y);
+  });
+  const endPointer = (e) => {
+    if (e.pointerType === "touch") { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; return; }
+    if (drag && e.pointerId === drag.id) { drag = null; canvas.classList.remove("rb2-fl-grabbing"); }
+  };
+  canvas.addEventListener("pointerup", endPointer);
+  canvas.addEventListener("pointercancel", endPointer);
+  function spread() { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); }
+  function middle() { const [a, b] = [...touches.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
+
+  // + and - and 0 zoom when the focus is on the canvas (not in a field)
+  pane.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || !canvas.contains(e.target) || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+    if (e.key === "+" || e.key === "=") { e.preventDefault(); zoomStep(1); }
+    else if (e.key === "-" || e.key === "_") { e.preventDefault(); zoomStep(-1); }
+    else if (e.key === "0") { e.preventDefault(); fit(); }
+  });
+
+  // Full screen. The flow is always laid over the page (class rb2-fl-full, fixed, the rest of the page inert); the browser's
+  // real full screen is asked for on top of that where it exists. On a phone or tablet without it (iPhone) the layer is all.
+  function setFull(on) {
+    if (on === full) return;
+    full = on;
+    pane.classList.toggle("rb2-fl-full", on);
+    document.documentElement.classList.toggle("rb2-fl-lock", on);
+    for (const n of inerted) n.inert = false;
+    inerted = [];
+    if (on) {
+      fullReturn = document.activeElement;
+      for (let n = pane; n && n.parentElement; n = n.parentElement) {
+        for (const sib of n.parentElement.children) if (sib !== n && !sib.inert) { sib.inert = true; inerted.push(sib); }
+      }
+      if (pane.requestFullscreen && !document.fullscreenElement) {
+        try { Promise.resolve(pane.requestFullscreen()).catch(() => {}); } catch (_) { /* the layer is enough */ }
+      }
+    } else if (document.fullscreenElement === pane && document.exitFullscreen) {
+      try { Promise.resolve(document.exitFullscreen()).catch(() => {}); } catch (_) { /* already out */ }
+    }
+    drawZoom();
+    focusFk("fl:full");
+    if (!on && fullReturn && document.contains(fullReturn) && !document.activeElement.dataset.fk) fullReturn.focus();
+    say(on ? "Full screen. Press Escape to go back." : "Back to the page.");
+  }
+  document.addEventListener("fullscreenchange", () => { if (full && !document.fullscreenElement) setFull(false); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && full && !menu && panel.hidden && !e.defaultPrevented) { e.preventDefault(); setFull(false); }
+  });
 
   // ---- the whole screen -------------------------------------------------------------------------------------------------
   function draw() {
@@ -425,6 +553,7 @@ export function createFlowScreen(ctx) {
     drawPanel();
   }
   function hide() {
+    setFull(false);
     closeMenu(false);
     putTreeBack();
     F.panel = null; F.sel = null;
