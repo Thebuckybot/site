@@ -138,6 +138,12 @@ plan_limits.soc_rule_limit = lambda gid: winkel.limiet
 plan_limits.plan_for_guild = lambda gid: plan_limits.FREE
 api_soc.is_admin_or_whitelisted = lambda uid, tok, gid: winkel.lezen
 api_soc.can_edit_security_settings = lambda uid, tok, gid: winkel.schrijven
+# 1.9.1: het terugzetten naar Test mode schrijft een auditregel. Nooit naar een echte database: in het log van de winkel.
+try:
+    from providers import soc_export_provider  # noqa: E402
+    soc_export_provider.write_audit = lambda gid, uid, actie, *rest: winkel.log.append(["audit", actie])
+except ImportError:                              # een backend zonder export (van voor B6)
+    pass
 
 
 def toets_echt(event_type, conditions, sample):

@@ -263,7 +263,8 @@ export default {
     mk("blocked"); root.appendChild(ui.blocked);
     const notice = savedNotice;
     savedNotice = null;
-    if (notice && notice.gid === guildId() && notice.id === editId) root.appendChild(warningNotice(notice.items));
+    if (notice && notice.gid === guildId() && notice.id === editId && notice.reset) root.appendChild(resetNotice());
+    if (notice && notice.gid === guildId() && notice.id === editId && notice.items.length) root.appendChild(warningNotice(notice.items));
     mk("saved"); root.appendChild(ui.saved);
     if (S.notes.length) root.appendChild(alertBox({ kind: "info", title: "This rule was opened in a slightly different shape", message: S.notes.join(" ") }));
     if (existing && S.legacyList) root.appendChild(alertBox({ kind: "info", title: "Old rule", message: "This rule was made in the old builder. It is shown as a group and keeps its state (" + (S.runState === "enforce" ? "Enforce" : "Log only") + ") until you change it. Saving stores it in the new form, which the old builder cannot show." }));
@@ -1904,7 +1905,9 @@ export default {
         if (res && Array.isArray(res.notes) && res.notes.length) toast(String(res.notes[0]));
         const id = (res && res.id) || S.ruleId;
         const items = warningItems(res, tree);
-        if (items.length && id) savedNotice = { gid: guildId(), id: Number(id), items };
+        // 1.9.1: a change to a rule with If false actions put it back in Test mode. A backend of 1.9.0 never sends the flag.
+        const reset = !!(res && res.reset_to_test_mode === true);
+        if ((items.length || reset) && id) savedNotice = { gid: guildId(), id: Number(id), items, reset };
         // Without an id the page is not drawn again, so the warnings go on this one.
         clear(ui.saved);
         if (items.length && !id) { ui.saved.appendChild(warningNotice(items)); ui.saved.scrollIntoView({ block: "center" }); }
@@ -2094,6 +2097,16 @@ function warningNotice(items) {
       w.where ? el("strong", { text: `${w.where}: ` }) : null,
       el("span", { text: w.message }),
     ]))) }),
+  ]);
+}
+
+// 1.9.1: the backend put the rule back in Test mode because its conditions, If false actions or exceptions changed.
+function resetNotice() {
+  return el("div", { class: "rb2-savewarn", id: "rb2-reset-notice", role: "alert" }, [
+    alertBox({ kind: "warn", title: "Reset to Test mode", message: el("div", {}, [
+      el("p", { text: "You changed the conditions, the If false actions or the exceptions of a rule with If false actions. It now only records what it would do." }),
+      el("p", { text: "Check what it records, then set it to Enforce again." }),
+    ]) }),
   ]);
 }
 
