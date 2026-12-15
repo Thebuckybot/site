@@ -34,6 +34,7 @@ import { PRESET_DATA } from "../soc_presets_data.js";
 import { CARDS, ANY_OPTIONS, STEPS } from "../soc_stappen_data.js";
 import { createBlockTools } from "./soc_blok_scherm.js";
 import { createDirectory, pickerControl } from "../soc_kiezer.js";
+import { conflicts } from "../soc_botsing.js";
 
 const ariaBool = (b) => (b ? "true" : "false");
 const VIEW_KEY = "bucky_soc_view";
@@ -193,6 +194,10 @@ export default {
       // 1.9.0: the If false branch. Only a 1.9.0 backend sends `else_actions_json` (and offers the branch).
       elseActions: existing && Array.isArray(existing.else_actions_json) ? B.actionsFromTree(existing.else_actions_json) : [],
       loadedElse: existing && Array.isArray(existing.else_actions_json) ? existing.else_actions_json.map((a) => a && a.action).filter(Boolean) : [],
+      // 1.9.0 (point 4): channels, categories, threads and roles this rule skips ({target_type, ref_id}, the Ignore Rules shape)
+      exceptions: existing && Array.isArray(existing.exceptions_json) ? existing.exceptions_json.map((x) => ({ target_type: x.target_type, ref_id: String(x.ref_id) })) : [],
+      excKind: "channel",
+      excPick: "",
       view: "rows",
       step: 0,                  // the step Steps shows; kept when you switch views and come back
       undo: null,               // one level: what the rule was before the last preset
@@ -232,6 +237,8 @@ export default {
     // backend, which has no `else_branch`) the page never sends the field, so nothing is silently dropped.
     const elseAvailable = () => !!(registry.else_branch && registry.else_branch.available);
     const cleanElse = () => B.actionsToTree(S.elseActions, registry);
+    const excAvailable = () => !!(registry.rule_exceptions && registry.rule_exceptions.available);
+    const excMax = () => (registry.rule_exceptions && registry.rule_exceptions.max) || 25;
     const elseIsNew = () => S.elseActions.some((a) => a.action && !S.loadedElse.includes(a.action));
 
     // Why this rule cannot be enforced yet ("" when it can).
@@ -399,8 +406,59 @@ export default {
         fieldBlock("rb2-event", "When", ev, { errors: fe("event_type") }),
         fieldBlock("rb2-severity", "Severity", sev, { errors: fe("severity") }),
       ]));
+      drawExceptions();
       if (S.view !== "steps") ruleCard.appendChild(ui.modeBox);     // in Steps the mode belongs to the Review step
       drawMode();
+    }
+
+    // ---- exceptions per rule (1.9.0, point 4) --------------------------------------------------------------------------
+    // The Ignore Rules model for ONE rule: a category covers its channels, a channel its threads, a role every member
+    // with it. Shown only when the backend can store them (registry v2 rule_exceptions.available, migration 0157).
+    const EXC_KINDS = [{ value: "channel", label: "Channel" }, { value: "category", label: "Category" }, { value: "thread", label: "Thread" }, { value: "role", label: "Role" }];
+    function excName(x) {
+      const kind = x.target_type === "role" ? "role" : "channel";
+      const st = directory.peek(kind);
+      const item = st && st.items ? st.items.find((i) => i.id === x.ref_id) : null;
+      const word = (EXC_KINDS.find((k) => k.value === x.target_type) || {}).label || x.target_type;
+      return item ? `${word}: ${kind === "channel" && x.target_type !== "category" ? "#" : ""}${item.name}` : `${word}: ${x.ref_id}`;
+    }
+    function drawExceptions() {
+      if (!excAvailable() && !S.exceptions.length) return;
+      const box = el("section", { class: "rb2-exc", id: "rb2-exc", "aria-labelledby": "rb2-exc-h" });
+      box.appendChild(el("h3", { class: "rb2-label", id: "rb2-exc-h", text: "Skip" }));
+      box.appendChild(el("p", { class: "rb2-hint", id: "rb2-exc-hint", text: "This rule does nothing in these places or for members with these roles. A category covers its channels, a channel its threads." }));
+      const list = el("ul", { class: "rb2-exc-list", "aria-label": "Skipped" });
+      S.exceptions.forEach((x, i) => list.appendChild(el("li", { class: "rb2-exc-item" }, [
+        el("span", { text: excName(x) }),
+        readOnly ? null : el("button", { type: "button", class: "sec-btn sec-btn-sm rb2-x", "data-fk": `exc:remove:${i}`, "aria-label": `Stop skipping ${excName(x)}`, text: "✕",
+          onclick: () => { S.exceptions.splice(i, 1); drawRuleCard(); refreshDerived(); focusKey(S.exceptions.length ? `exc:remove:${Math.min(i, S.exceptions.length - 1)}` : "exc:kind"); } }),
+      ])));
+      if (!S.exceptions.length) list.appendChild(el("li", { class: "rb2-hint", text: "Nothing is skipped." }));
+      box.appendChild(list);
+      if (!readOnly && excAvailable()) {
+        const full = S.exceptions.length >= excMax();
+        const kind = selectEl(EXC_KINDS, S.excKind, { id: "rb2-exc-kind", "data-fk": "exc:kind", "aria-label": "What to skip" });
+        kind.addEventListener("change", () => { S.excKind = kind.value; S.excPick = ""; drawRuleCard(); focusKey("exc:kind"); });
+        const pk = S.excKind === "role" ? "role" : "channel";
+        // load the list once; redraw when it arrives (only then: a loaded list is not asked for again)
+        const st = directory.peek(pk);
+        if (!st || st.status === "loading") directory.load(pk).then(() => { if (root.contains(box)) { const c = box.querySelector(".rb2-pick"); if (c && !c.contains(document.activeElement)) drawRuleCard(); } });
+        const picker = pickerControl({ directory, kind: pk, id: "rb2-exc-pick", fk: "exc:pick", label: `The ${S.excKind} to skip`, value: S.excPick, onPick: (v) => { S.excPick = v; } });
+        const add = el("button", { type: "button", class: "sec-btn rb2-addbtn", "data-fk": "exc:add", text: "+ Skip", "aria-disabled": ariaBool(full),
+          "aria-describedby": full ? "rb2-exc-full" : null,
+          onclick: () => {
+            if (full) return;
+            const id = String(S.excPick || "").trim();
+            const err = box.querySelector("#rb2-exc-err"); if (err) err.remove();
+            if (!/^\d{15,22}$/.test(id)) { box.appendChild(el("p", { class: "rb2-err", id: "rb2-exc-err", role: "alert", text: `Choose a ${S.excKind} first, or paste its id.` })); focusKey("exc:pick"); return; }
+            if (!S.exceptions.some((x) => x.target_type === S.excKind && x.ref_id === id)) S.exceptions.push({ target_type: S.excKind, ref_id: id });
+            S.excPick = ""; drawRuleCard(); refreshDerived(); focusKey("exc:add");
+          } });
+        box.appendChild(el("div", { class: "rb2-exc-add" }, [kind, picker, add]));
+        if (full) box.appendChild(el("p", { class: "rb2-hint rb2-limit", id: "rb2-exc-full", text: `A rule can skip at most ${excMax()} channels, categories, threads and roles.` }));
+      }
+      (S.fieldErrors.exceptions || []).forEach((m) => box.appendChild(el("p", { class: "rb2-err", role: "alert", text: m })));
+      ruleCard.appendChild(box);
     }
     function drawMode() {
       clear(ui.modeBox);
@@ -1609,6 +1667,26 @@ export default {
       if (logOnlyWhy()) ui.actions.appendChild(el("p", { class: "rb2-hint rb2-action-why", text: logOnlyWhy() }));
       ui.actions.appendChild(el("p", { class: "rb2-hint", text: mode() === "log_only" ? "In Log only these actions do not run; they are listed as what the rule would have done." : "These actions run when the rule matches." }));
       drawElseNote();
+      drawConflicts(ui.actions, "rb2-conflicts");
+    }
+
+    // ---- rules that get in each other's way (1.9.0, point 4): computed here from the rule list, nothing is sent ---------
+    function currentConflicts() {
+      let tree;
+      try { tree = S.view === "text" ? S.text.tree : B.toTree(S.root, registry, { skipBlank: true }).tree; } catch (_) { tree = null; }
+      if (!tree) return [];
+      return conflicts({ id: S.ruleId, eventType: S.eventType, conditions: tree, actions: cleanActions(), elseActions: cleanElse() }, rules, registry);
+    }
+    function drawConflicts(host, id) {
+      const list = currentConflicts();
+      if (!list.length) return;
+      host.appendChild(el("div", { class: "rb2-conflicts", id, role: "note", "aria-labelledby": `${id}-h` }, [
+        el("p", { class: "rb2-elsewarn", id: `${id}-h`, text: ((n) => (n === 1 ? "This rule may get in the way of another rule:" : `This rule may get in the way of ${n} other rules:`))(new Set(list.map((c) => c.id)).size) }),
+        el("ul", { class: "rb2-conflict-list" }, list.map((c) => el("li", { "data-conflict": c.kind }, [
+          el("span", { text: c.text }), " ",
+          el("a", { class: "rb2-linkbtn", href: `#rulebuilder2/${c.id}`, text: `Open “${c.name}”` }),
+        ]))),
+      ]));
     }
 
     // ---- the If false branch outside the Flow view (1.9.0) -----------------------------------------------------------------
@@ -1815,6 +1893,7 @@ export default {
       } else ({ tree, paths } = B.toTree(S.root, registry));
       const body = { name: S.name.trim(), event_type: S.eventType, severity: S.severity, conditions: tree, actions: cleanActions() };
       if (elseAvailable()) body.else_actions = cleanElse();
+      if (excAvailable()) body.exceptions = S.exceptions.slice();
       if (!S.ruleId || mode() !== S.loadedRunState) body.run_state = mode();
       if (confirmed) body.confirm_enforce = true;
       S.saving = true; drawSaveBar();
@@ -1861,8 +1940,9 @@ export default {
         const fieldKey = { name: "rb2-name", event_type: "rb2-event", severity: "rb2-severity", run_state: `mode:${mode()}` };
         for (const e of m.general) {
           const p = String(e.path || "");
-          (S.fieldErrors[p || "general"] = S.fieldErrors[p || "general"] || []).push(e.message);
-          summary.push({ text: e.message, key: fieldKey[p] || (p.startsWith("actions[") ? actionKey(p) : (p === "actions" ? "addaction" : null)) });
+          const slot = p.startsWith("exceptions") ? "exceptions" : (p || "general");
+          (S.fieldErrors[slot] = S.fieldErrors[slot] || []).push(e.message);
+          summary.push({ text: e.message, key: fieldKey[p] || (p.startsWith("actions[") ? actionKey(p) : (p === "actions" ? "addaction" : (slot === "exceptions" ? "exc:kind" : null))) });
         }
         m.byNode.forEach((v, id) => {
           [...v.node, ...Object.entries(v.fields).flatMap(([f, ms]) => ms.map((x) => x))].forEach((text) => summary.push({ text, key: `${id}:${Object.keys(v.fields)[0] ? (v.fields.type ? "op" : "p:" + Object.keys(v.fields)[0]) : "field"}` }));
@@ -1967,6 +2047,8 @@ export default {
       actionsChanged: () => { S.fieldErrors = {}; S.summary = []; drawActions(); drawSummary(); refreshDerived(); },
       elseAvailable,
       elseChanged: () => { S.fieldErrors = {}; S.summary = []; drawActions(); drawSummary(); refreshDerived(); },
+      conflicts: () => currentConflicts(),
+      exceptionsText: () => S.exceptions.map(excName),
     });
     fieldset.insertBefore(flowScreen.pane, stepsPane);
     readsCard.appendChild(ui.reads);
