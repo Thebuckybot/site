@@ -130,7 +130,7 @@ def open_builder(page, hash_="rulebuilder2", weergave="rows", **opties):
 
 def kies_weergave(page, naam):
     """Kies Steps, Rows of Expression met de schakelaar en wacht tot de keuze staat."""
-    knop = {"steps": "#rb2-view-steps", "rows": "#rb2-view-rows", "text": "#rb2-view-text"}[naam]
+    knop = {"steps": "#rb2-view-steps", "rows": "#rb2-view-rows", "text": "#rb2-view-text", "flow": "#rb2-view-flow"}[naam]
     if page.get_attribute(knop, "aria-checked") != "true":
         page.click(knop)
     page.wait_for_function("(k) => document.querySelector(k) && document.querySelector(k).getAttribute('aria-checked') === 'true'", arg=knop, timeout=10000)
