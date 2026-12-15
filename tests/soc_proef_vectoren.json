@@ -1,0 +1,1928 @@
+{
+ "about": "Shared test vectors for 'Try a message' (1.9.0). The same file lives in the site (tests/soc_proef_vectoren.json) and the bot (bucky1.0/tests/SOC/soc_proef_vectoren.json). 'expect' was produced by the bot's real engine (integration/soc_toets.toets); both sides must reproduce it. Regex is not in here on purpose: the browser leaves it unknown.",
+ "cases": [
+  {
+   "name": "link https",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "contains_link"
+   },
+   "sample": {
+    "content": "see https://x.example",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "link http",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "contains_link"
+   },
+   "sample": {
+    "content": "http://a",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "link upper case is not a link for the bot",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "contains_link"
+   },
+   "sample": {
+    "content": "HTTPS://x.example",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "false",
+    "leaves": [
+     "false"
+    ],
+    "groups": [
+     "false"
+    ]
+   }
+  },
+  {
+   "name": "no link",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "contains_link"
+   },
+   "sample": {
+    "content": "hello",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "false",
+    "leaves": [
+     "false"
+    ],
+    "groups": [
+     "false"
+    ]
+   }
+  },
+  {
+   "name": "link on edit",
+   "event_type": "message_edit",
+   "conditions": {
+    "type": "contains_link"
+   },
+   "sample": {
+    "content": "https://a",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "attachment yes",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "has_attachment"
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 1,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "attachment no",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "has_attachment"
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "false",
+    "leaves": [
+     "false"
+    ],
+    "groups": [
+     "false"
+    ]
+   }
+  },
+  {
+   "name": "attachment on edit",
+   "event_type": "message_edit",
+   "conditions": {
+    "type": "has_attachment"
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 2,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "mentions at the limit",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "mentions_greater_equal",
+    "count": 5
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 5,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "mentions below",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "mentions_greater_equal",
+    "count": 5
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 4,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "false",
+    "leaves": [
+     "false"
+    ],
+    "groups": [
+     "false"
+    ]
+   }
+  },
+  {
+   "name": "mentions default 5",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "mentions_greater_equal"
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 5,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "mentions count 0",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "mentions_greater_equal",
+    "count": 0
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "mentions count as text",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "mentions_greater_equal",
+    "count": "3"
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 3,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "age young",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "account_age_less_than",
+    "days": 7
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 3
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "age equal is not less",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "account_age_less_than",
+    "days": 7
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 7
+    }
+   },
+   "expect": {
+    "result": "false",
+    "leaves": [
+     "false"
+    ],
+    "groups": [
+     "false"
+    ]
+   }
+  },
+  {
+   "name": "age old",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "account_age_less_than",
+    "days": 7
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 400
+    }
+   },
+   "expect": {
+    "result": "false",
+    "leaves": [
+     "false"
+    ],
+    "groups": [
+     "false"
+    ]
+   }
+  },
+  {
+   "name": "age unknown",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "account_age_less_than",
+    "days": 7
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": null
+    }
+   },
+   "expect": {
+    "result": "unknown",
+    "leaves": [
+     "unknown"
+    ],
+    "groups": [
+     "unknown"
+    ]
+   }
+  },
+  {
+   "name": "age default 365 days",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "account_age_less_than",
+    "days": 7
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false
+    }
+   },
+   "expect": {
+    "result": "false",
+    "leaves": [
+     "false"
+    ],
+    "groups": [
+     "false"
+    ]
+   }
+  },
+  {
+   "name": "age default limit 1",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "account_age_less_than"
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 0
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "NOT age unknown stays unknown",
+   "event_type": "message_create",
+   "conditions": {
+    "operator": "NOT",
+    "conditions": [
+     {
+      "type": "account_age_less_than",
+      "days": 7
+     }
+    ]
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": null
+    }
+   },
+   "expect": {
+    "result": "unknown",
+    "leaves": [
+     "unknown"
+    ],
+    "groups": [
+     "unknown"
+    ]
+   }
+  },
+  {
+   "name": "keyword whole word",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "content_contains",
+    "keywords": [
+     "free nitro"
+    ]
+   },
+   "sample": {
+    "content": "Get FREE Nitro now",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "keyword part of a word",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "content_contains",
+    "keywords": [
+     "spam"
+    ]
+   },
+   "sample": {
+    "content": "spammer here",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "false",
+    "leaves": [
+     "false"
+    ],
+    "groups": [
+     "false"
+    ]
+   }
+  },
+  {
+   "name": "keyword with accent",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "content_contains",
+    "keywords": [
+     "café"
+    ]
+   },
+   "sample": {
+    "content": "Un CAFÉ noir",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "keyword accent inside a word",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "content_contains",
+    "keywords": [
+     "caf"
+    ]
+   },
+   "sample": {
+    "content": "café",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "false",
+    "leaves": [
+     "false"
+    ],
+    "groups": [
+     "false"
+    ]
+   }
+  },
+  {
+   "name": "keyword starting with a sign",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "content_contains",
+    "keywords": [
+     "$free"
+    ]
+   },
+   "sample": {
+    "content": "get $free stuff",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "false",
+    "leaves": [
+     "false"
+    ],
+    "groups": [
+     "false"
+    ]
+   }
+  },
+  {
+   "name": "keyword sign after a word char",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "content_contains",
+    "keywords": [
+     "$free"
+    ]
+   },
+   "sample": {
+    "content": "a$free",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "keyword with underscore neighbour",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "content_contains",
+    "keywords": [
+     "nitro"
+    ]
+   },
+   "sample": {
+    "content": "free_nitro",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "false",
+    "leaves": [
+     "false"
+    ],
+    "groups": [
+     "false"
+    ]
+   }
+  },
+  {
+   "name": "keyword digits",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "content_contains",
+    "keywords": [
+     "123"
+    ]
+   },
+   "sample": {
+    "content": "code 123!",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "keywords as comma text",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "content_contains",
+    "keywords": "scam, free"
+   },
+   "sample": {
+    "content": "totally free",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "keywords empty list is unknown",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "content_contains",
+    "keywords": []
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "unknown",
+    "leaves": [
+     "unknown"
+    ],
+    "groups": [
+     "unknown"
+    ]
+   }
+  },
+  {
+   "name": "keyword on empty message is false",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "content_contains",
+    "keywords": [
+     "a"
+    ]
+   },
+   "sample": {
+    "content": "",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "false",
+    "leaves": [
+     "false"
+    ],
+    "groups": [
+     "false"
+    ]
+   }
+  },
+  {
+   "name": "not contains finds nothing",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "content_not_contains",
+    "keywords": [
+     "scam"
+    ]
+   },
+   "sample": {
+    "content": "hello",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "not contains finds it",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "content_not_contains",
+    "keywords": [
+     "scam"
+    ]
+   },
+   "sample": {
+    "content": "a scam",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "false",
+    "leaves": [
+     "false"
+    ],
+    "groups": [
+     "false"
+    ]
+   }
+  },
+  {
+   "name": "not contains on empty message is false",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "content_not_contains",
+    "keywords": [
+     "scam"
+    ]
+   },
+   "sample": {
+    "content": "",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "false",
+    "leaves": [
+     "false"
+    ],
+    "groups": [
+     "false"
+    ]
+   }
+  },
+  {
+   "name": "keyword emoji neighbour",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "content_contains",
+    "keywords": [
+     "win"
+    ]
+   },
+   "sample": {
+    "content": "🎉win🎉",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "keyword Greek final sigma",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "content_contains",
+    "keywords": [
+     "οδος"
+    ]
+   },
+   "sample": {
+    "content": "ΟΔΟΣ",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "caps all upper",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "caps_percentage_greater",
+    "percentage": 70
+   },
+   "sample": {
+    "content": "HELLO THERE",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "caps below",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "caps_percentage_greater",
+    "percentage": 70
+   },
+   "sample": {
+    "content": "Hello there",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "false",
+    "leaves": [
+     "false"
+    ],
+    "groups": [
+     "false"
+    ]
+   }
+  },
+  {
+   "name": "caps no letters is unknown",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "caps_percentage_greater",
+    "percentage": 50
+   },
+   "sample": {
+    "content": "1234 !!",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "unknown",
+    "leaves": [
+     "unknown"
+    ],
+    "groups": [
+     "unknown"
+    ]
+   }
+  },
+  {
+   "name": "caps percentage 0 means 70",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "caps_percentage_greater",
+    "percentage": 0
+   },
+   "sample": {
+    "content": "Hello",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "false",
+    "leaves": [
+     "false"
+    ],
+    "groups": [
+     "false"
+    ]
+   }
+  },
+  {
+   "name": "caps accented upper",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "caps_percentage_greater",
+    "percentage": 50
+   },
+   "sample": {
+    "content": "ÉÉé",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "caps edge exactly",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "caps_percentage_greater",
+    "percentage": 50
+   },
+   "sample": {
+    "content": "AAbb",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "author is a bot",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "user_is_bot"
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": true,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "author is not a bot",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "user_is_bot"
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "false",
+    "leaves": [
+     "false"
+    ],
+    "groups": [
+     "false"
+    ]
+   }
+  },
+  {
+   "name": "role without roles in the sample",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "user_has_role",
+    "role_id": "111"
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "false",
+    "leaves": [
+     "false"
+    ],
+    "groups": [
+     "false"
+    ]
+   }
+  },
+  {
+   "name": "role in the sample",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "user_has_role",
+    "role_id": "111"
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365,
+     "role_ids": [
+      "111"
+     ]
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "channel not the sample channel",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "channel_equals",
+    "channel_id": "222"
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "false",
+    "leaves": [
+     "false"
+    ],
+    "groups": [
+     "false"
+    ]
+   }
+  },
+  {
+   "name": "channel is the sample channel",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "channel_equals",
+    "channel_id": "222"
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    },
+    "channel_id": "222"
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "rate limit unknown",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "rate_limit",
+    "limit": 5,
+    "seconds": 10
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "unknown",
+    "leaves": [
+     "unknown"
+    ],
+    "groups": [
+     "unknown"
+    ]
+   }
+  },
+  {
+   "name": "repeat unknown",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "duplicate_message",
+    "limit": 3,
+    "seconds": 30
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "unknown",
+    "leaves": [
+     "unknown"
+    ],
+    "groups": [
+     "unknown"
+    ]
+   }
+  },
+  {
+   "name": "blacklist unknown",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "user_in_global_blacklist"
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "unknown",
+    "leaves": [
+     "unknown"
+    ],
+    "groups": [
+     "unknown"
+    ]
+   }
+  },
+  {
+   "name": "unknown type",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "no_such_condition"
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "unknown",
+    "leaves": [
+     "unknown"
+    ],
+    "groups": [
+     "unknown"
+    ]
+   }
+  },
+  {
+   "name": "member condition on a message",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "role_has_permission",
+    "permissions": [
+     "administrator"
+    ]
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "unknown",
+    "leaves": [
+     "unknown"
+    ],
+    "groups": [
+     "unknown"
+    ]
+   }
+  },
+  {
+   "name": "AND true",
+   "event_type": "message_create",
+   "conditions": {
+    "operator": "AND",
+    "conditions": [
+     {
+      "type": "contains_link"
+     },
+     {
+      "type": "has_attachment"
+     }
+    ]
+   },
+   "sample": {
+    "content": "https://a",
+    "attachments": 1,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true",
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "AND false wins over unknown",
+   "event_type": "message_create",
+   "conditions": {
+    "operator": "AND",
+    "conditions": [
+     {
+      "type": "rate_limit",
+      "limit": 1,
+      "seconds": 1
+     },
+     {
+      "type": "has_attachment"
+     }
+    ]
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "false",
+    "leaves": [
+     "unknown",
+     "false"
+    ],
+    "groups": [
+     "false"
+    ]
+   }
+  },
+  {
+   "name": "AND unknown",
+   "event_type": "message_create",
+   "conditions": {
+    "operator": "AND",
+    "conditions": [
+     {
+      "type": "rate_limit",
+      "limit": 1,
+      "seconds": 1
+     },
+     {
+      "type": "contains_link"
+     }
+    ]
+   },
+   "sample": {
+    "content": "https://a",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "unknown",
+    "leaves": [
+     "unknown",
+     "true"
+    ],
+    "groups": [
+     "unknown"
+    ]
+   }
+  },
+  {
+   "name": "OR true wins over unknown",
+   "event_type": "message_create",
+   "conditions": {
+    "operator": "OR",
+    "conditions": [
+     {
+      "type": "rate_limit",
+      "limit": 1,
+      "seconds": 1
+     },
+     {
+      "type": "contains_link"
+     }
+    ]
+   },
+   "sample": {
+    "content": "https://a",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "unknown",
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "OR unknown",
+   "event_type": "message_create",
+   "conditions": {
+    "operator": "OR",
+    "conditions": [
+     {
+      "type": "rate_limit",
+      "limit": 1,
+      "seconds": 1
+     },
+     {
+      "type": "contains_link"
+     }
+    ]
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "unknown",
+    "leaves": [
+     "unknown",
+     "false"
+    ],
+    "groups": [
+     "unknown"
+    ]
+   }
+  },
+  {
+   "name": "OR false",
+   "event_type": "message_create",
+   "conditions": {
+    "operator": "OR",
+    "conditions": [
+     {
+      "type": "contains_link"
+     },
+     {
+      "type": "has_attachment"
+     }
+    ]
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "false",
+    "leaves": [
+     "false",
+     "false"
+    ],
+    "groups": [
+     "false"
+    ]
+   }
+  },
+  {
+   "name": "NOT false is true",
+   "event_type": "message_create",
+   "conditions": {
+    "operator": "NOT",
+    "conditions": [
+     {
+      "type": "contains_link"
+     }
+    ]
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "false"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "empty AND is true",
+   "event_type": "message_create",
+   "conditions": {
+    "operator": "AND",
+    "conditions": []
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "nested scam rule",
+   "event_type": "message_create",
+   "conditions": {
+    "operator": "AND",
+    "conditions": [
+     {
+      "type": "contains_link"
+     },
+     {
+      "operator": "OR",
+      "conditions": [
+       {
+        "type": "account_age_less_than",
+        "days": 7
+       },
+       {
+        "operator": "NOT",
+        "conditions": [
+         {
+          "type": "user_has_role",
+          "role_id": "9"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "sample": {
+    "content": "free https://x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 30
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true",
+     "false",
+     "false"
+    ],
+    "groups": [
+     "true",
+     "true",
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "nested scam rule, trusted role",
+   "event_type": "message_create",
+   "conditions": {
+    "operator": "AND",
+    "conditions": [
+     {
+      "type": "contains_link"
+     },
+     {
+      "operator": "OR",
+      "conditions": [
+       {
+        "type": "account_age_less_than",
+        "days": 7
+       },
+       {
+        "operator": "NOT",
+        "conditions": [
+         {
+          "type": "user_has_role",
+          "role_id": "9"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "sample": {
+    "content": "free https://x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 30,
+     "role_ids": [
+      "9"
+     ]
+    }
+   },
+   "expect": {
+    "result": "false",
+    "leaves": [
+     "true",
+     "false",
+     "true"
+    ],
+    "groups": [
+     "false",
+     "false",
+     "false"
+    ]
+   }
+  },
+  {
+   "name": "list form is AND",
+   "event_type": "message_create",
+   "conditions": [
+    {
+     "type": "contains_link"
+    },
+    {
+     "type": "has_attachment"
+    }
+   ],
+   "sample": {
+    "content": "https://a",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "false",
+    "leaves": [
+     "true",
+     "false"
+    ],
+    "groups": [
+     "false"
+    ]
+   }
+  },
+  {
+   "name": "bare leaf is AND of one",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "has_attachment"
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 1,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "lower-case operator",
+   "event_type": "message_create",
+   "conditions": {
+    "operator": "or",
+    "conditions": [
+     {
+      "type": "contains_link"
+     },
+     {
+      "type": "has_attachment"
+     }
+    ]
+   },
+   "sample": {
+    "content": "x",
+    "attachments": 1,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "false",
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "domain on create",
+   "event_type": "message_create",
+   "conditions": {
+    "type": "contains_blacklisted_domain",
+    "domains": [
+     "evil.example"
+    ]
+   },
+   "sample": {
+    "content": "go to EVIL.example/x",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "true",
+    "leaves": [
+     "true"
+    ],
+    "groups": [
+     "true"
+    ]
+   }
+  },
+  {
+   "name": "domain on edit is unknown",
+   "event_type": "message_edit",
+   "conditions": {
+    "type": "contains_blacklisted_domain",
+    "domains": [
+     "evil.example"
+    ]
+   },
+   "sample": {
+    "content": "evil.example",
+    "attachments": 0,
+    "mentions": 0,
+    "author": {
+     "is_bot": false,
+     "account_age_days": 365
+    }
+   },
+   "expect": {
+    "result": "unknown",
+    "leaves": [
+     "unknown"
+    ],
+    "groups": [
+     "unknown"
+    ]
+   }
+  }
+ ]
+}

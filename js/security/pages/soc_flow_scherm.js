@@ -22,11 +22,18 @@
 // Rows and Expression show it at once. The Condition panel hosts the real rows (ui.meter + ui.tree, moved, never
 // copied), with the same limits and counter.
 //
+// "Try a message" (1.9.0): a panel where you type a sample message; the canvas marks the Condition card true, false or
+// unknown and the branch that would run, and the panel lists every row with its outcome. It runs ../soc_proef.js,
+// the browser copy of the bot's engine (shared test vectors keep the two equal). Nothing is sent and nothing is
+// stored: the sample lives in this page's memory (S.flow.trySample) and is gone when you leave.
+// (Zapier and Make test a step on a sample record; Make's test really runs the scenario. Here nothing runs.)
+//
 // Own HTML, CSS (css/soc-bouwer.css, section "Flow canvas") and inline SVG icons drawn here; no library, no images,
 // no inline style (zoom is a class per step).
 import { el, clear } from "../ui.js";
 import * as FL from "../soc_flow.js";
 import * as B from "../soc_boom.js";
+import * as P from "../soc_proef.js";
 
 const ariaBool = (b) => (b ? "true" : "false");
 const SVG = "http://www.w3.org/2000/svg";
@@ -61,6 +68,7 @@ const ICONS = {
   close: "M5 5l10 10M15 5L5 15",
   search: "M9 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM13.5 13.5L17 17",
   nothing: "M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM6 10h8",
+  play: "M6 4l10 6-10 6z",
 };
 
 function icon(name, cls = "rb2-fl-ic") {
@@ -107,6 +115,21 @@ export function createFlowScreen(ctx) {
   const branchOfFk = (fk) => (String(fk || "").startsWith("fl:else:") ? "else" : "then");
   const actFk = (branch, a) => `${branch === "else" ? "fl:else:" : "fl:act:"}${a.id}`;
   const focusFk = (fk) => { const n = pane.querySelector(`[data-fk="${CSS.escape(fk)}"]`); if (n) n.focus(); return !!n; };
+  // "Try a message": the sample is kept in memory only, for as long as this page is open.
+  if (!F.trySample) F.trySample = { content: "", age: "", mentions: "0", attachment: false, isBot: false };
+  const trySampleBody = () => {
+    const t = F.trySample;
+    const age = String(t.age).trim();
+    return { content: t.content, attachments: t.attachment ? 1 : 0, mentions: Math.min(100, Math.max(0, parseInt(t.mentions, 10) || 0)),
+      author: { is_bot: !!t.isBot, account_age_days: /^\d{1,5}$/.test(age) ? Math.min(10000, parseInt(age, 10)) : null } };
+  };
+  // The outcome of the sample, or null when the Try panel is closed or the event has no message.
+  function tryResult() {
+    if (F.panel !== "try" || !P.canTry(S.eventType)) return null;
+    const tree = B.toTree(S.root, registry, { skipBlank: true }).tree;
+    const r = P.evaluate(tree, S.eventType, trySampleBody());
+    return { ...r, sentTree: tree, would: P.wouldDo(r.result, S.actions, S.elseActions) };
+  }
 
   // ---- the bar: name and mode -----------------------------------------------------------------------------------------
   function drawBar() {
@@ -138,19 +161,24 @@ export function createFlowScreen(ctx) {
       });
       seg.appendChild(b);
     });
+    const tryBtn = el("button", { type: "button", class: "sec-btn rb2-fl-trybtn", "data-fk": "fl:try", "aria-controls": "rb2-fl-panel",
+      "aria-pressed": ariaBool(F.panel === "try"), onclick: () => (F.panel === "try" ? close(true) : open("try", "fl:try")) }, [icon("play", "rb2-fl-plic"), "Try a message"]);
     bar.append(
       el("div", { class: "rb2-fl-barname" }, [name]),
+      el("div", { class: "rb2-fl-bartry" }, [tryBtn]),
       el("div", { class: "rb2-fl-barmode" }, [seg, why ? el("p", { class: "rb2-hint", id: "rb2-fl-modewhy", text: why }) : null]),
     );
   }
 
   // ---- the canvas -----------------------------------------------------------------------------------------------------
-  function card({ fk, kind, ic, title, sub, onOpen, dim = false }) {
+  function card({ fk, kind, ic, title, sub, onOpen, dim = false, badge = null }) {
     const selected = F.sel === fk;
-    const attrs = { class: `rb2-fl-card rb2-fl-k-${kind}` + (selected ? " rb2-fl-sel" : "") + (dim ? " rb2-fl-dim" : ""), "data-fk": fk };
+    const attrs = { class: `rb2-fl-card rb2-fl-k-${kind}` + (selected ? " rb2-fl-sel" : "") + (dim ? " rb2-fl-dim" : "")
+      + (badge ? ` rb2-fl-try-${badge.state}` : ""), "data-fk": fk };
     const kids = [
       el("span", { class: `rb2-fl-icbox rb2-fl-c-${kind}` }, [icon(ic)]),
-      el("span", { class: "rb2-fl-txt" }, [el("span", { class: "rb2-fl-title", text: title }), el("span", { class: "rb2-fl-sub", text: sub })]),
+      el("span", { class: "rb2-fl-txt" }, [el("span", { class: "rb2-fl-title", text: title }), el("span", { class: "rb2-fl-sub", text: sub }),
+        badge ? el("span", { class: `rb2-fl-badge rb2-fl-badge-${badge.state}`, "data-try": badge.state, text: badge.text }) : null]),
     ];
     if (dim) return el("div", { ...attrs, role: "note" }, kids);
     return el("button", { type: "button", ...attrs, "aria-pressed": ariaBool(selected), "aria-controls": "rb2-fl-panel", onclick: onOpen }, kids);
@@ -173,6 +201,7 @@ export function createFlowScreen(ctx) {
     closeMenu(false);
     clear(stage);
     const f = model();
+    const tr = tryResult();
     const col = el("div", { class: "rb2-fl-col" });
     if (!F.triggerSet) {
       col.appendChild(el("button", { type: "button", class: "rb2-fl-card rb2-fl-add" + (F.sel === "fl:trigger" ? " rb2-fl-sel" : ""), "data-fk": "fl:addtrigger",
@@ -186,21 +215,27 @@ export function createFlowScreen(ctx) {
     }
     col.appendChild(card({ fk: "fl:trigger", kind: "trigger", ic: FL.iconOf("trigger", S.eventType), title: f.trigger.label,
       sub: `Trigger · ${FL.eventGroup(S.eventType).label}`, onOpen: () => open("trigger", "fl:trigger") }));
+    const runs = (branch) => (tr ? (tr.would.branch === branch ? "run" : "skip") : null);
+    const runBadge = (branch) => (runs(branch) === "run"
+      ? { state: "run", text: ctx.mode() === "log_only" ? "Would be logged" : "Would run" }
+      : (runs(branch) === "skip" ? { state: "skip", text: "Not this time" } : null));
     const actionsCol = (box, branch = "then") => {
       listOf(branch).forEach((a, i) => {
         const c = FL.actionCard(a, registry);
         box.appendChild(card({ fk: actFk(branch, a), kind: "action", ic: FL.iconOf("action", a.action), title: c.title, sub: c.sub,
-          onOpen: () => open("action", actFk(branch, a)) }));
+          badge: runBadge(branch), onOpen: () => open("action", actFk(branch, a)) }));
         box.appendChild(ctx.readOnly ? line("rb2-fl-tail") : plus(i + 1, `after ${c.title}${branch === "else" ? " in If false" : ""}`, branch));
       });
     };
     if (f.conditions || F.showCondition || S.elseActions.length) {
       col.appendChild(ctx.readOnly ? line() : plus(-1, "before the condition"));
       const c = FL.conditionCard(f);
-      col.appendChild(card({ fk: "fl:cond", kind: "condition", ic: "condition", title: c.title, sub: c.sub, onOpen: () => open("condition", "fl:cond") }));
+      const condBadge = tr ? { state: tr.result, text: { true: "True", false: "False", unknown: "Unknown" }[tr.result] } : null;
+      col.appendChild(card({ fk: "fl:cond", kind: "condition", ic: "condition", title: c.title, sub: c.sub, badge: condBadge, onOpen: () => open("condition", "fl:cond") }));
       const split = el("div", { class: "rb2-fl-split" });
-      const yes = el("div", { class: "rb2-fl-branch rb2-fl-yes", role: "group", "aria-label": "If true" });
-      const no = el("div", { class: "rb2-fl-branch rb2-fl-no", role: "group", "aria-label": "If false" });
+      const taken = (b) => (tr ? (tr.would.branch === b ? " rb2-fl-taken" : " rb2-fl-nottaken") : "");
+      const yes = el("div", { class: "rb2-fl-branch rb2-fl-yes" + taken("then"), role: "group", "aria-label": "If true" });
+      const no = el("div", { class: "rb2-fl-branch rb2-fl-no" + taken("else"), role: "group", "aria-label": "If false" });
       yes.appendChild(el("span", { class: "rb2-fl-pill rb2-fl-pill-yes", text: "If true" }));
       no.appendChild(el("span", { class: "rb2-fl-pill rb2-fl-pill-no", text: "If false" }));
       yes.appendChild(ctx.readOnly ? line() : plus(0, "at the start of If true"));
@@ -317,6 +352,8 @@ export function createFlowScreen(ctx) {
 
   function drawPanel() {
     putTreeBack();
+    const tb = bar.querySelector("[data-fk='fl:try']");
+    if (tb) tb.setAttribute("aria-pressed", ariaBool(F.panel === "try"));
     clear(panel);
     const p = F.panel;
     if (!p) { panel.hidden = true; pane.classList.remove("rb2-fl-open"); return; }
@@ -358,6 +395,8 @@ export function createFlowScreen(ctx) {
         panel.appendChild(el("button", { type: "button", class: "sec-btn rb2-fl-remove", "data-fk": "fl:removecond", text: "Remove the condition",
           onclick: () => { S.root.children = []; F.showCondition = false; ctx.structural(null); close(false); say("Condition removed. The actions now run on every event."); focusFk("fl:plus:0"); } }));
       }
+    } else if (p === "try") {
+      drawTryPanel();
     } else if (p === "action-pick") {
       const branch = F.branch === "else" ? "else" : "then";
       const target = listOf(branch);
@@ -407,6 +446,84 @@ export function createFlowScreen(ctx) {
           focusFk(`${p0}${i}`) || focusFk(`${p0}0`);
         } }));
     }
+  }
+
+  function drawTryPanel() {
+    panel.appendChild(panelHead("play", "condition", "Try a message", "See what this rule would do with a message you type."));
+    panel.appendChild(el("p", { class: "rb2-fl-ptext", id: "rb2-fl-trynote", text: "Nothing is sent or saved. Bucky checks it here in your browser, the same way the bot would, and runs no action." }));
+    if (!P.canTry(S.eventType)) {
+      panel.appendChild(el("p", { class: "rb2-hint", role: "note", text: "Try works for message rules. For this trigger, use Test this rule." }));
+      return;
+    }
+    const t = F.trySample;
+    const out = el("div", { class: "rb2-fl-tryout", id: "rb2-fl-tryout", "aria-live": "polite" });
+    const refresh = () => { drawCanvas(); drawTryOut(out); };
+    const fieldRow = (id, label, control, hint) => el("div", { class: "rb2-field" }, [el("label", { class: "rb2-label", for: id, text: label }), control,
+      hint ? el("p", { class: "rb2-hint", id: `${id}-hint`, text: hint }) : null]);
+    const text = el("textarea", { class: "sec-input rb2-fl-trytext", id: "rb2-fl-try-content", rows: "3", maxlength: "4000", spellcheck: "false", autocomplete: "off", "data-fk": "fl:try:content" });
+    text.value = t.content;
+    text.addEventListener("input", () => { t.content = text.value; refresh(); });
+    const age = el("input", { class: "sec-input", id: "rb2-fl-try-age", type: "number", min: "0", max: "10000", inputmode: "numeric", autocomplete: "off",
+      "data-fk": "fl:try:age", "aria-describedby": "rb2-fl-try-age-hint" });
+    age.value = t.age;
+    age.addEventListener("input", () => { t.age = age.value; refresh(); });
+    const men = el("input", { class: "sec-input", id: "rb2-fl-try-mentions", type: "number", min: "0", max: "100", inputmode: "numeric", autocomplete: "off", "data-fk": "fl:try:mentions" });
+    men.value = t.mentions;
+    men.addEventListener("input", () => { t.mentions = men.value; refresh(); });
+    const box = (id, label, key) => {
+      const c = el("input", { type: "checkbox", id, "data-fk": `fl:try:${key}` });
+      c.checked = !!t[key];
+      c.addEventListener("change", () => { t[key] = c.checked; refresh(); });
+      return el("div", { class: "rb2-fl-trycheck" }, [c, el("label", { for: id, text: label })]);
+    };
+    panel.append(
+      fieldRow("rb2-fl-try-content", "Message", text),
+      el("div", { class: "rb2-fl-trygrid" }, [
+        fieldRow("rb2-fl-try-age", "Account age in days", age, "Leave empty for an account Bucky cannot date."),
+        fieldRow("rb2-fl-try-mentions", "Mentions", men),
+      ]),
+      box("rb2-fl-try-att", "Has an attachment", "attachment"),
+      box("rb2-fl-try-bot", "Sent by a bot", "isBot"),
+      out,
+    );
+    drawTryOut(out);
+  }
+
+  function drawTryOut(out) {
+    clear(out);
+    const r = tryResult();
+    if (!r) return;
+    const word = { true: "true", false: "false", unknown: "unknown" }[r.result];
+    const label = (a) => ((registry.actions || []).find((x) => x.action === a) || {}).label || a;
+    const log = ctx.mode() === "log_only";
+    let doing;
+    if (r.would.branch === "then") doing = r.would.actions.length ? `${log ? "Bucky would log, in Test mode" : "Bucky would"}: ${r.would.actions.map(label).join(", ")}.` : "No actions under If true.";
+    else if (r.would.branch === "else") doing = r.would.actions.length ? `If false, ${log ? "Bucky would log, in Test mode" : "Bucky would"}: ${r.would.actions.map(label).join(", ")}.` : "Nothing happens: there are no actions under If false.";
+    else doing = "Nothing happens: Bucky only acts when it is sure.";
+    out.append(
+      el("p", { class: "rb2-fl-tryhead" }, [el("span", { class: `rb2-pill rb2-pill-${word}`, text: `The condition is ${word}` })]),
+      el("p", { class: "rb2-fl-ptext", id: "rb2-fl-trydoes", text: doing }),
+    );
+    // every row, in the order of the rule, with its outcome and (for unknown) the reason
+    const leaves = [];
+    const walk = (n) => { if (n && Array.isArray(n.conditions)) n.conditions.forEach(walk); else if (n) leaves.push(n); };
+    walk(r.sentTree);
+    const traced = [];
+    const walkT = (n) => { if (n.kind === "group") n.children.forEach(walkT); else traced.push(n); };
+    walkT(r.tree);
+    if (!leaves.length) { out.appendChild(el("p", { class: "rb2-hint", text: "This rule has no conditions, so it is true for every message." })); return; }
+    const sym = { true: "✓", false: "✗", unknown: "?" };
+    out.appendChild(el("ul", { class: "rb2-fl-trylist", "aria-label": "Each condition" }, leaves.map((lf, i) => {
+      const tn = traced[i] || { result: "unknown" };
+      return el("li", { class: `rb2-fl-tryrow rb2-res-${tn.result}` }, [
+        el("span", { class: "rb2-fl-trysym", "aria-hidden": "true", text: sym[tn.result] }),
+        el("span", { class: "rb2-fl-trytxt" }, [
+          el("span", { text: B.leafSentence(lf, registry) }),
+          el("span", { class: "rb2-sr", text: `: ${tn.result}` }),
+          tn.reason ? el("span", { class: "rb2-fl-why", text: tn.reason }) : null,
+        ]),
+      ]);
+    })));
   }
 
   function putTreeBack() {
