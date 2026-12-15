@@ -232,6 +232,36 @@ def test_import_hele_weg(browser):
     page.context.close()
 
 
+def test_import_else_tak(browser):
+    """1.9.0: een regel met een If false-tak. Het voorbeeld en de bevestiging waarschuwen dat hij handelt op
+    gebeurtenissen die NIET matchen, en hij komt binnen in Test mode (log_only) met zijn tak."""
+    print("import: een regel met If false")
+    if "else_branch" not in json.dumps(H.harnas("/api/security/soc/rule-registry?v=2")):
+        print("  (overgeslagen: deze backend kent geen If false-tak)")
+        return
+    met_else = regel("Else rule", else_actions=[{"action": "notify_owner", "title": "Not a link", "message": "A message without a link."}])
+    blok = export_blok([1], regels=[met_else])
+    check("de export draagt de tak", blok.get("rules") and "else_actions" in blok["rules"][0], json.dumps(blok)[:200])
+    page = nieuwe_pagina(browser)
+    H.reset(rules=[])
+    blok_cfg(keys=True)
+    open_bouwer(page)
+    start_import(page)
+    plak_en_controleer(page, json.dumps(blok))
+    page.wait_for_selector("text=This is what will happen", timeout=8000)
+    w = tekst_van(page, "[data-soc-else]")
+    check("het voorbeeld waarschuwt: handelt op wat NIET matcht, met de acties", "do NOT match" in w and "Notify owner" in w and "Test mode" in w, w)
+    page.click("[data-soc-review]")
+    page.wait_for_selector("[data-soc-commit]", timeout=5000)
+    check("de bevestiging herhaalt de waarschuwing", "do NOT match" in tekst_van(page, ".rb2-blk-list [data-soc-else]"))
+    page.click("[data-soc-commit]")
+    page.wait_for_selector("text=Import finished", timeout=8000)
+    r = H.harnas("/__h/rules")["rules"]
+    check("binnen in Test mode, met de tak", len(r) == 1 and r[0]["run_state"] == "log_only" and [a["action"] for a in r[0]["else_actions"] or []] == ["notify_owner"], json.dumps(r)[:300])
+    check("geen JavaScript-fouten", not page.fouten, str(page.fouten))
+    page.context.close()
+
+
 def test_import_uploaden_en_weigeringen(browser):
     print("import: bestand uploaden en elke weigering in gewone taal")
     blok = export_blok([1])
@@ -478,7 +508,7 @@ def main():
             if only_shots:
                 schermafbeeldingen(browser)
             else:
-                for f in (test_knoppen_en_uitleg, test_export, test_export_fout_in_gewone_taal, test_import_hele_weg, test_import_uploaden_en_weigeringen,
+                for f in (test_knoppen_en_uitleg, test_export, test_export_fout_in_gewone_taal, test_import_hele_weg, test_import_else_tak, test_import_uploaden_en_weigeringen,
                           test_plafond_en_verlopen_token, test_niet_ingesteld_en_oude_backend, test_planregel_b8, test_toegankelijkheid):
                     try:
                         f(browser)

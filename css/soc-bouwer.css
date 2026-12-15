@@ -557,6 +557,13 @@ html[data-thema="licht"] .rb2-fl-c-nothing { color: var(--sec-muted); }
 .rb2-fl-pick:hover { background: var(--rb2-hover); border-color: var(--rb2-ctl); }
 .rb2-fl-pick[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
 .rb2-fl-why { font-size: 12px; color: var(--dv2-let); }
+/* 1.9.0: the If false branch. The warning sits above its cards and stays inside the column (no text past the canvas). */
+.rb2-fl-elsewarn { margin: 6px 0 2px; max-width: 220px; font-size: 12px; font-weight: 700; line-height: 1.35; color: var(--dv2-let); text-align: center; overflow-wrap: anywhere; }
+.rb2-fl-panel .rb2-fl-elsewarn { max-width: none; text-align: left; }
+.rb2-elsenote { margin: 12px 0 0; padding: 8px 10px; border: 1px dashed var(--rb2-ctl); border-radius: 8px; }
+.rb2-elsenote .rb2-hint { margin: 0 0 4px; }
+.rb2-elsewarn { color: var(--dv2-let); font-weight: 700; }
+.rb2-elsenote .rb2-linkbtn { min-height: 40px; }
 .rb2-fl-panel .rb2-field { margin-bottom: 12px; }
 .rb2-fl-panel .rb2-field .sec-input { width: 100%; background: var(--rb2-fill); border: 1px solid var(--rb2-ctl); border-radius: 6px; }
 .rb2-fl-panel > .sec-btn { border: 1px solid var(--rb2-ctl); border-radius: 6px; box-shadow: none; }

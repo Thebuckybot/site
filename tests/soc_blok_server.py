@@ -40,7 +40,8 @@ def create_many(guild_id, rijen, created_by, run_state, limiet):
     for r in rijen:
         rid = winkel.volgende
         winkel.create_rule(guild_id, name=r["name"], event_type=r["event_type"], conditions=r["conditions"], actions=r["actions"],
-                           severity=r["severity"], run_state=run_state)
+                           severity=r["severity"], run_state=run_state,
+                           **({"else_actions": r["else_actions"]} if r.get("else_actions") else {}))
         ids.append(rid)
     return ids
 

@@ -171,14 +171,15 @@ export function iconOf(kind, value) {
 }
 
 /** Actions for the picker: allowed for this event, filtered by search; each with why it cannot be chosen ("" when it can). */
-export function pickableActions({ registry, allowed, used, max, query = "" }) {
+// `count` (1.9.0): the actions of BOTH branches; the limit is over If true and If false together.
+export function pickableActions({ registry, allowed, used, max, query = "", count = null }) {
   const q = String(query).trim().toLowerCase();
-  const full = (used || []).length >= max;
+  const full = (count == null ? (used || []).length : count) >= max;
   return ((registry && registry.actions) || [])
     .filter((a) => (allowed || []).includes(a.action))
     .filter((a) => !q || a.label.toLowerCase().includes(q) || (ACTION_INFO[a.action] || "").toLowerCase().includes(q))
     .map((a) => ({
       action: a.action, label: a.label, info: ACTION_INFO[a.action] || "",
-      why: (used || []).includes(a.action) ? "Already in this rule." : (full ? `A rule has at most ${max} actions.` : ""),
+      why: (used || []).includes(a.action) ? (count == null ? "Already in this rule." : "Already in this branch.") : (full ? (count == null ? `A rule has at most ${max} actions.` : `A rule has at most ${max} actions in If true and If false together.`) : ""),
     }));
 }

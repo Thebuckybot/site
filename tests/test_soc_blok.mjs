@@ -102,4 +102,10 @@ t("doneText: enkelvoud en meervoud, en dat Enforce een eigen stap is", () => {
   assert.match(K.doneText({ created: [{}] }), /^1 rule imported as Log only/); assert.match(K.doneText({ created: [{}, {}] }), /^2 rules imported/);
   assert.match(K.doneText({ created: [{}] }), /Nothing is enforced/);
 });
+t("elseLabels (1.9.0): de namen van de If false-acties, leeg zonder tak", () => {
+  const r2 = { actions: [{ action: "delete_message", label: "Delete message" }] };
+  assert.deepEqual(K.elseLabels({ else_actions: [{ action: "delete_message" }, { action: "onbekend" }] }, r2), ["Delete message", "onbekend"]);
+  assert.deepEqual(K.elseLabels({}, r2), []);
+  assert.deepEqual(K.elseLabels({ else_actions: "geen lijst" }, r2), []);
+});
 console.log(`\n${n} tests, 0 fouten`);
