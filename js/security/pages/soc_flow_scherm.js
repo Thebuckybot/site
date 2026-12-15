@@ -163,10 +163,18 @@ export function createFlowScreen(ctx) {
     });
     const tryBtn = el("button", { type: "button", class: "sec-btn rb2-fl-trybtn", "data-fk": "fl:try", "aria-controls": "rb2-fl-panel",
       "aria-pressed": ariaBool(F.panel === "try"), onclick: () => (F.panel === "try" ? close(true) : open("try", "fl:try")) }, [icon("play", "rb2-fl-plic"), "Try a message"]);
+    // 1.9.0 (point 4): rules that may get in the way of this one, folded away until asked for
+    const cl = ctx.conflicts ? ctx.conflicts() : [];
+    const clBox = !cl.length ? null : el("details", { class: "rb2-fl-conflicts", id: "rb2-fl-conflicts" }, [
+      el("summary", { class: "rb2-elsewarn", text: ((n) => (n === 1 ? "May get in the way of 1 other rule" : `May get in the way of ${n} other rules`))(new Set(cl.map((c) => c.id)).size) }),
+      el("ul", { class: "rb2-conflict-list" }, cl.map((c) => el("li", { "data-conflict": c.kind }, [el("span", { text: c.text }), " ",
+        el("a", { class: "rb2-linkbtn", href: `#rulebuilder2/${c.id}`, text: `Open “${c.name}”` })]))),
+    ]);
     bar.append(
       el("div", { class: "rb2-fl-barname" }, [name]),
       el("div", { class: "rb2-fl-bartry" }, [tryBtn]),
       el("div", { class: "rb2-fl-barmode" }, [seg, why ? el("p", { class: "rb2-hint", id: "rb2-fl-modewhy", text: why }) : null]),
+      clBox,
     );
   }
 
@@ -213,8 +221,9 @@ export function createFlowScreen(ctx) {
       restore(keep);
       return;
     }
+    const skips = ctx.exceptionsText ? ctx.exceptionsText().length : 0;
     col.appendChild(card({ fk: "fl:trigger", kind: "trigger", ic: FL.iconOf("trigger", S.eventType), title: f.trigger.label,
-      sub: `Trigger · ${FL.eventGroup(S.eventType).label}`, onOpen: () => open("trigger", "fl:trigger") }));
+      sub: `Trigger · ${FL.eventGroup(S.eventType).label}${skips ? ` · skips ${skips}` : ""}`, onOpen: () => open("trigger", "fl:trigger") }));
     const runs = (branch) => (tr ? (tr.would.branch === branch ? "run" : "skip") : null);
     const runBadge = (branch) => (runs(branch) === "run"
       ? { state: "run", text: ctx.mode() === "log_only" ? "Would be logged" : "Would run" }
@@ -379,6 +388,11 @@ export function createFlowScreen(ctx) {
       const ev = (registry.events.find((e) => e.value === S.eventType) || {}).label || S.eventType;
       panel.appendChild(panelHead(FL.iconOf("trigger", S.eventType), "trigger", ev, `Trigger · ${FL.eventGroup(S.eventType).label}`));
       panel.appendChild(el("p", { class: "rb2-fl-ptext", text: "Bucky checks this rule every time this happens on your server." }));
+      const skipped = ctx.exceptionsText ? ctx.exceptionsText() : [];
+      if (skipped.length) {
+        panel.appendChild(el("p", { class: "rb2-fl-ptext", text: "Except here (set under Skip in the Rows view):" }));
+        panel.appendChild(el("ul", { class: "rb2-exc-list" }, skipped.map((t) => el("li", { text: t }))));
+      }
       if (!ctx.readOnly) panel.appendChild(el("button", { type: "button", class: "sec-btn", "data-fk": "fl:changetrigger", text: "Change trigger", onclick: () => open("trigger-pick", "fl:trigger") }));
     } else if (p === "condition") {
       const c = FL.conditionCard(model());

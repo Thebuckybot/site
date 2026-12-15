@@ -564,6 +564,22 @@ html[data-thema="licht"] .rb2-fl-c-nothing { color: var(--sec-muted); }
 .rb2-elsenote .rb2-hint { margin: 0 0 4px; }
 .rb2-elsewarn { color: var(--dv2-let); font-weight: 700; }
 .rb2-elsenote .rb2-linkbtn { min-height: 40px; }
+/* 1.9.0: exceptions per rule and rules that get in each other's way */
+.rb2-exc { margin: 12px 0 0; }
+.rb2-exc-list { margin: 6px 0; padding-left: 18px; display: grid; gap: 4px; }
+.rb2-exc-item { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; overflow-wrap: anywhere; }
+.rb2-exc-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.rb2-exc-add .rb2-pick { flex: 1 1 200px; min-width: 0; }
+.rb2-conflicts { margin: 12px 0 0; padding: 8px 10px; border: 1px dashed var(--rb2-ctl); border-radius: 8px; }
+.rb2-conflicts .rb2-elsewarn, .rb2-fl-conflicts summary { margin: 0; }
+.rb2-conflict-list { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; overflow-wrap: anywhere; }
+.rb2-conflict-list li > span { display: block; }
+.rb2-conflict-list .rb2-linkbtn { min-height: 40px; display: inline-flex; align-items: center; }
+.rb2-fl-conflicts { flex: 1 1 100%; }
+.rb2-fl-conflicts summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; }
+.rb2-fl-conflicts summary::before { content: "\25B8"; margin-right: 6px; }
+.rb2-fl-conflicts[open] summary::before { content: "\25BE"; }
+.rb2-fl-conflicts summary:focus-visible { outline: 2px solid var(--dv2-focus); outline-offset: 2px; }
 /* 1.9.0: Try a message. The badge says the outcome in words (never colour alone); the branch that would not run fades. */
 .rb2-fl-bartry { display: flex; align-items: center; }
 .rb2-fl-trybtn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; }

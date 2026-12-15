@@ -50,6 +50,7 @@ class Winkel:
         self.volgende = 1
         self.kolom = cfg.get("kolom", True)
         self.else_kolom = cfg.get("else_kolom", True)
+        self.uitz_kolom = cfg.get("uitz_kolom", True)            # 1.9.0: kolom van 0157
         self.limiet = cfg.get("limiet", 10)
         self.schrijven = cfg.get("schrijven", True)
         self.lezen = cfg.get("lezen", True)
@@ -63,7 +64,7 @@ class Winkel:
             self.regels[rid] = {"id": rid, "guild_id": G, "enabled": r.get("enabled", 1), "is_system": r.get("is_system", 0),
                                 "run_state": r.get("run_state", "enforce"), "name": r["name"], "event_type": r["event_type"],
                                 "conditions": r["conditions"], "actions": r["actions"], "severity": r.get("severity", 2),
-                                "else_actions": r.get("else_actions")}
+                                "else_actions": r.get("else_actions"), "exceptions": r.get("exceptions")}
 
     # --- het oppervlak van soc_provider dat de service gebruikt ---
     def has_run_state(self):
@@ -71,6 +72,9 @@ class Winkel:
 
     def has_else_column(self):
         return self.else_kolom
+
+    def has_exceptions_column(self):
+        return self.uitz_kolom
 
     def count_rules(self, gid):
         return len(self.regels)
@@ -85,7 +89,7 @@ class Winkel:
         self.regels[rid] = {"id": rid, "guild_id": guild_id, "enabled": 1, "is_system": 0,
                             "run_state": kw.get("run_state", "enforce"),
                             **{k: kw[k] for k in ("name", "event_type", "conditions", "actions", "severity")},
-                            "else_actions": kw.get("else_actions") or None}
+                            "else_actions": kw.get("else_actions") or None, "exceptions": kw.get("exceptions") or None}
         self.log.append(["else", kw.get("else_actions")])
         return rid
 
@@ -97,6 +101,8 @@ class Winkel:
             r["run_state"] = kw["run_state"]
         if self.else_kolom and "else_actions" in kw:
             r["else_actions"] = kw["else_actions"] or None
+        if self.uitz_kolom and kw.get("exceptions") is not None:
+            r["exceptions"] = kw["exceptions"] or None
         self.log.append(["else", kw.get("else_actions")])
         return 1
 
@@ -104,7 +110,8 @@ class Winkel:
         return {"id": r["id"], "name": r["name"], "event_type": r["event_type"], "conditions_json": json.dumps(r["conditions"]),
                 "actions_json": json.dumps(r["actions"]), "severity": r["severity"], "enabled": r["enabled"],
                 "is_system": r["is_system"], "run_state": r["run_state"] if self.kolom else "enforce", "created_at": None,
-                **({"else_actions_json": json.dumps(r["else_actions"]) if r.get("else_actions") else None} if self.else_kolom else {})}
+                **({"else_actions_json": json.dumps(r["else_actions"]) if r.get("else_actions") else None} if self.else_kolom else {}),
+                **({"exceptions_json": json.dumps(r["exceptions"]) if r.get("exceptions") else None} if self.uitz_kolom else {})}
 
     def get_rule(self, guild_id, rule_id):
         r = self.regels.get(rule_id)
@@ -124,7 +131,7 @@ class Winkel:
 
 
 winkel = Winkel()
-for naam in ("has_run_state", "has_else_column", "count_rules", "count_enabled_rules", "create_rule", "update_rule", "get_rule",
+for naam in ("has_run_state", "has_else_column", "has_exceptions_column", "count_rules", "count_enabled_rules", "create_rule", "update_rule", "get_rule",
              "list_rules", "delete_rule", "toggle_rule", "get_rule_enabled"):
     setattr(soc_provider, naam, getattr(winkel, naam))
 plan_limits.soc_rule_limit = lambda gid: winkel.limiet
