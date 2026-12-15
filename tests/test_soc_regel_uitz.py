@@ -112,6 +112,10 @@ def test_zonder_kolom(browser, thema="licht", breedte=1280, hoogte=900):
     H.reset(rules=[R2], uitz_kolom=False)
     H.open_builder(page, hash_="rulebuilder2/1", weergave="rows", gezien=gezien)
     check("geen Skip", page.locator("#rb2-exc").count() == 0)
+    H.kies_weergave(page, "flow")
+    check("zonder botsingen geen blok en geen tekst null in de Flow-balk", page.locator("#rb2-fl-conflicts").count() == 0
+          and "null" not in page.inner_text(".rb2-fl-bar"), page.inner_text(".rb2-fl-bar"))
+    H.kies_weergave(page, "rows")
     n = len(gezien)
     page.click("#rb2-save")
     page.wait_for_timeout(800)
