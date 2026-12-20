@@ -4,6 +4,7 @@
 import "../../js/features.js";
 import { API_URL } from "../../js/config.js";
 import { haalLogin, leesSessieCache, loginUrl } from "../../js/sessie.js";
+import { GOLF_NAMEN, golfPaden } from "./golven.js";
 
 const minderBeweging = window.matchMedia("(prefers-reduced-motion: reduce)");
 const wijzeMuis = window.matchMedia("(hover: hover) and (pointer: fine)");
@@ -133,69 +134,84 @@ async function stats() {
 }
 
 /* ---- B. De wisselbare plekken van het beeld -----------------------------------
-   Elke plek heeft een SVG als terugval en een <img> die verborgen blijft tot
-   img/renders/renders.json een bestand noemt EN dat bestand echt laadt. Zo zijn de
-   Blender-renders later in te zetten zonder dat de pagina verandert. */
+   Elke plek (data-slot) heeft een SVG als terugval. B, het kasteel, Bucky en het eiland staan
+   al als <picture> (AVIF, WebP, PNG) in de HTML; laadt zo'n beeld niet, dan komt de SVG terug
+   (klasse no-img). Voor de overige plekken (cloud, gem, isle, slab) noemt
+   img/renders/renders.json de naam van een render, zonder extensie ("cloud": "cloud"), en dan
+   zet dit bestand de <picture> neer. Zo zijn de Blender-renders later in te zetten
+   zonder dat de pagina verandert. Een oude naam met extensie ("b.webp") blijft werken. */
+const RENDER_MAP = new URL("../img/renders/", import.meta.url);
+
+function bewaakBeeld(plek, img) {
+    const stuk = () => plek.classList.add("no-img");
+    img.addEventListener("error", stuk, { once: true });
+    img.addEventListener("load", () => plek.classList.remove("no-img"), { once: true });
+    if (img.complete && img.naturalWidth === 0 && img.currentSrc) stuk();
+}
+
+function zetBeeld(plek, naam) {
+    // Alleen een gewone bestandsnaam in die map: geen pad, geen adres.
+    const m = /^([\w-]+)(?:\.(png|webp|avif))?$/i.exec(naam);
+    if (!m) return;
+    const basis = m[1];
+    let beelden = [...plek.querySelectorAll("picture")];
+    if (!beelden.length) {
+        const nieuw = document.createElement("picture");
+        plek.insertBefore(nieuw, plek.firstChild);
+        beelden = [nieuw];
+    }
+    beelden.forEach((beeld, i) => {
+        beeld.replaceChildren();
+        for (const [ext, type] of [["avif", "image/avif"], ["webp", "image/webp"]]) {
+            const bron = document.createElement("source");
+            bron.type = type;
+            bron.srcset = new URL(`${basis}.${ext}`, RENDER_MAP).href;
+            beeld.append(bron);
+        }
+        const img = document.createElement("img");
+        img.alt = "";
+        img.decoding = "async";
+        if (i === 0) bewaakBeeld(plek, img);   // de eerste is het echte beeld; de rest zijn schaduwkopieen
+        img.src = new URL(`${basis}.png`, RENDER_MAP).href;
+        beeld.append(img);
+    });
+    plek.classList.add("has-img");
+}
+
 async function renders() {
-    const plekken = document.querySelectorAll("[data-slot]");
+    const plekken = [...document.querySelectorAll("[data-slot]")];
     if (!plekken.length) return;
+    for (const plek of plekken) {
+        const img = plek.querySelector("img");
+        if (img) bewaakBeeld(plek, img);
+    }
     let lijst = null;
     try {
         const res = await fetch(new URL("../img/renders/renders.json", import.meta.url), { cache: "no-cache" });
         if (res.ok) lijst = await res.json();
-    } catch { /* geen lijst: de SVG's blijven staan */ }
+    } catch { /* geen lijst: wat er staat, blijft staan */ }
     if (!lijst) return;
     for (const plek of plekken) {
         const naam = lijst[plek.dataset.slot];
-        const img = plek.querySelector("img");
-        // Alleen een gewone bestandsnaam in die map: geen pad, geen adres.
-        if (!img || typeof naam !== "string" || !/^[\w.-]+\.(png|webp|avif)$/i.test(naam)) continue;
-        img.addEventListener("load", () => { img.hidden = false; plek.classList.add("has-img"); }, { once: true });
-        // Niet lazy: een verborgen <img> met loading=lazy laadt nooit, en dit beeld staat boven de vouw.
-        img.src = new URL(`../img/renders/${naam}`, import.meta.url).href;
+        if (typeof naam === "string" && naam) zetBeeld(plek, naam);
     }
 }
 
 /* ---- C. De golven --------------------------------------------------------------
-   Drie lagen en dunne lijnen die naar links uitwaaieren, elke frame opnieuw uit sinussen
-   (het ontwerp uit de blauwdruk). Pauzeert buiten beeld en tekent zacht (±30 beeld/s). */
-const NS = "http://www.w3.org/2000/svg";
-
-function maakGolf(svg) {
-    const vb = svg.viewBox.baseVal;
-    const W = vb.width, H = vb.height;
-    const n = Number(svg.dataset.lines || 0), basis = Number(svg.dataset.base), dik = Number(svg.dataset.thick || 0);
-    const rise = Number(svg.dataset.rise || 0), amp = Number(svg.dataset.amp || 1);
-    const voor = svg.querySelector(".front"), mid = svg.querySelector(".mid"), achter = svg.querySelector(".back"), g = svg.querySelector(".ln");
-    voor.style.fill = svg.dataset.front;
-    achter.style.fill = svg.dataset.back;
-    mid.style.fill = svg.dataset.mid || "none";
-    const lijnen = [];
-    for (let i = 0; i < n; i++) {
-        const p = document.createElementNS(NS, "path");
-        p.setAttribute("stroke-opacity", (0.16 + 0.5 * i / n).toFixed(2));
-        g.appendChild(p);
-        lijnen.push(p);
-    }
-    const top = (x, t, ph, k) => { const u = x / W; return basis - u * rise + amp * (24 * Math.sin(x / 105 + t + ph * (1 - u)) + 12 * Math.sin(x / 52 - t * 1.4 + k)); };
-    const dikte = (x) => dik * Math.pow(1 - x / W, 1.3) + (dik ? 6 : 0);
-    const vlak = (fn) => { let d = ""; for (let x = 0; x <= W; x += 10) d += (x ? "L" : "M") + x + " " + fn(x).toFixed(1); return d + "L" + W + " " + H + "L0 " + H + "Z"; };
-    return (t) => {
-        for (let i = 0; i < n; i++) {
-            let d = ""; const f = i / (n - 1);
-            for (let x = 0; x <= W; x += 10) d += (x ? "L" : "M") + x + " " + (top(x, t, i * 0.05, 0) - dikte(x) * f).toFixed(1);
-            lijnen[i].setAttribute("d", d);
-        }
-        voor.setAttribute("d", vlak((x) => top(x, t, 0, 0)));
-        mid.setAttribute("d", vlak((x) => top(x, t * 0.9 + 0.8, 0.4, 1.2) - 22 * (x / W)));
-        achter.setAttribute("d", vlak((x) => top(x, t * 0.8 + 1.5, 0.6, 2) - 16 - 26 * (x / W)));
-    };
-}
-
+   De vormen komen uit golven.js (ankerpunten met een eigen deining). In de HTML staan dezelfde
+   vormen op t = 0 al als vaste paden: zonder JavaScript, of met "minder beweging", blijft
+   dat beeld staan. Hier beweegt alleen wat in beeld is, en zacht (±24 beeld/s). */
 function golven() {
-    const lijst = [...document.querySelectorAll("svg.wave")].map((svg) => ({ svg, teken: maakGolf(svg), zichtbaar: true }));
-    for (const w of lijst) w.teken(0);
-    if (minderBeweging.matches || !("IntersectionObserver" in window)) return;
+    if (minderBeweging.matches) return;
+    const lijst = [];
+    for (const svg of document.querySelectorAll("svg.wave[data-wave]")) {
+        const naam = svg.dataset.wave;
+        if (!GOLF_NAMEN.includes(naam)) continue;
+        const paden = {};
+        for (const sleutel of Object.keys(golfPaden(naam, 0))) paden[sleutel] = svg.querySelector(`.w-${sleutel}`);
+        lijst.push({ svg, naam, paden, zichtbaar: true });
+    }
+    if (!lijst.length || !("IntersectionObserver" in window)) return;
     const kijker = new IntersectionObserver((items) => {
         for (const i of items) { const w = lijst.find((x) => x.svg === i.target); if (w) w.zichtbaar = i.isIntersecting; }
     });
@@ -204,9 +220,15 @@ function golven() {
     const lus = (ts) => {
         if (!laatst) laatst = ts;
         const dt = ts - laatst;
-        if (dt >= 33) {
-            t += dt / 1000 * 0.7; laatst = ts;
-            if (!document.hidden) for (const w of lijst) if (w.zichtbaar) w.teken(t);
+        if (dt >= 42) {
+            t += dt / 1000 * 0.9; laatst = ts;
+            if (!document.hidden) {
+                for (const w of lijst) {
+                    if (!w.zichtbaar) continue;
+                    const nieuw = golfPaden(w.naam, t);
+                    for (const [sleutel, d] of Object.entries(nieuw)) if (w.paden[sleutel]) w.paden[sleutel].setAttribute("d", d);
+                }
+            }
         }
         requestAnimationFrame(lus);
     };
@@ -243,16 +265,35 @@ function parallax() {
     vraag();
 }
 
-/* ---- E. De kaartenstapel: de kaart onder de muis of met focus wordt de rode ---------- */
+/* ---- E. De kaartenstapel: de kaart onder de muis of met focus komt naar voren ----------
+   De stapel (.deck) is een 3D-waaier (v3.css, K). Wie met de muis over de stapel gaat, opent hem (data-open) en
+   de kaart in die zone wordt de actieve (--a = zijn rij). De zones staan vast (in delen van de breedte van de stapel),
+   niet op wat er nu onder de muis zit: de kaarten bewegen, en dat zou anders heen en weer klapperen.
+   Met toetsenbord: focus op een kaart doet hetzelfde. Bij "minder beweging" wisselt alleen de kleur (zie de CSS). */
 function kaarten() {
     const stapel = document.querySelector("[data-deck]");
     if (!stapel) return;
     const lijst = [...stapel.querySelectorAll(".card")];
-    const zet = (kaart) => { for (const k of lijst) k.classList.toggle("is-active", k === kaart); };
-    for (const k of lijst) {
-        k.addEventListener("pointerenter", () => zet(k));
-        k.addEventListener("focusin", () => zet(k));
+    const zet = (n) => {
+        lijst.forEach((k, i) => k.classList.toggle("is-active", i === n));
+        stapel.style.setProperty("--a", String(n));
+    };
+    const open = (aan) => {
+        stapel.toggleAttribute("data-open", aan);
+        if (!aan) zet(0);
+    };
+    const GRENZEN = [0.453, 0.648, 0.826];   // rechter rand van kaart 1, 2 en 3, als deel van de stapelbreedte
+    if (wijzeMuis.matches) {
+        stapel.addEventListener("pointermove", (e) => {
+            const r = stapel.getBoundingClientRect();
+            const f = (e.clientX - r.left) / r.width;
+            open(true);
+            zet(GRENZEN.filter((g) => f > g).length);
+        });
+        stapel.addEventListener("pointerleave", () => open(false));
     }
+    lijst.forEach((k, i) => k.addEventListener("focusin", () => { open(true); zet(i); }));
+    stapel.addEventListener("focusout", (e) => { if (!stapel.contains(e.relatedTarget)) open(false); });
 }
 
 /* ---- F. Lichte onthulling van wat onder de vouw staat -------------------------------- */

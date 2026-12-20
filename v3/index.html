@@ -28,6 +28,7 @@
        wat boven de vouw staat wordt vooraf geladen: de kop (800) en de tekst (400). -->
   <link rel="preload" href="fonts/inter-800.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/inter-400.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="img/renders/bucky.avif" as="image" type="image/avif" fetchpriority="high" />
   <link rel="stylesheet" href="css/v3.css" />
   <link rel="stylesheet" href="../css/thema.css" />
   <link rel="icon" type="image/webp" href="img/bucky-mark-96.webp" />
@@ -50,7 +51,7 @@
       <linearGradient id="castleG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F9B4B0"/><stop offset=".5" stop-color="#EC5D61"/><stop offset="1" stop-color="#C21A2B"/></linearGradient>
       <linearGradient id="castleD" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E9686B"/><stop offset="1" stop-color="#9A0F20"/></linearGradient>
       <linearGradient id="rockG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFB7B2"/><stop offset="1" stop-color="#D0222F"/></linearGradient>
-      <radialGradient id="sun" cx="50%" cy="50%" r="50%"><stop class="sun-a" offset="0"/><stop class="sun-b" offset="1"/></radialGradient>
+      <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop class="sun-a" offset="0"/><stop class="sun-b" offset="1"/></linearGradient>
       <linearGradient id="bFace" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF4B4F"/><stop offset=".5" stop-color="#E5122C"/><stop offset="1" stop-color="#B30B22"/></linearGradient>
       <!-- de golven: drie lagen, van rood naar niets aan de linkerkant -->
       <linearGradient id="fadeRed" x1="0" y1="0" x2="1" y2="0"><stop class="wf-a" offset=".25"/><stop class="wf-b" offset=".7"/><stop class="wf-c" offset="1"/></linearGradient>
@@ -85,22 +86,32 @@
         <path d="M100 190 206 176 232 200" stroke="#fff" stroke-width="1.6" fill="none" opacity=".5"/>
       </symbol>
 
-      <symbol id="slab" viewBox="0 0 1020 915">
-        <clipPath id="rockStrip"><path d="M130 655 232 572 818 425 976 467 540 606 350 602Z"/></clipPath>
-        <path d="M130 655 350 602 540 606 976 467 980 560 930 748 600 800 350 882 40 868Z" fill="#C8102A"/>
-        <path d="M130 655 350 602 40 868Z" fill="#D8132A"/><path d="M350 602 350 882 40 868Z" fill="#EA2236"/>
-        <path d="M350 602 540 606 350 882Z" fill="#C8102A"/><path d="M540 606 600 800 350 882Z" fill="#E01A30"/>
-        <path d="M540 606 760 690 600 800Z" fill="#A00B1E"/><path d="M540 606 976 467 980 560 760 690Z" fill="#B80E24"/>
-        <path d="M760 690 980 560 930 748Z" fill="#7A0816"/><path d="M760 690 930 748 600 800Z" fill="#8E0918"/>
-        <path d="M130 655 232 572 818 425 976 467 540 606 350 602Z" fill="#F23A47"/>
-        <path d="M232 572 818 425 700 470 350 602Z" fill="#FF7077" opacity=".75"/><path d="M818 425 976 467 540 606 700 470Z" fill="#FF4552" opacity=".8"/>
-        <g clip-path="url(#rockStrip)"><ellipse cx="400" cy="590" rx="190" ry="26" fill="#4A0008" opacity=".38"/></g>
-        <path d="M130 655 350 602 540 606 976 467" stroke="#fff" stroke-width="3.4" fill="none" opacity=".85" stroke-linecap="round"/>
-        <path d="M232 572 818 425 976 467" stroke="#FFC7C4" stroke-width="2" fill="none" opacity=".7"/>
-        <path d="M350 602 350 882M540 606 350 882M540 606 600 800M540 606 760 690M350 602 40 868" stroke="#fff" stroke-width="1.6" fill="none" opacity=".4"/>
-        <path d="M540 606 540 580M540 606 540 632M516 606 564 606" stroke="#fff" stroke-width="2" opacity=".9"/><circle cx="540" cy="606" r="5" fill="#fff"/>
+      <symbol id="slab" viewBox="0 0 316 156">
+        <linearGradient id="slSheen" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="316" y2="156"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#3A0008" stop-opacity=".3"/></linearGradient>
+        <path d="M31 72 88 42 106 54Z" fill="#EE3446"/>
+        <path d="M88 42 106 54 165 55Z" fill="#F7505C"/>
+        <path d="M88 42 165 55 170 19Z" fill="#FF7C85"/>
+        <path d="M170 19 165 55 235 29Z" fill="#F44856"/>
+        <path d="M170 19 235 29 260-6Z" fill="#FF6872"/>
+        <path d="M260-6 235 29 313 8Z" fill="#FF858E"/>
+        <path d="M88 42 170 19 260-6M170 19 235 29M165 55 170 19" stroke="#fff" stroke-width="1" fill="none" opacity=".5"/>
+        <path d="M31 72 106 54 68 97Z" fill="#E8283A"/>
+        <path d="M31 72 68 97 3 144Z" fill="#F23F50"/>
+        <path d="M68 97 106 54 125 147Z" fill="#D4152B"/>
+        <path d="M3 144 68 97 125 147Z" fill="#E32A3E"/>
+        <path d="M106 54 165 55 125 147Z" fill="#C6102A"/>
+        <path d="M165 55 191 115 125 147Z" fill="#AE0B22"/>
+        <path d="M165 55 235 29 191 115Z" fill="#C8162C"/>
+        <path d="M235 29 248 97 191 115Z" fill="#98091E"/>
+        <path d="M165 55 313 8 235 29Z" fill="#DB2336"/>
+        <path d="M313 8 313 44 248 97 235 29Z" fill="#A50E26"/>
+        <path d="M3 144 31 72 88 42 260-6 313 8 313 44 248 97 191 115 125 147Z" fill="url(#slSheen)"/>
+        <path d="M31 72 106 54 165 55 313 8" stroke="#fff" stroke-width="2.4" fill="none" opacity=".9" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M88 42 260-6 313 8" stroke="#FFE0E2" stroke-width="1.5" fill="none" opacity=".8"/>
+        <path d="M31 72 3 144M106 54 125 147M68 97 125 147M165 55 191 115M165 55 235 29M235 29 248 97M313 8 313 44M31 72 68 97M3 144 125 147" stroke="#fff" stroke-width="1.1" fill="none" opacity=".5"/>
       </symbol>
-
+      <linearGradient id="slOcc" gradientUnits="userSpaceOnUse" x1="88" y1="42" x2="96" y2="71"><stop offset="0" stop-color="#6A0012" stop-opacity=".6"/><stop offset=".5" stop-color="#B00A24" stop-opacity=".22"/><stop offset="1" stop-color="#B00A24" stop-opacity="0"/></linearGradient>
+      <symbol id="spark" viewBox="-20 -20 40 40"><path d="M0-20 2.6-2.6 20 0 2.6 2.6 0 20-2.6 2.6-20 0-2.6-2.6Z" fill="#fff"/><circle r="3" fill="#fff"/></symbol>
       <symbol id="logoB" viewBox="0 0 200 260"><path fill="#E8102E" fill-rule="evenodd" d="M20 20 150 0 190 45V100L160 130 195 160V215L150 255 20 240ZM65 62 125 54 140 72V90L65 100ZM65 150 135 142 150 166V196L65 210Z"/><path d="M20 20 150 0 100 60 20 100Z" fill="#fff" opacity=".25"/><path d="M20 240 150 255 100 190 20 160Z" fill="#000" opacity=".25"/></symbol>
 
       <symbol id="castle" viewBox="0 0 200 250">
@@ -120,9 +131,9 @@
         <path d="M96 6V-6l10 4-10 4" fill="#E8102E"/>
         <g fill="url(#castleG)"><rect x="38" y="112" width="6" height="8"/><rect x="50" y="112" width="6" height="8"/><rect x="132" y="112" width="6" height="8"/><rect x="144" y="112" width="6" height="8"/><rect x="156" y="112" width="6" height="8"/></g>
       </symbol>
-      <symbol id="cloud" viewBox="0 0 120 70">
-        <path d="M12 60C-2 60-2 40 14 38 14 20 38 12 52 24 60 8 92 12 94 34 112 32 120 58 100 60Z" class="cloud-shade"/>
-        <path d="M12 54C-2 54-2 36 14 34 14 16 38 8 52 20 60 4 92 8 94 30 112 28 120 52 100 54Z" class="cloud-top"/>
+      <symbol id="cloud" viewBox="0 0 130 62">
+        <path d="M4 56C-5 55-4 43 7 41 6 32 16 26 25 30 28 18 44 14 53 22 60 8 84 6 94 20 102 14 116 20 114 31 126 31 130 45 118 49 124 56 108 57 104 57Z" class="cloud-shade"/>
+        <path d="M6 50C-3 49-2 39 8 37 8 29 17 24 25 28 28 17 43 13 52 20 59 7 82 5 92 18 100 13 113 18 111 28 122 28 126 40 115 44 120 50 106 50 102 50Z" class="cloud-top"/>
       </symbol>
       <symbol id="gem" viewBox="0 0 60 100">
         <path d="M30 0 58 34 30 100 2 34Z" fill="#D0102A"/>
@@ -137,7 +148,17 @@
         <path d="M5 14 30 14 45 108Z" fill="#FF6A70"/><path d="M30 14 60 14 45 108Z" fill="#C70F2A"/><path d="M60 14 85 14 45 108Z" fill="#8F0A1F"/>
         <path d="M5 14 45 60 85 14" fill="none" stroke="#fff" stroke-width="1" opacity=".45"/>
       </symbol>
-      <symbol id="binary" viewBox="0 0 40 200"><g font-family="ui-monospace,Menlo,Consolas,monospace" font-weight="600" font-size="16" fill="currentColor"><text x="6" y="16">1</text><text x="22" y="30">0</text><text x="6" y="46">1</text><text x="22" y="62">1</text><text x="6" y="78">0</text><text x="22" y="94">1</text><text x="6" y="110">1</text><text x="22" y="126">0</text><text x="6" y="142">0</text><text x="22" y="158">1</text><text x="6" y="174">1</text><text x="22" y="190">0</text></g></symbol>
+      <symbol id="binA" viewBox="0 0 34 260"><g font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="17" fill="currentColor" text-anchor="middle"><text x="17" y="16">1</text><text x="17" y="36">0</text><text x="17" y="56">1</text><text x="17" y="76">0</text><text x="17" y="96">1</text><text x="17" y="116">1</text><text x="17" y="136">0</text><text x="17" y="156">1</text><text x="17" y="176">0</text><text x="17" y="196">0</text><text x="17" y="216">1</text><text x="17" y="236">1</text><text x="17" y="256">0</text></g></symbol>
+      <symbol id="binB" viewBox="0 0 34 260"><g font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="17" fill="currentColor" text-anchor="middle"><text x="17" y="16">0</text><text x="17" y="36">1</text><text x="17" y="56">1</text><text x="17" y="76">0</text><text x="17" y="96">1</text><text x="17" y="116">0</text><text x="17" y="136">1</text><text x="17" y="156">0</text><text x="17" y="176">0</text><text x="17" y="196">1</text><text x="17" y="216">0</text><text x="17" y="236">1</text><text x="17" y="256">1</text></g></symbol>
+      <symbol id="binC" viewBox="0 0 34 260"><g font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="17" fill="currentColor" text-anchor="middle"><text x="17" y="16">1</text><text x="17" y="36">1</text><text x="17" y="56">0</text><text x="17" y="76">1</text><text x="17" y="96">0</text><text x="17" y="116">0</text><text x="17" y="136">1</text><text x="17" y="156">1</text><text x="17" y="176">0</text><text x="17" y="196">1</text><text x="17" y="216">0</text><text x="17" y="236">0</text><text x="17" y="256">1</text></g></symbol>
+      <!-- golven van de held: kleurverloop van boven naar onder (maten in de viewBox 1024 x 180) -->
+      <linearGradient id="wvFront" gradientUnits="userSpaceOnUse" x1="0" y1="20" x2="0" y2="180"><stop offset="0" class="wf1"/><stop offset=".25" class="wf2"/><stop offset=".52" class="wf3"/><stop offset=".78" class="wf4"/><stop offset="1" class="wf5"/></linearGradient>
+      <linearGradient id="wvDark" gradientUnits="userSpaceOnUse" x1="0" y1="66" x2="0" y2="180"><stop offset="0" class="wd1"/><stop offset=".15" class="wd2"/><stop offset=".27" class="wd3"/><stop offset=".4" class="wd4"/><stop offset=".6" class="wd5"/><stop offset=".85" class="wd6"/><stop offset="1" class="wd7"/></linearGradient>
+      <linearGradient id="wvBack" gradientUnits="userSpaceOnUse" x1="0" y1="40" x2="0" y2="180"><stop offset="0" class="wb1"/><stop offset=".5" class="wb2"/><stop offset="1" class="wb3"/></linearGradient>
+      <linearGradient id="wvPale" gradientUnits="userSpaceOnUse" x1="0" y1="90" x2="0" y2="180"><stop offset="0" class="wp1"/><stop offset=".55" class="wp2"/><stop offset="1" class="wp3"/></linearGradient>
+      <linearGradient id="wvLine" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="0"><stop offset="0" class="wl" stop-opacity="0"/><stop offset=".16" class="wl" stop-opacity=".62"/><stop offset=".72" class="wl" stop-opacity=".85"/><stop offset=".94" class="wl" stop-opacity="0"/></linearGradient>
+      <linearGradient id="wvFadeH" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="0"><stop offset=".28" stop-color="#000"/><stop offset=".7" stop-color="#fff"/></linearGradient>
+      <mask id="wvMaskFront" maskUnits="userSpaceOnUse" x="0" y="-20" width="1024" height="220"><rect x="0" y="-20" width="1024" height="220" fill="url(#wvFadeH)"/></mask>
     </defs>
   </svg>
 
@@ -152,7 +173,8 @@
       <nav class="nav-menu" id="nav-menu" aria-label="Main">
         <ul class="nav-links">
           <li><a href="#features">Features</a></li>
-          <li><a href="../arcade.html">Arcade</a></li>
+          <!-- Arcade alleen met een sessie (zoals v2): onder v2 zit de arcade achter de login. -->
+          <li data-auth-in hidden><a href="../arcade.html">Arcade</a></li>
           <li><a href="../v2/organisations.html">Organisations</a></li>
           <li><a href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener">Community</a></li>
         </ul>
@@ -182,70 +204,99 @@
   <main id="main">
     <!-- ===== B. Held ===== -->
     <section class="hero" id="top" aria-labelledby="hero-title">
-      <div class="wrap hero-grid">
+      <div class="wrap hero-wrap">
         <div class="hero-copy">
           <p class="eyebrow"><span>Discord</span><i aria-hidden="true"></i><span>Security</span><i aria-hidden="true"></i><span>Games</span><i aria-hidden="true"></i><span>Community</span></p>
-          <h1 class="mega" id="hero-title">MEET <em>BUCKY.</em></h1>
-          <p class="lead">Your command center for Discord. Security, engagement and more, all in one universe.</p>
+          <h1 class="mega" id="hero-title"><span class="m1">MEET</span> <em>BUCKY.</em></h1>
+          <p class="lead">Your command center for Discord.<br class="br-d" /> Security, engagement and more&nbsp;&mdash;<br class="br-d" /> all in one universe.</p>
           <div class="ctas">
             <a class="btn btn-red" href="https://discord.com/oauth2/authorize?client_id=907664862493167680&amp;scope=bot%20applications.commands&amp;permissions=8">Add to Discord <span aria-hidden="true">&rarr;</span></a>
             <a class="btn btn-line" href="#features">Explore Buckyverse</a>
           </div>
         </div>
 
-        <!-- Het beeld. Elke laag is een wisselbare plek: een SVG als terugval, en een
-             <img> die de pagina pas toont als v3/img/renders/renders.json er een
-             bestand voor noemt (de Blender-renders). Zie js/v3.js, deel B. -->
+        <!-- Het beeld. Elke laag staat op een vaste plek van het podium (hoeken in v3.css, in
+             ontwerp-eenheden). Een laag met een render heeft een <picture> (AVIF, WebP, PNG) en een
+             SVG als terugval die alleen verschijnt als de render ontbreekt of niet laadt. Een laag
+             zonder render (wolk, scherven, sokkel, golven, binaire kolom) toont de SVG; zodra
+             img/renders/renders.json er een bestand voor noemt, neemt de render het over (js/v3.js, B). -->
         <div class="art" data-art>
           <div class="stage" role="img" aria-label="Bucky, a glossy red mascot, sitting on a crystal slab in front of a giant crystal letter B and a floating castle">
-            <div class="lay lay-bin1" aria-hidden="true"><div class="bin drift"><svg viewBox="0 0 40 400"><use href="#binary" y="0" width="40" height="200"/><use href="#binary" y="200" width="40" height="200"/></svg></div></div>
-            <div class="lay lay-bin2" aria-hidden="true"><div class="bin drift drift-b"><svg viewBox="0 0 40 400"><use href="#binary" y="0" width="40" height="200"/><use href="#binary" y="200" width="40" height="200"/></svg></div></div>
-            <div class="lay lay-bin3" aria-hidden="true"><div class="bin drift drift-c"><svg viewBox="0 0 40 400"><use href="#binary" y="0" width="40" height="200"/><use href="#binary" y="200" width="40" height="200"/></svg></div></div>
+            <div class="lay lay-glow" aria-hidden="true"></div>
 
-            <div class="lay lay-b" data-depth="14" aria-hidden="true"><div class="fl fl-b"><div class="slot" data-slot="b">
-              <img alt="" width="1024" height="1024" decoding="async" hidden />
-              <svg viewBox="0 0 320 350"><use href="#crystalB"/></svg>
-            </div></div></div>
+                        <div class="lay lay-bin1" aria-hidden="true"><div class="bin drift"><svg viewBox="0 0 62 520"><use href="#binB" x="0" y="0" width="34" height="260"/><use href="#binC" x="28" y="0" width="34" height="260"/><use href="#binB" x="0" y="260" width="34" height="260"/><use href="#binC" x="28" y="260" width="34" height="260"/></svg></div></div>
+                        <div class="lay lay-bin2" aria-hidden="true"><div class="bin drift drift-b"><svg viewBox="0 0 105 520"><use href="#binA" x="0" y="0" width="34" height="260"/><use href="#binB" x="36" y="0" width="34" height="260"/><use href="#binC" x="71" y="0" width="34" height="260"/><use href="#binA" x="0" y="260" width="34" height="260"/><use href="#binB" x="36" y="260" width="34" height="260"/><use href="#binC" x="71" y="260" width="34" height="260"/></svg></div></div>
 
             <div class="lay lay-sun" aria-hidden="true"><svg viewBox="0 0 124 124"><circle cx="62" cy="62" r="62" fill="url(#sun)"/></svg></div>
+            <div class="lay lay-cloud" data-depth="26" aria-hidden="true"><div class="fl fl-c"><div class="slot" data-slot="cloud"><svg class="fallback" viewBox="0 0 130 62"><use href="#cloud"/></svg></div></div></div>
+            <div class="lay lay-cloud2" data-depth="18" aria-hidden="true"><div class="slot" data-slot="cloud"><svg class="fallback" viewBox="0 0 130 62"><use href="#cloud"/></svg></div></div>
 
-            <div class="lay lay-castle" data-depth="22" aria-hidden="true"><div class="fl fl-c"><div class="slot" data-slot="castle">
-              <img alt="" width="1024" height="1024" decoding="async" hidden />
-              <svg viewBox="0 0 200 250"><use href="#castle"/></svg>
-            </div></div></div>
-            <div class="lay lay-cloud" data-depth="26" aria-hidden="true"><div class="fl fl-c"><svg viewBox="0 0 120 70"><use href="#cloud"/></svg></div></div>
-
-            <div class="lay lay-isle1" data-depth="30" aria-hidden="true"><div class="fl"><svg viewBox="0 0 90 110"><use href="#isle"/></svg></div></div>
-            <div class="lay lay-isle2" data-depth="34" aria-hidden="true"><div class="fl fl-b"><svg viewBox="0 0 90 110"><use href="#isle"/></svg></div></div>
-            <div class="lay lay-isle3" data-depth="38" aria-hidden="true"><div class="fl fl-c"><svg viewBox="0 0 90 110"><use href="#isle"/></svg></div></div>
-
-            <div class="lay lay-bucky" data-depth="10" aria-hidden="true"><div class="fl fl-c"><div class="slot" data-slot="bucky">
-              <img alt="" width="1024" height="1024" decoding="async" hidden />
-              <svg class="bucky-art" viewBox="0 0 1020 915">
-                <use href="#slab"/>
-                <g class="breathe"><svg x="180" y="30" width="655" height="605" viewBox="0 0 260 240"><use href="#bucky"/><g transform="translate(60 72) rotate(27)"><g class="lid"><ellipse rx="20" ry="38" fill="url(#eye2)"/><ellipse cx="2" cy="-15" rx="9.5" ry="14" fill="#fff"/></g></g><g transform="translate(123 83) rotate(25)"><g class="lid"><ellipse rx="20" ry="38" fill="url(#eye2)"/><ellipse cx="2" cy="-15" rx="9.5" ry="14" fill="#fff"/></g></g></svg></g>
-              </svg>
+            <div class="lay lay-b" data-depth="14" aria-hidden="true"><div class="fl fl-b"><div class="slot has-img" data-slot="b">
+              <picture><source type="image/avif" srcset="img/renders/b.avif" /><source type="image/webp" srcset="img/renders/b.webp" /><img src="img/renders/b.png" alt="" width="1100" height="1517" decoding="async" /></picture>
+              <svg class="fallback" viewBox="0 0 320 350"><use href="#crystalB"/></svg>
             </div></div></div>
 
-            <div class="lay lay-gem1" data-depth="40" aria-hidden="true"><div class="fl"><svg viewBox="0 0 60 100"><use href="#gem"/></svg></div></div>
-            <div class="lay lay-gem2" data-depth="44" aria-hidden="true"><div class="fl fl-b"><svg viewBox="0 0 60 100"><use href="#gem"/></svg></div></div>
+            <div class="lay lay-castle" data-depth="22" aria-hidden="true"><div class="fl fl-c"><div class="slot has-img" data-slot="castle">
+              <picture><source type="image/avif" srcset="img/renders/castle.avif" /><source type="image/webp" srcset="img/renders/castle.webp" /><img src="img/renders/castle.png" alt="" width="760" height="664" decoding="async" /></picture>
+              <svg class="fallback" viewBox="0 0 200 250"><use href="#castle"/></svg>
+              <svg class="castle-b" viewBox="0 0 20 24"><text x="10" y="19.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="23" fill="#fff">B</text></svg>
+            </div></div></div>
+
+            <div class="lay lay-isle1" data-depth="30" aria-hidden="true"><div class="fl"><div class="slot has-img" data-slot="isle">
+              <picture><source type="image/avif" srcset="img/renders/isle.avif" /><source type="image/webp" srcset="img/renders/isle.webp" /><img src="img/renders/isle.png" alt="" width="360" height="257" decoding="async" /></picture>
+              <svg class="fallback" viewBox="0 0 90 110"><use href="#isle"/></svg>
+            </div></div></div>
+            <div class="lay lay-isle2" data-depth="34" aria-hidden="true"><div class="fl fl-b"><div class="slot has-img" data-slot="isle">
+              <picture><source type="image/avif" srcset="img/renders/isle.avif" /><source type="image/webp" srcset="img/renders/isle.webp" /><img src="img/renders/isle.png" alt="" width="360" height="257" decoding="async" /></picture>
+              <svg class="fallback" viewBox="0 0 90 110"><use href="#isle"/></svg>
+            </div></div></div>
+            <div class="lay lay-isle3" data-depth="38" aria-hidden="true"><div class="fl fl-c"><div class="slot has-img" data-slot="isle">
+              <picture><source type="image/avif" srcset="img/renders/isle.avif" /><source type="image/webp" srcset="img/renders/isle.webp" /><img src="img/renders/isle.png" alt="" width="360" height="257" decoding="async" /></picture>
+              <svg class="fallback" viewBox="0 0 90 110"><use href="#isle"/></svg>
+            </div></div></div>
+
+            <div class="lay lay-slab" data-depth="9" aria-hidden="true"><div class="fl fl-c"><div class="slot" data-slot="slab">
+              <svg class="fallback" viewBox="0 0 316 156"><use href="#slab"/></svg>
+            </div></div></div>
+
+            <div class="lay lay-bucky" data-depth="9" aria-hidden="true"><div class="fl fl-c"><div class="slot has-img" data-slot="bucky"><div class="contact"></div><div class="breathe">
+              <picture><source type="image/avif" srcset="img/renders/bucky.avif" /><source type="image/webp" srcset="img/renders/bucky.webp" /><img src="img/renders/bucky.png" alt="" width="900" height="752" decoding="async" fetchpriority="high" /></picture>
+              <picture class="sh sh-dark" aria-hidden="true"><source type="image/avif" srcset="img/renders/bucky.avif" /><source type="image/webp" srcset="img/renders/bucky.webp" /><img src="img/renders/bucky.png" alt="" decoding="async" /></picture>
+              <picture class="sh sh-lit" aria-hidden="true"><source type="image/avif" srcset="img/renders/bucky.avif" /><source type="image/webp" srcset="img/renders/bucky.webp" /><img src="img/renders/bucky.png" alt="" decoding="async" /></picture>
+              <svg class="fallback" viewBox="0 0 260 240"><use href="#bucky"/><g transform="translate(60 72) rotate(27)"><g class="lid"><ellipse rx="20" ry="38" fill="url(#eye2)"/><ellipse cx="2" cy="-15" rx="9.5" ry="14" fill="#fff"/></g></g><g transform="translate(123 83) rotate(25)"><g class="lid"><ellipse rx="20" ry="38" fill="url(#eye2)"/><ellipse cx="2" cy="-15" rx="9.5" ry="14" fill="#fff"/></g></g></svg>
+            </div></div></div></div>
+
+            <!-- Voorlip van de sokkel: dezelfde sokkel nog eens, afgesneden langs een schuine lijn, bovenop Bucky.
+                 Zo zit Bucky IN het kristalblok (laagvolgorde: sokkel-achter, Bucky, sokkel-voor). Een render
+                 voor "slab" in renders.json vult beide lagen. -->
+            <div class="lay lay-slabf" data-depth="9" aria-hidden="true"><div class="fl fl-c"><div class="slot" data-slot="slab">
+              <svg class="fallback" viewBox="0 0 316 156"><use href="#slab"/><path class="occ" d="M31 72 88 42 260-6 313 8 165 55 106 54Z" fill="url(#slOcc)"/></svg>
+            </div></div></div>
+
+            <div class="lay lay-gem1" data-depth="40" aria-hidden="true"><div class="fl"><div class="slot" data-slot="gem"><svg class="fallback" viewBox="0 0 60 100"><use href="#gem"/></svg></div></div></div>
+            <div class="lay lay-gem2" data-depth="44" aria-hidden="true"><div class="fl fl-b"><div class="slot" data-slot="gem"><svg class="fallback" viewBox="0 0 60 100"><use href="#gem"/></svg></div></div></div>
+
+            <svg class="lay lay-sp lay-sp1" viewBox="-20 -20 40 40" aria-hidden="true"><use href="#spark" x="-20" y="-20" width="40" height="40"/></svg>
+            <svg class="lay lay-sp lay-sp2" viewBox="-20 -20 40 40" aria-hidden="true"><use href="#spark" x="-20" y="-20" width="40" height="40"/></svg>
+            <svg class="lay lay-sp lay-sp3" viewBox="-20 -20 40 40" aria-hidden="true"><use href="#spark" x="-20" y="-20" width="40" height="40"/></svg>
+            <svg class="lay lay-sp lay-sp4" viewBox="-20 -20 40 40" aria-hidden="true"><use href="#spark" x="-20" y="-20" width="40" height="40"/></svg>
+            <svg class="lay lay-sp lay-sp5" viewBox="-20 -20 40 40" aria-hidden="true"><use href="#spark" x="-20" y="-20" width="40" height="40"/></svg>
           </div>
         </div>
       </div>
 
-      <svg class="wave wave-hero" viewBox="0 0 1000 260" preserveAspectRatio="none" aria-hidden="true" focusable="false"
-           data-base="150" data-lines="26" data-thick="70" data-front="url(#fadeRed)" data-mid="url(#fadeMid)" data-back="url(#fadeRose)" data-rise="60">
-        <path class="back"/><path class="mid"/><g class="ln" fill="none"></g><path class="front"/>
+      <svg class="wave wave-hero" data-wave="hero" viewBox="0 0 1024 180" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <path class="w-back" d="M0 75.7L12 75.4L24 74.5L36 73L48 71.1L60 69L72 66.7L84 64.4L96 62.3L108 60.5L120 59.3L132 58.5L144 58.4L156 58.5L168 58.8L180 59.2L192 59.8L204 60.4L216 61.1L228 61.7L240 62.4L252 63L264 63.5L276 63.9L288 64.1L300 64.2L312 64.6L324 65.8L336 67.8L348 70.4L360 73.6L372 77.1L384 80.8L396 84.6L408 88.1L420 91.4L432 94.1L444 96.2L456 97.5L468 98.1L480 98L492 97.7L504 97.1L516 96.3L528 95.4L540 94.4L552 93.3L564 92.3L576 91.4L588 90.7L600 90.1L612 89.8L624 89.7L636 88.9L648 87.2L660 84.7L672 81.6L684 77.9L696 74L708 70L720 66.1L732 62.6L744 59.6L756 57.4L768 56L780 55.5L792 55.2L804 54.4L816 53.2L828 51.5L840 49.6L852 47.6L864 45.6L876 43.8L888 42.3L900 41.1L912 40.5L924 40.5L936 41.9L948 44.9L960 49L972 53.7L984 58.4L996 62.4L1008 65.4L1020 66.8L1024 66.9L1024 182L0 182Z"/><path class="w-pale" d="M0 114.3L12 114.1L24 113.7L36 113.1L48 112.3L60 111.3L72 110.2L84 108.9L96 107.7L108 106.5L120 105.4L132 104.4L144 103.5L156 102.9L168 102.5L180 102.4L192 102.6L204 103.1L216 104L228 105.2L240 106.6L252 108.2L264 109.9L276 111.7L288 113.4L300 115L312 116.5L324 117.6L336 118.5L348 119.1L360 119.2L372 119.2L384 119L396 118.7L408 118.3L420 117.8L432 117.2L444 116.5L456 115.9L468 115.2L480 114.5L492 113.9L504 113.4L516 112.9L528 112.5L540 112.2L552 112.1L564 112L576 111.7L588 111L600 109.9L612 108.5L624 106.9L636 105.1L648 103.2L660 101.3L672 99.5L684 97.8L696 96.3L708 95.2L720 94.3L732 93.9L744 93.7L756 93.1L768 91.9L780 90L792 87.6L804 84.9L816 81.9L828 78.9L840 76L852 73.4L864 71.2L876 69.5L888 68.5L900 68.1L912 68.6L924 70.1L936 72.4L948 75.4L960 78.7L972 82L984 85.1L996 87.7L1008 89.5L1020 90.3L1024 90.4L1024 182L0 182Z"/><path class="w-lines" d="M0 67.7L16 66.5L32 64.2L48 61L64 57.3L80 53.5L96 50L112 47.2L128 45.5L144 45.1L160 45.8L176 46.5L192 47.2L208 47.7L224 48.3L240 49L256 49.8L272 50.8L288 52L304 54.2L320 58.6L336 64.7L352 72L368 79.7L384 86.8L400 92.6L416 96.5L432 98.1L448 98.6L464 98.8L480 98.8L496 98.7L512 98.4L528 98L544 97.6L560 97.2L576 96.9L592 96.7L608 96.4L624 94.6L640 91.3L656 86.8L672 81.5L688 76L704 70.8L720 66.3L736 63.2L752 61.6L768 61.3L784 59.6L800 56.4L816 52.1L832 47L848 42L864 37.7L880 34.5L896 32.8L912 33L928 35L944 38.4L960 42.8L976 47.3L992 51.2L1008 54L1024 55M0 70.5L16 69.4L32 67.3L48 64.2L64 60.7L80 57L96 53.5L112 50.8L128 49.1L144 48.7L160 49.4L176 50.1L192 50.6L208 51.1L224 51.6L240 52.1L256 52.8L272 53.6L288 54.6L304 56.7L320 60.9L336 66.9L352 74L368 81.5L384 88.5L400 94.1L416 97.9L432 99.3L448 99.6L464 99.8L480 99.7L496 99.4L512 99.1L528 98.6L544 98.2L560 97.8L576 97.5L592 97.3L608 96.9L624 95.2L640 91.9L656 87.4L672 82.1L688 76.6L704 71.4L720 67L736 63.8L752 62.2L768 61.9L784 60.3L800 57.1L816 52.7L832 47.7L848 42.6L864 38.2L880 35L896 33.4L912 33.5L928 35.4L944 38.8L960 43.1L976 47.6L992 51.6L1008 54.3L1024 55.3M0 73.5L16 72.6L32 70.6L48 67.7L64 64.2L80 60.5L96 57.2L112 54.4L128 52.7L144 52.3L160 53L176 53.6L192 54L208 54.4L224 54.8L240 55.2L256 55.7L272 56.3L288 57.2L304 59.1L320 63.1L336 68.9L352 75.9L368 83.2L384 90L400 95.5L416 99.1L432 100.4L448 100.6L464 100.7L480 100.5L496 100.2L512 99.8L528 99.3L544 98.8L560 98.4L576 98.1L592 97.8L608 97.5L624 95.8L640 92.5L656 88L672 82.7L688 77.2L704 72L720 67.6L736 64.5L752 62.9L768 62.6L784 61L800 57.7L816 53.3L832 48.3L848 43.2L864 38.8L880 35.5L896 33.9L912 34L928 35.9L944 39.3L960 43.5L976 48L992 51.9L1008 54.6L1024 55.6M0 76.8L16 76L32 74.1L48 71.3L64 67.8L80 64.2L96 60.9L112 58.1L128 56.4L144 55.9L160 56.5L176 57L192 57.4L208 57.6L224 57.8L240 58.1L256 58.4L272 58.9L288 59.6L304 61.3L320 65.1L336 70.8L352 77.6L368 84.7L384 91.4L400 96.8L416 100.2L432 101.4L448 101.6L464 101.5L480 101.3L496 100.9L512 100.5L528 100L544 99.5L560 99L576 98.7L592 98.5L608 98.2L624 96.4L640 93.1L656 88.7L672 83.4L688 77.9L704 72.7L720 68.4L736 65.2L752 63.6L768 63.3L784 61.7L800 58.4L816 54L832 48.9L848 43.9L864 39.4L880 36.1L896 34.4L912 34.5L928 36.3L944 39.7L960 43.9L976 48.3L992 52.2L1008 54.9L1024 55.9M0 80.4L16 79.6L32 77.8L48 75L64 71.6L80 68L96 64.6L112 61.9L128 60.1L144 59.5L160 60L176 60.4L192 60.6L208 60.7L224 60.8L240 60.8L256 61L272 61.3L288 61.8L304 63.3L320 67L336 72.5L352 79.1L368 86.1L384 92.7L400 97.9L416 101.3L432 102.4L448 102.5L464 102.3L480 102.1L496 101.7L512 101.2L528 100.7L544 100.2L560 99.7L576 99.4L592 99.2L608 98.9L624 97.2L640 93.9L656 89.4L672 84.2L688 78.7L704 73.5L720 69.1L736 66L752 64.4L768 64.1L784 62.4L800 59.1L816 54.7L832 49.6L848 44.5L864 40L880 36.6L896 34.9L912 34.9L928 36.7L944 40L960 44.2L976 48.7L992 52.5L1008 55.1L1024 56.1M0 84.1L16 83.4L32 81.6L48 78.9L64 75.5L80 71.9L96 68.4L112 65.6L128 63.7L144 63.1L160 63.4L176 63.7L192 63.7L208 63.7L224 63.6L240 63.5L256 63.4L272 63.6L288 63.9L304 65.3L320 68.8L336 74.1L352 80.6L368 87.5L384 93.9L400 99L416 102.3L432 103.3L448 103.3L464 103.2L480 102.9L496 102.4L512 101.9L528 101.4L544 100.9L560 100.5L576 100.1L592 100L608 99.7L624 98L640 94.7L656 90.2L672 85L688 79.5L704 74.4L720 70L736 66.8L752 65.2L768 64.9L784 63.2L800 59.8L816 55.4L832 50.2L848 45.1L864 40.5L880 37.1L896 35.4L912 35.4L928 37.1L944 40.4L960 44.6L976 48.9L992 52.8L1008 55.4L1024 56.3M0 88L16 87.4L32 85.6L48 82.8L64 79.4L80 75.7L96 72.2L112 69.3L128 67.3L144 66.5L160 66.7L176 66.8L192 66.7L208 66.5L224 66.2L240 65.9L256 65.7L272 65.7L288 65.8L304 67L320 70.4L336 75.6L352 81.9L368 88.7L384 95L400 100.1L416 103.3L432 104.3L448 104.2L464 104L480 103.7L496 103.2L512 102.7L528 102.2L544 101.7L560 101.3L576 101L592 100.8L608 100.5L624 98.8L640 95.6L656 91.1L672 85.9L688 80.4L704 75.2L720 70.8L736 67.7L752 66L768 65.6L784 63.9L800 60.6L816 56L832 50.9L848 45.7L864 41.1L880 37.7L896 35.8L912 35.8L928 37.5L944 40.7L960 44.9L976 49.2L992 53L1008 55.6L1024 56.5M0 92.1L16 91.5L32 89.6L48 86.8L64 83.3L80 79.6L96 76L112 72.9L128 70.8L144 69.9L160 69.9L176 69.8L192 69.6L208 69.1L224 68.7L240 68.2L256 67.8L272 67.6L288 67.6L304 68.6L320 71.9L336 76.9L352 83.2L368 89.9L384 96.1L400 101.1L416 104.2L432 105.2L448 105.1L464 104.9L480 104.5L496 104.1L512 103.6L528 103.1L544 102.6L560 102.2L576 101.9L592 101.7L608 101.5L624 99.8L640 96.5L656 92.1L672 86.9L688 81.4L704 76.2L720 71.7L736 68.5L752 66.9L768 66.5L784 64.7L800 61.3L816 56.7L832 51.5L848 46.3L864 41.6L880 38.1L896 36.3L912 36.2L928 37.9L944 41.1L960 45.2L976 49.5L992 53.3L1008 55.8L1024 56.7M0 96.3L16 95.6L32 93.7L48 90.9L64 87.3L80 83.4L96 79.7L112 76.5L128 74.2L144 73.1L160 72.9L176 72.7L192 72.2L208 71.6L224 70.9L240 70.3L256 69.8L272 69.4L288 69.2L304 70.1L320 73.3L336 78.2L352 84.4L368 91L384 97.1L400 102.1L416 105.2L432 106.1L448 106L464 105.8L480 105.4L496 105L512 104.5L528 104L544 103.5L560 103.1L576 102.9L592 102.7L608 102.5L624 100.8L640 97.5L656 93.1L672 87.9L688 82.3L704 77.1L720 72.7L736 69.4L752 67.7L768 67.3L784 65.4L800 62L816 57.4L832 52.1L848 46.8L864 42.1L880 38.6L896 36.7L912 36.6L928 38.2L944 41.4L960 45.4L976 49.7L992 53.5L1008 56L1024 56.9M0 100.5L16 99.8L32 97.9L48 94.9L64 91.2L80 87.2L96 83.3L112 79.9L128 77.5L144 76.1L160 75.8L176 75.4L192 74.7L208 73.9L224 73.1L240 72.3L256 71.6L272 71L288 70.8L304 71.5L320 74.5L336 79.4L352 85.5L368 92L384 98.1L400 103L416 106.1L432 107L448 106.9L464 106.7L480 106.4L496 106L512 105.5L528 105L544 104.6L560 104.2L576 103.9L592 103.8L608 103.6L624 101.9L640 98.6L656 94.2L672 88.9L688 83.4L704 78.1L720 73.6L736 70.3L752 68.6L768 68.1L784 66.2L800 62.7L816 58L832 52.7L848 47.4L864 42.6L880 39.1L896 37.1L912 36.9L928 38.5L944 41.6L960 45.7L976 49.9L992 53.7L1008 56.2L1024 57.1M0 104.8L16 104L32 102L48 98.9L64 95L80 90.8L96 86.8L112 83.2L128 80.6L144 79L160 78.5L176 77.9L192 77L208 76L224 75L240 74L256 73.2L272 72.5L288 72.1L304 72.8L320 75.7L336 80.5L352 86.6L368 93L384 99.1L400 104L416 107.1L432 108L448 107.9L464 107.7L480 107.4L496 107L512 106.6L528 106.1L544 105.7L560 105.3L576 105.1L592 105L608 104.7L624 103L640 99.8L656 95.3L672 90L688 84.4L704 79.1L720 74.6L736 71.2L752 69.4L768 68.9L784 66.9L800 63.4L816 58.7L832 53.3L848 47.9L864 43.1L880 39.5L896 37.5L912 37.2L928 38.8L944 41.9L960 45.9L976 50.1L992 53.8L1008 56.4L1024 57.2M0 109.2L16 108.3L32 106L48 102.8L64 98.7L80 94.4L96 90.1L112 86.3L128 83.5L144 81.8L160 81L176 80.2L192 79.1L208 78L224 76.8L240 75.7L256 74.7L272 73.9L288 73.4L304 74L320 76.9L336 81.6L352 87.6L368 94.1L384 100.1L400 105.1L416 108.2L432 109.1L448 109L464 108.8L480 108.5L496 108.2L512 107.7L528 107.3L544 106.9L560 106.6L576 106.3L592 106.2L608 105.9L624 104.2L640 100.9L656 96.4L672 91.1L688 85.5L704 80.1L720 75.5L736 72.1L752 70.3L768 69.7L784 67.7L800 64.1L816 59.3L832 53.8L848 48.4L864 43.5L880 39.9L896 37.8L912 37.6L928 39.1L944 42.1L960 46.1L976 50.3L992 54L1008 56.5L1024 57.4M0 113.5L16 112.4L32 110L48 106.6L64 102.3L80 97.7L96 93.2L112 89.3L128 86.2L144 84.3L160 83.3L176 82.3L192 81.1L208 79.8L224 78.4L240 77.2L256 76.1L272 75.2L288 74.6L304 75.2L320 78L336 82.7L352 88.7L368 95.1L384 101.2L400 106.1L416 109.3L432 110.2L448 110.2L464 110L480 109.8L496 109.4L512 109L528 108.6L544 108.2L560 107.9L576 107.6L592 107.5L608 107.2L624 105.5L640 102.2L656 97.6L672 92.2L688 86.6L704 81.1L720 76.5L736 73L752 71.1L768 70.4L784 68.4L800 64.7L816 59.8L832 54.3L848 48.8L864 43.9L880 40.2L896 38.1L912 37.8L928 39.3L944 42.3L960 46.3L976 50.5L992 54.2L1008 56.6L1024 57.5M0 117.8L16 116.5L32 113.9L48 110.2L64 105.8L80 100.9L96 96.2L112 92L128 88.7L144 86.6L160 85.5L176 84.2L192 82.9L208 81.4L224 79.9L240 78.6L256 77.4L272 76.4L288 75.8L304 76.3L320 79.1L336 83.8L352 89.7L368 96.2L384 102.3L400 107.3L416 110.4L432 111.4L448 111.4L464 111.3L480 111.1L496 110.8L512 110.4L528 110L544 109.6L560 109.3L576 109L592 108.8L608 108.6L624 106.8L640 103.4L656 98.8L672 93.4L688 87.6L704 82.2L720 77.4L736 73.9L752 71.9L768 71.2L784 69L800 65.3L816 60.4L832 54.8L848 49.3L864 44.3L880 40.6L896 38.4L912 38.1L928 39.6L944 42.5L960 46.5L976 50.7L992 54.3L1008 56.8L1024 57.6M0 121.9L16 120.5L32 117.6L48 113.7L64 109L80 104L96 99L112 94.6L128 91.1L144 88.7L160 87.4L176 86L192 84.5L208 82.9L224 81.3L240 79.8L256 78.6L272 77.6L288 76.9L304 77.4L320 80.1L336 84.9L352 90.9L368 97.4L384 103.5L400 108.5L416 111.7L432 112.7L448 112.8L464 112.7L480 112.5L496 112.2L512 111.9L528 111.5L544 111.1L560 110.7L576 110.5L592 110.3L608 109.9L624 108.1L640 104.7L656 100L672 94.5L688 88.7L704 83.2L720 78.4L736 74.8L752 72.7L768 71.9L784 69.7L800 65.9L816 60.9L832 55.3L848 49.6L864 44.7L880 40.9L896 38.7L912 38.3L928 39.8L944 42.7L960 46.6L976 50.8L992 54.4L1008 56.9L1024 57.8M0 126L16 124.3L32 121.2L48 117L64 112L80 106.7L96 101.6L112 96.9L128 93.2L144 90.6L160 89.1L176 87.6L192 85.9L208 84.2L224 82.5L240 81L256 79.7L272 78.7L288 78L304 78.4L320 81.2L336 86L352 92L368 98.6L384 104.8L400 109.8L416 113.1L432 114.1L448 114.2L464 114.2L480 114L496 113.8L512 113.4L528 113L544 112.6L560 112.3L576 112L592 111.7L608 111.4L624 109.5L640 106L656 101.2L672 95.7L688 89.8L704 84.2L720 79.3L736 75.6L752 73.5L768 72.6L784 70.3L800 66.4L816 61.4L832 55.7L848 50L864 45L880 41.1L896 38.9L912 38.5L928 39.9L944 42.9L960 46.8L976 50.9L992 54.6L1008 57L1024 57.9M0 129.9L16 127.9L32 124.5L48 120.1L64 114.9L80 109.3L96 103.9L112 99L128 95.1L144 92.4L160 90.7L176 89L192 87.2L208 85.4L224 83.7L240 82.1L256 80.8L272 79.7L288 79.1L304 79.6L320 82.4L336 87.2L352 93.3L368 99.9L384 106.1L400 111.2L416 114.6L432 115.7L448 115.8L464 115.8L480 115.7L496 115.4L512 115.1L528 114.7L544 114.3L560 113.9L576 113.5L592 113.2L608 112.8L624 110.8L640 107.3L656 102.5L672 96.8L688 90.8L704 85.1L720 80.2L736 76.4L752 74.2L768 73.2L784 70.8L800 66.9L816 61.8L832 56.1L848 50.3L864 45.2L880 41.4L896 39.1L912 38.7L928 40.1L944 43L960 46.9L976 51.1L992 54.7L1008 57.2L1024 58"/><path class="w-front" d="M0 141.7L12 141.6L24 141.2L36 140.7L48 139.9L60 139L72 137.9L84 136.7L96 135.5L108 134.2L120 133L132 131.8L144 130.8L156 129.9L168 129.2L180 128.7L192 128.4L204 128.4L216 128.1L228 127.4L240 126.5L252 125.3L264 123.8L276 122.3L288 120.6L300 118.9L312 117.3L324 115.8L336 114.5L348 113.4L360 112.7L372 112.3L384 112.2L396 111.9L408 111.4L420 110.5L432 109.5L444 108.2L456 106.8L468 105.4L480 103.9L492 102.5L504 101.2L516 100.1L528 99.2L540 98.5L552 98.2L564 98L576 97.3L588 95.8L600 93.5L612 90.6L624 87.2L636 83.6L648 79.9L660 76.4L672 73.2L684 70.5L696 68.4L708 67.1L720 66.7L732 65.5L744 62.2L756 57.2L768 51.1L780 45L792 39.5L804 35.6L816 33.6L828 33.2L840 31.8L852 29.4L864 26.6L876 23.8L888 21.6L900 20.5L912 21L924 24.8L936 30.3L948 35L960 36.9L972 37.8L984 40.3L996 43.4L1008 46.1L1020 47.6L1024 47.7L1024 182L0 182Z" mask="url(#wvMaskFront)"/><path class="w-dark" d="M640 189.7L652 187.7L664 182.1L676 174.2L688 165.7L700 158.4L712 153.9L724 152.7L736 148.6L748 140.5L760 130.1L772 119.7L784 111.6L796 107.5L808 106.6L820 103.6L832 98.5L844 92.7L856 87.3L868 83.4L880 82.1L892 81.2L904 78.8L916 75.6L928 72.5L940 70.4L952 69.8L964 70.2L976 71L988 71.8L1000 72.1L1012 76.3L1024 80.4L1024 182L640 182Z"/>
       </svg>
     </section>
 
     <!-- ===== C. Vier kenmerken ===== -->
     <section class="strip" aria-label="What Bucky does">
       <ul class="wrap strip-list" data-reveal>
-        <li class="s"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 6 9v10c0 9 6 15 14 18 8-3 14-9 14-18V9Z"/></svg><div><b>Security</b><span>Advanced protection for your server.</span></div></li>
-        <li class="s"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="12" width="34" height="18" rx="9"/><path d="M12 17v8M8 21h8M27 19h.01M31 23h.01"/></svg><div><b>Arcade</b><span>Play, compete and earn rewards.</span></div></li>
-        <li class="s"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 5 5 13l15 8 15-8Z"/><path d="m5 20 15 8 15-8M5 27l15 8 15-8"/></svg><div><b>Organisations</b><span>Build and manage your community.</span></div></li>
-        <li class="s"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="15" cy="14" r="6"/><path d="M4 33c0-7 5-11 11-11s11 4 11 11"/><circle cx="28" cy="13" r="4.5"/><path d="M29 22c4 1 7 4 7 10"/></svg><div><b>Community</b><span>Connect, learn and grow together.</span></div></li>
+        <li class="s"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5 7 11v12c0 11 7 18 17 21 10-3 17-10 17-21V11Z"/></svg><div><b>Security</b><span>Advanced protection for your server.</span></div></li>
+        <li class="s"><svg class="ic-wide" viewBox="0 0 48 48" aria-hidden="true"><path d="M11 14h26c6 0 9 5 10 12l1 8c.5 4-4 6-7 3l-5-6H12l-5 6c-3 3-7 1-7-3l1-8c1-7 4-12 10-12Z" transform="translate(0 -4)"/><path d="M15 19v8M11 23h8M33 21h.01M38 25h.01" transform="translate(0 -4)"/></svg><div><b>Arcade</b><span>Play, compete and earn rewards.</span></div></li>
+        <li class="s"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6 6 16l18 10 18-10Z"/><path d="m6 24 18 10 18-10M6 32l18 10 18-10"/></svg><div><b>Organisations</b><span>Build and manage your community.</span></div></li>
+        <li class="s"><svg class="ic-wide" viewBox="0 0 48 48" aria-hidden="true"><circle cx="18" cy="15" r="7"/><path d="M4 40c0-8 6-13 14-13s14 5 14 13"/><circle cx="34" cy="14" r="5.5"/><path d="M36 25c6 1 10 5 10 13"/></svg><div><b>Community</b><span>Connect, learn and grow together.</span></div></li>
       </ul>
     </section>
 
@@ -259,35 +310,47 @@
           <a class="btn btn-red" href="../security.html">Explore all features <span aria-hidden="true">&rarr;</span></a>
         </div>
 
-        <!-- De kaarten zijn echte links. De actieve (rood) volgt hover en toetsenbordfocus;
-             zonder JS blijft de eerste actief. -->
+        <!-- De kaarten zijn echte links en vier keer dezelfde kaart: zelfde vorm, afmeting, hoekstraal en kanteling (v3.css, K),
+             elk op een eigen diepte in één perspectief-container. De voorste (rood) volgt hover en toetsenbordfocus; zonder JS blijft de eerste voorop. -->
         <ul class="deck" data-deck data-reveal>
-          <li class="card is-active">
+          <li class="card card--d0 is-active">
             <a href="../security.html" aria-describedby="c1-d">
-              <svg class="card-ic" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 6 9v10c0 9 6 15 14 18 8-3 14-9 14-18V9Z"/></svg>
-              <span class="card-body"><b class="card-t">Security</b><span class="card-d" id="c1-d">Keep your server safe with powerful moderation tools.</span></span>
-              <span class="go" aria-hidden="true">&rarr;</span>
+              <span class="glass" aria-hidden="true"><span class="g-rim"></span><span class="g-fill"></span><span class="g-red"></span></span>
+              <span class="c-in">
+                <svg class="card-ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5 7 11v12c0 11 7 18 17 21 10-3 17-10 17-21V11Z"/></svg>
+                <span class="card-body"><b class="card-t">Security</b><span class="card-d" id="c1-d">Keep your server safe with powerful moderation tools.</span></span>
+                <span class="go" aria-hidden="true">&rarr;</span>
+              </span>
             </a>
           </li>
-          <li class="card">
+          <li class="card card--d1">
             <a href="../arcade.html" aria-describedby="c2-d">
-              <svg class="card-ic" viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="12" width="34" height="18" rx="9"/><path d="M12 17v8M8 21h8M27 19h.01M31 23h.01"/></svg>
-              <span class="card-body"><b class="card-t">Arcade</b><span class="card-d" id="c2-d">Play, compete and earn rewards.</span></span>
-              <span class="go" aria-hidden="true">&rarr;</span>
+              <span class="glass" aria-hidden="true"><span class="g-rim"></span><span class="g-fill"></span><span class="g-red"></span></span>
+              <span class="c-in">
+                <svg class="card-ic ic-wide" viewBox="0 0 48 48" aria-hidden="true"><path d="M11 14h26c6 0 9 5 10 12l1 8c.5 4-4 6-7 3l-5-6H12l-5 6c-3 3-7 1-7-3l1-8c1-7 4-12 10-12Z" transform="translate(0 -4)"/><path d="M15 19v8M11 23h8M33 21h.01M38 25h.01" transform="translate(0 -4)"/></svg>
+                <span class="card-body"><b class="card-t">Arcade</b><span class="card-d" id="c2-d">Play, compete and earn rewards.</span></span>
+                <span class="go" aria-hidden="true">&rarr;</span>
+              </span>
             </a>
           </li>
-          <li class="card">
+          <li class="card card--d2">
             <a href="../v2/organisations.html" aria-describedby="c3-d">
-              <svg class="card-ic" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 5 5 13l15 8 15-8Z"/><path d="m5 20 15 8 15-8M5 27l15 8 15-8"/></svg>
-              <span class="card-body"><b class="card-t">Organisations</b><span class="card-d" id="c3-d">Four rival organisations to build and manage.</span></span>
-              <span class="go" aria-hidden="true">&rarr;</span>
+              <span class="glass" aria-hidden="true"><span class="g-rim"></span><span class="g-fill"></span><span class="g-red"></span></span>
+              <span class="c-in">
+                <svg class="card-ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6 6 16l18 10 18-10Z"/><path d="m6 24 18 10 18-10M6 32l18 10 18-10"/></svg>
+                <span class="card-body"><b class="card-t">Organisations</b><span class="card-d" id="c3-d">Four rival organisations to build and manage.</span></span>
+                <span class="go" aria-hidden="true">&rarr;</span>
+              </span>
             </a>
           </li>
-          <li class="card">
+          <li class="card card--d3">
             <a href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener" aria-describedby="c4-d">
-              <svg class="card-ic" viewBox="0 0 40 40" aria-hidden="true"><circle cx="15" cy="14" r="6"/><path d="M4 33c0-7 5-11 11-11s11 4 11 11"/><circle cx="28" cy="13" r="4.5"/><path d="M29 22c4 1 7 4 7 10"/></svg>
-              <span class="card-body"><b class="card-t">Community</b><span class="card-d" id="c4-d">Connect, learn and grow together on Discord.</span></span>
-              <span class="go" aria-hidden="true">&rarr;</span>
+              <span class="glass" aria-hidden="true"><span class="g-rim"></span><span class="g-fill"></span><span class="g-red"></span></span>
+              <span class="c-in">
+                <svg class="card-ic ic-wide" viewBox="0 0 48 48" aria-hidden="true"><circle cx="18" cy="15" r="7"/><path d="M4 40c0-8 6-13 14-13s14 5 14 13"/><circle cx="34" cy="14" r="5.5"/><path d="M36 25c6 1 10 5 10 13"/></svg>
+                <span class="card-body"><b class="card-t">Community</b><span class="card-d" id="c4-d">Connect, learn and grow together on Discord.</span></span>
+                <span class="go" aria-hidden="true">&rarr;</span>
+              </span>
             </a>
           </li>
         </ul>
@@ -298,9 +361,8 @@
          er komt niets op de pagina zolang die er niet zijn. De mockup noemt ook
          "99.9% uptime": daar is geen bron voor, dus die rij bestaat niet. ===== -->
     <section class="stats" data-stats hidden aria-label="Bucky in numbers">
-      <svg class="wave wave-stats" viewBox="0 0 1000 120" preserveAspectRatio="none" aria-hidden="true" focusable="false"
-           data-base="70" data-lines="0" data-front="url(#fadeRose)" data-back="url(#fadeRose)" data-rise="0" data-amp="0.6" data-mid="">
-        <path class="back"/><path class="mid"/><g class="ln"></g><path class="front"/>
+      <svg class="wave wave-stats" data-wave="stats" viewBox="0 0 1024 160" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <path class="w-back" d="M0 54.3L12 54.1L24 53.7L36 53.1L48 52.2L60 51.1L72 49.9L84 48.5L96 47.1L108 45.7L120 44.3L132 42.9L144 41.8L156 40.7L168 39.9L180 39.4L192 39.1L204 39L216 39.2L228 39.7L240 40.4L252 41.4L264 42.5L276 43.9L288 45.3L300 46.8L312 48.4L324 49.9L336 51.4L348 52.8L360 54.1L372 55.2L384 56.1L396 56.7L408 57.1L420 57.2L432 57.1L444 56.7L456 56.1L468 55.3L480 54.3L492 53.1L504 51.8L516 50.4L528 48.9L540 47.4L552 46L564 44.6L576 43.4L588 42.3L600 41.4L612 40.7L624 40.3L636 40.1L648 40.1L660 40.5L672 41.2L684 42.1L696 43.4L708 44.8L720 46.4L732 48.2L744 50L756 51.8L768 53.7L780 55.4L792 57L804 58.5L816 59.7L828 60.6L840 61.3L852 61.7L864 61.7L876 61.2L888 60.1L900 58.5L912 56.4L924 53.9L936 51.3L948 48.6L960 45.9L972 43.5L984 41.4L996 39.8L1008 38.7L1020 38.2L1024 38.1L1024 162L0 162Z"/><path class="w-front" d="M0 94.3L12 94.1L24 93.8L36 93.1L48 92.3L60 91.3L72 90.1L84 88.8L96 87.3L108 85.9L120 84.4L132 83L144 81.6L156 80.4L168 79.3L180 78.4L192 77.7L204 77.2L216 77L228 77L240 77.3L252 77.8L264 78.5L276 79.3L288 80.4L300 81.6L312 82.8L324 84.2L336 85.6L348 87.1L360 88.5L372 89.8L384 91.1L396 92.2L408 93.2L420 94L432 94.6L444 95L456 95.2L468 95.2L480 94.9L492 94.4L504 93.7L516 92.8L528 91.7L540 90.4L552 89.1L564 87.6L576 86.2L588 84.7L600 83.2L612 81.8L624 80.4L636 79.2L648 78.2L660 77.4L672 76.7L684 76.3L696 76.1L708 76.2L720 76.6L732 77.5L744 78.8L756 80.4L768 82.2L780 84.3L792 86.4L804 88.7L816 90.9L828 93L840 94.9L852 96.6L864 97.9L876 98.9L888 99.6L900 99.8L912 99.3L924 98L936 96L948 93.4L960 90.4L972 87.5L984 84.7L996 82.5L1008 80.9L1020 80.2L1024 80.1L1024 162L0 162Z"/>
       </svg>
       <dl class="wrap stats-list" data-stats-list data-reveal></dl>
     </section>
@@ -309,11 +371,25 @@
     <section class="cta" aria-labelledby="cta-title">
       <div class="wrap">
         <div class="banner" data-reveal>
+          <div class="banner-bg" aria-hidden="true">
+            <svg class="banner-swoosh" viewBox="0 0 560 190" preserveAspectRatio="none" focusable="false">
+              <path d="M0 190C110 176 230 150 330 96 400 58 470 30 560 24V190Z" fill="rgba(255,120,128,.16)"/>
+              <path d="M120 190C230 170 340 130 430 92 480 70 520 62 560 60V190Z" fill="rgba(60,0,10,.32)"/>
+              <path d="M60 190C190 182 330 140 420 78 470 46 520 30 560 26" fill="none" stroke="rgba(255,225,228,.75)" stroke-width="1.4"/>
+            </svg>
+          </div>
+          <!-- Bucky kijkt naar de tekst: alleen het beeld is gespiegeld (.flip); het licht blijft linksboven doordat de
+               schaduwkopieen op de gespiegelde kant staan (v3.css, I). Hij steekt boven het blok uit; de onderrand is afgesneden. -->
           <div class="banner-art" aria-hidden="true">
-            <svg class="b-bucky" viewBox="0 0 260 240"><g class="breathe"><use href="#bucky"/><g transform="translate(60 72) rotate(27)"><g class="lid"><ellipse rx="20" ry="38" fill="url(#eye2)"/><ellipse cx="2" cy="-15" rx="9.5" ry="14" fill="#fff"/></g></g><g transform="translate(123 83) rotate(25)"><g class="lid"><ellipse rx="20" ry="38" fill="url(#eye2)"/><ellipse cx="2" cy="-15" rx="9.5" ry="14" fill="#fff"/></g></g></g></svg>
-            <svg class="b-gem b-gem1" viewBox="0 0 60 100"><use href="#gem"/></svg>
-            <svg class="b-gem b-gem2" viewBox="0 0 60 100"><use href="#gem"/></svg>
-            <svg class="b-gem b-gem3" viewBox="0 0 60 100"><use href="#gem"/></svg>
+            <div class="b-bucky"><div class="flip"><div class="breathe">
+              <picture><source type="image/avif" srcset="img/renders/bucky.avif" /><source type="image/webp" srcset="img/renders/bucky.webp" /><img src="img/renders/bucky.png" alt="" width="900" height="752" loading="lazy" decoding="async" /></picture>
+              <picture class="sh b-dark"><source type="image/avif" srcset="img/renders/bucky.avif" /><source type="image/webp" srcset="img/renders/bucky.webp" /><img src="img/renders/bucky.png" alt="" loading="lazy" decoding="async" /></picture>
+              <picture class="sh b-lit"><source type="image/avif" srcset="img/renders/bucky.avif" /><source type="image/webp" srcset="img/renders/bucky.webp" /><img src="img/renders/bucky.png" alt="" loading="lazy" decoding="async" /></picture>
+            </div></div></div>
+            <svg class="b-slab" viewBox="0 0 316 156" focusable="false"><use href="#slab"/></svg>
+            <svg class="b-gem b-gem1" viewBox="0 0 60 100" focusable="false"><use href="#gem"/></svg>
+            <svg class="b-gem b-gem2" viewBox="0 0 60 100" focusable="false"><use href="#gem"/></svg>
+            <svg class="b-gem b-gem3" viewBox="0 0 60 100" focusable="false"><use href="#gem"/></svg>
           </div>
           <div class="banner-body">
             <h2 id="cta-title">READY TO<br />JOIN BUCKYVERSE?</h2>
@@ -327,9 +403,8 @@
 
   <!-- ===== G. Voet ===== -->
   <footer class="foot">
-    <svg class="wave wave-foot" viewBox="0 0 1000 80" preserveAspectRatio="none" aria-hidden="true" focusable="false"
-         data-base="46" data-lines="0" data-front="var(--foot-bg)" data-back="var(--foot-wave)" data-rise="0" data-amp="0.5" data-mid="">
-      <path class="back"/><path class="mid"/><g class="ln"></g><path class="front"/>
+    <svg class="wave wave-foot" data-wave="foot" viewBox="0 0 1024 64" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <path class="w-back" d="M0 31.7L12 31.4L24 30.6L36 29.3L48 27.5L60 25.5L72 23.3L84 21.1L96 18.9L108 17L120 15.5L132 14.4L144 13.9L156 13.8L168 14.2L180 14.9L192 15.9L204 17.2L216 18.7L228 20.3L240 22L252 23.7L264 25.3L276 26.8L288 28.1L300 29.1L312 29.8L324 30.1L336 30.1L348 29.7L360 28.7L372 27.4L384 25.7L396 23.7L408 21.5L420 19.1L432 16.7L444 14.4L456 12.2L468 10.2L480 8.6L492 7.3L504 6.5L516 6.1L528 6.2L540 6.7L552 7.8L564 9.2L576 11.1L588 13.2L600 15.5L612 17.8L624 20.2L636 22.4L648 24.4L660 26.2L672 27.5L684 28.4L696 28.8L708 28.7L720 28L732 26.8L744 25.1L756 22.9L768 20.5L780 17.8L792 15L804 12.2L816 9.6L828 7.3L840 5.2L852 3.7L864 2.6L876 2.2L888 2.2L900 2.9L912 4L924 5.6L936 7.5L948 9.5L960 11.7L972 13.7L984 15.5L996 16.9L1008 17.9L1020 18.4L1024 18.4L1024 66L0 66Z"/><path class="w-mid" d="M0 41.7L12 41.5L24 41L36 40.2L48 39.1L60 37.8L72 36.4L84 34.9L96 33.3L108 31.9L120 30.6L132 29.4L144 28.6L156 28L168 27.8L180 27.9L192 28.3L204 28.9L216 29.8L228 30.9L240 32.1L252 33.5L264 34.9L276 36.3L288 37.7L300 38.9L312 40L324 41L336 41.6L348 42.1L360 42.2L372 42L384 41.4L396 40.5L408 39.2L420 37.6L432 35.8L444 33.9L456 31.8L468 29.7L480 27.7L492 25.8L504 24.1L516 22.6L528 21.4L540 20.6L552 20.1L564 20.1L576 20.5L588 21.4L600 22.7L612 24.4L624 26.4L636 28.7L648 31L660 33.4L672 35.7L684 37.8L696 39.6L708 41.1L720 42.1L732 42.7L744 42.8L756 42.1L768 40.7L780 38.6L792 36L804 32.9L816 29.6L828 26.2L840 23L852 20L864 17.6L876 15.7L888 14.5L900 14.1L912 14.5L924 15.4L936 16.9L948 18.8L960 20.9L972 23L984 25L996 26.7L1008 27.8L1020 28.4L1024 28.4L1024 66L0 66Z"/><path class="w-front" d="M0 53.1L12 53.1L24 52.9L36 52.5L48 52.1L60 51.5L72 50.9L84 50.2L96 49.4L108 48.6L120 47.8L132 47L144 46.3L156 45.6L168 45L180 44.5L192 44.2L204 43.9L216 43.8L228 43.8L240 44L252 44.4L264 45L276 45.7L288 46.5L300 47.4L312 48.4L324 49.4L336 50.4L348 51.4L360 52.3L372 53.1L384 53.9L396 54.4L408 54.8L420 55.1L432 55.1L444 55L456 54.5L468 53.8L480 52.9L492 51.7L504 50.4L516 49L528 47.5L540 46L552 44.4L564 43L576 41.7L588 40.5L600 39.5L612 38.8L624 38.3L636 38.1L648 38.1L660 38.6L672 39.4L684 40.6L696 42L708 43.7L720 45.5L732 47.5L744 49.4L756 51.3L768 53.1L780 54.7L792 56L804 57L816 57.6L828 57.9L840 57.8L852 57.3L864 56.5L876 55.3L888 54L900 52.4L912 50.6L924 48.8L936 46.9L948 45.1L960 43.4L972 41.9L984 40.7L996 39.7L1008 39.1L1020 38.8L1024 38.7L1024 66L0 66Z"/>
     </svg>
     <div class="wrap">
       <div class="fgrid">
@@ -337,12 +412,12 @@
           <a class="fb" href="#top"><svg viewBox="0 0 200 260" aria-hidden="true"><use href="#logoB"/></svg>Buckyverse</a>
           <p class="tag">Build. Play. Organise. Together.</p>
           <!-- Discord-logo: Font Awesome Free 6 (brands, "discord"), CC BY 4.0, https://fontawesome.com/license/free -->
-          <a class="soc" href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener" aria-label="Bucky on Discord (support server)">
+          <a class="soc" href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener" aria-label="Buckyverse on Discord (support server)">
             <svg viewBox="-6 0 600 448" width="22" height="22" aria-hidden="true" focusable="false"><path fill="currentColor" d="M499.4 38Q498.4 37 498.4 37Q440.4 11 378.4 0Q377.4 0 376.4 1Q368.4 16 361.4 32Q294.4 21 227.4 32Q220.4 16 212.4 1Q211.4 0 210.4 0Q148.4 11 90.4 37Q90.4 37 89.4 38Q33.4 123 13.4 207Q-5.6 290 2.4 372Q3.4 373 3.4 374Q70.4 423 150.4 448Q151.4 448 152.4 447Q169.4 424 182.4 398Q182.4 398 182.4 397Q182.4 396 181.4 396Q157.4 387 135.4 374Q134.4 373 134.4 372Q134.4 371 135.4 371Q140.4 367 144.4 364Q145.4 363 146.4 363Q219.4 396 294.4 396Q370.4 396 442.4 363Q443.4 363 443.4 364Q448.4 367 453.4 371Q453.4 371 453.4 372Q453.4 373 452.4 374Q430.4 387 407.4 396Q406.4 396 405.4 397Q405.4 398 406.4 398Q419.4 424 436.4 447Q436.4 448 438.4 448Q517.4 423 585.4 374Q585.4 373 585.4 372Q601.4 183 499.4 38ZM196.4 306Q174.4 305 159.4 288Q144.4 271 144.4 246Q144.4 221 159.4 204Q174.4 188 196.4 187Q219.4 188 234.4 205Q249.4 221 249.4 246Q249.4 271 234.4 288Q219.4 305 196.4 306ZM392.4 306Q370.4 305 355.4 288Q340.4 271 339.4 246Q340.4 221 354.4 204Q369.4 188 392.4 187Q415.4 188 430.4 205Q444.4 221 445.4 246Q444.4 271 429.4 288Q415.4 305 392.4 306Z"/></svg>
           </a>
         </div>
         <nav aria-label="Product"><h2 class="fh">Product</h2>
-          <ul><li><a href="#features">Features</a></li><li><a href="../arcade.html">Arcade</a></li><li><a href="../v2/organisations.html">Organisations</a></li><li><a href="../security.html">Security</a></li></ul>
+          <ul><li><a href="#features">Features</a></li><li data-auth-in hidden><a href="../arcade.html">Arcade</a></li><li><a href="../v2/organisations.html">Organisations</a></li><li><a href="../security.html">Security</a></li></ul>
         </nav>
         <nav aria-label="Community"><h2 class="fh">Community</h2>
           <ul><li><a href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener">Discord server</a></li><li><a href="https://discord.com/oauth2/authorize?client_id=907664862493167680&amp;scope=bot%20applications.commands&amp;permissions=8">Invite Bucky</a></li><li><a href="../v2/rules.html">Community rules</a></li></ul>
@@ -352,7 +427,7 @@
         </nav>
       </div>
       <div class="fbot">
-        <p>&copy; 2026 Bucky Bot. All rights reserved.</p>
+        <p>&copy; 2026 Buckyverse. All rights reserved.</p>
         <ul class="flegal"><li><a href="../v2/privacy.html">Privacy Policy</a></li><li><a href="../v2/tos.html">Terms of Service</a></li><li><a href="../v2/cookie.html">Cookie Policy</a></li></ul>
       </div>
     </div>
