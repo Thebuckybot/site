@@ -378,7 +378,7 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 
 /* ---- I. De rode banner ------------------------------------------------------
    Een blok met drie lagen: de achtergrond (.banner-bg, afgerond en afgesneden), het beeld (.banner-art: Bucky, kristallen en
-   de punt van de sokkel; boven en opzij mag het uitsteken, onderaan wordt het afgesneden) en de tekst. Bucky is gespiegeld
+   de punt van de sokkel; alles wordt langs de afgeronde rand van het blok afgesneden, ook Bucky's kop, zoals in het ontwerp) en de tekst. Bucky is gespiegeld
    zodat hij naar de tekst en de knop kijkt. Alleen het beeld is gespiegeld (.flip); de originele highlight zit linksboven en
    komt zo rechtsboven te staan, dus twee schaduwkopieen (zelfde render, gemaskeerd) dempen die en zetten het licht weer
    linksboven. De hele banner is klikbaar via de knop (uitgerekte ::after): een link in de HTML, een grote klikvlak. */
@@ -393,7 +393,7 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 .v3 .b-bucky picture, .v3 .b-bucky img { display: block; width: 100%; height: auto; }
 .v3 .b-bucky .breathe { height: auto; transform-origin: 50% 100%; }
 .v3 .b-bucky .sh, .v3 .b-bucky .sh img { position: absolute; inset: 0; height: 100%; }
-.v3 .b-dark { filter: brightness(.5) saturate(1.3); opacity: .62; -webkit-mask-image: radial-gradient(ellipse 46% 42% at 24% 22%, #000, transparent); mask-image: radial-gradient(ellipse 46% 42% at 24% 22%, #000, transparent); }
+.v3 .b-dark { filter: brightness(.5) saturate(1.5); opacity: .78; -webkit-mask-image: radial-gradient(ellipse 54% 50% at 22% 18%, #000 30%, transparent); mask-image: radial-gradient(ellipse 54% 50% at 22% 18%, #000 30%, transparent); }
 .v3 .b-lit { filter: brightness(1.7) saturate(.95); opacity: .6; mix-blend-mode: screen; -webkit-mask-image: radial-gradient(ellipse 38% 32% at 76% 24%, #000, transparent); mask-image: radial-gradient(ellipse 38% 32% at 76% 24%, #000, transparent); }
 .v3 .b-slab { position: absolute; }
 .v3 .b-gem { position: absolute; }
@@ -489,8 +489,8 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
   .v3 .cta { padding: calc(15 * var(--u)) 0 0; }
   .v3 .cta .wrap { padding: 0 calc(33 * var(--u)); }
   .v3 .banner { height: calc(190 * var(--u)); border-radius: calc(28 * var(--u)); }
-  .v3 .banner-art { clip-path: inset(calc(-70 * var(--u)) calc(-10 * var(--u)) 0 calc(-10 * var(--u)) round 0 0 calc(28 * var(--u)) calc(28 * var(--u))); }
-  .v3 .b-bucky { left: calc(50 * var(--u)); top: calc(-30 * var(--u)); width: calc(262 * var(--u)); }
+  .v3 .banner-art { clip-path: inset(0 round calc(28 * var(--u))); }
+  .v3 .b-bucky { left: calc(40 * var(--u)); top: calc(-4 * var(--u)); width: calc(280 * var(--u)); }
   .v3 .b-slab { left: calc(-30 * var(--u)); bottom: calc(-104 * var(--u)); width: calc(330 * var(--u)); }
   .v3 .b-gem1 { left: calc(299 * var(--u)); top: calc(15 * var(--u)); width: calc(28 * var(--u)); height: calc(47 * var(--u)); }
   .v3 .b-gem2 { left: calc(14 * var(--u)); top: calc(57 * var(--u)); width: calc(43 * var(--u)); height: calc(71 * var(--u)); }
@@ -564,7 +564,7 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
   .v3 .stat dt { font-size: clamp(13px, 3.4vw, 18px); }
   .v3 .cta { padding: 8px 0 0; }
   .v3 .banner { display: grid; grid-template-columns: 1fr; margin-top: 40px; }
-  .v3 .banner-art { position: relative; inset: auto; height: 184px; clip-path: inset(-60px -8px 0 -8px round 0 0 28px 28px); }
+  .v3 .banner-art { position: relative; inset: auto; height: 184px; clip-path: inset(0 round 28px 28px 0 0); }
   .v3 .b-bucky { left: 50%; top: -34px; width: 250px; margin-left: -150px; }
   .v3 .b-slab { display: none; }
   .v3 .b-gem1 { left: calc(50% + 100px); top: 14px; width: 24px; height: 40px; }
