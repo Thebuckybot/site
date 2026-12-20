@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en" class="v3">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https://cdn.discordapp.com; connect-src 'self' https://api.buckybot.app; base-uri 'self'; form-action 'none'; object-src 'none'" />
+  <!-- De versieschakelaar v1/v2/v3: zie ../js/site-version.js. Staat dit niet op v3
+       en is er geen preview (?site=v3), dan gaat deze pagina naar de actieve versie. -->
+  <script src="../js/site-version.js" data-page="v3" data-v1="../" data-v2="../v2/"></script>
+  <!-- Licht/donker: blokkerend, vóór de stylesheets: geen flits (../js/thema.js). -->
+  <script src="../js/thema.js"></script>
+  <title>Buckyverse - Meet Bucky. Your command center for Discord.</title>
+  <meta name="description" content="Bucky brings security, a living economy, four rival organisations and an arcade to your Discord server, all in one connected universe." />
+  <link rel="canonical" href="https://buckybot.app/" />
+  <meta name="theme-color" content="#FDF1ED" data-thema-donker="#0C0909" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Bucky" />
+  <meta property="og:title" content="Meet Bucky. Your command center for Discord." />
+  <meta property="og:description" content="Security, a living economy, four rival organisations and an arcade for your Discord server, in one connected universe." />
+  <meta property="og:url" content="https://buckybot.app/" />
+  <meta property="og:image" content="https://buckybot.app/pics/og/bucky-banner-1600x703.jpg" />
+  <meta property="og:image:alt" content="The red Bucky mascot next to the BuckyBot logo and the line: The all-in-one Discord bot" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://buckybot.app/pics/og/bucky-banner-1200x630.jpg" />
+
+  <!-- Letters van de eigen site, nooit van Google (tests/test_fonts_lokaal.py). Alleen
+       wat boven de vouw staat wordt vooraf geladen: de kop (800) en de tekst (400). -->
+  <link rel="preload" href="fonts/inter-800.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/inter-400.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="css/v3.css" />
+  <link rel="stylesheet" href="../css/thema.css" />
+  <link rel="icon" type="image/webp" href="img/bucky-mark-96.webp" />
+  <script type="module" src="js/v3.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <!-- ====================================================================
+       DE VORMEN, één keer getekend (alles inline SVG, geen bibliotheek).
+       De pagina plaatst alleen kopieën. Verloop-kleuren staan in v3.css
+       (stop-color), zodat de golven mee veranderen met licht en donker.
+       ==================================================================== -->
+  <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="bkBody" x1="0.1" y1="0.05" x2="0.95" y2="0.95"><stop offset="0" stop-color="#F8303E"/><stop offset=".4" stop-color="#EC1A2E"/><stop offset=".72" stop-color="#CE0F24"/><stop offset="1" stop-color="#7C0514"/></linearGradient>
+      <radialGradient id="bkShade" cx="85%" cy="85%" r="60%"><stop offset="0" stop-color="#4A0008" stop-opacity=".5"/><stop offset="1" stop-color="#4A0008" stop-opacity="0"/></radialGradient>
+      <radialGradient id="bkLight" cx="25%" cy="25%" r="40%"><stop offset="0" stop-color="#FF5A5E" stop-opacity=".35"/><stop offset="1" stop-color="#FF5A5E" stop-opacity="0"/></radialGradient>
+      <radialGradient id="eye2" cx="34%" cy="78%" r="85%"><stop offset="0" stop-color="#5E1C1C"/><stop offset=".5" stop-color="#1C0909"/><stop offset="1" stop-color="#070202"/></radialGradient>
+      <linearGradient id="castleG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F9B4B0"/><stop offset=".5" stop-color="#EC5D61"/><stop offset="1" stop-color="#C21A2B"/></linearGradient>
+      <linearGradient id="castleD" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E9686B"/><stop offset="1" stop-color="#9A0F20"/></linearGradient>
+      <linearGradient id="rockG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFB7B2"/><stop offset="1" stop-color="#D0222F"/></linearGradient>
+      <radialGradient id="sun" cx="50%" cy="50%" r="50%"><stop class="sun-a" offset="0"/><stop class="sun-b" offset="1"/></radialGradient>
+      <linearGradient id="bFace" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF4B4F"/><stop offset=".5" stop-color="#E5122C"/><stop offset="1" stop-color="#B30B22"/></linearGradient>
+      <!-- de golven: drie lagen, van rood naar niets aan de linkerkant -->
+      <linearGradient id="fadeRed" x1="0" y1="0" x2="1" y2="0"><stop class="wf-a" offset=".25"/><stop class="wf-b" offset=".7"/><stop class="wf-c" offset="1"/></linearGradient>
+      <linearGradient id="fadeMid" x1="0" y1="0" x2="1" y2="0"><stop class="wm-a" offset=".3"/><stop class="wm-b" offset=".75"/><stop class="wm-c" offset="1"/></linearGradient>
+      <linearGradient id="fadeRose" x1="0" y1="0" x2="1" y2="0"><stop class="wr-a" offset=".4"/><stop class="wr-b" offset="1"/></linearGradient>
+
+      <symbol id="bucky" viewBox="0 0 260 240">
+        <path d="M8 140C4 70 60 10 128 8C196 6 252 56 255 128C258 190 214 232 140 234C60 236 10 204 8 140Z" fill="url(#bkBody)"/>
+        <path d="M8 140C4 70 60 10 128 8C196 6 252 56 255 128C258 190 214 232 140 234C60 236 10 204 8 140Z" fill="url(#bkLight)"/>
+        <path d="M8 140C4 70 60 10 128 8C196 6 252 56 255 128C258 190 214 232 140 234C60 236 10 204 8 140Z" fill="url(#bkShade)"/>
+        <path d="M146 11C198 17 238 54 249 116" stroke="#FFD5D0" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".85"/>
+        <ellipse cx="108" cy="22" rx="17" ry="3.2" fill="#fff" opacity=".65" transform="rotate(-8 108 22)"/>
+      </symbol>
+
+      <symbol id="crystalB" viewBox="0 0 320 350">
+        <clipPath id="bClip"><path clip-rule="evenodd" d="M40 30 196 0 270 24 302 70V128L274 166 312 206V270L270 322 52 346ZM100 84 190 66 212 86V118L100 136ZM100 190 206 176 232 200V252L100 274Z"/></clipPath>
+        <path d="M14 44 170 14 244 38 276 84V142L248 180 286 220V284L244 336 26 360Z" fill="#6E0414" transform="translate(-4 -6)"/>
+        <path d="M14 44 40 30 52 346 26 360Z" fill="#9C0A1F"/><path d="M26 360 52 346 270 322 244 336Z" fill="#7A0618"/>
+        <path fill-rule="evenodd" d="M40 30 196 0 270 24 302 70V128L274 166 312 206V270L270 322 52 346ZM100 84 190 66 212 86V118L100 136ZM100 190 206 176 232 200V252L100 274Z" fill="url(#bFace)"/>
+        <path d="M100 84 190 66 212 86V118L100 136Z" class="b-hole"/><path d="M100 84 190 66 212 86 206 92 112 100 104 130 100 136Z" fill="#9C0A1F"/>
+        <path d="M100 190 206 176 232 200V252L100 274Z" class="b-hole"/><path d="M100 190 206 176 232 200 224 208 114 214 106 262 100 274Z" fill="#9C0A1F"/>
+        <g clip-path="url(#bClip)">
+          <path d="M40 30 196 0 150 80 40 110Z" fill="#FF9A9A"/><path d="M196 0 270 24 230 90 150 80Z" fill="#FF5C62"/>
+          <path d="M270 24 302 70V128L240 100Z" fill="#E5122C"/><path d="M302 128 274 166 236 150 240 100Z" fill="#B30B22"/>
+          <path d="M40 110 150 80 120 160 40 180Z" fill="#F0283A"/><path d="M40 180 120 160 150 300 52 346Z" fill="#D00F28"/>
+          <path d="M274 166 312 206V270L260 230Z" fill="#C20E26"/><path d="M312 270 270 322 230 290 260 230Z" fill="#8F0A1F"/>
+          <path d="M52 346 150 300 230 290 270 322Z" fill="#7A0618"/>
+          <path d="M150 80 236 150 150 200 120 160Z" fill="#E5122C" opacity=".55"/><path d="M150 200 236 150 260 230 150 300Z" fill="#B80C24" opacity=".6"/>
+        </g>
+        <path d="M40 30 196 0 270 24 302 70" stroke="#fff" stroke-width="2.4" fill="none" opacity=".85"/>
+        <path d="M40 30 100 84 100 136M100 84 190 66 212 86 212 118" stroke="#fff" stroke-width="1.6" fill="none" opacity=".6"/>
+        <path d="M100 190 206 176 232 200" stroke="#fff" stroke-width="1.6" fill="none" opacity=".5"/>
+      </symbol>
+
+      <symbol id="slab" viewBox="0 0 1020 915">
+        <clipPath id="rockStrip"><path d="M130 655 232 572 818 425 976 467 540 606 350 602Z"/></clipPath>
+        <path d="M130 655 350 602 540 606 976 467 980 560 930 748 600 800 350 882 40 868Z" fill="#C8102A"/>
+        <path d="M130 655 350 602 40 868Z" fill="#D8132A"/><path d="M350 602 350 882 40 868Z" fill="#EA2236"/>
+        <path d="M350 602 540 606 350 882Z" fill="#C8102A"/><path d="M540 606 600 800 350 882Z" fill="#E01A30"/>
+        <path d="M540 606 760 690 600 800Z" fill="#A00B1E"/><path d="M540 606 976 467 980 560 760 690Z" fill="#B80E24"/>
+        <path d="M760 690 980 560 930 748Z" fill="#7A0816"/><path d="M760 690 930 748 600 800Z" fill="#8E0918"/>
+        <path d="M130 655 232 572 818 425 976 467 540 606 350 602Z" fill="#F23A47"/>
+        <path d="M232 572 818 425 700 470 350 602Z" fill="#FF7077" opacity=".75"/><path d="M818 425 976 467 540 606 700 470Z" fill="#FF4552" opacity=".8"/>
+        <g clip-path="url(#rockStrip)"><ellipse cx="400" cy="590" rx="190" ry="26" fill="#4A0008" opacity=".38"/></g>
+        <path d="M130 655 350 602 540 606 976 467" stroke="#fff" stroke-width="3.4" fill="none" opacity=".85" stroke-linecap="round"/>
+        <path d="M232 572 818 425 976 467" stroke="#FFC7C4" stroke-width="2" fill="none" opacity=".7"/>
+        <path d="M350 602 350 882M540 606 350 882M540 606 600 800M540 606 760 690M350 602 40 868" stroke="#fff" stroke-width="1.6" fill="none" opacity=".4"/>
+        <path d="M540 606 540 580M540 606 540 632M516 606 564 606" stroke="#fff" stroke-width="2" opacity=".9"/><circle cx="540" cy="606" r="5" fill="#fff"/>
+      </symbol>
+
+      <symbol id="logoB" viewBox="0 0 200 260"><path fill="#E8102E" fill-rule="evenodd" d="M20 20 150 0 190 45V100L160 130 195 160V215L150 255 20 240ZM65 62 125 54 140 72V90L65 100ZM65 150 135 142 150 166V196L65 210Z"/><path d="M20 20 150 0 100 60 20 100Z" fill="#fff" opacity=".25"/><path d="M20 240 150 255 100 190 20 160Z" fill="#000" opacity=".25"/></symbol>
+
+      <symbol id="castle" viewBox="0 0 200 250">
+        <path d="M6 152 194 152 172 184 128 238 98 248 66 216 30 184Z" fill="url(#rockG)"/>
+        <path d="M6 152 66 152 30 184Z" fill="#fff" opacity=".35"/><path d="M66 152 130 152 98 248 66 216Z" fill="#E94A52" opacity=".7"/>
+        <path d="M130 152 194 152 172 184 128 238Z" fill="#B3142A" opacity=".75"/><path d="M30 184 66 152 66 216Z" fill="#F4938F" opacity=".7"/>
+        <g fill="url(#castleG)">
+          <path d="M96 6 106 46 106 152 86 152 86 46Z"/>
+          <path d="M62 52 72 84 72 152 54 152 54 84Z"/><path d="M130 62 140 94 140 152 122 152 122 94Z"/>
+          <path d="M30 96 40 120 40 152 22 152 22 120Z"/><path d="M162 90 172 116 172 152 154 152 154 116Z"/>
+          <rect x="38" y="118" width="124" height="34"/><rect x="72" y="84" width="14" height="68"/><rect x="106" y="84" width="16" height="68"/>
+        </g>
+        <g fill="url(#castleD)"><path d="M96 6 106 46 106 152 98 152 98 30Z"/><path d="M62 52 72 84 72 152 66 152 66 70Z"/><path d="M130 62 140 94 140 152 134 152 134 78Z"/><path d="M162 90 172 116 172 152 166 152 166 108Z"/></g>
+        <g fill="#fff" opacity=".35"><path d="M96 6 90 44 86 46Z"/><path d="M62 52 56 82 54 84Z"/><path d="M130 62 124 92 122 94Z"/></g>
+        <g fill="#9A0F20" opacity=".75"><path d="M92 70a4 4 0 0 1 8 0v14h-8Z"/><path d="M60 104a3.5 3.5 0 0 1 7 0v12h-7Z"/><path d="M128 112a3.5 3.5 0 0 1 7 0v12h-7Z"/><path d="M48 132h8v14h-8ZM150 132h8v14h-8Z"/></g>
+        <circle cx="96" cy="110" r="14" fill="#FFE6E3"/><use href="#logoB" x="88" y="98" width="16" height="22"/>
+        <path d="M96 6V-6l10 4-10 4" fill="#E8102E"/>
+        <g fill="url(#castleG)"><rect x="38" y="112" width="6" height="8"/><rect x="50" y="112" width="6" height="8"/><rect x="132" y="112" width="6" height="8"/><rect x="144" y="112" width="6" height="8"/><rect x="156" y="112" width="6" height="8"/></g>
+      </symbol>
+      <symbol id="cloud" viewBox="0 0 120 70">
+        <path d="M12 60C-2 60-2 40 14 38 14 20 38 12 52 24 60 8 92 12 94 34 112 32 120 58 100 60Z" class="cloud-shade"/>
+        <path d="M12 54C-2 54-2 36 14 34 14 16 38 8 52 20 60 4 92 8 94 30 112 28 120 52 100 54Z" class="cloud-top"/>
+      </symbol>
+      <symbol id="gem" viewBox="0 0 60 100">
+        <path d="M30 0 58 34 30 100 2 34Z" fill="#D0102A"/>
+        <path d="M30 0 58 34 40 34 30 12Z" fill="#FF8A8C"/><path d="M30 0 2 34 20 34 30 12Z" fill="#FF5A62"/>
+        <path d="M20 34 30 12 40 34Z" fill="#FFB9BA"/>
+        <path d="M2 34 20 34 30 100Z" fill="#E5122C"/><path d="M20 34 40 34 30 100Z" fill="#F0283A"/><path d="M40 34 58 34 30 100Z" fill="#9C0A1F"/>
+        <path d="M30 0 2 34 30 100 58 34Z" fill="none" stroke="#fff" stroke-width="1" opacity=".5"/>
+      </symbol>
+      <symbol id="isle" viewBox="0 0 90 110">
+        <ellipse cx="45" cy="14" rx="40" ry="11" fill="#FFE3DF"/><ellipse cx="45" cy="13" rx="34" ry="8" fill="#FFC9C5"/>
+        <path d="M5 14 85 14 45 108Z" fill="#E5122C"/>
+        <path d="M5 14 30 14 45 108Z" fill="#FF6A70"/><path d="M30 14 60 14 45 108Z" fill="#C70F2A"/><path d="M60 14 85 14 45 108Z" fill="#8F0A1F"/>
+        <path d="M5 14 45 60 85 14" fill="none" stroke="#fff" stroke-width="1" opacity=".45"/>
+      </symbol>
+      <symbol id="binary" viewBox="0 0 40 200"><g font-family="ui-monospace,Menlo,Consolas,monospace" font-weight="600" font-size="16" fill="currentColor"><text x="6" y="16">1</text><text x="22" y="30">0</text><text x="6" y="46">1</text><text x="22" y="62">1</text><text x="6" y="78">0</text><text x="22" y="94">1</text><text x="6" y="110">1</text><text x="22" y="126">0</text><text x="6" y="142">0</text><text x="22" y="158">1</text><text x="6" y="174">1</text><text x="22" y="190">0</text></g></symbol>
+    </defs>
+  </svg>
+
+  <!-- ===== A. Kop ===== -->
+  <header class="nav" data-nav>
+    <div class="wrap nav-bar">
+      <a class="brand" href="#top" aria-label="Buckyverse, home">
+        <svg class="brand-mark" viewBox="0 0 200 260" aria-hidden="true"><use href="#logoB"/></svg>
+        <span class="brand-word">Buckyverse</span>
+      </a>
+
+      <nav class="nav-menu" id="nav-menu" aria-label="Main">
+        <ul class="nav-links">
+          <li><a href="#features">Features</a></li>
+          <li><a href="../arcade.html">Arcade</a></li>
+          <li><a href="../v2/organisations.html">Organisations</a></li>
+          <li><a href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener">Community</a></li>
+        </ul>
+        <div class="nav-sheet-extra">
+          <a href="https://api.buckybot.app/login" data-auth-uit data-auth-login>Log in</a>
+          <a href="../dashboard.html" data-auth-in hidden>Dashboard</a>
+        </div>
+      </nav>
+
+      <div class="nav-right">
+        <a class="nav-login" href="https://api.buckybot.app/login" data-auth-uit data-auth-login>Log in</a>
+        <a class="nav-login" href="../dashboard.html" data-auth-in hidden>Dashboard</a>
+        <button type="button" class="thema-knop" data-thema-knop aria-label="Theme">
+          <svg class="ic-auto" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path class="vol" d="M12 4a8 8 0 0 1 0 16z"/></svg>
+          <svg class="ic-licht" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          <svg class="ic-donker" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 7 7 0 1 0 20 14.5z"/></svg>
+        </button>
+        <a class="btn btn-red btn-nav" href="https://discord.com/oauth2/authorize?client_id=907664862493167680&amp;scope=bot%20applications.commands&amp;permissions=8">Get Started <span aria-hidden="true">&rarr;</span></a>
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-menu">
+          <span class="sr-only">Menu</span>
+          <span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ===== B. Held ===== -->
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span>Discord</span><i aria-hidden="true"></i><span>Security</span><i aria-hidden="true"></i><span>Games</span><i aria-hidden="true"></i><span>Community</span></p>
+          <h1 class="mega" id="hero-title">MEET <em>BUCKY.</em></h1>
+          <p class="lead">Your command center for Discord. Security, engagement and more, all in one universe.</p>
+          <div class="ctas">
+            <a class="btn btn-red" href="https://discord.com/oauth2/authorize?client_id=907664862493167680&amp;scope=bot%20applications.commands&amp;permissions=8">Add to Discord <span aria-hidden="true">&rarr;</span></a>
+            <a class="btn btn-line" href="#features">Explore Buckyverse</a>
+          </div>
+        </div>
+
+        <!-- Het beeld. Elke laag is een wisselbare plek: een SVG als terugval, en een
+             <img> die de pagina pas toont als v3/img/renders/renders.json er een
+             bestand voor noemt (de Blender-renders). Zie js/v3.js, deel B. -->
+        <div class="art" data-art>
+          <div class="stage" role="img" aria-label="Bucky, a glossy red mascot, sitting on a crystal slab in front of a giant crystal letter B and a floating castle">
+            <div class="lay lay-bin1" aria-hidden="true"><div class="bin drift"><svg viewBox="0 0 40 400"><use href="#binary" y="0" width="40" height="200"/><use href="#binary" y="200" width="40" height="200"/></svg></div></div>
+            <div class="lay lay-bin2" aria-hidden="true"><div class="bin drift drift-b"><svg viewBox="0 0 40 400"><use href="#binary" y="0" width="40" height="200"/><use href="#binary" y="200" width="40" height="200"/></svg></div></div>
+            <div class="lay lay-bin3" aria-hidden="true"><div class="bin drift drift-c"><svg viewBox="0 0 40 400"><use href="#binary" y="0" width="40" height="200"/><use href="#binary" y="200" width="40" height="200"/></svg></div></div>
+
+            <div class="lay lay-b" data-depth="14" aria-hidden="true"><div class="fl fl-b"><div class="slot" data-slot="b">
+              <img alt="" width="1024" height="1024" decoding="async" hidden />
+              <svg viewBox="0 0 320 350"><use href="#crystalB"/></svg>
+            </div></div></div>
+
+            <div class="lay lay-sun" aria-hidden="true"><svg viewBox="0 0 124 124"><circle cx="62" cy="62" r="62" fill="url(#sun)"/></svg></div>
+
+            <div class="lay lay-castle" data-depth="22" aria-hidden="true"><div class="fl fl-c"><div class="slot" data-slot="castle">
+              <img alt="" width="1024" height="1024" decoding="async" hidden />
+              <svg viewBox="0 0 200 250"><use href="#castle"/></svg>
+            </div></div></div>
+            <div class="lay lay-cloud" data-depth="26" aria-hidden="true"><div class="fl fl-c"><svg viewBox="0 0 120 70"><use href="#cloud"/></svg></div></div>
+
+            <div class="lay lay-isle1" data-depth="30" aria-hidden="true"><div class="fl"><svg viewBox="0 0 90 110"><use href="#isle"/></svg></div></div>
+            <div class="lay lay-isle2" data-depth="34" aria-hidden="true"><div class="fl fl-b"><svg viewBox="0 0 90 110"><use href="#isle"/></svg></div></div>
+            <div class="lay lay-isle3" data-depth="38" aria-hidden="true"><div class="fl fl-c"><svg viewBox="0 0 90 110"><use href="#isle"/></svg></div></div>
+
+            <div class="lay lay-bucky" data-depth="10" aria-hidden="true"><div class="fl fl-c"><div class="slot" data-slot="bucky">
+              <img alt="" width="1024" height="1024" decoding="async" hidden />
+              <svg class="bucky-art" viewBox="0 0 1020 915">
+                <use href="#slab"/>
+                <g class="breathe"><svg x="180" y="30" width="655" height="605" viewBox="0 0 260 240"><use href="#bucky"/><g transform="translate(60 72) rotate(27)"><g class="lid"><ellipse rx="20" ry="38" fill="url(#eye2)"/><ellipse cx="2" cy="-15" rx="9.5" ry="14" fill="#fff"/></g></g><g transform="translate(123 83) rotate(25)"><g class="lid"><ellipse rx="20" ry="38" fill="url(#eye2)"/><ellipse cx="2" cy="-15" rx="9.5" ry="14" fill="#fff"/></g></g></svg></g>
+              </svg>
+            </div></div></div>
+
+            <div class="lay lay-gem1" data-depth="40" aria-hidden="true"><div class="fl"><svg viewBox="0 0 60 100"><use href="#gem"/></svg></div></div>
+            <div class="lay lay-gem2" data-depth="44" aria-hidden="true"><div class="fl fl-b"><svg viewBox="0 0 60 100"><use href="#gem"/></svg></div></div>
+          </div>
+        </div>
+      </div>
+
+      <svg class="wave wave-hero" viewBox="0 0 1000 260" preserveAspectRatio="none" aria-hidden="true" focusable="false"
+           data-base="150" data-lines="26" data-thick="70" data-front="url(#fadeRed)" data-mid="url(#fadeMid)" data-back="url(#fadeRose)" data-rise="60">
+        <path class="back"/><path class="mid"/><g class="ln" fill="none"></g><path class="front"/>
+      </svg>
+    </section>
+
+    <!-- ===== C. Vier kenmerken ===== -->
+    <section class="strip" aria-label="What Bucky does">
+      <ul class="wrap strip-list" data-reveal>
+        <li class="s"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 6 9v10c0 9 6 15 14 18 8-3 14-9 14-18V9Z"/></svg><div><b>Security</b><span>Advanced protection for your server.</span></div></li>
+        <li class="s"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="12" width="34" height="18" rx="9"/><path d="M12 17v8M8 21h8M27 19h.01M31 23h.01"/></svg><div><b>Arcade</b><span>Play, compete and earn rewards.</span></div></li>
+        <li class="s"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 5 5 13l15 8 15-8Z"/><path d="m5 20 15 8 15-8M5 27l15 8 15-8"/></svg><div><b>Organisations</b><span>Build and manage your community.</span></div></li>
+        <li class="s"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="15" cy="14" r="6"/><path d="M4 33c0-7 5-11 11-11s11 4 11 11"/><circle cx="28" cy="13" r="4.5"/><path d="M29 22c4 1 7 4 7 10"/></svg><div><b>Community</b><span>Connect, learn and grow together.</span></div></li>
+      </ul>
+    </section>
+
+    <!-- ===== D. Powerful Features ===== -->
+    <section class="feat" id="features" aria-labelledby="feat-title">
+      <div class="wrap feat-grid">
+        <div class="feat-copy" data-reveal>
+          <p class="kick">Features</p>
+          <h2 class="big" id="feat-title">POWERFUL <em>FEATURES.</em></h2>
+          <p class="feat-lead">Everything you need to run, grow and keep your Discord community safe.</p>
+          <a class="btn btn-red" href="../security.html">Explore all features <span aria-hidden="true">&rarr;</span></a>
+        </div>
+
+        <!-- De kaarten zijn echte links. De actieve (rood) volgt hover en toetsenbordfocus;
+             zonder JS blijft de eerste actief. -->
+        <ul class="deck" data-deck data-reveal>
+          <li class="card is-active">
+            <a href="../security.html" aria-describedby="c1-d">
+              <svg class="card-ic" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 6 9v10c0 9 6 15 14 18 8-3 14-9 14-18V9Z"/></svg>
+              <span class="card-body"><b class="card-t">Security</b><span class="card-d" id="c1-d">Keep your server safe with powerful moderation tools.</span></span>
+              <span class="go" aria-hidden="true">&rarr;</span>
+            </a>
+          </li>
+          <li class="card">
+            <a href="../arcade.html" aria-describedby="c2-d">
+              <svg class="card-ic" viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="12" width="34" height="18" rx="9"/><path d="M12 17v8M8 21h8M27 19h.01M31 23h.01"/></svg>
+              <span class="card-body"><b class="card-t">Arcade</b><span class="card-d" id="c2-d">Play, compete and earn rewards.</span></span>
+              <span class="go" aria-hidden="true">&rarr;</span>
+            </a>
+          </li>
+          <li class="card">
+            <a href="../v2/organisations.html" aria-describedby="c3-d">
+              <svg class="card-ic" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 5 5 13l15 8 15-8Z"/><path d="m5 20 15 8 15-8M5 27l15 8 15-8"/></svg>
+              <span class="card-body"><b class="card-t">Organisations</b><span class="card-d" id="c3-d">Four rival organisations to build and manage.</span></span>
+              <span class="go" aria-hidden="true">&rarr;</span>
+            </a>
+          </li>
+          <li class="card">
+            <a href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener" aria-describedby="c4-d">
+              <svg class="card-ic" viewBox="0 0 40 40" aria-hidden="true"><circle cx="15" cy="14" r="6"/><path d="M4 33c0-7 5-11 11-11s11 4 11 11"/><circle cx="28" cy="13" r="4.5"/><path d="M29 22c4 1 7 4 7 10"/></svg>
+              <span class="card-body"><b class="card-t">Community</b><span class="card-d" id="c4-d">Connect, learn and grow together on Discord.</span></span>
+              <span class="go" aria-hidden="true">&rarr;</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ===== E. Cijfers. Alleen echte cijfers uit /api/site/stats (zoals v2);
+         er komt niets op de pagina zolang die er niet zijn. De mockup noemt ook
+         "99.9% uptime": daar is geen bron voor, dus die rij bestaat niet. ===== -->
+    <section class="stats" data-stats hidden aria-label="Bucky in numbers">
+      <svg class="wave wave-stats" viewBox="0 0 1000 120" preserveAspectRatio="none" aria-hidden="true" focusable="false"
+           data-base="70" data-lines="0" data-front="url(#fadeRose)" data-back="url(#fadeRose)" data-rise="0" data-amp="0.6" data-mid="">
+        <path class="back"/><path class="mid"/><g class="ln"></g><path class="front"/>
+      </svg>
+      <dl class="wrap stats-list" data-stats-list data-reveal></dl>
+    </section>
+
+    <!-- ===== F. De rode banner ===== -->
+    <section class="cta" aria-labelledby="cta-title">
+      <div class="wrap">
+        <div class="banner" data-reveal>
+          <div class="banner-art" aria-hidden="true">
+            <svg class="b-bucky" viewBox="0 0 260 240"><g class="breathe"><use href="#bucky"/><g transform="translate(60 72) rotate(27)"><g class="lid"><ellipse rx="20" ry="38" fill="url(#eye2)"/><ellipse cx="2" cy="-15" rx="9.5" ry="14" fill="#fff"/></g></g><g transform="translate(123 83) rotate(25)"><g class="lid"><ellipse rx="20" ry="38" fill="url(#eye2)"/><ellipse cx="2" cy="-15" rx="9.5" ry="14" fill="#fff"/></g></g></g></svg>
+            <svg class="b-gem b-gem1" viewBox="0 0 60 100"><use href="#gem"/></svg>
+            <svg class="b-gem b-gem2" viewBox="0 0 60 100"><use href="#gem"/></svg>
+            <svg class="b-gem b-gem3" viewBox="0 0 60 100"><use href="#gem"/></svg>
+          </div>
+          <div class="banner-body">
+            <h2 id="cta-title">READY TO<br />JOIN BUCKYVERSE?</h2>
+            <p>Add Bucky to your server and unlock a world of possibilities.</p>
+            <a class="btn btn-white" href="https://discord.com/oauth2/authorize?client_id=907664862493167680&amp;scope=bot%20applications.commands&amp;permissions=8">Add to Discord <span aria-hidden="true">&rarr;</span></a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===== G. Voet ===== -->
+  <footer class="foot">
+    <svg class="wave wave-foot" viewBox="0 0 1000 80" preserveAspectRatio="none" aria-hidden="true" focusable="false"
+         data-base="46" data-lines="0" data-front="var(--foot-bg)" data-back="var(--foot-wave)" data-rise="0" data-amp="0.5" data-mid="">
+      <path class="back"/><path class="mid"/><g class="ln"></g><path class="front"/>
+    </svg>
+    <div class="wrap">
+      <div class="fgrid">
+        <div class="fcol-brand">
+          <a class="fb" href="#top"><svg viewBox="0 0 200 260" aria-hidden="true"><use href="#logoB"/></svg>Buckyverse</a>
+          <p class="tag">Build. Play. Organise. Together.</p>
+          <!-- Discord-logo: Font Awesome Free 6 (brands, "discord"), CC BY 4.0, https://fontawesome.com/license/free -->
+          <a class="soc" href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener" aria-label="Bucky on Discord (support server)">
+            <svg viewBox="-6 0 600 448" width="22" height="22" aria-hidden="true" focusable="false"><path fill="currentColor" d="M499.4 38Q498.4 37 498.4 37Q440.4 11 378.4 0Q377.4 0 376.4 1Q368.4 16 361.4 32Q294.4 21 227.4 32Q220.4 16 212.4 1Q211.4 0 210.4 0Q148.4 11 90.4 37Q90.4 37 89.4 38Q33.4 123 13.4 207Q-5.6 290 2.4 372Q3.4 373 3.4 374Q70.4 423 150.4 448Q151.4 448 152.4 447Q169.4 424 182.4 398Q182.4 398 182.4 397Q182.4 396 181.4 396Q157.4 387 135.4 374Q134.4 373 134.4 372Q134.4 371 135.4 371Q140.4 367 144.4 364Q145.4 363 146.4 363Q219.4 396 294.4 396Q370.4 396 442.4 363Q443.4 363 443.4 364Q448.4 367 453.4 371Q453.4 371 453.4 372Q453.4 373 452.4 374Q430.4 387 407.4 396Q406.4 396 405.4 397Q405.4 398 406.4 398Q419.4 424 436.4 447Q436.4 448 438.4 448Q517.4 423 585.4 374Q585.4 373 585.4 372Q601.4 183 499.4 38ZM196.4 306Q174.4 305 159.4 288Q144.4 271 144.4 246Q144.4 221 159.4 204Q174.4 188 196.4 187Q219.4 188 234.4 205Q249.4 221 249.4 246Q249.4 271 234.4 288Q219.4 305 196.4 306ZM392.4 306Q370.4 305 355.4 288Q340.4 271 339.4 246Q340.4 221 354.4 204Q369.4 188 392.4 187Q415.4 188 430.4 205Q444.4 221 445.4 246Q444.4 271 429.4 288Q415.4 305 392.4 306Z"/></svg>
+          </a>
+        </div>
+        <nav aria-label="Product"><h2 class="fh">Product</h2>
+          <ul><li><a href="#features">Features</a></li><li><a href="../arcade.html">Arcade</a></li><li><a href="../v2/organisations.html">Organisations</a></li><li><a href="../security.html">Security</a></li></ul>
+        </nav>
+        <nav aria-label="Community"><h2 class="fh">Community</h2>
+          <ul><li><a href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener">Discord server</a></li><li><a href="https://discord.com/oauth2/authorize?client_id=907664862493167680&amp;scope=bot%20applications.commands&amp;permissions=8">Invite Bucky</a></li><li><a href="../v2/rules.html">Community rules</a></li></ul>
+        </nav>
+        <nav aria-label="Buckyverse"><h2 class="fh">Buckyverse</h2>
+          <ul><li><a href="../v2/changelog.html">Changelog</a></li><li><a href="../v2/contact.html">Contact</a></li></ul>
+        </nav>
+      </div>
+      <div class="fbot">
+        <p>&copy; 2026 Bucky Bot. All rights reserved.</p>
+        <ul class="flegal"><li><a href="../v2/privacy.html">Privacy Policy</a></li><li><a href="../v2/tos.html">Terms of Service</a></li><li><a href="../v2/cookie.html">Cookie Policy</a></li></ul>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

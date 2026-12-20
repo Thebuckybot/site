@@ -1,4 +1,4 @@
-// "Try a message" (1.9.0, point 3): a rule judged in the browser, on a sample Owner types, with NOTHING sent anywhere.
+// "Try a message" (1.9.0, point 3): a rule judged in the browser, on a sample you type, with NOTHING sent anywhere.
 //
 // This is a copy of the bot's condition engine (bucky1.0/cogs/SOC/condition_engine.py, test mode of
 // integration/soc_toets.py) for the conditions a message sample can hold. It is kept honest by SHARED TEST VECTORS:

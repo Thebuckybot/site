@@ -9,7 +9,7 @@
  * backend geeft die stand mee in /api/site/features. Omzetten is dus geen deploy.
  *
  * DRIE SOORTEN PAGINA, gekozen met `data-page` op de scripttag:
- *   "v1" / "v2"  een pagina met een tegenhanger (`data-v1` / `data-v2`, relatief).
+ *   "v1" / "v2" / "v3"  een pagina met een tegenhanger (`data-v1` / `data-v2`, relatief).
  *                Klopt de versie niet, dan gaat hij daarheen. Een pagina zonder
  *                tegenhanger (de org-pagina bestaat alleen in v2) wijst in
  *                `data-v1` naar wat v1 op die plek deed.
@@ -67,7 +67,7 @@
     // houdt de twee gelijk. Dit script kan geen module importeren (zie boven).
     var API_URL = "https://api.buckybot.app";
 
-    var VERSIES = ["v1", "v2"];
+    var VERSIES = ["v1", "v2", "v3"];
     var STANDAARD = "v1";
     var CACHE_SLEUTEL = "bucky.site.version";
     var PREVIEW_SLEUTEL = "bucky.site.preview";
@@ -209,8 +209,13 @@
     var poort = script && script.getAttribute("data-gate");
     var adressen = {
         v1: (script && script.getAttribute("data-v1")) || "./",
-        v2: (script && script.getAttribute("data-v2")) || "v2/"
+        v2: (script && script.getAttribute("data-v2")) || "v2/",
+        v3: (script && script.getAttribute("data-v3")) || "v3/"
     };
+    // v3 (Bold Editorial, fase 1: alleen de voorpagina, v3/). Een pagina zonder v3
+    // (data-page="v3" of een data-v3) laat v3 voor wat het is en gedraagt zich als
+    // v2: zo blijft elke andere pagina precies wat hij was, ook als v3 live gaat.
+    var kentV3 = pagina === "v3" || !!(script && script.hasAttribute("data-v3"));
     var root = document.documentElement;
     var vangnet = null;
 
@@ -284,6 +289,7 @@
     }
 
     function ga(versie) {
+        if (versie === "v3" && !kentV3) versie = "v2";
         window.BuckySiteVersion.versie = versie;
         root.setAttribute("data-site-versie", versie);
         // Voor pagina-scripts die op de versie wachten (js/arcade-uitloggen.js).

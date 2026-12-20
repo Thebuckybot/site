@@ -249,13 +249,27 @@ def test_config_op_v2_toont_v2(opstelling):
     assert o.pad == "/v2/"
 
 
+def test_config_op_v3_toont_de_v3_voorpagina(opstelling):
+    """v3 (Bold Editorial, fase 1) heeft alleen een voorpagina."""
+    o = opstelling(stand("v3")).open("/")
+    assert o.versie == "v3"
+    assert o.pad == "/v3/"
+
+
+def test_een_pagina_zonder_v3_gedraagt_zich_als_v2_als_de_config_v3_is(opstelling):
+    """De v1-privacypagina heeft geen v3: onder config v3 gaat hij naar v2, niet naar een kapotte v3-URL."""
+    o = opstelling(stand("v3")).open("/privacy.html")
+    assert o.versie == "v2"
+    assert o.pad == "/v2/privacy.html"
+
+
 def test_een_hash_en_query_gaan_mee_naar_de_andere_versie(opstelling):
     o = opstelling(stand("v2")).open("/?utm=x#security")
     assert o.pad == "/v2/"
     assert o.page.url.endswith("?utm=x#security")
 
 
-@pytest.mark.parametrize("waarde", ["v3", "V2", "", None, 2])
+@pytest.mark.parametrize("waarde", ["v4", "V2", "", None, 2])
 def test_een_ongeldige_waarde_valt_terug_op_v1(opstelling, waarde):
     o = opstelling({"features": {}, "site": {"version": waarde}}).open("/")
     assert o.versie == "v1"

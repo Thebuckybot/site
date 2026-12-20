@@ -1,0 +1,6 @@
+{
+  "_comment": "De wisselbare plekken van het heldenbeeld (v3/js/v3.js, deel B). Zet bij een plek de bestandsnaam van de transparante render (in deze map, png of webp), bijvoorbeeld \"b\": \"b.webp\". Een lege plek (null) houdt de SVG-terugval. De sleutels zijn de data-slot-namen in v3/index.html: b (kristal-B), castle (kasteel op het eiland), bucky (Bucky op de kristalsteen, een heel beeld).",
+  "b": null,
+  "castle": null,
+  "bucky": null
+}

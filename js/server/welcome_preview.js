@@ -26,13 +26,13 @@ import { el } from "../security/ui.js";
 import { magTonen } from "./welcome_checks.js";
 
 // De placeholderwaarden in de preview. VERZONNEN EN HERKENBAAR VERZONNEN: een
-// preview die "Owner" zegt terwijl er straks iemand anders binnenkomt, leest als
+// preview die een echte naam zegt terwijl er straks iemand anders binnenkomt, leest als
 // een belofte. Daarom een naam die duidelijk een voorbeeld is.
 export const VOORBEELD = {
   user: "@NewMember",
   username: "newmember",
   displayname: "New Member",
-  userid: "100000000000000000",
+  userid: "100000000000000042",
   server: "Your Server",
   membercount: "142",
   memberordinal: "142nd",

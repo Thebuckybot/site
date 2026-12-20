@@ -27,7 +27,7 @@ playwright_api = pytest.importorskip("playwright.sync_api")
 
 BREEDTES = [700, 768, 820, 1024, 1080, 1100, 1180, 1199, 1200, 1280, 1440]
 GENOEMD = [768, 820, 1024, 1180, 1440]          # de breedtes uit de melding, ook in WebKit
-NAAM = "Owner With A Rather Long Name"
+NAAM = "Robin With A Rather Long Name"
 
 
 class _StilleHandler(http.server.SimpleHTTPRequestHandler):
@@ -61,7 +61,7 @@ def _meet(browser, basis, breedte, ingelogd, thema):
     ctx = browser.new_context(viewport={"width": breedte, "height": 800}, reduced_motion="reduce")
     page = ctx.new_page()
     page.add_init_script("try { localStorage.setItem('bucky_thema', '%s'); } catch (e) {}" % thema)
-    gebruiker = {"id": "123456789012345678", "username": "owner", "global_name": NAAM, "avatar": None}
+    gebruiker = {"id": "123456789012345678", "username": "robin", "global_name": NAAM, "avatar": None}
     if ingelogd:
         page.add_init_script("try { sessionStorage.setItem('user_info', %s); } catch (e) {}" % json.dumps(json.dumps(gebruiker)))
     antwoord = {"logged_in": True, "user": gebruiker} if ingelogd else {"logged_in": False}

@@ -213,7 +213,7 @@ def vp_x(page):
 
 
 def layout_checks(page, voor, venster):
-    """Wat Owner's screenshot liet zien: niets schijnt erdoorheen, de kopbalk overlapt niet, de rijen zijn netjes, de pagina staat stil."""
+    """Wat de schermafbeelding van de eigenaar liet zien: niets schijnt erdoorheen, de kopbalk overlapt niet, de rijen zijn netjes, de pagina staat stil."""
     r = page.evaluate("""() => {
       const q = (s) => document.querySelector(s), box = (e) => e.getBoundingClientRect();
       const host = q('#sec-modal-host'), dlg = q('.sec-drawer'), body = q('.inc-d-body');

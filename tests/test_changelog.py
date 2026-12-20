@@ -1,7 +1,7 @@
 """De openbare changelog (v2/changelog.html), de doorstuurpagina van v1 en de versie in de voet.
 
 Een echte browser (Chromium) tegen een NAGEBOOTSTE API (changelog_nep.py): geen backend, geen netwerk. De pagina heeft
-de tijdlijn (variant C, gekozen door Owner); de kern is changelog.js, het uiterlijk changelog-var-c.js. Dekt de lijst, de
+de tijdlijn (variant C, gekozen door de eigenaar); de kern is changelog.js, het uiterlijk changelog-var-c.js. Dekt de lijst, de
 filters en het adres, zoeken, een bericht via #slug, verwant, bladeren door releases, Load more met `next`, de link
 kopieren, alle staten, dat een mislukte API niets breekt, toegankelijkheid, en veiligheid: vijandige tekst voert niets uit,
 alleen openbare routes, geen HTML-schrijvers in de bron.
