@@ -14,7 +14,9 @@ function nav() {
     const kop = document.querySelector("[data-nav]");
     const knop = kop && kop.querySelector(".nav-toggle");
     const menu = kop && kop.querySelector("#nav-menu");
-    if (!kop || !knop || !menu) return;
+    const merk = kop && kop.querySelector(".brand");
+    const rechts = kop && kop.querySelector(".nav-right");
+    if (!kop || !knop || !menu || !merk || !rechts) return;
     const zet = (open) => {
         kop.classList.toggle("is-open", open);
         knop.setAttribute("aria-expanded", String(open));
@@ -24,8 +26,17 @@ function nav() {
     document.addEventListener("keydown", (e) => {
         if (e.key === "Escape" && kop.classList.contains("is-open")) { zet(false); knop.focus(); }
     });
-    // Gelijk aan de grens in v3.css (981 px): breed is het menu er altijd.
-    window.matchMedia("(min-width: 981px)").addEventListener("change", (e) => { if (e.matches) zet(false); });
+    // Gelijk aan de grens in v3.css (981 px): breed is het menu er altijd, in het midden van de balk (in de HTML
+    // staat het daarom na het merk). Smal klapt het onder de balk uit en hoort het in de tabvolgorde ná de
+    // Menu-knop te komen (WCAG 2.4.3): dan zet dit het in de DOM achter de knoppen. Tab vanaf de knop gaat
+    // zo het open menu in en Shift+Tab terug, zonder dat de focus ergens wordt vastgezet.
+    const breed = window.matchMedia("(min-width: 981px)");
+    const plaats = () => {
+        if (breed.matches) { zet(false); merk.after(menu); }
+        else rechts.after(menu);
+    };
+    breed.addEventListener("change", plaats);
+    plaats();
 }
 
 /* ---- A2. Inloggen: dezelfde sessie als v1 en v2 (js/sessie.js) ---------------- */
@@ -142,11 +153,20 @@ async function stats() {
    zonder dat de pagina verandert. Een oude naam met extensie ("b.webp") blijft werken. */
 const RENDER_MAP = new URL("../img/renders/", import.meta.url);
 
+/* Het beeld staat goed als het geladen is en een breedte heeft. Dat wordt bij elke load en error opnieuw
+   bepaald (niet "eens en dan nooit meer"): een mislukte AVIF in een <picture> geeft een error, een gelukte
+   een load, en de volgorde van die twee maakt zo niet uit. Per plek hoort er een bewaker te zijn: wordt het
+   beeld vervangen, dan gaat de oude eraf. */
+const bewaking = new WeakMap();
+
 function bewaakBeeld(plek, img) {
-    const stuk = () => plek.classList.add("no-img");
-    img.addEventListener("error", stuk, { once: true });
-    img.addEventListener("load", () => plek.classList.remove("no-img"), { once: true });
-    if (img.complete && img.naturalWidth === 0 && img.currentSrc) stuk();
+    if (bewaking.has(plek)) bewaking.get(plek).abort();
+    const stop = new AbortController();
+    bewaking.set(plek, stop);
+    const nakijken = () => plek.classList.toggle("no-img", !(img.complete && img.naturalWidth > 0));
+    img.addEventListener("error", nakijken, { signal: stop.signal });
+    img.addEventListener("load", nakijken, { signal: stop.signal });
+    if (img.complete && img.currentSrc) nakijken();
 }
 
 function zetBeeld(plek, naam) {
@@ -161,6 +181,10 @@ function zetBeeld(plek, naam) {
         beelden = [nieuw];
     }
     beelden.forEach((beeld, i) => {
+        // De oude <img> eerst leeg: haal je hem uit de <picture>, dan laadt hij als losse afbeelding zijn
+        // eigen src (de PNG, tot 1,2 MB) alsnog binnen, ook als de AVIF er is, en meldt hij een load die
+        // een mislukte nieuwe render weer als gelukt laat lijken.
+        for (const oud of beeld.querySelectorAll("img")) { oud.removeAttribute("src"); oud.removeAttribute("srcset"); }
         beeld.replaceChildren();
         for (const [ext, type] of [["avif", "image/avif"], ["webp", "image/webp"]]) {
             const bron = document.createElement("source");
@@ -172,8 +196,9 @@ function zetBeeld(plek, naam) {
         img.alt = "";
         img.decoding = "async";
         if (i === 0) bewaakBeeld(plek, img);   // de eerste is het echte beeld; de rest zijn schaduwkopieen
-        img.src = new URL(`${basis}.png`, RENDER_MAP).href;
+        // Eerst in de <picture>, dan pas de PNG-terugval (alleen voor een browser zonder AVIF en WebP).
         beeld.append(img);
+        img.src = new URL(`${basis}.png`, RENDER_MAP).href;
     });
     plek.classList.add("has-img");
 }
