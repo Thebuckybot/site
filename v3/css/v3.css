@@ -65,6 +65,7 @@ html.v3 {
   --glass-shadow: rgba(190, 50, 60, .34);
   --card-ic: #FFFFFF;
   --card-pale-ink: #B00A20;
+  --card-ink: #1E1C1B;        /* kleine kaarttekst op het bleke glas (smal) */
 
   /* de golven: voor, midden, achter */
   --wave-line: #E8465A;
@@ -114,7 +115,8 @@ html.v3[data-thema="donker"] {
   --glass-rim: rgba(255, 120, 135, .55);
   --glass-shadow: rgba(0, 0, 0, .55);
   --card-ic: #FFD9DD;
-  --card-pale-ink: #FF8E9A;
+  --card-pale-ink: #FFC2CA;   /* kaarttitel (smal): 2,9:1 met #FF8E9A, nu hoger */
+  --card-ink: #FFF4F1;        /* kaarttekst (smal): 4,1:1 met #EADCD9, nu hoger */
   --wave-line: #FF5468;
   --foot-bg: #3B050F;
   --foot-bg-2: #2E040C;
@@ -524,6 +526,9 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 @media (max-width: 860px) {
   .v3 .wrap { padding: 0 var(--gutter); }
   .v3 .nav-bar { height: 64px; }
+  .v3 .skip { display: flex; align-items: center; min-height: 44px; }
+  .v3 .brand { min-height: 44px; }
+  .v3 .thema-knop { --thema-knop-maat: 44px; }
   .v3 .hero { padding-bottom: 0; }
   .v3 .hero-copy { padding-top: 10px; }
   .v3 .eyebrow { gap: 4px 7px; font-size: 11px; }
@@ -554,7 +559,7 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
   .v3 .card-ic { position: static; flex: none; width: 44px; height: 44px; margin: 0; stroke: currentColor; filter: none; transform: none; }
   .v3 .card-body { position: static; opacity: 1; width: auto; flex: 1; transform: none; }
   .v3 .card-t { font-size: 19px; font-style: normal; }
-  .v3 .card-d, .v3 .card--d1 .card-d, .v3 .card--d2 .card-d, .v3 .card--d3 .card-d { position: static; width: auto; height: auto; margin: 4px 0 0; overflow: visible; clip: auto; font-size: 13px; font-style: normal; color: var(--text); }
+  .v3 .card-d, .v3 .card--d1 .card-d, .v3 .card--d2 .card-d, .v3 .card--d3 .card-d { position: static; width: auto; height: auto; margin: 4px 0 0; overflow: visible; clip: auto; font-size: 13px; font-style: normal; color: var(--card-ink); }
   .v3 .go, .v3 .card--d0 .go { position: static; display: grid; opacity: 1; flex: none; width: 34px; height: 34px; border-radius: 10px; background: var(--accent); color: #fff; box-shadow: none; font-size: 16px; transform: none; }
   .v3 .card.is-active a { color: #fff; }
   .v3 .card.is-active .card-d { color: #FFE2E5; }
@@ -578,14 +583,14 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
   .v3 .foot { margin-top: calc(14 * var(--u)); padding-top: calc(64 * var(--u)); }
   .v3 .foot::before { top: calc(56 * var(--u)); }
   .v3 .fgrid { padding: 26px 0 30px; border-bottom: 1px solid var(--foot-line); }
-  .v3 .fb { margin-bottom: 8px; font-size: 24px; }
+  .v3 .fb { min-height: 44px; margin-bottom: 4px; font-size: 24px; }
   .v3 .tag { font-size: 14px; }
   .v3 .soc { margin: 12px 0 0 -10px; }
   .v3 .fh { margin-bottom: 10px; font-size: 14px; }
-  .v3 .fgrid li a { padding: 5px 0; font-size: 13px; }
+  .v3 .fgrid li a { display: inline-flex; align-items: center; min-height: 44px; padding: 0; font-size: 13px; }
   .v3 .fbot { gap: 10px 26px; padding: 22px 0 30px; font-size: 12.5px; }
-  .v3 .flegal { gap: 4px 24px; }
-  .v3 .flegal a { padding: 4px 0; }
+  .v3 .flegal { gap: 0 24px; }
+  .v3 .flegal a { display: inline-flex; align-items: center; min-height: 44px; padding: 0; }
 }
 @media (min-width: 981px) and (max-width: 1180px) {
   .v3 .nav-links { gap: calc(24 * var(--u)); }
