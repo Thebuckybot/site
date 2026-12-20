@@ -74,7 +74,7 @@ def _focus(pg):
     return pg.evaluate("""(() => {
         const e = document.activeElement;
         if (!e || e === document.body) return null;
-        return { tekst: (e.getAttribute('aria-label') || e.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 40),
+        return { tekst: (e.getAttribute('aria-label') || e.textContent || '').trim().replace(/\\s+/g, ' ').replace(' (opens in a new tab)', '').slice(0, 40),
                  inMenu: !!e.closest('#nav-menu'), isKnop: e.classList.contains('nav-toggle') };
     })()""")
 

@@ -28,6 +28,7 @@
        wat boven de vouw staat wordt vooraf geladen: de kop (800) en de tekst (400). -->
   <link rel="preload" href="fonts/inter-800.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/inter-400.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="img/renders/b.avif" as="image" type="image/avif" fetchpriority="high" />
   <link rel="preload" href="img/renders/bucky.avif" as="image" type="image/avif" fetchpriority="high" />
   <link rel="stylesheet" href="css/v3.css" />
   <link rel="stylesheet" href="../css/thema.css" />
@@ -157,6 +158,8 @@
       <linearGradient id="wvBack" gradientUnits="userSpaceOnUse" x1="0" y1="40" x2="0" y2="180"><stop offset="0" class="wb1"/><stop offset=".5" class="wb2"/><stop offset="1" class="wb3"/></linearGradient>
       <linearGradient id="wvPale" gradientUnits="userSpaceOnUse" x1="0" y1="90" x2="0" y2="180"><stop offset="0" class="wp1"/><stop offset=".55" class="wp2"/><stop offset="1" class="wp3"/></linearGradient>
       <linearGradient id="wvLine" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="0"><stop offset="0" class="wl" stop-opacity="0"/><stop offset=".16" class="wl" stop-opacity=".62"/><stop offset=".72" class="wl" stop-opacity=".85"/><stop offset=".94" class="wl" stop-opacity="0"/></linearGradient>
+      <linearGradient id="wvFootBack" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="64"><stop offset="0" class="wfb1"/><stop offset="1" class="wfb2"/></linearGradient>
+      <linearGradient id="wvFootMid" gradientUnits="userSpaceOnUse" x1="0" y1="14" x2="0" y2="64"><stop offset="0" class="wfm1"/><stop offset="1" class="wfm2"/></linearGradient>
       <linearGradient id="wvFadeH" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="0"><stop offset=".28" stop-color="#000"/><stop offset=".7" stop-color="#fff"/></linearGradient>
       <mask id="wvMaskFront" maskUnits="userSpaceOnUse" x="0" y="-20" width="1024" height="220"><rect x="0" y="-20" width="1024" height="220" fill="url(#wvFadeH)"/></mask>
     </defs>
@@ -176,7 +179,7 @@
           <!-- Arcade alleen met een sessie (zoals v2): onder v2 zit de arcade achter de login. -->
           <li data-auth-in hidden><a href="../arcade.html">Arcade</a></li>
           <li><a href="../v2/organisations.html">Organisations</a></li>
-          <li><a href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener">Community</a></li>
+          <li><a href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener">Community <span class="sr-only">(opens in a new tab)</span></a></li>
         </ul>
         <div class="nav-sheet-extra">
           <a href="https://api.buckybot.app/login" data-auth-uit data-auth-login>Log in</a>
@@ -232,7 +235,7 @@
             <div class="lay lay-cloud2" data-depth="18" aria-hidden="true"><div class="slot" data-slot="cloud"><svg class="fallback" viewBox="0 0 130 62"><use href="#cloud"/></svg></div></div>
 
             <div class="lay lay-b" data-depth="14" aria-hidden="true"><div class="fl fl-b"><div class="slot has-img" data-slot="b">
-              <picture><source type="image/avif" srcset="img/renders/b.avif" /><source type="image/webp" srcset="img/renders/b.webp" /><img src="img/renders/b.png" alt="" width="1000" height="1379" decoding="async" /></picture>
+              <picture><source type="image/avif" srcset="img/renders/b.avif" /><source type="image/webp" srcset="img/renders/b.webp" /><img src="img/renders/b.png" alt="" width="1000" height="1379" decoding="async" fetchpriority="high" /></picture>
               <svg class="fallback" viewBox="0 0 320 350"><use href="#crystalB"/></svg>
             </div></div></div>
 
@@ -344,7 +347,7 @@
             </a>
           </li>
           <li class="card card--d3">
-            <a href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener" aria-label="Community (opens Discord)" aria-describedby="c4-d">
+            <a href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener" aria-label="Community (opens Discord in a new tab)" aria-describedby="c4-d">
               <span class="glass" aria-hidden="true"><span class="g-rim"></span><span class="g-fill"></span><span class="g-red"></span></span>
               <span class="c-in">
                 <svg class="card-ic ic-wide" viewBox="0 0 48 48" aria-hidden="true"><circle cx="18" cy="15" r="7"/><path d="M4 40c0-8 6-13 14-13s14 5 14 13"/><circle cx="34" cy="14" r="5.5"/><path d="M36 25c6 1 10 5 10 13"/></svg>
@@ -375,7 +378,7 @@
             <svg class="banner-swoosh" viewBox="0 0 560 190" preserveAspectRatio="none" focusable="false">
               <path d="M0 190C110 176 230 150 330 96 400 58 470 30 560 24V190Z" fill="rgba(255,120,128,.16)"/>
               <path d="M120 190C230 170 340 130 430 92 480 70 520 62 560 60V190Z" fill="rgba(60,0,10,.32)"/>
-              <path d="M60 190C190 182 330 140 420 78 470 46 520 30 560 26" fill="none" stroke="rgba(255,225,228,.75)" stroke-width="1.4"/>
+              <path d="M60 190C190 182 330 140 420 78 470 46 520 30 560 26" fill="none" stroke="rgba(255,225,228,.55)" stroke-width="1.3"/>
             </svg>
           </div>
           <!-- Bucky kijkt naar de tekst: alleen het beeld is gespiegeld (.flip); het licht blijft linksboven doordat de
@@ -412,7 +415,7 @@
           <a class="fb" href="#top"><svg viewBox="0 0 200 260" aria-hidden="true"><use href="#logoB"/></svg>Buckyverse</a>
           <p class="tag">Build. Play. Organise. Together.</p>
           <!-- Discord-logo: Font Awesome Free 6 (brands, "discord"), CC BY 4.0, https://fontawesome.com/license/free -->
-          <a class="soc" href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener" aria-label="Buckyverse on Discord (support server)">
+          <a class="soc" href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener" aria-label="Buckyverse on Discord, support server (opens in a new tab)">
             <svg viewBox="-6 0 600 448" width="22" height="22" aria-hidden="true" focusable="false"><path fill="currentColor" d="M499.4 38Q498.4 37 498.4 37Q440.4 11 378.4 0Q377.4 0 376.4 1Q368.4 16 361.4 32Q294.4 21 227.4 32Q220.4 16 212.4 1Q211.4 0 210.4 0Q148.4 11 90.4 37Q90.4 37 89.4 38Q33.4 123 13.4 207Q-5.6 290 2.4 372Q3.4 373 3.4 374Q70.4 423 150.4 448Q151.4 448 152.4 447Q169.4 424 182.4 398Q182.4 398 182.4 397Q182.4 396 181.4 396Q157.4 387 135.4 374Q134.4 373 134.4 372Q134.4 371 135.4 371Q140.4 367 144.4 364Q145.4 363 146.4 363Q219.4 396 294.4 396Q370.4 396 442.4 363Q443.4 363 443.4 364Q448.4 367 453.4 371Q453.4 371 453.4 372Q453.4 373 452.4 374Q430.4 387 407.4 396Q406.4 396 405.4 397Q405.4 398 406.4 398Q419.4 424 436.4 447Q436.4 448 438.4 448Q517.4 423 585.4 374Q585.4 373 585.4 372Q601.4 183 499.4 38ZM196.4 306Q174.4 305 159.4 288Q144.4 271 144.4 246Q144.4 221 159.4 204Q174.4 188 196.4 187Q219.4 188 234.4 205Q249.4 221 249.4 246Q249.4 271 234.4 288Q219.4 305 196.4 306ZM392.4 306Q370.4 305 355.4 288Q340.4 271 339.4 246Q340.4 221 354.4 204Q369.4 188 392.4 187Q415.4 188 430.4 205Q444.4 221 445.4 246Q444.4 271 429.4 288Q415.4 305 392.4 306Z"/></svg>
           </a>
         </div>
@@ -420,7 +423,7 @@
           <ul><li><a href="#features">Features</a></li><li data-auth-in hidden><a href="../arcade.html">Arcade</a></li><li><a href="../v2/organisations.html">Organisations</a></li><li><a href="../security.html">Security</a></li></ul>
         </nav>
         <nav aria-label="Community"><h2 class="fh">Community</h2>
-          <ul><li><a href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener">Discord server</a></li><li><a href="https://discord.com/oauth2/authorize?client_id=907664862493167680&amp;scope=bot%20applications.commands&amp;permissions=8">Invite Bucky</a></li><li><a href="../v2/rules.html">Community rules</a></li></ul>
+          <ul><li><a href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener">Discord server <span class="sr-only">(opens in a new tab)</span></a></li><li><a href="https://discord.com/oauth2/authorize?client_id=907664862493167680&amp;scope=bot%20applications.commands&amp;permissions=8">Invite Bucky</a></li><li><a href="../v2/rules.html">Community rules</a></li></ul>
         </nav>
         <nav aria-label="Buckyverse"><h2 class="fh">Buckyverse</h2>
           <ul><li><a href="../v2/changelog.html">Changelog</a></li><li><a href="../v2/contact.html">Contact</a></li></ul>

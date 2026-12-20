@@ -1,7 +1,8 @@
 /* buckybot.app v3 (Bold Editorial), fase 1: de voorpagina. De pagina werkt zonder dit bestand;
    dit voegt toe: het menu, de login-staat, de cijfers, de renders en alle beweging.
-   Geen bibliotheek. Beweging staat volledig stil bij prefers-reduced-motion. */
-import "../../js/features.js";
+   Geen bibliotheek. Beweging staat volledig stil bij prefers-reduced-motion.
+   js/features.js wordt hier bewust NIET geladen: v3/index.html heeft geen data-feature-elementen, dus dat bestand
+   deed alleen een tweede /api/site/features-verzoek naast dat van js/site-version.js. */
 import { API_URL } from "../../js/config.js";
 import { haalLogin, leesSessieCache, loginUrl } from "../../js/sessie.js";
 import { GOLF_NAMEN, golfPaden } from "./golven.js";
@@ -32,8 +33,11 @@ function nav() {
     // zo het open menu in en Shift+Tab terug, zonder dat de focus ergens wordt vastgezet.
     const breed = window.matchMedia("(min-width: 981px)");
     const plaats = () => {
-        if (breed.matches) { zet(false); merk.after(menu); }
-        else rechts.after(menu);
+        // Breed worden met de focus in het open menu: de verplaatsing in de DOM laat de focus los (activeElement wordt
+        // body). Dan de focus op de Menu-knop zetten (die is breed verborgen, dus op het merk), anders begint Tab bovenaan.
+        const focusInMenu = menu.contains(document.activeElement);
+        if (breed.matches) { zet(false); merk.after(menu); if (focusInMenu) merk.focus(); }
+        else { rechts.after(menu); if (focusInMenu) knop.focus(); }
     };
     breed.addEventListener("change", plaats);
     plaats();
@@ -234,18 +238,33 @@ function golven() {
         if (!GOLF_NAMEN.includes(naam)) continue;
         const paden = {};
         for (const sleutel of Object.keys(golfPaden(naam, 0))) paden[sleutel] = svg.querySelector(`.w-${sleutel}`);
-        lijst.push({ svg, naam, paden, zichtbaar: true });
+        lijst.push({ svg, naam, paden, zichtbaar: false });
     }
     if (!lijst.length || !("IntersectionObserver" in window)) return;
     const kijker = new IntersectionObserver((items) => {
         for (const i of items) { const w = lijst.find((x) => x.svg === i.target); if (w) w.zichtbaar = i.isIntersecting; }
     });
     for (const w of lijst) kijker.observe(w.svg);
-    let t = 0, laatst = 0;
+    let t = 0, laatst = 0, vorige = 0, stop = false;
+    const tijden = [];
+    const STAP = 50;          // ±20 beeld/s (was 42 ms)
     const lus = (ts) => {
+        if (stop) return;
+        // Een trage telefoon of een gedrosselde labmeting: het tekenen van de golven (SVG-vlakken met verloop) is dan
+        // een lange taak per beeld (TBT).
+        // Beeld voor beeld de tijd tussen twee animatieframes bijhouden (een rustige pagina haalt ±17 ms). Is het
+        // gemiddelde van de laatste zes boven de 45 ms, dan haalt dit apparaat geen 20 beeld/s en blijven de golven staan
+        // (de vaste vorm van dat moment). Een verborgen tabblad of een lange pauze telt niet mee.
+        if (vorige && !document.hidden && ts - vorige < 1000) {
+            tijden.push(ts - vorige);
+            if (tijden.length > 6) tijden.shift();
+            if (tijden.length === 6 && tijden.reduce((a, b) => a + b, 0) / 6 > 45) stop = true;
+        } else tijden.length = 0;
+        vorige = ts;
+        if (stop || minderBeweging.matches) { stop = true; return; }
         if (!laatst) laatst = ts;
         const dt = ts - laatst;
-        if (dt >= 42) {
+        if (dt >= STAP) {
             t += dt / 1000 * 0.9; laatst = ts;
             if (!document.hidden) {
                 for (const w of lijst) {
@@ -257,7 +276,9 @@ function golven() {
         }
         requestAnimationFrame(lus);
     };
-    requestAnimationFrame(lus);
+    // Pas na het laden en een rustig moment beginnen: de eerste seconde is voor het beeld zelf (FCP/LCP en TBT).
+    const begin = () => (window.requestIdleCallback ? window.requestIdleCallback(() => requestAnimationFrame(lus), { timeout: 1500 }) : setTimeout(() => requestAnimationFrame(lus), 600));
+    if (document.readyState === "complete") begin(); else window.addEventListener("load", begin, { once: true });
 }
 
 /* ---- D. Parallax: de lagen van het beeld schuiven licht mee met de muis en de scroll ---- */
