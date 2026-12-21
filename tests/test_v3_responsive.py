@@ -214,7 +214,8 @@ def test_lcp_element_is_de_kristal_b(browser, server):
     try:
         pg.goto(server + "/v3/index.html?site=v3")
         pg.wait_for_timeout(1500)
-        assert "/b." in str(pg.evaluate("window.__lcp")), pg.evaluate("window.__lcp")
+        # de kristal-B, in de volle of de smalle variant
+        assert re.search(r"/b(-600)?\.avif$", str(pg.evaluate("window.__lcp"))), pg.evaluate("window.__lcp")
     finally:
         ctx.close()
 

@@ -94,11 +94,11 @@ def test_tab_vanaf_de_menuknop_gaat_het_open_menu_in(browser, server):
         assert f and f["inMenu"] and f["tekst"] == "Features", f"Tab vanaf Menu sloeg het menu over: {f}"
         # en de rest van het menu volgt in leesvolgorde
         namen = []
-        for _ in range(3):
+        for _ in range(4):
             pg.keyboard.press("Tab")
             namen.append(_focus(pg)["tekst"])
-        assert namen[:2] == ["Organisations", "Community"], namen
-        assert namen[2] == "Log in", namen
+        assert namen[:3] == ["Arcade", "Organisations", "Community"], namen
+        assert namen[3] == "Log in", namen
     finally:
         ctx.close()
 
@@ -148,12 +148,13 @@ def test_breed_staan_de_menulinks_voor_de_themaknop(browser, server):
     try:
         pg.focus(".brand")
         namen = []
-        for _ in range(5):
+        for _ in range(6):
             pg.keyboard.press("Tab")
             namen.append(_focus(pg)["tekst"])
-        assert namen[:3] == ["Features", "Organisations", "Community"], namen
-        assert namen[3] == "Log in", namen
+        assert namen[:4] == ["Features", "Arcade", "Organisations", "Community"], namen
+        # de themaknop staat voor Log in, zodat Log in en Get Started op de plek van het ontwerp staan
         assert namen[4].startswith("Theme"), namen
+        assert namen[5] == "Log in", namen
     finally:
         ctx.close()
 
