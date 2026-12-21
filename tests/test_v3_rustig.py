@@ -177,7 +177,7 @@ def test_slab_is_the_base_on_every_width(browser, server, width, height):
         ctx.close()
 
 
-@pytest.mark.parametrize("width", [430, 810, 834, 861, 1080, 1366])
+@pytest.mark.parametrize("width", [430, 600, 640, 667, 700, 710, 810, 834, 861, 1080, 1366])
 def test_no_horizontal_overflow_on_tablet_sizes(browser, server, width):
     ctx, pg = _open(browser, server, width, 900)
     try:

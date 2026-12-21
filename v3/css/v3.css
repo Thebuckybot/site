@@ -556,7 +556,7 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
   /* het beeld: dezelfde compositie, andere uitsnede (tablet; telefoon staat in deel P). --art-w is de breedte van het
      podium; de golf onderaan is in dezelfde ontwerp-px gemeten, zodat de sokkel er altijd in staat. */
   .v3 .hero { --cx: 400; --cy: 56; --cw: 580; --ch: 489; --art-w: min(100cqw, 620px); }
-  .v3 .art { margin: 24px calc(-1 * var(--gutter)) 0; }
+  .v3 .art { margin: 24px calc(-1 * var(--gutter)) 0; overflow-x: clip; }   /* de gloed steekt buiten het podium */
   .v3 .stage { width: var(--art-w); margin: 0 auto; }
   .v3 .wave-hero { top: auto; bottom: 0; height: calc(var(--art-w) * 180 / var(--cw)); }
   .v3 .lay-cloud2, .v3 .lay-isle1, .v3 .lay-isle3, .v3 .lay-bin1 { display: none; }
