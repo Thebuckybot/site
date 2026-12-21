@@ -522,3 +522,24 @@ def test_security_card_text_stays_clear_of_the_arrow(browser, server, width):
         assert all(r[2] <= m["card"][2] - 2 and r[3] <= m["card"][3] - 2 for r in lines), f"text leaves the card: {m}"
     finally:
         ctx.close()
+
+
+@pytest.mark.parametrize("touch", [False, True], ids=["mouse", "touch"])
+@pytest.mark.parametrize("width", [861, 1024, 1440])
+def test_active_card_title_stays_below_its_icon(browser, server, width, touch):
+    """On hover or keyboard focus the title of Organisations and Community ran through the pictogram."""
+    ctx, pg = _open(browser, server, width, 900, has_touch=touch, is_mobile=touch)
+    try:
+        bad = []
+        for i, name in enumerate(["Security", "Arcade", "Organisations", "Community"]):
+            m = pg.evaluate(FLAT_CARD, i)
+            top = min(r[1] for r in m["title"])
+            if top < m["ink"]:
+                bad.append(f"{name}: title {m['ink'] - top:.0f} px into the icon")
+            if any(_touches(r, m["go"]) for r in m["title"]):
+                bad.append(f"{name}: title runs into the arrow")
+            if any(r[2] > m["card"][2] - 2 or r[3] > m["card"][3] - 2 for r in m["title"]):
+                bad.append(f"{name}: title leaves the card")
+        assert not bad, bad
+    finally:
+        ctx.close()

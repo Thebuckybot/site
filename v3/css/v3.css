@@ -356,9 +356,9 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 .v3 .card--d1 { --i: 1; --dx: 79.5;  --dy: 15.6; --z: -190;  --alpha: 1;   --tint: var(--glass-tint-c);
   --is: 62;  --ix: 226; --iy: 99;  --bx: 150; --by: 134; --bw: 150; --ts: 16; }
 .v3 .card--d2 { --i: 2; --dx: 200.6; --dy: 9.8;  --z: -528;  --alpha: .97; --tint: var(--glass-tint-d);
-  --is: 68;  --ix: 231; --iy: 110; --bx: 150; --by: 134; --bw: 150; --ts: 16; }
+  --is: 68;  --ix: 231; --iy: 110; --bx: 150; --by: 146; --bw: 150; --ts: 16; }
 .v3 .card--d3 { --i: 3; --dx: 389.5; --dy: -15.5; --z: -1671; --alpha: .92; --tint: var(--glass-tint-e);
-  --is: 96;  --ix: 211; --iy: 111; --bx: 60;  --by: 134; --bw: 200; --ts: 26; }
+  --is: 96;  --ix: 211; --iy: 111; --bx: 60;  --by: 158; --bw: 200; --ts: 26; }
 .v3 .card a { position: absolute; inset: 0; display: block; color: #fff; border-radius: var(--card-r); }
 .v3 .glass { position: absolute; inset: 0; border-radius: var(--card-r); box-shadow: 0 calc(18 * var(--u)) calc(34 * var(--u)) calc(-8 * var(--u)) var(--glass-shadow); }
 .v3 .glass > span { position: absolute; inset: 0; display: block; border-radius: inherit; }
