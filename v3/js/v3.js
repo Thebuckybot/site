@@ -265,7 +265,7 @@ function golven() {
         for (const i of items) { const w = lijst.find((x) => x.svg === i.target); if (w) w.zichtbaar = i.isIntersecting; }
     });
     for (const w of lijst) kijker.observe(w.svg);
-    let t = 0, laatst = 0, vorige = 0, stop = false;
+    let t = 0, laatst = 0, vorige = 0, stop = false, getekend = false, traag = 0, proef = 3;
     const tijden = [];
     const STAP = 50;          // ±20 beeld/s (was 42 ms)
     const lus = (ts) => {
@@ -279,7 +279,11 @@ function golven() {
             tijden.push(ts - vorige);
             if (tijden.length > 6) tijden.shift();
             if (tijden.length === 6 && tijden.reduce((a, b) => a + b, 0) / 6 > 45) stop = true;
+            // Eerder ingrijpen: kwam het beeld vlak na een hertekening twee keer te laat (meer dan 40 ms), dan is het
+            // tekenen zelf te zwaar en hoeven we niet op zes beelden te wachten.
+            if (getekend && ts - vorige > 40 && ++traag >= 2) stop = true;
         } else tijden.length = 0;
+        getekend = false;
         vorige = ts;
         if (stop || minderBeweging.matches) { stop = true; return; }
         if (!laatst) laatst = ts;
@@ -291,6 +295,15 @@ function golven() {
                     if (!w.zichtbaar) continue;
                     const nieuw = golfPaden(w.naam, t);
                     for (const [sleutel, d] of Object.entries(nieuw)) if (w.paden[sleutel]) w.paden[sleutel].setAttribute("d", d);
+                    getekend = true;
+                }
+                // De eerste drie keer meten wat het herberekenen zelf kost. Meer dan 22 ms per beeld: meteen stil, in plaats
+                // van nog een paar zware beelden te tekenen (op een gewone computer is dit een paar ms).
+                if (getekend && proef > 0) {
+                    proef--;
+                    const t0 = performance.now();
+                    for (const w of lijst) if (w.zichtbaar) w.svg.getBBox();
+                    if (performance.now() - t0 > 22) stop = true;
                 }
             }
         }
@@ -311,8 +324,14 @@ function parallax() {
         bezig = false;
         mx += (doelX - mx) * 0.12; my += (doelY - my) * 0.12;
         const sy = Math.min(window.scrollY, 700);
+        // Op hele schermpixels verschuiven: een halve pixel maakt een render wazig. Staat een laag op zijn plek, dan krijgt
+        // hij geen transform (en dus geen eigen, apart gerasterde laag).
+        const dpr = window.devicePixelRatio || 1;
+        const heel = (v) => Math.round(v * dpr) / dpr;
         for (const { el, d } of lagen) {
-            el.style.transform = `translate3d(${(mx * d * 60).toFixed(1)}px, ${(my * d * 40 - sy * d * 0.35).toFixed(1)}px, 0)`;
+            const x = heel(mx * d * 60), y = heel(my * d * 40 - sy * d * 0.35);
+            const nieuw = x || y ? `translate(${x}px, ${y}px)` : "";
+            if (el.style.transform !== nieuw) el.style.transform = nieuw;
         }
         if (Math.abs(doelX - mx) > 0.002 || Math.abs(doelY - my) > 0.002) vraag();
     };
