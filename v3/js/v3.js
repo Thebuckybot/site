@@ -265,7 +265,7 @@ function golven() {
         for (const i of items) { const w = lijst.find((x) => x.svg === i.target); if (w) w.zichtbaar = i.isIntersecting; }
     });
     for (const w of lijst) kijker.observe(w.svg);
-    let t = 0, laatst = 0, vorige = 0, stop = false, getekend = false, traag = 0, proef = 3;
+    let t = 0, laatst = 0, vorige = 0, stop = false, getekend = false, traag = 0, proef = 3, eersteTekening = 0;
     const tijden = [];
     const STAP = 50;          // ±20 beeld/s (was 42 ms)
     const lus = (ts) => {
@@ -280,8 +280,13 @@ function golven() {
             if (tijden.length > 6) tijden.shift();
             if (tijden.length === 6 && tijden.reduce((a, b) => a + b, 0) / 6 > 45) stop = true;
             // Eerder ingrijpen: kwam het beeld vlak na een hertekening twee keer te laat (meer dan 40 ms), dan is het
-            // tekenen zelf te zwaar en hoeven we niet op zes beelden te wachten.
-            if (getekend && ts - vorige > 40 && ++traag >= 2) stop = true;
+            // tekenen zelf te zwaar en hoeven we niet op zes beelden te wachten. Alleen in de eerste drie seconden: later
+            // zijn twee losse haperingen (iets anders op de computer) geen reden om voorgoed stil te staan; aanhoudende
+            // traagheid vangt het gemiddelde hierboven.
+            if (getekend) {
+                if (!eersteTekening) eersteTekening = ts;
+                if (ts - eersteTekening < 3000 && ts - vorige > 40 && ++traag >= 2) stop = true;
+            }
         } else tijden.length = 0;
         getekend = false;
         vorige = ts;

@@ -543,3 +543,44 @@ def test_active_card_title_stays_below_its_icon(browser, server, width, touch):
         assert not bad, bad
     finally:
         ctx.close()
+
+
+# ---------------------------------------------------------------- the waves and two hiccups
+
+# The test drives the animation frames itself, so a slow frame falls exactly where it wants it.
+OWN_CLOCK = """(() => {
+    const queue = []; let now = 0;
+    window.requestAnimationFrame = (f) => queue.push(f);
+    window.requestIdleCallback = (f) => setTimeout(f, 0);
+    window.__run = (n, gap = 17) => { for (let i = 0; i < n; i++) { now += gap; for (const f of queue.splice(0)) f(now); } };
+    const shape = () => document.querySelector('.wave-hero .w-front').getAttribute('d');
+    window.__moves = () => { const before = shape(); window.__run(30); return shape() !== before; };
+    // one frame that arrives 70 ms late, right after a redraw of the waves
+    window.__hiccup = () => { const before = shape(); for (let i = 0; i < 20 && shape() === before; i++) window.__run(1); window.__run(1, 70); };
+})()"""
+
+
+def _waves_after(browser, server, steps):
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    pg = ctx.new_page()
+    pg.route("**/*", lambda r: r.continue_() if r.request.url.startswith(server) else r.abort())
+    try:
+        pg.add_init_script(OWN_CLOCK)
+        pg.goto(server + "/v3/index.html?site=v3")
+        pg.wait_for_timeout(800)
+        return pg.evaluate("() => { %s; return window.__moves(); }" % steps)
+    finally:
+        ctx.close()
+
+
+def test_two_hiccups_later_on_do_not_stop_the_waves(browser, server):
+    """Two late frames, seconds after the start, stopped the waves for good on a fast computer."""
+    assert _waves_after(browser, server, "__run(300); if (!__moves()) throw new Error('never moved'); __hiccup(); __hiccup()")
+
+
+def test_two_slow_redraws_at_the_start_still_stop_the_waves(browser, server):
+    assert not _waves_after(browser, server, "__run(10); __hiccup(); __hiccup()")
+
+
+def test_a_device_that_stays_slow_later_on_still_stops_the_waves(browser, server):
+    assert not _waves_after(browser, server, "__run(300); __run(12, 60)")
