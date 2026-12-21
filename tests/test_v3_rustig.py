@@ -456,3 +456,37 @@ def test_buttons_above_and_in_the_banner_keep_their_room_on_touch(browser, serve
         assert m["featH"] >= 44 and m["addH"] >= 44, m
     finally:
         ctx.close()
+
+
+NARROW_BANNER = [(360, 800), (390, 844), (430, 932), (599, 900), (600, 900), (768, 1024), (860, 1100)]
+
+
+@pytest.mark.parametrize("width,height", NARROW_BANNER, ids=_ids(NARROW_BANNER))
+def test_bucky_in_the_narrow_banner_is_whole_and_grounded(browser, server, width, height):
+    """The art box was 7 px too short (a flat cut under Bucky) and nothing stood under him."""
+    ctx, pg = _open(browser, server, width, height)
+    try:
+        m = pg.evaluate("""async () => {
+            const img = document.querySelector('.b-bucky img');
+            img.loading = 'eager';
+            await img.decode();
+            document.querySelector('.banner').scrollIntoView({ block: 'center', behavior: 'instant' });
+            const a = document.querySelector('.banner-art').getBoundingClientRect(), b = img.getBoundingClientRect();
+            return { top: b.top - a.top, bottom: a.bottom - b.bottom, left: b.left - a.left, right: a.right - b.right,
+                     h: b.height, mid: b.left + b.width / 2, foot: b.bottom };
+        }""")
+        # the breathing animation stretches him 2.2% upwards from his feet
+        assert m["top"] >= m["h"] * 0.022 and m["bottom"] >= 0 and m["left"] >= 0 and m["right"] >= 0, f"Bucky is cut off: {m}"
+        # something under him: the strip right below changes when Bucky's group (with his shadow or block) is hidden
+        clip = {"x": m["mid"] - 40, "y": m["foot"] + 1, "width": 80, "height": 6}
+
+        def strip():
+            return np.asarray(PIL.open(io.BytesIO(pg.screenshot(clip=clip))).convert("RGB"), dtype=float)
+
+        pg.wait_for_timeout(150)
+        with_bucky = strip()
+        pg.evaluate("document.querySelector('.b-bucky').style.visibility = 'hidden'")
+        difference = float(np.abs(with_bucky - strip()).mean())
+        assert difference >= 8, f"nothing under Bucky, he floats ({difference:.1f})"
+    finally:
+        ctx.close()

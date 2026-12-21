@@ -598,8 +598,10 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
   .v3 .stat dt { font-size: clamp(13px, 3.4vw, 18px); }
   .v3 .cta { padding: 32px 0 0; }
   .v3 .banner { display: grid; grid-template-columns: 1fr; margin-top: 34px; }
-  .v3 .banner-art { position: relative; inset: auto; height: 196px; clip-path: inset(0 round 28px 28px 0 0); }
-  .v3 .b-bucky { left: 50%; top: 16px; width: 224px; margin-left: -112px; }
+  .v3 .banner-art { position: relative; inset: auto; height: 212px; clip-path: inset(0 round 28px 28px 0 0); }
+  /* Bucky past heel in het vak (224 breed = 187 hoog, plus ademen) en staat op een zachte schaduw */
+  .v3 .b-bucky { left: 50%; top: 8px; width: 224px; margin-left: -112px; }
+  .v3 .b-bucky::before { content: ""; position: absolute; left: 2%; right: 2%; bottom: -13px; height: 32px; border-radius: 50%; background: radial-gradient(closest-side, rgba(28, 0, 5, .78), rgba(28, 0, 5, .42) 58%, transparent); }
   .v3 .b-slab { display: none; }
   .v3 .b-gem1 { left: calc(50% + 118px); top: 14px; width: 24px; height: 40px; }
   .v3 .b-gem2 { left: calc(50% - 158px); top: 56px; width: 32px; height: 54px; }
