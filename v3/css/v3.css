@@ -317,7 +317,9 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
 .v3 .wave-hero .w-pale { fill: url(#wvPale); }
 .v3 .wave-hero .w-back { fill: url(#wvBack); }
 .v3 .wave-hero .w-far { fill: url(#wvFar); }
-.v3 .wave-hero .w-ribbon { fill: url(#wvRibbon); }
+/* het lint is doorschijnend en heeft een zachte bovenrand (de sluier), zodat de sokkelvoet erin oplost */
+.v3 .wave-hero .w-ribbon { fill: url(#wvRibbon); opacity: .93; }
+.v3 .wave-hero .w-veil { fill: url(#wvRibbon); opacity: .45; }
 .v3 .wave-hero .w-front { fill: url(#wvFront); }
 .v3 .wave-hero .w-lines { fill: none; stroke: url(#wvLine); stroke-width: .7; vector-effect: non-scaling-stroke; }
 .v3 .wave-stats .w-back { fill: var(--fog); }

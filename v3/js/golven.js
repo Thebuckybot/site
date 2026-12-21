@@ -15,9 +15,11 @@ const W = 1024;
    (v3.css, deel E): de sokkel staat op x 462-778 en zijn voet op y 100-108. Van achter naar voor:
      pale    de bleke heuvel links
      back    het witte lint rechts achter, tot onder de B
-     far     de rode golf achter (kam rond x 950)
-     ribbon  het crème lint dat voor de voet van de sokkel langs loopt (een band: bovenrand en onderrand)
+     ribbon  het crème lint dat voor de voet van de sokkel langs loopt (een band: bovenrand en onderrand). Rechts
+             van de sokkel sluit het aan op "back" en lost het daarin op: samen één doorlopend lint, zoals in het ontwerp
+     veil    hetzelfde lint, een paar px hoger en dunner van kleur: de zachte bovenrand (sluier over de sokkelvoet)
      lines   de dunne draden die links uitwaaieren en in het lint samenkomen (lijn = het midden, waaier = hoe breed)
+     far     de rode golf achter (kam rond x 950); ligt vóór het lint
      front   de rode golf vooraan, die rechts van de sokkel omhoog komt
    Buiten 0-1024 loopt elke rand vlak door (BUITEN), zodat de golf ook naast de inhoud van een breed scherm staat. */
 const HERO = {
@@ -25,12 +27,13 @@ const HERO = {
     pale:   [[0, 60, 3, .5], [70, 74, 3, .7], [150, 86, 4, .6], [240, 104, 4, .8], [340, 124, 4, .55], [460, 150, 3, .7], [560, 184, 0, .6]],
     back:   [[640, 184, 0, .5], [720, 96, 3, .6], [790, 50, 4, .7], [850, 30, 4, .6], [930, 14, 3, .8], [1024, 6, 3, .6]],
     far:    [[730, 184, 0, .5], [780, 108, 3, .6], [820, 72, 4, .7], [870, 44, 4, .8], [920, 30, 4, .6], [965, 28, 3, .9], [1005, 38, 3, .7], [1024, 46, 3, .6]],
-    ribbon: [[360, 112, 3, .5], [440, 103, 3, .6], [500, 100, 3, .7], [560, 95, 3, .5], [620, 81, 3, .7], [665, 68, 3, .8], [705, 60, 3, .6], [745, 57, 3, .7], [785, 62, 3, .6], [830, 104, 2, .5], [1024, 112, 2, .5]],
-    onder:  [[360, 150, 3, .6], [460, 142, 3, .5], [560, 136, 3, .7], [700, 112, 3, .6], [830, 112, 2, .5], [1024, 118, 2, .5]],
+    ribbon: [[360, 112, 3, .5], [440, 103, 3, .6], [500, 100, 3, .7], [560, 95, 3, .5], [620, 81, 3, .7], [665, 68, 3, .8], [705, 60, 3, .6], [745, 57, 3, .7], [785, 53, 3, .6], [816, 45, 3, .5]],
+    onder:  [[360, 150, 3, .6], [460, 142, 3, .5], [560, 136, 3, .7], [700, 112, 3, .6], [816, 112, 2, .5]],
     front:  [[400, 184, 0, .5], [460, 158, 3, .6], [520, 136, 4, .7], [575, 121, 4, .6], [625, 99, 5, .8], [675, 84, 4, .7], [722, 81, 4, .6], [765, 89, 4, .8], [805, 99, 3, .6], [845, 99, 3, .7], [885, 88, 4, .6], [925, 76, 4, .8], [962, 72, 3, .6], [1000, 78, 3, .7], [1024, 86, 3, .6]],
-    lijn:   [[0, 150, 4, .5], [100, 142, 5, .6], [200, 122, 5, .7], [250, 106, 5, .5], [300, 96, 5, .7], [350, 95, 4, .8], [391, 107, 4, .6], [464, 126, 3, .5], [520, 130, 3, .6], [560, 119, 3, .7], [620, 94, 3, .6], [680, 76, 3, .7], [745, 67, 3, .6], [800, 80, 3, .5], [832, 100, 3, .5]],
+    lijn:   [[0, 150, 4, .5], [100, 142, 5, .6], [200, 122, 5, .7], [250, 106, 5, .5], [300, 96, 5, .7], [350, 95, 4, .8], [391, 107, 4, .6], [464, 126, 3, .5], [520, 130, 3, .6], [560, 119, 3, .7], [620, 94, 3, .6], [680, 76, 3, .7], [745, 67, 3, .6], [790, 61, 3, .5], [832, 52, 3, .5]],
     waaier: [[0, 30, 0, 0], [100, 32, 0, 0], [250, 37, 0, 0], [300, 28, 0, 0], [350, 24, 0, 0], [391, 12, 0, 0], [464, 9, 0, 0], [520, 13, 0, 0], [560, 20, 0, 0], [640, 14, 0, 0], [745, 10, 0, 0], [832, 6, 0, 0]],
     lijnen: 15,
+    sluier: 6,   // zoveel hoger ligt de bovenrand van de sluier
 };
 const STATS = {
     w: W, h: 160,
@@ -99,9 +102,10 @@ function vlak(punten, x0, x1, h, t, stap, links = 0, rechts = 0, kromme = rand) 
 }
 
 /* een band tussen twee randen (het lint): de bovenrand heen, de onderrand terug */
-function band(boven, onder, x0, x1, t, stap) {
+function band(boven, onder, x0, x1, t, stap, hoger = 0) {
     const yb = hoogtes(boven, t), yo = hoogtes(onder, t);
-    let d = randPad(boven, x0, x1, t, stap, 0, 0, glad);
+    let d = "";
+    for (let x = x0; x <= x1; x += stap) d += (d ? "L" : "M") + x + " " + f1(glad(boven, yb, x) - hoger);
     for (let x = x1; x >= x0; x -= stap) d += "L" + x + " " + f1(Math.max(glad(onder, yo, x), glad(boven, yb, x)));
     return d + "Z";
 }
@@ -134,7 +138,8 @@ export function golfPaden(naam, t) {
             pale: vlak(s.pale, 0, 564, s.h, t, 12, BUITEN, 0, glad),
             back: vlak(s.back, 636, W, s.h, t, 12, 0, BUITEN, glad),
             far: vlak(s.far, 732, W, s.h, t, 12, 0, BUITEN, glad),
-            ribbon: band(s.ribbon, s.onder, 360, 840, t, 12),
+            ribbon: band(s.ribbon, s.onder, 360, 816, t, 12),
+            veil: band(s.ribbon, s.onder, 360, 816, t, 12, s.sluier),
             lines: lijnen(s, t),
             front: vlak(s.front, 396, W, s.h, t, 12, 0, BUITEN, glad),
         };

@@ -52,8 +52,9 @@ def test_hero_wave_layers_and_no_svg_mask():
     html = (SITE / "v3" / "index.html").read_text(encoding="utf-8")
     block = html[html.index('class="wave wave-hero"'):]
     block = block[:block.index("</svg>")]
-    assert [c for c in ("w-pale", "w-back", "w-far", "w-ribbon", "w-lines", "w-front") if f'class="{c}"' in block] == \
-        ["w-pale", "w-back", "w-far", "w-ribbon", "w-lines", "w-front"]
+    import re
+    # back to front: the far wave lies in front of the ribbon, so the ribbon can run on behind it (review 1, M2)
+    assert re.findall(r'<path class="(w-[a-z]+)"', block) == ["w-pale", "w-back", "w-veil", "w-ribbon", "w-lines", "w-far", "w-front"]
     assert "mask=" not in block and "wvMaskFront" not in html, "the hero wave is masked again (costly to repaint)"
 
 
