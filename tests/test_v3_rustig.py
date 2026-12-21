@@ -490,3 +490,35 @@ def test_bucky_in_the_narrow_banner_is_whole_and_grounded(browser, server, width
         assert difference >= 8, f"nothing under Bucky, he floats ({difference:.1f})"
     finally:
         ctx.close()
+
+
+# the cards are measured flat: their 3D tilt would turn every box into a much larger one
+FLAT_CARD = """(i) => {
+    document.querySelectorAll('.reveal-pre').forEach((e) => e.classList.remove('reveal-pre'));
+    const cards = [...document.querySelectorAll('.deck .card')];
+    cards.forEach((c, n) => { c.classList.toggle('is-active', n === i); c.style.setProperty('transform', 'none', 'important'); });
+    const card = cards[i];
+    const box = (r) => [r.left, r.top, r.right, r.bottom];
+    const lines = (sel) => { const range = document.createRange(); range.selectNodeContents(card.querySelector(sel)); return [...range.getClientRects()].map(box); };
+    const icon = card.querySelector('.card-ic');
+    const stroke = parseFloat(getComputedStyle(icon).strokeWidth) * icon.getBoundingClientRect().height / 48;
+    return { title: lines('.card-t'), text: card.matches('.card--d0') ? lines('.card-d') : [], go: box(card.querySelector('.go').getBoundingClientRect()),
+             card: box(card.getBoundingClientRect()), ink: Math.max(...[...icon.children].map((c) => c.getBoundingClientRect().bottom)) + stroke / 2 };
+}"""
+
+
+def _touches(a, b, gap=2):
+    return min(a[2], b[2]) - max(a[0], b[0]) > -gap and min(a[3], b[3]) - max(a[1], b[1]) > -gap
+
+
+@pytest.mark.parametrize("width", [861, 870, 885, 900, 940, 980, 1024, 1440])
+def test_security_card_text_stays_clear_of_the_arrow(browser, server, width):
+    """From 861 to about 885 px the 12 px floor pushed the text onto a third line, into the arrow button."""
+    ctx, pg = _open(browser, server, width, 900)
+    try:
+        m = pg.evaluate(FLAT_CARD, 0)
+        lines = m["title"] + m["text"]
+        assert m["text"] and not [r for r in lines if _touches(r, m["go"])], f"text runs into the arrow: {m}"
+        assert all(r[2] <= m["card"][2] - 2 and r[3] <= m["card"][3] - 2 for r in lines), f"text leaves the card: {m}"
+    finally:
+        ctx.close()
