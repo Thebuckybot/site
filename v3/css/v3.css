@@ -78,7 +78,7 @@ html.v3 {
   --foot-glow: #EE4650;
   --foot-text: #F6E3E4;
   --foot-line: #8B1D29;
-  --banner: linear-gradient(100deg, #5B0713 0%, #6E0A17 34%, #8A0F1E 58%, #B01727 80%, #D52434 100%);
+  --banner: linear-gradient(100deg, #5B0713 0%, #6E0A17 34%, #8A0F1E 58%, #A61524 80%, #C01D2D 100%);
 
   /* vorm */
   --radius-s: 8px;
@@ -409,14 +409,15 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
 .v3 .banner { position: relative; isolation: isolate; display: block; border-radius: var(--radius-l); color: #fff; box-shadow: 0 26px 50px -30px rgba(138, 10, 30, .7); transition: box-shadow .3s; }
 .v3 .banner:hover { box-shadow: 0 30px 56px -28px rgba(138, 10, 30, .85); }
 .v3 .banner-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; background: var(--banner); }
-.v3 .banner-bg::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(40% 80% at 96% 2%, rgba(255, 170, 178, .30), transparent 72%); }
+.v3 .banner-bg::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(34% 70% at 96% 2%, rgba(255, 150, 160, .16), transparent 72%); }
 .v3 .banner-swoosh { position: absolute; right: 0; bottom: 0; width: 58%; height: 100%; pointer-events: none; }
 .v3 .banner-art { position: absolute; inset: 0; pointer-events: none; }
 .v3 .b-bucky { position: absolute; }
 .v3 .b-bucky .flip { position: relative; transform: scaleX(-1); }
 .v3 .b-bucky picture, .v3 .b-bucky img { display: block; width: 100%; height: auto; }
 .v3 .b-bucky .breathe { height: auto; transform-origin: 50% 100%; }
-.v3 .sh-banner { background: radial-gradient(ellipse 38% 32% at 76% 24%, rgba(255, 140, 148, .42), transparent), radial-gradient(ellipse 54% 50% at 22% 18%, rgba(70, 0, 12, .5) 30%, transparent); }
+/* alleen een zachte schaduw aan de kant van de donkere hoek (het beeld is gespiegeld: 100% is hier links op het scherm) */
+.v3 .sh-banner { background: radial-gradient(ellipse 60% 70% at 100% 86%, rgba(70, 0, 12, .42), transparent 72%); }
 .v3 .b-slab { position: absolute; }
 .v3 .b-gem { position: absolute; }
 .v3 .banner-body { position: static; }
@@ -514,10 +515,11 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
   .v3 .cta .wrap { padding: 0 calc(33 * var(--u)); }
   .v3 .banner { height: calc(190 * var(--u)); border-radius: calc(28 * var(--u)); }
   .v3 .banner-art { clip-path: inset(0 round calc(28 * var(--u))); }
-  .v3 .b-bucky { left: calc(40 * var(--u)); top: calc(-4 * var(--u)); width: min(calc(280 * var(--u)), 448px); }
-  .v3 .b-slab { left: calc(-30 * var(--u)); bottom: calc(-113 * var(--u)); width: calc(330 * var(--u)); }
+  /* Bucky staat binnen het vak (kop 10 onder de bovenrand), zoals in het ontwerp; de sokkel ligt laag voor hem */
+  .v3 .b-bucky { left: calc(39 * var(--u)); top: calc(4 * var(--u)); width: min(calc(273 * var(--u)), 448px); }
+  .v3 .b-slab { left: calc(6 * var(--u)); bottom: 0; width: calc(360 * var(--u)); height: calc(52 * var(--u)); }
   .v3 .b-gem1 { left: calc(299 * var(--u)); top: calc(15 * var(--u)); width: calc(28 * var(--u)); height: calc(47 * var(--u)); }
-  .v3 .b-gem2 { left: calc(14 * var(--u)); top: calc(57 * var(--u)); width: calc(43 * var(--u)); height: calc(71 * var(--u)); }
+  .v3 .b-gem2 { left: calc(22 * var(--u)); top: calc(57 * var(--u)); width: calc(43 * var(--u)); height: calc(71 * var(--u)); }
   .v3 .b-gem3 { left: calc(332 * var(--u)); top: calc(85 * var(--u)); width: calc(25 * var(--u)); height: calc(40 * var(--u)); }
   .v3 .banner-body { padding: calc(18 * var(--u)) 0 0 calc(382 * var(--u)); }
   .v3 .banner h2 { margin-bottom: calc(7 * var(--u)); font-size: calc(31 * var(--u)); line-height: .98; letter-spacing: -.012em; }
