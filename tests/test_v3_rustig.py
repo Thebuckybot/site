@@ -585,3 +585,24 @@ def test_two_slow_redraws_at_the_start_still_stop_the_waves(browser, server):
 
 def test_a_device_that_stays_slow_later_on_still_stops_the_waves(browser, server):
     assert not _waves_after(browser, server, "__run(300); __run(12, 60)")
+
+
+# ---------------------------------------------------------------- the hero buttons on touch
+
+@pytest.mark.parametrize("width,height", [(861, 700), (900, 1440), (1024, 768)], ids=["861x700", "900x1440", "1024x768"])
+def test_the_waves_do_not_paint_over_the_hero_button_on_touch(browser, server, width, height):
+    """The 44 px button reaches into the waves, which were drawn over it: its lower part was gone."""
+    ctx, pg = _open(browser, server, width, height, has_touch=True, is_mobile=True)
+    try:
+        r = pg.evaluate("(() => { const r = document.querySelector('.ctas .btn-red').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })()")
+        clip = {"x": r[0] + 10, "y": r[1] + 2, "width": r[2] - 20, "height": r[3] - 4}
+
+        def shot():
+            return np.asarray(PIL.open(io.BytesIO(pg.screenshot(clip=clip))).convert("RGB"), dtype=float)
+
+        with_waves = shot()
+        pg.evaluate("document.querySelector('.wave-hero').style.visibility = 'hidden'")
+        worst = float(np.abs(with_waves - shot()).max())
+        assert worst <= 6, f"the waves change the button by {worst:.0f} levels"
+    finally:
+        ctx.close()

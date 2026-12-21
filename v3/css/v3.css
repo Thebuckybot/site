@@ -699,6 +699,9 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
   .v3 .feat-copy { position: relative; left: auto; top: auto; margin-left: calc(-2 * var(--u)); padding-top: calc(24 * var(--u)); }
   .v3 .banner { height: auto; min-height: calc(190 * var(--u)); }
   .v3 .banner-body { padding-bottom: calc(14 * var(--u)); }
+  /* De knoppen van de held reiken dan tot in de golven: zonder eigen laag voor .hero-wrap ligt de tekst boven de golf
+     (z 4) en het beeld er nog steeds onder (z 1). */
+  .v3 .hero-wrap { z-index: auto; }
 }
 
 /* niet-glas: waar backdrop-filter ontbreekt of transparantie liever uit staat, een dichter vlak */
