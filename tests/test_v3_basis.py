@@ -132,3 +132,9 @@ def test_only_the_agreed_breakpoints():
                 if (side, int(value)) not in BREAKPOINTS:
                     wrong.append(f"{path.name}: {side}-width {value}")
     assert not wrong, wrong
+
+
+def test_components_take_their_colours_from_tokens():
+    text = BASIS.read_text(encoding="utf-8")
+    assert COMPONENTS_MARK in text, "the component section is gone"
+    assert not _literals(text[text.index(COMPONENTS_MARK) - 80:])
