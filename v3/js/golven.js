@@ -17,7 +17,8 @@ const W = 1024;
      back    het witte lint rechts achter, tot onder de B
      ribbon  het crème lint dat voor de voet van de sokkel langs loopt (een band: bovenrand en onderrand). Rechts
              van de sokkel sluit het aan op "back" en lost het daarin op: samen één doorlopend lint, zoals in het ontwerp
-     veil    hetzelfde lint, een paar px hoger en dunner van kleur: de zachte bovenrand (sluier over de sokkelvoet)
+     veila-d hetzelfde lint, telkens 1,6 px hoger en dun van kleur: samen de zachte bovenrand (een verloop van 6 px
+             in vier dunne lagen; een echt verloop kan de gebogen rand niet volgen)
      lines   de dunne draden die links uitwaaieren en in het lint samenkomen (lijn = het midden, waaier = hoe breed)
      far     de rode golf achter (kam rond x 950); ligt vóór het lint
      front   de rode golf vooraan, die rechts van de sokkel omhoog komt
@@ -33,7 +34,7 @@ const HERO = {
     lijn:   [[0, 150, 4, .5], [100, 142, 5, .6], [200, 122, 5, .7], [250, 106, 5, .5], [300, 96, 5, .7], [350, 95, 4, .8], [391, 107, 4, .6], [464, 126, 3, .5], [520, 130, 3, .6], [560, 119, 3, .7], [620, 94, 3, .6], [680, 76, 3, .7], [745, 67, 3, .6], [790, 61, 3, .5], [832, 52, 3, .5]],
     waaier: [[0, 30, 0, 0], [100, 32, 0, 0], [250, 37, 0, 0], [300, 28, 0, 0], [350, 24, 0, 0], [391, 12, 0, 0], [464, 9, 0, 0], [520, 13, 0, 0], [560, 20, 0, 0], [640, 14, 0, 0], [745, 10, 0, 0], [832, 6, 0, 0]],
     lijnen: 15,
-    sluier: 6,   // zoveel hoger ligt de bovenrand van de sluier
+    sluier: 1.6,   // zoveel hoger ligt elke volgende laag van de zachte bovenrand
 };
 const STATS = {
     w: W, h: 160,
@@ -139,7 +140,10 @@ export function golfPaden(naam, t) {
             back: vlak(s.back, 636, W, s.h, t, 12, 0, BUITEN, glad),
             far: vlak(s.far, 732, W, s.h, t, 12, 0, BUITEN, glad),
             ribbon: band(s.ribbon, s.onder, 360, 816, t, 12),
-            veil: band(s.ribbon, s.onder, 360, 816, t, 12, s.sluier),
+            veila: band(s.ribbon, s.onder, 360, 816, t, 12, s.sluier),
+            veilb: band(s.ribbon, s.onder, 360, 816, t, 12, s.sluier * 2),
+            veilc: band(s.ribbon, s.onder, 360, 816, t, 12, s.sluier * 3),
+            veild: band(s.ribbon, s.onder, 360, 816, t, 12, s.sluier * 4),
             lines: lijnen(s, t),
             front: vlak(s.front, 396, W, s.h, t, 12, 0, BUITEN, glad),
         };

@@ -207,7 +207,7 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 .v3 .nav.is-open .nav-links a, .v3 .nav-sheet-extra a { display: block; padding: 13px 2px; border-bottom: 1px solid var(--line); font-weight: 600; color: var(--ink); }
 /* geen losse lijn onder het laatste zichtbare item (Dashboard is uitgelogd verborgen): de lijn staat tussen twee items */
 .v3 .nav-sheet-extra a { border-bottom: 0; }
-.v3 .nav-sheet-extra a + a { border-top: 1px solid var(--line); }
+.v3 .nav-sheet-extra a:not([hidden]) ~ a:not([hidden]) { border-top: 1px solid var(--line); }
 
 /* ---- E. Held (breed: vaste verhouding van het ontwerp) ---------------------- */
 .v3 .hero { position: relative; }
@@ -321,9 +321,10 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
 .v3 .wave-hero .w-pale { fill: url(#wvPale); }
 .v3 .wave-hero .w-back { fill: url(#wvBack); }
 .v3 .wave-hero .w-far { fill: url(#wvFar); }
-/* het lint is doorschijnend en heeft een zachte bovenrand (de sluier), zodat de sokkelvoet erin oplost */
-.v3 .wave-hero .w-ribbon { fill: url(#wvRibbon); opacity: .93; }
-.v3 .wave-hero .w-veil { fill: url(#wvRibbon); opacity: .45; }
+/* het lint heeft een zachte bovenrand: vier dunne lagen, elk 1,6 px hoger, die samen een verloop van 6 px geven, zodat de
+   sokkelvoet in het lint oplost. Het lint zelf is dicht (de voet schemert er niet doorheen). */
+.v3 .wave-hero .w-ribbon { fill: url(#wvRibbon); }
+.v3 .wave-hero .w-veila, .v3 .wave-hero .w-veilb, .v3 .wave-hero .w-veilc, .v3 .wave-hero .w-veild { fill: url(#wvRibbon); opacity: .24; }
 .v3 .wave-hero .w-front { fill: url(#wvFront); }
 .v3 .wave-hero .w-lines { fill: none; stroke: url(#wvLine); stroke-width: .7; vector-effect: non-scaling-stroke; }
 .v3 .wave-stats .w-back { fill: var(--fog); }
@@ -753,6 +754,7 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
 }
 
 /* ---- O. Golfkleuren (verloop van boven naar onder; donker overschrijft ze met variabelen) ---- */
+  html.v3 { scroll-behavior: auto; }   /* de regel hierboven raakt html zelf niet (html.v3 is geen kind van .v3) */
 .v3 .wf1 { stop-color: var(--wf1, #D21C2D); }
 .v3 .wf2 { stop-color: var(--wf2, #B91627); }
 .v3 .wf3 { stop-color: var(--wf3, #C92636); }

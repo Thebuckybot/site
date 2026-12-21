@@ -54,7 +54,8 @@ def test_hero_wave_layers_and_no_svg_mask():
     block = block[:block.index("</svg>")]
     import re
     # back to front: the far wave lies in front of the ribbon, so the ribbon can run on behind it (review 1, M2)
-    assert re.findall(r'<path class="(w-[a-z]+)"', block) == ["w-pale", "w-back", "w-veil", "w-ribbon", "w-lines", "w-far", "w-front"]
+    assert re.findall(r'<path class="(w-[a-z]+)"', block) == ["w-pale", "w-back", "w-veild", "w-veilc", "w-veilb", "w-veila", "w-ribbon",
+                                                              "w-lines", "w-far", "w-front"]
     assert "mask=" not in block and "wvMaskFront" not in html, "the hero wave is masked again (costly to repaint)"
 
 
@@ -220,14 +221,24 @@ def test_page_is_as_tall_as_the_mockup_on_1024(browser, server):
         ctx.close()
 
 
-def test_menu_sheet_has_no_loose_line_under_the_last_item(browser, server):
+@pytest.mark.parametrize("logged_in,last_item", [(False, "Log in"), (True, "Dashboard")], ids=["logged-out", "logged-in"])
+def test_menu_sheet_has_one_line_between_items_and_none_under_the_last(browser, server, logged_in, last_item):
+    """Review 2 (R2-L1): logged in, "Dashboard" got a top line on top of the bottom line of "Community", because the hidden
+    "Log in" stands before it. The page is put in the logged-in state the way v3.js does it (the hidden attributes)."""
     ctx, pg = _open(browser, server, 390, 844)
     try:
+        if logged_in:
+            pg.evaluate("""() => { for (const e of document.querySelectorAll('[data-auth-uit]')) e.hidden = true;
+                                   for (const e of document.querySelectorAll('[data-auth-in]')) e.hidden = false; }""")
         pg.click(".nav-toggle")
         pg.wait_for_timeout(200)
-        last = pg.evaluate("""() => { const all = [...document.querySelectorAll('#nav-menu a')].filter((a) => a.getClientRects().length);
-            const a = all[all.length - 1]; return [a.textContent.trim(), parseFloat(getComputedStyle(a).borderBottomWidth)]; }""")
-        assert last == ["Log in", 0], last
+        lines = pg.evaluate(r"""() => [...document.querySelectorAll('#nav-menu a')].filter((a) => a.getClientRects().length).map((a) => {
+            const cs = getComputedStyle(a); return [a.textContent.trim().split(/\s+/)[0], parseFloat(cs.borderTopWidth), parseFloat(cs.borderBottomWidth)]; })""")
+        names = [n for n, _, _ in lines]
+        assert names[-1] == last_item.split()[0], lines
+        assert lines[-1][2] == 0, f"a loose line under the last item: {lines}"
+        between = [lines[i][2] + lines[i + 1][1] for i in range(len(lines) - 1)]
+        assert all(b == 1 for b in between), f"not exactly one line between two items: {lines}"
     finally:
         ctx.close()
 
@@ -289,7 +300,7 @@ def test_ribbon_runs_on_to_the_right_without_a_dip():
     grad = grad[:grad.index("</linearGradient>")]
     assert grad.rstrip().endswith('stop-opacity="0"/>'), "the ribbon no longer fades out at its right end"
     css = (SITE / "v3" / "css" / "v3.css").read_text(encoding="utf-8")
-    assert ".w-veil { fill: url(#wvRibbon); opacity:" in css and ".w-ribbon { fill: url(#wvRibbon); opacity:" in css, "the ribbon is solid again"
+    assert ".v3 .wave-hero .w-veild { fill: url(#wvRibbon); opacity:" in css, "the soft upper edge of the ribbon is gone"
 
 
 FEAT_JS = """() => {
@@ -411,3 +422,16 @@ def test_copy_column_is_on_the_same_spot_with_mouse_and_touch(browser, server):
             ctx.close()
     assert abs(spots[0][0] - 59) <= 0.5 and abs(spots[0][1] - 24) <= 0.5, spots
     assert abs(spots[0][0] - spots[1][0]) <= 0.5 and abs(spots[0][1] - spots[1][1]) <= 0.5, spots
+
+
+# ---------------------------------------------------------------- review 2 of the follow-up
+
+@pytest.mark.parametrize("width,height", [(390, 844), (1440, 900)])
+def test_no_smooth_scrolling_with_reduced_motion(browser, server, width, height):
+    """Review 2 (R2-L3): html.v3 scrolls smoothly, and the reduced-motion rule (.v3 *) does not reach html itself."""
+    for motion, want in (("reduce", "auto"), ("no-preference", "smooth")):
+        ctx, pg = _open(browser, server, width, height, reduced_motion=motion)
+        try:
+            assert pg.evaluate("getComputedStyle(document.documentElement).scrollBehavior") == want, motion
+        finally:
+            ctx.close()
