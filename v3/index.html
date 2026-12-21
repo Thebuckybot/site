@@ -30,7 +30,8 @@
   <link rel="preload" href="fonts/inter-400.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="img/renders/b.avif" as="image" type="image/avif" fetchpriority="high" imagesrcset="img/renders/b-600.avif 600w, img/renders/b.avif 1100w" imagesizes="(max-width: 599px) min(49vw, 254px), (max-width: 860px) min(42vw, 261px), min(24vw, 400px)" />
   <link rel="preload" href="img/renders/bucky.avif" as="image" type="image/avif" imagesrcset="img/renders/bucky-480.avif 480w, img/renders/bucky.avif 900w" imagesizes="(max-width: 599px) min(47vw, 242px), (max-width: 860px) min(40vw, 248px), min(23vw, 381px)" />
-  <link rel="stylesheet" href="css/v3.css" />
+  <link rel="stylesheet" href="css/v3-basis.css" />
+  <link rel="stylesheet" href="css/v3-home.css" />
   <link rel="stylesheet" href="../css/thema.css" />
   <noscript><link rel="stylesheet" href="css/geen-js.css" /></noscript>
   <link rel="icon" type="image/webp" href="img/bucky-mark-96.webp" />
@@ -41,7 +42,7 @@
 
   <!-- ====================================================================
        DE VORMEN, één keer getekend (alles inline SVG, geen bibliotheek).
-       De pagina plaatst alleen kopieën. Verloop-kleuren staan in v3.css
+       De pagina plaatst alleen kopieën. Verloop-kleuren staan in v3-basis.css en v3-home.css
        (stop-color), zodat de golven mee veranderen met licht en donker.
        ==================================================================== -->
   <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
@@ -255,7 +256,7 @@
           </div>
         </div>
 
-        <!-- Het beeld. Elke laag staat op een vaste plek van het podium (hoeken in v3.css, in
+        <!-- Het beeld. Elke laag staat op een vaste plek van het podium (hoeken in v3-home.css, in
              ontwerp-eenheden). Een laag met een render heeft een <picture> (AVIF, WebP, PNG) en een
              SVG als terugval die alleen verschijnt als de render ontbreekt of niet laadt. Een laag
              zonder render (wolk, scherven, sokkel, golven, binaire kolom) toont de SVG; zodra
@@ -343,7 +344,7 @@
           <a class="btn btn-red" href="../security.html">Explore all features <span aria-hidden="true">&rarr;</span></a>
         </div>
 
-        <!-- De kaarten zijn echte links en vier keer dezelfde kaart: zelfde vorm, afmeting, hoekstraal en kanteling (v3.css, K),
+        <!-- De kaarten zijn echte links en vier keer dezelfde kaart: zelfde vorm, afmeting, hoekstraal en kanteling (v3-home.css, K),
              elk op een eigen diepte in één perspectief-container. De voorste (rood) volgt hover en toetsenbordfocus; zonder JS blijft de eerste voorop. -->
         <ul class="deck" data-deck data-reveal>
           <li class="card card--d0 is-active">
@@ -412,7 +413,7 @@
             </svg>
           </div>
           <!-- Bucky kijkt naar de tekst: alleen het beeld is gespiegeld (.flip); het licht blijft linksboven doordat de
-               schaduwkopieen op de gespiegelde kant staan (v3.css, I). Hij steekt boven het blok uit; de onderrand is afgesneden. -->
+               schaduwkopieen op de gespiegelde kant staan (v3-basis.css, I). Hij steekt boven het blok uit; de onderrand is afgesneden. -->
           <div class="banner-art" aria-hidden="true">
             <div class="b-bucky"><div class="flip"><div class="breathe">
               <picture><source type="image/avif" srcset="img/renders/bucky-480.avif 480w, img/renders/bucky.avif 900w" sizes="(max-width: 860px) 224px, min(28vw, 448px)" /><source type="image/webp" srcset="img/renders/bucky-480.webp 480w, img/renders/bucky.webp 900w" sizes="(max-width: 860px) 224px, min(28vw, 448px)" /><img src="img/renders/bucky.png" alt="" width="900" height="752" loading="lazy" decoding="async" /></picture>

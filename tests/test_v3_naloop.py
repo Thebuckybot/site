@@ -299,7 +299,7 @@ def test_ribbon_runs_on_to_the_right_without_a_dip():
     grad = html[html.index('id="wvRibbon"'):]
     grad = grad[:grad.index("</linearGradient>")]
     assert grad.rstrip().endswith('stop-opacity="0"/>'), "the ribbon no longer fades out at its right end"
-    css = (SITE / "v3" / "css" / "v3.css").read_text(encoding="utf-8")
+    css = (SITE / "v3" / "css" / "v3-home.css").read_text(encoding="utf-8")
     assert ".v3 .wave-hero .w-veild { fill: url(#wvRibbon); opacity:" in css, "the soft upper edge of the ribbon is gone"
 
 

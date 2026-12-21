@@ -12,7 +12,7 @@ const W = 1024;
 
 /* [x, y, deining, snelheid] per punt; fase volgt uit de plek in de rij.
    De held staat in ontwerp-px van de mockup (x 0-1024, y = pagina-y min 380), hetzelfde stelsel als het beeld
-   (v3.css, deel E): de sokkel staat op x 462-778 en zijn voet op y 100-108. Van achter naar voor:
+   (v3-home.css, deel E): de sokkel staat op x 462-778 en zijn voet op y 100-108. Van achter naar voor:
      pale    de bleke heuvel links
      back    het witte lint rechts achter, tot onder de B
      ribbon  het crème lint dat voor de voet van de sokkel langs loopt (een band: bovenrand en onderrand). Rechts

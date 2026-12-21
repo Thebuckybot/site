@@ -27,7 +27,7 @@ function nav() {
     document.addEventListener("keydown", (e) => {
         if (e.key === "Escape" && kop.classList.contains("is-open")) { zet(false); knop.focus(); }
     });
-    // Gelijk aan de grens in v3.css (981 px): breed is het menu er altijd, in het midden van de balk (in de HTML
+    // Gelijk aan de grens in v3-basis.css (981 px): breed is het menu er altijd, in het midden van de balk (in de HTML
     // staat het daarom na het merk). Smal klapt het onder de balk uit en hoort het in de tabvolgorde ná de
     // Menu-knop te komen (WCAG 2.4.3): dan zet dit het in de DOM achter de knoppen. Tab vanaf de knop gaat
     // zo het open menu in en Shift+Tab terug, zonder dat de focus ergens wordt vastgezet.
@@ -173,7 +173,7 @@ function bewaakBeeld(plek, img) {
     if (img.complete && img.currentSrc) nakijken();
 }
 
-/* De schaduw op Bucky (.sh, v3.css) wordt uitgesneden met precies het beeld dat de browser koos: zelfde bestand
+/* De schaduw op Bucky (.sh, v3-basis.css) wordt uitgesneden met precies het beeld dat de browser koos: zelfde bestand
    (dus geen extra verzoek) en ook goed na een andere render uit renders.json. */
 function maskeer(img, vlak) {
     // pas na het decoderen: anders staat de schaduw er even zonder Bucky eronder
@@ -356,10 +356,10 @@ function parallax() {
 }
 
 /* ---- E. De kaartenstapel: de kaart onder de muis of met focus komt naar voren ----------
-   De stapel (.deck) is een 3D-waaier (v3.css, K). Wie met de muis over de stapel gaat, opent hem (data-open) en
+   De stapel (.deck) is een 3D-waaier (v3-home.css, K). Wie met de muis over de stapel gaat, opent hem (data-open) en
    de kaart in die zone wordt de actieve (--a = zijn rij). De zones staan vast (in delen van de breedte van de stapel),
    niet op wat er nu onder de muis zit: de kaarten bewegen, en dat zou anders heen en weer klapperen.
-   Het vlak van de stapel zelf vangt geen muis (v3.css: het lag in de diepte vóór de kaarten en hield de klik tegen).
+   Het vlak van de stapel zelf vangt geen muis (v3-home.css: het lag in de diepte vóór de kaarten en hield de klik tegen).
    Daarom luistert het vak om de stapel heen, en telt of de muis binnen het vak van de stapel of op een kaart staat.
    Met toetsenbord: focus op een kaart doet hetzelfde. Bij "minder beweging" wisselt alleen de kleur (zie de CSS). */
 function kaarten() {
