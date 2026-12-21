@@ -262,8 +262,6 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 .v3 .lay-bucky  { --x: 508; --y: 205; --w: 232; --h: 194; z-index: 5; }
 /* de voorlip volgt de rand van het bovenvlak van de sokkel (slab.py: punten a, b, c, d, e) */
 .v3 .lay-slabf  { --x: 462; --y: 335; --w: 316; --h: 165; z-index: 6; clip-path: polygon(-3% 110%, -3% 70%, 10.1% 47.9%, 32.6% 37%, 52.5% 38.2%, 73.7% 22.4%, 99.4% 9.7%, 104% 8%, 104% 110%); }
-/* de voet van de sokkel lost op in de golven, zoals in het ontwerp */
-.v3 .lay-slab .slot, .v3 .lay-slabf .slot { -webkit-mask-image: linear-gradient(#000 68%, transparent 92%); mask-image: linear-gradient(#000 68%, transparent 92%); }
 .v3 .lay-gem1   { --x: 469; --y: 345; --w: 38;  --h: 64;  z-index: 7; }
 .v3 .lay-gem2   { --x: 447; --y: 413; --w: 20;  --h: 34;  z-index: 7; }
 .v3 .slot .castle-b { position: absolute; inset: auto; left: 48.6%; top: 43%; width: 8.2%; height: 9.8%; }
@@ -304,13 +302,19 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 /* golven: JS tekent de vormen (js/v3.js, C); zonder JS staan dezelfde vormen als vaste paden in de HTML */
 .v3 .wave { display: block; width: 100%; overflow: visible; }
 .v3 .wave path { transition: none; }
-.v3 .wave-hero { position: absolute; z-index: 3; left: 0; top: calc(320 * var(--u)); height: calc(180 * var(--u)); pointer-events: none; }
+/* De golven van de held staan in hetzelfde stelsel als het beeld (ontwerp-px): --wu is de maat van een ontwerp-px op deze
+   breedte en --wx de plek van ontwerp-x 0. Zo loopt het lint altijd voor de voet van de sokkel langs, ook op een telefoon
+   (andere uitsnede) en op een scherm breder dan de inhoud. De paden lopen links en rechts vlak door (golven.js, BUITEN). */
+.v3 .hero { --wu: var(--u); --wx: calc(50% - 512 * var(--u)); overflow-x: clip; }
+.v3 .wave-hero { position: absolute; z-index: 3; left: var(--wx); top: calc(320 * var(--u)); width: calc(1024 * var(--wu)); height: calc(180 * var(--wu)); pointer-events: none; }
+.v3 .wave-hero .w-pale { fill: url(#wvPale); }
 .v3 .wave-hero .w-back { fill: url(#wvBack); }
 .v3 .wave-hero .w-front { fill: url(#wvFront); }
-.v3 .wave-hero .w-dark { fill: url(#wvDark); }
-.v3 .wave-hero .w-lines { fill: none; stroke: url(#wvLine); stroke-width: .85; vector-effect: non-scaling-stroke; }
+.v3 .wave-hero .w-lines { fill: none; stroke: url(#wvLine); stroke-width: .7; vector-effect: non-scaling-stroke; }
 .v3 .wave-stats .w-back { fill: var(--fog); }
 .v3 .wave-stats .w-front { fill: var(--fog); opacity: .8; }
+.v3 .wave-hero .w-far { fill: url(#wvFar); }
+.v3 .wave-hero .w-ribbon { fill: url(#wvRibbon); }
 .v3 .wave-foot .w-back { fill: url(#wvFootBack); }
 .v3 .wave-foot .w-mid { fill: url(#wvFootMid); }
 .v3 .wave-foot .w-front { fill: var(--foot-bg); }
@@ -558,7 +562,8 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
   .v3 .hero { --cx: 400; --cy: 56; --cw: 580; --ch: 489; --art-w: min(100cqw, 620px); }
   .v3 .art { margin: 24px calc(-1 * var(--gutter)) 0; overflow-x: clip; }   /* de gloed steekt buiten het podium */
   .v3 .stage { width: var(--art-w); margin: 0 auto; }
-  .v3 .wave-hero { top: auto; bottom: 0; height: calc(var(--art-w) * 180 / var(--cw)); }
+  .v3 .hero { --wu: calc(var(--art-w) / var(--cw)); --wx: calc(50% - var(--art-w) / 2 - var(--cx) * var(--wu)); }
+  .v3 .wave-hero { top: auto; bottom: calc((var(--cy) + var(--ch) - 560) * var(--wu)); }
   .v3 .lay-cloud2, .v3 .lay-isle1, .v3 .lay-isle3, .v3 .lay-bin1 { display: none; }
   .v3 .lay-cloud { --x: 408; }
   /* een korte, zachte binaire kolom rechts van de B: dezelfde groep, smaller gesneden tot de eerste kolom */
@@ -566,7 +571,6 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
   .v3 .lay-bin2 .bin svg { width: 292%; }
   .v3 .lay-isle2 { --x: 912; --y: 350; --w: 52; --h: 37; }
   .v3 .lay-gem2 { --y: 398; }
-  .v3 .lay-slab .slot, .v3 .lay-slabf .slot { -webkit-mask-image: linear-gradient(#000 56%, transparent 84%); mask-image: linear-gradient(#000 56%, transparent 84%); }
   .v3 .strip { padding: 32px 0 40px; }
   .v3 .strip-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 24px; }
   .v3 .s { min-width: 0; }
@@ -721,35 +725,33 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 }
 
 /* ---- O. Golfkleuren (verloop van boven naar onder; donker overschrijft ze met variabelen) ---- */
-.v3 .wf1 { stop-color: var(--wf1, #D01B2B); }
-.v3 .wf2 { stop-color: var(--wf2, #E12636); }
-.v3 .wf3 { stop-color: var(--wf3, #EE5A63); }
-.v3 .wf4 { stop-color: var(--wf4, #F7A0A0); }
-.v3 .wf5 { stop-color: var(--wf5, #FDEEE8); stop-opacity: 0; }
+.v3 .wf1 { stop-color: var(--wf1, #D21C2D); }
+.v3 .wf2 { stop-color: var(--wf2, #B91627); }
+.v3 .wf3 { stop-color: var(--wf3, #C92636); }
+.v3 .wf4 { stop-color: var(--wf4, #E5565F); }
+.v3 .wf5 { stop-color: var(--wf5, #F6ABA8); }
+.v3 .wf6 { stop-color: var(--wf6, #FDEEE8); stop-opacity: 0; }
+.v3 .wr1 { stop-color: var(--wr1, #CC1528); }
+.v3 .wr2 { stop-color: var(--wr2, #DA2636); }
+.v3 .wr3 { stop-color: var(--wr3, #EE666D); }
+.v3 .wn { stop-color: var(--wn, #FFF8F5); }
 .v3 .wfb1 { stop-color: var(--wfb1, #DB2233); }
 .v3 .wfb2 { stop-color: var(--wfb2, #A61122); }
 .v3 .wfm1 { stop-color: var(--wfm1, #CC1C2F); }
 .v3 .wfm2 { stop-color: var(--wfm2, #8F0C1C); }
-.v3 .wd1 { stop-color: var(--wd1, #981321); }
-.v3 .wd2 { stop-color: var(--wd2, #AB1827); }
-.v3 .wd3 { stop-color: var(--wd3, #C72736); }
-.v3 .wd4 { stop-color: var(--wd4, #DC3E49); }
-.v3 .wd5 { stop-color: var(--wd5, #ED686B); }
-.v3 .wd6 { stop-color: var(--wd6, #FAC3BC); }
-.v3 .wd7 { stop-color: var(--wd7, #FDEEE8); stop-opacity: 0; }
 .v3 .wb1 { stop-color: var(--wb1, #FFFFFF); stop-opacity: 1; }
-.v3 .wb2 { stop-color: var(--wb2, #FBD3CE); stop-opacity: .75; }
+.v3 .wb2 { stop-color: var(--wb2, #FCE3DD); stop-opacity: .8; }
 .v3 .wb3 { stop-color: var(--wb3, #FDEEE8); stop-opacity: 0; }
-.v3 .wp1 { stop-color: var(--wp1, #F7B7B2); stop-opacity: .5; }
-.v3 .wp2 { stop-color: var(--wp2, #FBD3CE); stop-opacity: .32; }
+.v3 .wp1 { stop-color: var(--wp1, #F6C9C3); stop-opacity: .55; }
+.v3 .wp2 { stop-color: var(--wp2, #FBD9D3); stop-opacity: .3; }
 .v3 .wp3 { stop-color: var(--wp3, #FDEEE8); stop-opacity: 0; }
 .v3 .wl { stop-color: var(--wl, #E8465A); }
-.v3 .wave-hero .w-pale { fill: url(#wvPale); }
 html.v3[data-thema="donker"] {
-  --wf1: #A5121F; --wf2: #8C0F1C; --wf3: #5E0A18; --wf4: #3A0710; --wf5: #0C0909;
-  --wd1: #6E0A15; --wd2: #7A0C18; --wd3: #8E1020; --wd4: #A01626; --wd5: #6E0F1E; --wd6: #2A080C; --wd7: #0C0909;
-  --wb1: #8A1627; --wb2: #3A0A12; --wb3: #0C0909;
-  --wp1: #A3182A; --wp2: #4A0A14; --wp3: #0C0909;
+  --wf1: #A5121F; --wf2: #7E0C18; --wf3: #8E1020; --wf4: #6A0C1A; --wf5: #360811; --wf6: #0C0909;
+  --wr1: #7A0C19; --wr2: #6A0A16; --wr3: #4E0912;
+  --wn: #3D0A13;
+  --wb1: #5A0D18; --wb2: #2E080E; --wb3: #0C0909;
+  --wp1: #5E0E1A; --wp2: #36090F; --wp3: #0C0909;
   --wl: #FF5468;
   --wfb1: #A3182A; --wfb2: #6A0B19; --wfm1: #7E0F1F; --wfm2: #4E0812;
 }

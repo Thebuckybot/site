@@ -129,7 +129,7 @@ def test_no_text_or_button_over_the_art(browser, server, width, height):
                 if (w > 1 && h > 1) out.push(`${name} x ${lay.classList[1]} (${Math.round(w)}x${Math.round(h)})`);
             }
             // the filled waves must not run under a button either (the thin lines may)
-            const paths = [...document.querySelectorAll('.wave-hero .w-front, .wave-hero .w-dark')];
+            const paths = [...document.querySelectorAll('.wave-hero .w-front, .wave-hero .w-far, .wave-hero .w-ribbon')];
             for (const btn of document.querySelectorAll('.ctas .btn')) {
                 const r = btn.getBoundingClientRect();
                 for (const [fx, fy] of [[0.02, 0.98], [0.5, 0.98], [0.98, 0.98], [0.5, 0.5]]) {
