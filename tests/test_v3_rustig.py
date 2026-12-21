@@ -432,3 +432,27 @@ def test_feature_cards_match_the_corners_of_the_design(browser, server):
         assert max(off.values()) <= 13, off
     finally:
         ctx.close()
+
+
+# ---------------------------------------------------------------- below the hero (repairs after the review of 21 December)
+
+TOUCH_FIXED_SECTIONS = [(861, 700), (896, 414), (900, 1440), (915, 412), (920, 700), (932, 430), (1024, 768)]
+
+
+@pytest.mark.parametrize("width,height", TOUCH_FIXED_SECTIONS, ids=_ids(TOUCH_FIXED_SECTIONS))
+def test_buttons_above_and_in_the_banner_keep_their_room_on_touch(browser, server, width, height):
+    """44 px buttons in sections of a fixed height: the banner lay over "Explore all features" from 861 to 920."""
+    ctx, pg = _open(browser, server, width, height, has_touch=True, is_mobile=True)
+    try:
+        m = pg.evaluate("""() => {
+            const el = (s) => document.querySelector(s), box = (s) => el(s).getBoundingClientRect();
+            return { coarse: matchMedia('(pointer: coarse)').matches,
+                     gap: box('.banner').top - box('.feat .btn').bottom, featH: el('.feat .btn').offsetHeight,
+                     foot: box('.banner').bottom - box('.banner .btn').bottom, addH: el('.banner .btn').offsetHeight };
+        }""")
+        assert m["coarse"], "not a touch context"
+        assert m["gap"] >= 8, f"'Explore all features' runs into the banner: {m}"
+        assert m["foot"] >= 8, f"'Add to Discord' sits on the bottom edge of the banner: {m}"
+        assert m["featH"] >= 44 and m["addH"] >= 44, m
+    finally:
+        ctx.close()

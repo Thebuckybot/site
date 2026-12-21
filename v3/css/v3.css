@@ -689,6 +689,13 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
   .v3 .soc { width: 44px; height: 44px; }
   .v3 .fgrid li a { padding: 0; }
   .v3 .fgrid > nav:nth-child(2)::before { height: 100%; }
+  /* De twee secties met een vaste ontwerphoogte en een knop erin groeien hier mee: een knop van 44 px past niet altijd in
+     die hoogte (anders lag de banner over "Explore all features"). Daarvoor staat de tekst in de gewone stroom. */
+  .v3 .feat { height: auto; min-height: calc(280 * var(--u)); }
+  .v3 .feat-grid { height: auto; }
+  .v3 .feat-copy { position: relative; left: auto; top: auto; margin-left: calc(-2 * var(--u)); padding-top: calc(24 * var(--u)); }
+  .v3 .banner { height: auto; min-height: calc(190 * var(--u)); }
+  .v3 .banner-body { padding-bottom: calc(14 * var(--u)); }
 }
 
 /* niet-glas: waar backdrop-filter ontbreekt of transparantie liever uit staat, een dichter vlak */
