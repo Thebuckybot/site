@@ -68,7 +68,9 @@ function makeDir(name, owner, source) {
         source: source || "runtime",
         tags: [],
         flags: {},
-        children: {}
+        // No prototype: names come from scripts, and "__proto__" or
+        // "constructor" must be ordinary entries, never a host object.
+        children: Object.create(null)
     };
 }
 

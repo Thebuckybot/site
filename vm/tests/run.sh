@@ -15,5 +15,8 @@ node "$tmp/vm/tests/warroom_leaks.mjs" || code=$?
 # Bevindingen G-1 en G-3 - de XSS-oppervlaktes. Aparte suite omdat hij niets
 # stubt en niets van de runtime nodig heeft: hij draait de renderfuncties kaal.
 node "$tmp/vm/tests/xss_surfaces.mjs" || code=$?
+# Sandbox escapes: the interpreter runs other players' scripts, so its
+# boundary has its own table of attempts.
+node "$tmp/vm/tests/sandbox_escapes.mjs" || code=$?
 rm -rf "$tmp"
 exit $code

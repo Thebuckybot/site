@@ -21,6 +21,7 @@
  * the same friendly "needs the interactive Terminal" error input() does.
  */
 import { mod, def } from "./kit.js";
+import { checkItems, checkText } from "../../pseudoPython.js";
 
 const RULE = "=================================";
 const BAR_WIDTH = 14;
@@ -70,12 +71,15 @@ function tableLines(rows, columns) {
     if (!cols && data.length && isPlainDict(data[0])) cols = Object.keys(data[0]);
 
     if (cols) {
+        // Every row is padded to the widest cell: rows x columns x width.
+        checkItems((data.length + 1) * cols.length);
         const headers = cols.map((c) => String(c).toUpperCase());
         const widths = cols.map((c, i) => {
             let w = headers[i].length;
             data.forEach((r) => { w = Math.max(w, String(cellOf(r, c, i)).length); });
             return w;
         });
+        checkText((data.length + 1) * widths.reduce((sum, w) => sum + w + 2, 0));
         const fmt = (cells) => cells.map((s, i) => String(s).padEnd(widths[i])).join("  ").replace(/\s+$/, "");
         const out = [fmt(headers)];
         data.forEach((r) => out.push(fmt(cols.map((c, i) => cellOf(r, c, i)))));
@@ -222,6 +226,7 @@ export function createStatusModule(ctx) {
             const keys = Object.keys(fields);
             if (keys.length) {
                 const w = keys.reduce((m, k) => Math.max(m, k.length), 0);
+                checkText(keys.length * (w + 3));
                 keys.forEach((k) => out.push(" " + k.padEnd(w) + "  " + renderValue(fields[k])));
             } else {
                 out.push(" (no fields)");

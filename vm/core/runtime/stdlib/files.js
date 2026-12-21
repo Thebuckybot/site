@@ -17,6 +17,7 @@
  * writing a report into a fresh /projects/reports/<sub> path "just works".
  */
 import { mod, def, raise } from "./kit.js";
+import { checkText } from "../../pseudoPython.js";
 
 export function createFilesModule(ctx) {
     const fs = ctx.filesystem;
@@ -41,8 +42,10 @@ export function createFilesModule(ctx) {
     function write(path, text) {
         ctx.caps.require("filesystem", "files.write");
         const target = resolve(path);
+        const content = text == null ? "" : String(text);
+        checkText(content.length);
         ensureParent(target);
-        const r = fs.write(target, text == null ? "" : String(text), { owner, source: "script", create: true });
+        const r = fs.write(target, content, { owner, source: "script", create: true });
         if (!r.ok) raise("FileError", `cannot write '${path}': ${r.error}`, String(path));
         return true;
     }

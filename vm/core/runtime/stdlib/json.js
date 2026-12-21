@@ -14,6 +14,7 @@
  * missing parent directories.
  */
 import { mod, def, raise } from "./kit.js";
+import { parseData } from "../../pseudoPython.js";
 
 export function createJsonModule(ctx) {
     const fs = ctx.filesystem;
@@ -22,7 +23,7 @@ export function createJsonModule(ctx) {
 
     function parse(text) {
         try {
-            return JSON.parse(text == null ? "null" : String(text));
+            return parseData(text == null ? "null" : String(text));
         } catch (e) {
             raise("ValueError", `invalid JSON: ${e.message}`);
         }
