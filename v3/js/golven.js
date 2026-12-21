@@ -47,9 +47,12 @@ export const GOLVEN = { hero: HERO, stats: STATS, foot: FOOT };
 
 const f1 = (n) => (Math.round(n * 10) / 10).toString();
 
-/* de bovenrand op plek x, met de punten op tijdstip t */
-function rand(punten, x, t) {
-    const ys = punten.map(([, y, a, s], i) => y + a * Math.sin(t * s + i * 1.9 + 0.6));
+/* de hoogte van elk punt op tijdstip t. Eén keer per rand en per beeld uitrekenen en dan doorgeven: per meetpunt
+   opnieuw kost op een trage telefoon zoveel dat de golven stilvallen (v3.js bewaakt de tijd per beeld). */
+const hoogtes = (punten, t) => punten.map(([, y, a, s], i) => y + a * Math.sin(t * s + i * 1.9 + 0.6));
+
+/* de bovenrand op plek x; ys = hoogtes(punten, t) */
+function rand(punten, ys, x) {
     if (x <= punten[0][0]) return ys[0];
     for (let i = 1; i < punten.length; i++) {
         const x1 = punten[i][0];
@@ -65,9 +68,8 @@ function rand(punten, x, t) {
 
 /* de held: dezelfde rand, maar als vloeiende kromme door alle punten (Hermite met de helling van de buren). De
    cosinus hierboven staat op elk punt even vlak; met punten die een helling volgen geeft dat treden. */
-function glad(punten, x, t) {
+function glad(punten, ys, x) {
     const n = punten.length;
-    const ys = punten.map(([, y, a, s], i) => y + a * Math.sin(t * s + i * 1.9 + 0.6));
     if (x <= punten[0][0]) return ys[0];
     if (x >= punten[n - 1][0]) return ys[n - 1];
     let i = 1;
@@ -82,11 +84,12 @@ const BUITEN = 720;   // zo ver loopt een heldengolf vlak door, links of rechts 
 
 /* de punten van een rand van x0 tot x1, met links en rechts een vlak stuk erbij (0 = geen) */
 function randPad(punten, x0, x1, t, stap, links, rechts, kromme = rand) {
+    const ys = hoogtes(punten, t);
     let d = "";
-    if (links) d += "M" + (x0 - links) + " " + f1(kromme(punten, x0, t));
-    for (let x = x0; x < x1; x += stap) d += (d ? "L" : "M") + x + " " + f1(kromme(punten, x, t));
-    d += "L" + x1 + " " + f1(kromme(punten, x1, t));
-    if (rechts) d += "L" + (x1 + rechts) + " " + f1(kromme(punten, x1, t));
+    if (links) d += "M" + (x0 - links) + " " + f1(kromme(punten, ys, x0));
+    for (let x = x0; x < x1; x += stap) d += (d ? "L" : "M") + x + " " + f1(kromme(punten, ys, x));
+    d += "L" + x1 + " " + f1(kromme(punten, ys, x1));
+    if (rechts) d += "L" + (x1 + rechts) + " " + f1(kromme(punten, ys, x1));
     return d;
 }
 
@@ -97,20 +100,25 @@ function vlak(punten, x0, x1, h, t, stap, links = 0, rechts = 0, kromme = rand) 
 
 /* een band tussen twee randen (het lint): de bovenrand heen, de onderrand terug */
 function band(boven, onder, x0, x1, t, stap) {
+    const yb = hoogtes(boven, t), yo = hoogtes(onder, t);
     let d = randPad(boven, x0, x1, t, stap, 0, 0, glad);
-    for (let x = x1; x >= x0; x -= stap) d += "L" + x + " " + f1(Math.max(glad(onder, x, t), glad(boven, x, t)));
+    for (let x = x1; x >= x0; x -= stap) d += "L" + x + " " + f1(Math.max(glad(onder, yo, x), glad(boven, yb, x)));
     return d + "Z";
 }
 
-/* de dunne lijnen: zijden draden die links uitwaaieren en in het lint samenkomen */
+/* de dunne lijnen: zijden draden die links uitwaaieren en in het lint samenkomen. Het midden en de breedte van de
+   waaier zijn voor alle draden gelijk: één keer per x, niet per draad. */
 function lijnen(spec, t) {
     const n = spec.lijnen;
+    const ym = hoogtes(spec.lijn, t), yw = hoogtes(spec.waaier, 0);
+    const midden = [], breed = [];
+    for (let x = 0; x <= 832; x += 16) { midden.push(glad(spec.lijn, ym, x)); breed.push(glad(spec.waaier, yw, x)); }
     let d = "";
     for (let i = 0; i < n; i++) {
         const f = i / (n - 1) - 0.5;
-        for (let x = 0; x <= 832; x += 16) {
+        for (let x = 0, k = 0; x <= 832; x += 16, k++) {
             const plooi = 0.86 + 0.14 * Math.sin(x / 115 + t * 0.8 + (i / (n - 1)) * 1.6 + 0.4);
-            const y = glad(spec.lijn, x, t) + f * glad(spec.waaier, x, 0) * plooi;
+            const y = midden[k] + f * breed[k] * plooi;
             d += (x === 0 ? "M" : "L") + x + " " + f1(y);
         }
     }
