@@ -173,6 +173,21 @@ function bewaakBeeld(plek, img) {
     if (img.complete && img.currentSrc) nakijken();
 }
 
+/* De schaduw op Bucky (.sh, v3.css) wordt uitgesneden met precies het beeld dat de browser koos: zelfde bestand
+   (dus geen extra verzoek) en ook goed na een andere render uit renders.json. */
+function maskeer(img, vlak) {
+    // pas na het decoderen: anders staat de schaduw er even zonder Bucky eronder
+    const zet = () => {
+        if (!img.complete || !img.currentSrc || !img.naturalWidth) return;
+        img.decode().then(() => {
+            vlak.style.setProperty("--mask", `url("${img.currentSrc}")`);
+            vlak.classList.add("is-masked");
+        }, () => {});
+    };
+    img.addEventListener("load", zet);
+    zet();
+}
+
 function zetBeeld(plek, naam) {
     // Alleen een gewone bestandsnaam in die map: geen pad, geen adres.
     const m = /^([\w-]+)(?:\.(png|webp|avif))?$/i.exec(naam);
@@ -203,11 +218,16 @@ function zetBeeld(plek, naam) {
         // Eerst in de <picture>, dan pas de PNG-terugval (alleen voor een browser zonder AVIF en WebP).
         beeld.append(img);
         img.src = new URL(`${basis}.png`, RENDER_MAP).href;
+        if (i === 0) for (const vlak of plek.querySelectorAll("[data-mask]")) { vlak.classList.remove("is-masked"); maskeer(img, vlak); }
     });
     plek.classList.add("has-img");
 }
 
 async function renders() {
+    for (const vlak of document.querySelectorAll("[data-mask]")) {
+        const img = vlak.parentElement.querySelector("img");
+        if (img) maskeer(img, vlak);
+    }
     const plekken = [...document.querySelectorAll("[data-slot]")];
     if (!plekken.length) return;
     for (const plek of plekken) {

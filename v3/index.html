@@ -28,10 +28,11 @@
        wat boven de vouw staat wordt vooraf geladen: de kop (800) en de tekst (400). -->
   <link rel="preload" href="fonts/inter-800.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/inter-400.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="preload" href="img/renders/b.avif" as="image" type="image/avif" fetchpriority="high" />
-  <link rel="preload" href="img/renders/bucky.avif" as="image" type="image/avif" fetchpriority="high" />
+  <link rel="preload" href="img/renders/b.avif" as="image" type="image/avif" fetchpriority="high" imagesrcset="img/renders/b-600.avif 600w, img/renders/b.avif 1100w" imagesizes="(max-width: 599px) min(49vw, 254px), (max-width: 860px) min(42vw, 261px), min(24vw, 400px)" />
+  <link rel="preload" href="img/renders/bucky.avif" as="image" type="image/avif" imagesrcset="img/renders/bucky-480.avif 480w, img/renders/bucky.avif 900w" imagesizes="(max-width: 599px) min(47vw, 242px), (max-width: 860px) min(40vw, 248px), min(23vw, 381px)" />
   <link rel="stylesheet" href="css/v3.css" />
   <link rel="stylesheet" href="../css/thema.css" />
+  <noscript><link rel="stylesheet" href="css/geen-js.css" /></noscript>
   <link rel="icon" type="image/webp" href="img/bucky-mark-96.webp" />
   <script type="module" src="js/v3.js"></script>
 </head>
@@ -87,31 +88,55 @@
         <path d="M100 190 206 176 232 200" stroke="#fff" stroke-width="1.6" fill="none" opacity=".5"/>
       </symbol>
 
-      <symbol id="slab" viewBox="0 0 316 156">
-        <linearGradient id="slSheen" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="316" y2="156"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#3A0008" stop-opacity=".3"/></linearGradient>
-        <path d="M31 72 88 42 106 54Z" fill="#EE3446"/>
-        <path d="M88 42 106 54 165 55Z" fill="#F7505C"/>
-        <path d="M88 42 165 55 170 19Z" fill="#FF7C85"/>
-        <path d="M170 19 165 55 235 29Z" fill="#F44856"/>
-        <path d="M170 19 235 29 260-6Z" fill="#FF6872"/>
-        <path d="M260-6 235 29 313 8Z" fill="#FF858E"/>
-        <path d="M88 42 170 19 260-6M170 19 235 29M165 55 170 19" stroke="#fff" stroke-width="1" fill="none" opacity=".5"/>
-        <path d="M31 72 106 54 68 97Z" fill="#E8283A"/>
-        <path d="M31 72 68 97 3 144Z" fill="#F23F50"/>
-        <path d="M68 97 106 54 125 147Z" fill="#D4152B"/>
-        <path d="M3 144 68 97 125 147Z" fill="#E32A3E"/>
-        <path d="M106 54 165 55 125 147Z" fill="#C6102A"/>
-        <path d="M165 55 191 115 125 147Z" fill="#AE0B22"/>
-        <path d="M165 55 235 29 191 115Z" fill="#C8162C"/>
-        <path d="M235 29 248 97 191 115Z" fill="#98091E"/>
-        <path d="M165 55 313 8 235 29Z" fill="#DB2336"/>
-        <path d="M313 8 313 44 248 97 235 29Z" fill="#A50E26"/>
-        <path d="M3 144 31 72 88 42 260-6 313 8 313 44 248 97 191 115 125 147Z" fill="url(#slSheen)"/>
-        <path d="M31 72 106 54 165 55 313 8" stroke="#fff" stroke-width="2.4" fill="none" opacity=".9" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M88 42 260-6 313 8" stroke="#FFE0E2" stroke-width="1.5" fill="none" opacity=".8"/>
-        <path d="M31 72 3 144M106 54 125 147M68 97 125 147M165 55 191 115M165 55 235 29M235 29 248 97M313 8 313 44M31 72 68 97M3 144 125 147" stroke="#fff" stroke-width="1.1" fill="none" opacity=".5"/>
+      <symbol id="slab" viewBox="0 0 316 165">
+        <linearGradient id="sl-hi" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#FF5261"/><stop offset="1" stop-color="#E30E27"/></linearGradient>
+        <linearGradient id="sl-mid" x1="1" y1="0" x2="0.2" y2="1"><stop offset="0" stop-color="#EF2033"/><stop offset="1" stop-color="#BC0A22"/></linearGradient>
+        <linearGradient id="sl-deep" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D51229"/><stop offset="1" stop-color="#930618"/></linearGradient>
+        <linearGradient id="sl-dark" x1="0.8" y1="0" x2="0.1" y2="1"><stop offset="0" stop-color="#B50B23"/><stop offset="1" stop-color="#750313"/></linearGradient>
+        <linearGradient id="sl-topl" x1="0" y1="0" x2="1" y2="0.8"><stop offset="0" stop-color="#FF9AA0"/><stop offset="1" stop-color="#F2334A"/></linearGradient>
+        <linearGradient id="sl-topm" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF6B76"/><stop offset="1" stop-color="#D91830"/></linearGradient>
+        <radialGradient id="sl-glint"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".35" stop-color="#FFD9DC" stop-opacity=".45"/><stop offset="1" stop-color="#FF8A94" stop-opacity="0"/></radialGradient>
+        <path d="M0 150 32 79 60 53 88 46 186 31 259 2 314 16 314 56 298 105 250 126 185 143 125 153 60 153Z" fill="#B60B23"/>
+        <path d="M32 79 103 61 68 114Z" fill="url(#sl-mid)"/>
+        <path d="M103 61 68 114 118 122Z" fill="url(#sl-hi)"/>
+        <path d="M103 61 166 63 118 122Z" fill="url(#sl-deep)"/>
+        <path d="M32 79 68 114 0 150Z" fill="url(#sl-deep)"/>
+        <path d="M68 114 0 150 60 153Z" fill="url(#sl-dark)"/>
+        <path d="M68 114 97 143 60 153Z" fill="url(#sl-mid)"/>
+        <path d="M68 114 97 143 118 122Z" fill="url(#sl-deep)"/>
+        <path d="M166 63 118 122 158 102Z" fill="url(#sl-hi)"/>
+        <path d="M118 122 158 102 153 139Z" fill="url(#sl-dark)"/>
+        <path d="M118 122 97 143 153 139Z" fill="url(#sl-mid)"/>
+        <path d="M97 143 153 139 125 153Z" fill="url(#sl-deep)"/>
+        <path d="M97 143 60 153 125 153Z" fill="url(#sl-dark)"/>
+        <path d="M166 63 158 102 216 68Z" fill="url(#sl-mid)"/>
+        <path d="M158 102 216 68 193 125Z" fill="url(#sl-deep)"/>
+        <path d="M166 63 216 68 233 37Z" fill="url(#sl-hi)"/>
+        <path d="M158 102 153 139 193 125Z" fill="url(#sl-hi)"/>
+        <path d="M153 139 193 125 185 143Z" fill="url(#sl-dark)"/>
+        <path d="M153 139 125 153 185 143Z" fill="url(#sl-deep)"/>
+        <path d="M193 125 216 68 249 96Z" fill="url(#sl-dark)"/>
+        <path d="M216 68 233 37 249 96Z" fill="url(#sl-mid)"/>
+        <path d="M233 37 249 96 314 16Z" fill="url(#sl-hi)"/>
+        <path d="M314 16 249 96 314 56Z" fill="url(#sl-deep)"/>
+        <path d="M249 96 298 105 314 56Z" fill="url(#sl-dark)"/>
+        <path d="M193 125 249 96 250 126Z" fill="url(#sl-mid)"/>
+        <path d="M249 96 250 126 298 105Z" fill="url(#sl-deep)"/>
+        <path d="M193 125 185 143 250 126Z" fill="url(#sl-dark)"/>
+        <path d="M32 79 60 53 103 61Z" fill="url(#sl-topm)"/>
+        <path d="M60 53 88 46 103 61Z" fill="url(#sl-topl)"/>
+        <path d="M88 46 186 31 103 61Z" fill="url(#sl-topm)"/>
+        <path d="M103 61 186 31 166 63Z" fill="url(#sl-topl)"/>
+        <path d="M166 63 186 31 233 37Z" fill="url(#sl-topm)"/>
+        <path d="M186 31 259 2 233 37Z" fill="url(#sl-topl)"/>
+        <path d="M259 2 314 16 233 37Z" fill="url(#sl-topm)"/>
+        <path d="M32 79 60 53 88 46 186 31 259 2 314 16M32 79 0 150M314 16 314 56 298 105 250 126M103 61 68 114M103 61 118 122M166 63 118 122M166 63 158 102M216 68 233 37M233 37 249 96M118 122 97 143M158 102 153 139M249 96 314 16" stroke="#FFD5D8" stroke-width=".8" fill="none" opacity=".45" stroke-linejoin="round"/>
+        <path d="M32 79 103 61 166 63 233 37 314 16" stroke="#FFE9EA" stroke-width="1.5" fill="none" opacity=".92" stroke-linejoin="round" stroke-linecap="round"/>
+        <circle cx="166" cy="63" r="17" fill="url(#sl-glint)"/>
+        <circle cx="32" cy="79" r="9" fill="url(#sl-glint)"/>
+        <circle cx="314" cy="16" r="8" fill="url(#sl-glint)"/>
       </symbol>
-      <linearGradient id="slOcc" gradientUnits="userSpaceOnUse" x1="88" y1="42" x2="96" y2="71"><stop offset="0" stop-color="#6A0012" stop-opacity=".6"/><stop offset=".5" stop-color="#B00A24" stop-opacity=".22"/><stop offset="1" stop-color="#B00A24" stop-opacity="0"/></linearGradient>
+      <linearGradient id="slOcc" gradientUnits="userSpaceOnUse" x1="90" y1="54" x2="98" y2="84"><stop offset="0" stop-color="#6A0012" stop-opacity=".6"/><stop offset=".5" stop-color="#B00A24" stop-opacity=".22"/><stop offset="1" stop-color="#B00A24" stop-opacity="0"/></linearGradient>
       <symbol id="spark" viewBox="-20 -20 40 40"><path d="M0-20 2.6-2.6 20 0 2.6 2.6 0 20-2.6 2.6-20 0-2.6-2.6Z" fill="#fff"/><circle r="3" fill="#fff"/></symbol>
       <symbol id="logoB" viewBox="0 0 200 260"><path fill="#E8102E" fill-rule="evenodd" d="M20 20 150 0 190 45V100L160 130 195 160V215L150 255 20 240ZM65 62 125 54 140 72V90L65 100ZM65 150 135 142 150 166V196L65 210Z"/><path d="M20 20 150 0 100 60 20 100Z" fill="#fff" opacity=".25"/><path d="M20 240 150 255 100 190 20 160Z" fill="#000" opacity=".25"/></symbol>
 
@@ -149,9 +174,9 @@
         <path d="M5 14 30 14 45 108Z" fill="#FF6A70"/><path d="M30 14 60 14 45 108Z" fill="#C70F2A"/><path d="M60 14 85 14 45 108Z" fill="#8F0A1F"/>
         <path d="M5 14 45 60 85 14" fill="none" stroke="#fff" stroke-width="1" opacity=".45"/>
       </symbol>
-      <symbol id="binA" viewBox="0 0 34 260"><g font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="17" fill="currentColor" text-anchor="middle"><text x="17" y="16">1</text><text x="17" y="36">0</text><text x="17" y="56">1</text><text x="17" y="76">0</text><text x="17" y="96">1</text><text x="17" y="116">1</text><text x="17" y="136">0</text><text x="17" y="156">1</text><text x="17" y="176">0</text><text x="17" y="196">0</text><text x="17" y="216">1</text><text x="17" y="236">1</text><text x="17" y="256">0</text></g></symbol>
-      <symbol id="binB" viewBox="0 0 34 260"><g font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="17" fill="currentColor" text-anchor="middle"><text x="17" y="16">0</text><text x="17" y="36">1</text><text x="17" y="56">1</text><text x="17" y="76">0</text><text x="17" y="96">1</text><text x="17" y="116">0</text><text x="17" y="136">1</text><text x="17" y="156">0</text><text x="17" y="176">0</text><text x="17" y="196">1</text><text x="17" y="216">0</text><text x="17" y="236">1</text><text x="17" y="256">1</text></g></symbol>
-      <symbol id="binC" viewBox="0 0 34 260"><g font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="17" fill="currentColor" text-anchor="middle"><text x="17" y="16">1</text><text x="17" y="36">1</text><text x="17" y="56">0</text><text x="17" y="76">1</text><text x="17" y="96">0</text><text x="17" y="116">0</text><text x="17" y="136">1</text><text x="17" y="156">1</text><text x="17" y="176">0</text><text x="17" y="196">1</text><text x="17" y="216">0</text><text x="17" y="236">0</text><text x="17" y="256">1</text></g></symbol>
+      <symbol id="binA" viewBox="0 0 34 260"><g font-family="Inter,system-ui,sans-serif" font-weight="600" font-size="15" fill="currentColor" text-anchor="middle"><text x="17" y="16" fill-opacity="1">1</text><text x="17" y="36" fill-opacity="0.5">0</text><text x="17" y="56" fill-opacity="0.85">1</text><text x="17" y="76" fill-opacity="0.35">0</text><text x="17" y="96" fill-opacity="1">1</text><text x="17" y="116" fill-opacity="0.65">1</text><text x="17" y="136" fill-opacity="0.3">0</text><text x="17" y="156" fill-opacity="0.95">1</text><text x="17" y="176" fill-opacity="0.45">0</text><text x="17" y="196" fill-opacity="0.8">0</text><text x="17" y="216" fill-opacity="1">1</text><text x="17" y="236" fill-opacity="0.4">1</text><text x="17" y="256" fill-opacity="0.7">0</text></g></symbol>
+      <symbol id="binB" viewBox="0 0 34 260"><g font-family="Inter,system-ui,sans-serif" font-weight="600" font-size="15" fill="currentColor" text-anchor="middle"><text x="17" y="16" fill-opacity="0.45">0</text><text x="17" y="36" fill-opacity="1">1</text><text x="17" y="56" fill-opacity="0.7">1</text><text x="17" y="76" fill-opacity="1">0</text><text x="17" y="96" fill-opacity="0.3">1</text><text x="17" y="116" fill-opacity="0.9">0</text><text x="17" y="136" fill-opacity="0.55">1</text><text x="17" y="156" fill-opacity="0.35">0</text><text x="17" y="176" fill-opacity="1">0</text><text x="17" y="196" fill-opacity="0.6">1</text><text x="17" y="216" fill-opacity="0.85">0</text><text x="17" y="236" fill-opacity="0.3">1</text><text x="17" y="256" fill-opacity="1">1</text></g></symbol>
+      <symbol id="binC" viewBox="0 0 34 260"><g font-family="Inter,system-ui,sans-serif" font-weight="600" font-size="15" fill="currentColor" text-anchor="middle"><text x="17" y="16" fill-opacity="0.8">1</text><text x="17" y="36" fill-opacity="0.35">1</text><text x="17" y="56" fill-opacity="1">0</text><text x="17" y="76" fill-opacity="0.55">1</text><text x="17" y="96" fill-opacity="0.75">0</text><text x="17" y="116" fill-opacity="1">0</text><text x="17" y="136" fill-opacity="0.4">1</text><text x="17" y="156" fill-opacity="0.9">1</text><text x="17" y="176" fill-opacity="0.3">0</text><text x="17" y="196" fill-opacity="1">1</text><text x="17" y="216" fill-opacity="0.5">0</text><text x="17" y="236" fill-opacity="0.95">0</text><text x="17" y="256" fill-opacity="0.6">1</text></g></symbol>
       <!-- golven van de held: kleurverloop van boven naar onder (maten in de viewBox 1024 x 180) -->
       <linearGradient id="wvFront" gradientUnits="userSpaceOnUse" x1="0" y1="20" x2="0" y2="180"><stop offset="0" class="wf1"/><stop offset=".25" class="wf2"/><stop offset=".52" class="wf3"/><stop offset=".78" class="wf4"/><stop offset="1" class="wf5"/></linearGradient>
       <linearGradient id="wvDark" gradientUnits="userSpaceOnUse" x1="0" y1="66" x2="0" y2="180"><stop offset="0" class="wd1"/><stop offset=".15" class="wd2"/><stop offset=".27" class="wd3"/><stop offset=".4" class="wd4"/><stop offset=".6" class="wd5"/><stop offset=".85" class="wd6"/><stop offset="1" class="wd7"/></linearGradient>
@@ -176,8 +201,8 @@
       <nav class="nav-menu" id="nav-menu" aria-label="Main">
         <ul class="nav-links">
           <li><a href="#features">Features</a></li>
-          <!-- Arcade alleen met een sessie (zoals v2): onder v2 zit de arcade achter de login. -->
-          <li data-auth-in hidden><a href="../arcade.html">Arcade</a></li>
+          <!-- Ook uitgelogd, zoals in het ontwerp: de arcade vraagt zelf om in te loggen. -->
+          <li><a href="../arcade.html">Arcade</a></li>
           <li><a href="../v2/organisations.html">Organisations</a></li>
           <li><a href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener">Community <span class="sr-only">(opens in a new tab)</span></a></li>
         </ul>
@@ -188,13 +213,13 @@
       </nav>
 
       <div class="nav-right">
-        <a class="nav-login" href="https://api.buckybot.app/login" data-auth-uit data-auth-login>Log in</a>
-        <a class="nav-login" href="../dashboard.html" data-auth-in hidden>Dashboard</a>
         <button type="button" class="thema-knop" data-thema-knop aria-label="Theme">
           <svg class="ic-auto" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path class="vol" d="M12 4a8 8 0 0 1 0 16z"/></svg>
           <svg class="ic-licht" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
           <svg class="ic-donker" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 7 7 0 1 0 20 14.5z"/></svg>
         </button>
+        <a class="nav-login" href="https://api.buckybot.app/login" data-auth-uit data-auth-login>Log in</a>
+        <a class="nav-login" href="../dashboard.html" data-auth-in hidden>Dashboard</a>
         <a class="btn btn-red btn-nav" href="https://discord.com/oauth2/authorize?client_id=907664862493167680&amp;scope=bot%20applications.commands&amp;permissions=8">Get Started <span aria-hidden="true">&rarr;</span></a>
         <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-menu">
           <span class="sr-only">Menu</span>
@@ -235,37 +260,36 @@
             <div class="lay lay-cloud2" data-depth="18" aria-hidden="true"><div class="slot" data-slot="cloud"><svg class="fallback" viewBox="0 0 130 62"><use href="#cloud"/></svg></div></div>
 
             <div class="lay lay-b" data-depth="14" aria-hidden="true"><div class="fl fl-b"><div class="slot has-img" data-slot="b">
-              <picture><source type="image/avif" srcset="img/renders/b.avif" /><source type="image/webp" srcset="img/renders/b.webp" /><img src="img/renders/b.png" alt="" width="1000" height="1379" decoding="async" fetchpriority="high" /></picture>
+              <picture><source type="image/avif" srcset="img/renders/b-600.avif 600w, img/renders/b.avif 1100w" sizes="(max-width: 599px) min(49vw, 254px), (max-width: 860px) min(42vw, 261px), min(24vw, 400px)" /><source type="image/webp" srcset="img/renders/b-600.webp 600w, img/renders/b.webp 1100w" sizes="(max-width: 599px) min(49vw, 254px), (max-width: 860px) min(42vw, 261px), min(24vw, 400px)" /><img src="img/renders/b.png" alt="" width="1000" height="1379" decoding="async" fetchpriority="high" /></picture>
               <svg class="fallback" viewBox="0 0 320 350"><use href="#crystalB"/></svg>
             </div></div></div>
 
             <div class="lay lay-castle" data-depth="22" aria-hidden="true"><div class="fl fl-c"><div class="slot has-img" data-slot="castle">
-              <picture><source type="image/avif" srcset="img/renders/castle.avif" /><source type="image/webp" srcset="img/renders/castle.webp" /><img src="img/renders/castle.png" alt="" width="760" height="664" decoding="async" /></picture>
+              <picture><source type="image/avif" srcset="img/renders/castle-400.avif 400w, img/renders/castle.avif 760w" sizes="(max-width: 860px) min(33vw, 204px), min(19vw, 312px)" /><source type="image/webp" srcset="img/renders/castle-400.webp 400w, img/renders/castle.webp 760w" sizes="(max-width: 860px) min(33vw, 204px), min(19vw, 312px)" /><img src="img/renders/castle.png" alt="" width="760" height="664" loading="lazy" decoding="async" /></picture>
               <svg class="fallback" viewBox="0 0 200 250"><use href="#castle"/></svg>
               <svg class="castle-b" viewBox="0 0 20 24"><text x="10" y="19.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="23" fill="#fff">B</text></svg>
             </div></div></div>
 
             <div class="lay lay-isle1" data-depth="30" aria-hidden="true"><div class="fl"><div class="slot has-img" data-slot="isle">
-              <picture><source type="image/avif" srcset="img/renders/isle.avif" /><source type="image/webp" srcset="img/renders/isle.webp" /><img src="img/renders/isle.png" alt="" width="360" height="257" decoding="async" /></picture>
+              <picture><source type="image/avif" srcset="img/renders/isle-200.avif 200w, img/renders/isle.avif 360w" sizes="(max-width: 860px) min(12vw, 69px), min(7vw, 105px)" /><source type="image/webp" srcset="img/renders/isle-200.webp 200w, img/renders/isle.webp 360w" sizes="(max-width: 860px) min(12vw, 69px), min(7vw, 105px)" /><img src="img/renders/isle.png" alt="" width="360" height="257" loading="lazy" decoding="async" /></picture>
               <svg class="fallback" viewBox="0 0 90 110"><use href="#isle"/></svg>
             </div></div></div>
             <div class="lay lay-isle2" data-depth="34" aria-hidden="true"><div class="fl fl-b"><div class="slot has-img" data-slot="isle">
-              <picture><source type="image/avif" srcset="img/renders/isle.avif" /><source type="image/webp" srcset="img/renders/isle.webp" /><img src="img/renders/isle.png" alt="" width="360" height="257" decoding="async" /></picture>
+              <picture><source type="image/avif" srcset="img/renders/isle-200.avif 200w, img/renders/isle.avif 360w" sizes="(max-width: 860px) min(12vw, 69px), min(7vw, 105px)" /><source type="image/webp" srcset="img/renders/isle-200.webp 200w, img/renders/isle.webp 360w" sizes="(max-width: 860px) min(12vw, 69px), min(7vw, 105px)" /><img src="img/renders/isle.png" alt="" width="360" height="257" loading="lazy" decoding="async" /></picture>
               <svg class="fallback" viewBox="0 0 90 110"><use href="#isle"/></svg>
             </div></div></div>
             <div class="lay lay-isle3" data-depth="38" aria-hidden="true"><div class="fl fl-c"><div class="slot has-img" data-slot="isle">
-              <picture><source type="image/avif" srcset="img/renders/isle.avif" /><source type="image/webp" srcset="img/renders/isle.webp" /><img src="img/renders/isle.png" alt="" width="360" height="257" decoding="async" /></picture>
+              <picture><source type="image/avif" srcset="img/renders/isle-200.avif 200w, img/renders/isle.avif 360w" sizes="(max-width: 860px) min(12vw, 69px), min(7vw, 105px)" /><source type="image/webp" srcset="img/renders/isle-200.webp 200w, img/renders/isle.webp 360w" sizes="(max-width: 860px) min(12vw, 69px), min(7vw, 105px)" /><img src="img/renders/isle.png" alt="" width="360" height="257" loading="lazy" decoding="async" /></picture>
               <svg class="fallback" viewBox="0 0 90 110"><use href="#isle"/></svg>
             </div></div></div>
 
             <div class="lay lay-slab" data-depth="9" aria-hidden="true"><div class="fl fl-c"><div class="slot" data-slot="slab">
-              <svg class="fallback" viewBox="0 0 316 156"><use href="#slab"/></svg>
+              <svg class="fallback" viewBox="0 0 316 165"><use href="#slab"/></svg>
             </div></div></div>
 
             <div class="lay lay-bucky" data-depth="9" aria-hidden="true"><div class="fl fl-c"><div class="slot has-img" data-slot="bucky"><div class="contact"></div><div class="breathe">
-              <picture><source type="image/avif" srcset="img/renders/bucky.avif" /><source type="image/webp" srcset="img/renders/bucky.webp" /><img src="img/renders/bucky.png" alt="" width="900" height="752" decoding="async" fetchpriority="high" /></picture>
-              <picture class="sh sh-dark" aria-hidden="true"><source type="image/avif" srcset="img/renders/bucky.avif" /><source type="image/webp" srcset="img/renders/bucky.webp" /><img src="img/renders/bucky.png" alt="" decoding="async" /></picture>
-              <picture class="sh sh-lit" aria-hidden="true"><source type="image/avif" srcset="img/renders/bucky.avif" /><source type="image/webp" srcset="img/renders/bucky.webp" /><img src="img/renders/bucky.png" alt="" decoding="async" /></picture>
+              <picture><source type="image/avif" srcset="img/renders/bucky-480.avif 480w, img/renders/bucky.avif 900w" sizes="(max-width: 599px) min(47vw, 242px), (max-width: 860px) min(40vw, 248px), min(23vw, 381px)" /><source type="image/webp" srcset="img/renders/bucky-480.webp 480w, img/renders/bucky.webp 900w" sizes="(max-width: 599px) min(47vw, 242px), (max-width: 860px) min(40vw, 248px), min(23vw, 381px)" /><img src="img/renders/bucky.png" alt="" width="900" height="752" decoding="async" /></picture>
+              <span class="sh sh-hero" data-mask aria-hidden="true"></span>
               <svg class="fallback" viewBox="0 0 260 240"><use href="#bucky"/><g transform="translate(60 72) rotate(27)"><g class="lid"><ellipse rx="20" ry="38" fill="url(#eye2)"/><ellipse cx="2" cy="-15" rx="9.5" ry="14" fill="#fff"/></g></g><g transform="translate(123 83) rotate(25)"><g class="lid"><ellipse rx="20" ry="38" fill="url(#eye2)"/><ellipse cx="2" cy="-15" rx="9.5" ry="14" fill="#fff"/></g></g></svg>
             </div></div></div></div>
 
@@ -273,17 +297,11 @@
                  Zo zit Bucky IN het kristalblok (laagvolgorde: sokkel-achter, Bucky, sokkel-voor). Een render
                  voor "slab" in renders.json vult beide lagen. -->
             <div class="lay lay-slabf" data-depth="9" aria-hidden="true"><div class="fl fl-c"><div class="slot" data-slot="slab">
-              <svg class="fallback" viewBox="0 0 316 156"><use href="#slab"/><path class="occ" d="M31 72 88 42 260-6 313 8 165 55 106 54Z" fill="url(#slOcc)"/></svg>
+              <svg class="fallback" viewBox="0 0 316 165"><use href="#slab"/><path class="occ" d="M32 79 60 53 88 46 259 2 314 16 233 37 166 63 103 61Z" fill="url(#slOcc)"/></svg>
             </div></div></div>
 
             <div class="lay lay-gem1" data-depth="40" aria-hidden="true"><div class="fl"><div class="slot" data-slot="gem"><svg class="fallback" viewBox="0 0 60 100"><use href="#gem"/></svg></div></div></div>
             <div class="lay lay-gem2" data-depth="44" aria-hidden="true"><div class="fl fl-b"><div class="slot" data-slot="gem"><svg class="fallback" viewBox="0 0 60 100"><use href="#gem"/></svg></div></div></div>
-
-            <svg class="lay lay-sp lay-sp1" viewBox="-20 -20 40 40" aria-hidden="true"><use href="#spark" x="-20" y="-20" width="40" height="40"/></svg>
-            <svg class="lay lay-sp lay-sp2" viewBox="-20 -20 40 40" aria-hidden="true"><use href="#spark" x="-20" y="-20" width="40" height="40"/></svg>
-            <svg class="lay lay-sp lay-sp3" viewBox="-20 -20 40 40" aria-hidden="true"><use href="#spark" x="-20" y="-20" width="40" height="40"/></svg>
-            <svg class="lay lay-sp lay-sp4" viewBox="-20 -20 40 40" aria-hidden="true"><use href="#spark" x="-20" y="-20" width="40" height="40"/></svg>
-            <svg class="lay lay-sp lay-sp5" viewBox="-20 -20 40 40" aria-hidden="true"><use href="#spark" x="-20" y="-20" width="40" height="40"/></svg>
           </div>
         </div>
       </div>
@@ -385,11 +403,10 @@
                schaduwkopieen op de gespiegelde kant staan (v3.css, I). Hij steekt boven het blok uit; de onderrand is afgesneden. -->
           <div class="banner-art" aria-hidden="true">
             <div class="b-bucky"><div class="flip"><div class="breathe">
-              <picture><source type="image/avif" srcset="img/renders/bucky.avif" /><source type="image/webp" srcset="img/renders/bucky.webp" /><img src="img/renders/bucky.png" alt="" width="900" height="752" loading="lazy" decoding="async" /></picture>
-              <picture class="sh b-dark"><source type="image/avif" srcset="img/renders/bucky.avif" /><source type="image/webp" srcset="img/renders/bucky.webp" /><img src="img/renders/bucky.png" alt="" loading="lazy" decoding="async" /></picture>
-              <picture class="sh b-lit"><source type="image/avif" srcset="img/renders/bucky.avif" /><source type="image/webp" srcset="img/renders/bucky.webp" /><img src="img/renders/bucky.png" alt="" loading="lazy" decoding="async" /></picture>
+              <picture><source type="image/avif" srcset="img/renders/bucky-480.avif 480w, img/renders/bucky.avif 900w" sizes="(max-width: 860px) 224px, min(28vw, 448px)" /><source type="image/webp" srcset="img/renders/bucky-480.webp 480w, img/renders/bucky.webp 900w" sizes="(max-width: 860px) 224px, min(28vw, 448px)" /><img src="img/renders/bucky.png" alt="" width="900" height="752" loading="lazy" decoding="async" /></picture>
+              <span class="sh sh-banner" data-mask aria-hidden="true"></span>
             </div></div></div>
-            <svg class="b-slab" viewBox="0 0 316 156" focusable="false"><use href="#slab"/></svg>
+            <svg class="b-slab" viewBox="0 0 316 165" focusable="false"><use href="#slab"/></svg>
             <svg class="b-gem b-gem1" viewBox="0 0 60 100" focusable="false"><use href="#gem"/></svg>
             <svg class="b-gem b-gem2" viewBox="0 0 60 100" focusable="false"><use href="#gem"/></svg>
             <svg class="b-gem b-gem3" viewBox="0 0 60 100" focusable="false"><use href="#gem"/></svg>
