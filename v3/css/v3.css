@@ -472,6 +472,11 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
 /* ---- K2. Onthulling bij het scrollen (alleen wat onder de vouw staat) -------- */
 .v3 .reveal-pre { opacity: 0; transform: translateY(26px); }
 .v3 .reveal-pre.is-in { opacity: 1; transform: none; transition: opacity .8s ease, transform .8s cubic-bezier(.2, .8, .2, 1); }
+/* De kaartenstapel is een 3D-ruimte: dekking op de stapel zelf maakt hem plat, en dan staan de kaarten tijdens het
+   verschijnen even in de volgorde van de HTML (de achterste vooraan). Daarom vervagen de kaarten zelf in; de stapel
+   schuift alleen mee omhoog. */
+.v3 .deck.reveal-pre { opacity: 1; }
+.v3 .deck.reveal-pre:not(.is-in) .card { opacity: 0; }
 
 /* =========================================================================
    L. BREED (>= 861 px): de vaste verhouding van het ontwerp

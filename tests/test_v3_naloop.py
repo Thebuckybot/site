@@ -522,3 +522,25 @@ def test_no_smooth_scrolling_with_reduced_motion(browser, server, width, height)
             assert pg.evaluate("getComputedStyle(document.documentElement).scrollBehavior") == want, motion
         finally:
             ctx.close()
+
+
+def test_card_stack_keeps_its_depth_while_it_fades_in(browser, server):
+    """Seen in round 3: the stack faded in with an opacity on the stack itself. Opacity flattens a 3D space, so for the length
+    of the fade the cards stood in the order of the HTML, the rear ones in front. The cards fade themselves now."""
+    ctx, pg = _open(browser, server, 1440, 700, reduced_motion="no-preference")
+    try:
+        state = """() => { const d = document.querySelector('.deck'), cs = getComputedStyle(d);
+            return { pre: d.classList.contains('reveal-pre'), shown: d.classList.contains('is-in'), deck: +cs.opacity, space: cs.transformStyle,
+                     cards: [...d.querySelectorAll('.card')].map((c) => +getComputedStyle(c).opacity) }; }"""
+        before = pg.evaluate(state)
+        assert before["pre"] and not before["shown"], f"the stack is not below the fold in this window: {before}"
+        assert before["deck"] == 1 and before["space"] == "preserve-3d" and before["cards"] == [0, 0, 0, 0], before
+        pg.evaluate("() => document.querySelector('.deck').scrollIntoView({ block: 'center', behavior: 'instant' })")
+        pg.wait_for_timeout(150)
+        during = pg.evaluate(state)
+        assert during["shown"] and during["deck"] == 1, during                      # the stack itself never goes see-through
+        pg.wait_for_timeout(1200)
+        after = pg.evaluate(state)
+        assert after["deck"] == 1 and after["cards"] == [1, 1, .97, .92], after
+    finally:
+        ctx.close()
