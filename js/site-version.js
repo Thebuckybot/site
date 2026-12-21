@@ -19,6 +19,7 @@
  *                daarna terug naar deze pagina. Dat is een nette deur aan de
  *                voorkant, geen beveiliging: de data achter de arcade bewaakt de
  *                backend zelf (elke persoonlijke route eist een sessie).
+ *                With `data-v3` it jumps there under v3 only.
  * Pagina's zonder deze scripttag (de dashboards) zijn altijd v1.
  *
  * DIT IS DE SCHAKELAAR EN GEEN VAN BEIDE VERSIES. Beide pagina's laden dit ene
@@ -294,20 +295,22 @@
         root.setAttribute("data-site-versie", versie);
         // Voor pagina-scripts die op de versie wachten (js/arcade-uitloggen.js).
         try { document.dispatchEvent(new CustomEvent("bucky:site-versie", { detail: versie })); } catch (e) { /* oud */ }
-        if (gedeeld) {
+        if (gedeeld && versie !== "v3") {
             if (versie === "v2" && poort === "login") loginPoort(); else toon();
             return;
         }
-        if (versie === pagina) { toon(); return; }
+        if (!gedeeld && versie === pagina) { toon(); return; }
         // LUSBEVEILIGING. Kwamen we hier net met een sprong NAARTOE en willen we
         // meteen weer weg, dan zijn de twee pagina's het oneens (opslag die niet
         // werkt plus een backend die omzet). Dan blijven we staan.
         var sprong = null;
         try { sprong = JSON.parse(lees("sessionStorage", SPRONG_SLEUTEL) || "null"); } catch (e) { sprong = null; }
-        if (sprong && sprong.naar === pagina && Date.now() - sprong.at < LUS_MS) { toon(); return; }
-        schrijf("sessionStorage", SPRONG_SLEUTEL, JSON.stringify({ naar: versie, at: Date.now() }));
+        // A shared page: did the last jump land on this address?
+        var kwamHier = sprong && (gedeeld ? sprong.pad === window.location.pathname : sprong.naar === pagina);
+        if (kwamHier && Date.now() - sprong.at < LUS_MS) { toon(); return; }
 
         var doel = new URL(adressen[versie], window.location.href);
+        schrijf("sessionStorage", SPRONG_SLEUTEL, JSON.stringify({ naar: versie, pad: doel.pathname, at: Date.now() }));
         doel.search = window.location.search;
         // Een doel met een eigen anker (v1 van de org-pagina: arcade.html#the-vm)
         // houdt dat; anders gaat het anker van deze pagina mee.
