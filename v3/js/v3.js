@@ -1,70 +1,13 @@
-/* buckybot.app v3 (Bold Editorial), fase 1: de voorpagina. De pagina werkt zonder dit bestand;
-   dit voegt toe: het menu, de login-staat, de cijfers, de renders en alle beweging.
+/* buckybot.app v3 (Bold Editorial): de voorpagina. De pagina werkt zonder dit bestand;
+   dit voegt toe: de cijfers, de renders en alle beweging. Menu en login staan in v3-kop.js.
    Geen bibliotheek. Beweging staat volledig stil bij prefers-reduced-motion.
    js/features.js wordt hier bewust NIET geladen: v3/index.html heeft geen data-feature-elementen, dus dat bestand
    deed alleen een tweede /api/site/features-verzoek naast dat van js/site-version.js. */
 import { API_URL } from "../../js/config.js";
-import { haalLogin, leesSessieCache, loginUrl } from "../../js/sessie.js";
 import { GOLF_NAMEN, golfPaden } from "./golven.js";
 
 const minderBeweging = window.matchMedia("(prefers-reduced-motion: reduce)");
 const wijzeMuis = window.matchMedia("(hover: hover) and (pointer: fine)");
-
-/* ---- A1. Het menu ---------------------------------------------------------- */
-function nav() {
-    const kop = document.querySelector("[data-nav]");
-    const knop = kop && kop.querySelector(".nav-toggle");
-    const menu = kop && kop.querySelector("#nav-menu");
-    const merk = kop && kop.querySelector(".brand");
-    const rechts = kop && kop.querySelector(".nav-right");
-    if (!kop || !knop || !menu || !merk || !rechts) return;
-    const zet = (open) => {
-        kop.classList.toggle("is-open", open);
-        knop.setAttribute("aria-expanded", String(open));
-    };
-    knop.addEventListener("click", () => zet(!kop.classList.contains("is-open")));
-    menu.addEventListener("click", (e) => { if (e.target.closest("a")) zet(false); });
-    document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && kop.classList.contains("is-open")) { zet(false); knop.focus(); }
-    });
-    // Gelijk aan de grens in v3-basis.css (981 px): breed is het menu er altijd, in het midden van de balk (in de HTML
-    // staat het daarom na het merk). Smal klapt het onder de balk uit en hoort het in de tabvolgorde ná de
-    // Menu-knop te komen (WCAG 2.4.3): dan zet dit het in de DOM achter de knoppen. Tab vanaf de knop gaat
-    // zo het open menu in en Shift+Tab terug, zonder dat de focus ergens wordt vastgezet.
-    const breed = window.matchMedia("(min-width: 981px)");
-    const plaats = () => {
-        // Breed worden met de focus in het open menu: de verplaatsing in de DOM laat de focus los (activeElement wordt
-        // body). Dan de focus op de Menu-knop zetten (die is breed verborgen, dus op het merk), anders begint Tab bovenaan.
-        const focusInMenu = menu.contains(document.activeElement);
-        if (breed.matches) { zet(false); merk.after(menu); if (focusInMenu) merk.focus(); }
-        else { rechts.after(menu); if (focusInMenu) knop.focus(); }
-    };
-    breed.addEventListener("change", plaats);
-    plaats();
-}
-
-/* ---- A2. Inloggen: dezelfde sessie als v1 en v2 (js/sessie.js) ---------------- */
-function terugPad() {
-    const basis = new URL("../../", import.meta.url).pathname;
-    let pad = window.location.pathname;
-    if (!pad.startsWith(basis)) return "";
-    pad = pad.slice(basis.length);
-    if (pad === "" || pad.endsWith("/")) pad += "index.html";
-    return pad;
-}
-
-function tekenAuth(user) {
-    const binnen = Boolean(user && user.id);
-    for (const el of document.querySelectorAll("[data-auth-in]")) el.hidden = !binnen;
-    for (const el of document.querySelectorAll("[data-auth-uit]")) el.hidden = binnen;
-}
-
-function auth() {
-    for (const a of document.querySelectorAll("[data-auth-login]")) a.href = loginUrl(terugPad());
-    tekenAuth(leesSessieCache());
-    haalLogin().then((stand) => tekenAuth(stand.loggedIn ? stand.user : null));
-    window.addEventListener("storage", (e) => { if (e.key === "user_info" && !e.newValue) tekenAuth(null); });
-}
 
 /* ---- A3. De cijfers ----------------------------------------------------------
    Uit /api/site/stats, zoals v2: alleen positieve gehele getallen komen op de pagina.
@@ -406,8 +349,6 @@ function onthul() {
     }
 }
 
-nav();
-auth();
 stats();
 renders();
 golven();

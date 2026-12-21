@@ -2,7 +2,7 @@
 
 Aanleiding: op een smal scherm stond het menu in de DOM voor de Menu-knop. Tab vanaf de knop sloeg het
 open menu over (WCAG 2.4.3): de vier menulinks kregen alleen focus met Shift+Tab. Sinds het herstel zet
-v3/js/v3.js het menu smal achter de knoppen en breed (>= 981 px) weer na het merk.
+v3/js/v3-kop.js het menu smal achter de knoppen en breed (>= 981 px) weer na het merk.
 
 Bewaakt, met toetsenbord in Chromium:
   * 390 px: Tab vanaf de geopende Menu-knop gaat naar de eerste menulink, Shift+Tab terug naar de knop;
@@ -175,5 +175,47 @@ def test_de_dom_volgt_het_venster(browser, server):
         pg.set_viewport_size({"width": 1440, "height": 900})
         pg.wait_for_timeout(200)
         assert pg.get_attribute(".nav-toggle", "aria-expanded") == "false"
+    finally:
+        ctx.close()
+
+
+def test_verbreden_met_de_focus_in_het_open_menu_houdt_de_focus(browser, server):
+    """2a, point 3: moving the menu in the DOM used to drop the focus to the body."""
+    ctx, pg = _pagina(browser, server, 390)
+    try:
+        _open(pg)
+        pg.keyboard.press("Tab")
+        assert _focus(pg)["tekst"] == "Features"
+        pg.set_viewport_size({"width": 1440, "height": 900})
+        pg.wait_for_timeout(300)
+        f = _focus(pg)
+        assert f and f["tekst"] == "Buckyverse, home", f"focus lost on widening: {f}"
+    finally:
+        ctx.close()
+
+
+def test_verbreden_met_de_focus_op_de_menuknop_houdt_de_focus(browser, server):
+    """The button disappears on a wide screen; the focus goes to the brand instead of to the body."""
+    ctx, pg = _pagina(browser, server, 390)
+    try:
+        _open(pg)
+        pg.set_viewport_size({"width": 1440, "height": 900})
+        pg.wait_for_timeout(300)
+        f = _focus(pg)
+        assert f and f["tekst"] == "Buckyverse, home", f"focus lost on widening: {f}"
+    finally:
+        ctx.close()
+
+
+def test_versmallen_met_de_focus_op_een_menulink_gaat_naar_de_knop(browser, server):
+    ctx, pg = _pagina(browser, server, 1440, 900)
+    try:
+        pg.focus(".nav-links a")
+        pg.keyboard.press("Shift+Tab")
+        pg.keyboard.press("Tab")
+        pg.set_viewport_size({"width": 390, "height": 844})
+        pg.wait_for_timeout(300)
+        f = _focus(pg)
+        assert f and f["isKnop"], f"focus lost on narrowing: {f}"
     finally:
         ctx.close()
