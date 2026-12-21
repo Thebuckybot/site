@@ -362,6 +362,25 @@ def test_touch_targets_on_a_wide_touch_screen(browser, server, width, height):
         ctx.close()
 
 
+@pytest.mark.parametrize("width,height", [(861, 700), (1024, 768), (1366, 1024)], ids=["861x700", "1024x768", "1366x1024"])
+def test_card_titles_do_not_run_into_each_other_on_touch(browser, server, width, height):
+    ctx, pg = _open(browser, server, width, height, has_touch=True, is_mobile=True, bypass_csp=True)
+    try:
+        boxes = pg.evaluate("""() => {
+            document.querySelectorAll('.reveal-pre').forEach((e) => e.classList.remove('reveal-pre'));
+            return [...document.querySelectorAll('.card .card-t')].map((t) => {
+                const range = document.createRange(); range.selectNodeContents(t);
+                const r = range.getBoundingClientRect();
+                return [t.textContent.trim(), r.left, r.right, r.top, r.bottom];
+            });
+        }""")
+        hits = [f"{a[0]} x {b[0]}" for i, a in enumerate(boxes) for b in boxes[i + 1:]
+                if min(a[2], b[2]) - max(a[1], b[1]) > -3 and min(a[4], b[4]) - max(a[3], b[3]) > 0]
+        assert len(boxes) == 4 and not hits, hits
+    finally:
+        ctx.close()
+
+
 def test_menu_is_reachable_without_javascript(browser, server):
     ctx, pg = _open(browser, server, 390, 844, java_script_enabled=False)
     try:

@@ -663,7 +663,7 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
   .v3 .card--d1 .card-t, .v3 .card--d2 .card-t { font-size: calc(15 * var(--u)); }
   .v3 .card--d1 .card-body { top: calc(150 * var(--u)); left: calc(188 * var(--u)); width: calc(110 * var(--u)); }
   .v3 .card--d2 .card-body { top: calc(150 * var(--u)); left: calc(168 * var(--u)); width: calc(120 * var(--u)); }
-  .v3 .card--d3 .card-body { top: calc(168 * var(--u)); left: calc(84 * var(--u)); width: calc(150 * var(--u)); }
+  .v3 .card--d3 .card-body { top: calc(168 * var(--u)); left: calc(112 * var(--u)); width: calc(150 * var(--u)); }
   .v3 .card--d3 .card-t { font-size: calc(22 * var(--u)); }
 }
 /* =========================================================================
