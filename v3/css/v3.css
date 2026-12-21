@@ -657,6 +657,8 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
 }
 /* smalste brede opmaak: de tekst is daar naar verhouding groter (minstens 12 px), dus de wolk een stukje opzij */
 @media (min-width: 861px) and (max-width: 980px) {
+  /* de strooktekst (ondergrens 12 px) is hier naar verhouding breder: het eerste vak geeft ruimte terug aan de scheidslijn */
+  .v3 .s:first-child { padding-left: calc(4 * var(--u)); gap: calc(11 * var(--u)); }
   .v3 .lay-cloud { --x: 424; }
 }
 @media (min-width: 981px) {
