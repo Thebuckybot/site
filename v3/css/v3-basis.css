@@ -11,6 +11,10 @@
    comes from a container (body), not from vw, so a scrollbar pushes nothing out of view.
    Light and dark hang on html[data-thema=...] (js/thema.js), never on a media query.
    Fonts: Inter, local (fonts/), SIL Open Font License 1.1, see fonts/OFL-Inter.txt.
+
+   BREAKPOINTS (tests/test_v3_basis.py allows no others): below 600 is a phone, below 861 everything
+   stacks, from 981 the header menu is open, below 360 the smallest phones; 640, 1100 and 1200 are
+   for tables and grids of the page stylesheets.
    ========================================================================= */
 
 /* ---- Letters, lokaal (geen verzoek naar Google) ------------------------- */
@@ -86,6 +90,86 @@ html.v3 {
   --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
   --gutter: clamp(20px, 5vw, 40px);
+
+  /* ---- tokens for the other v3 pages (2a). Surfaces and status colours are sampled from the dashboard
+     mockup; every text pair is at least 4.5:1 and every dot or field border at least 3:1
+     (tests/test_v3_basis.py measures them, light and dark). ---- */
+
+  /* surfaces */
+  --surface: #FFF8F6;          /* cards and panels */
+  --surface-2: #FAEDEA;        /* search field, quiet fills */
+  --surface-raised: #FFFFFF;   /* dropdown, modal, toast */
+  --line-soft: #EDD8D5;        /* hairline around a surface (decoration only) */
+  --line-strong: #93807D;      /* a border that carries meaning (3:1) */
+  --scrim: rgba(20, 0, 5, .5);
+  --pill-active: #FBDFDC;      /* the current page in the header */
+
+  /* status: the plain colour is for a dot or an icon, -text for words, -bg for a soft fill */
+  --ok: #1C8A33;      --ok-text: #14692A;      --ok-bg: #E2F3E5;
+  --warn: #9A6108;    --warn-text: #7A4A00;    --warn-bg: #FEE5BD;
+  --danger: #C70D27;  --danger-text: #A5081E;  --danger-bg: #FDE0E0;
+  --info: #2B5DA8;    --info-text: #1F4A8A;    --info-bg: #E3ECFA;
+
+  /* type scale: rem plus a little viewport, so zoom keeps working */
+  --fs-display: clamp(2.5rem, 1rem + 6vw, 5.25rem);
+  --fs-h1: clamp(2rem, .9rem + 4vw, 3.5rem);
+  --fs-h2: clamp(1.375rem, 1rem + 1.4vw, 1.875rem);
+  --fs-h3: 1.125rem;
+  --fs-body: 1rem;
+  --fs-small: .875rem;
+  --fs-label: .8125rem;
+  --lh-tight: 1.05;
+  --lh-body: 1.5;
+  --ls-display: -.045em;
+  --ls-label: .04em;
+  --fw-regular: 400;
+  --fw-semi: 600;
+  --fw-bold: 800;
+
+  /* space (4 px base) and page width */
+  --space-1: 4px;  --space-2: 8px;  --space-3: 12px; --space-4: 16px;
+  --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 64px;
+  --page-max: 1200px;
+  --page-pad: var(--gutter);
+
+  /* shape and shadow */
+  --radius-pill: 999px;
+  --radius-card: var(--radius-m);
+  --shadow-card: 0 1px 2px rgba(80, 20, 25, .06), 0 10px 24px -16px rgba(80, 20, 25, .24);
+  --shadow-pop: 0 24px 50px -24px rgba(20, 0, 5, .45);
+  --shadow-inset: inset 0 1px 2px rgba(80, 20, 25, .08);
+
+  /* form fields */
+  --field-bg: #FFFFFF;
+  --field-line: #93807D;
+  --field-line-focus: var(--ink);
+  --field-placeholder: #655B59;
+  --field-invalid: var(--danger);
+
+  /* tables */
+  --row-hover: #FBE7E3;
+  --row-stripe: #FCF0ED;
+  --head-bg: #F9E2DB;
+
+  /* motion. Under reduced motion transitions are off (none), not merely short */
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 400ms;
+
+  /* layers */
+  --z-nav: 20;
+  --z-pop: 30;
+  --z-modal: 100;
+  --z-toast: 110;
+  --z-skip: 200;
+
+  /* touch target */
+  --hit: 44px;
+
+  /* the pale waves under a page header (the dashboard mockup) */
+  --wave-soft-1: #FBE3DF;
+  --wave-soft-2: #F7D2CE;
 }
 
 html.v3[data-thema="donker"] {
@@ -128,6 +212,28 @@ html.v3[data-thema="donker"] {
   --foot-text: #E7BEC3;
   --foot-line: #5E1A24;
   --banner: linear-gradient(100deg, #3F040D 0%, #5E0A18 40%, #7E0F20 72%, #A3182A 100%);
+  --surface: #161012;
+  --surface-2: #1F1518;
+  --surface-raised: #221719;
+  --line-soft: #3A2629;
+  --line-strong: #8A6E72;
+  --scrim: rgba(0, 0, 0, .66);
+  --pill-active: #3A121A;
+  --ok: #3FC15A;      --ok-text: #7FE095;      --ok-bg: #0F2A17;
+  --warn: #E0A23A;    --warn-text: #F5C876;    --warn-bg: #33230A;
+  --danger: #FF5468;  --danger-text: #FF8A96;  --danger-bg: #3A0D15;
+  --info: #6EA8FF;    --info-text: #A8CBFF;    --info-bg: #101F38;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, .4), 0 10px 24px -16px rgba(0, 0, 0, .7);
+  --shadow-pop: 0 24px 50px -24px rgba(0, 0, 0, .8);
+  --shadow-inset: inset 0 1px 2px rgba(0, 0, 0, .5);
+  --field-bg: #1F1518;
+  --field-line: #8A6E72;
+  --field-placeholder: #B39C99;
+  --row-hover: #24161A;
+  --row-stripe: #1A1113;
+  --head-bg: #221719;
+  --wave-soft-1: #1E0A0E;
+  --wave-soft-2: #2A0D13;
 }
 
 /* ---- B. Basis ------------------------------------------------------------ */
@@ -146,7 +252,7 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 .v3 .wrap { width: 100%; max-width: calc(1024 * var(--u)); margin: 0 auto; padding: 0 calc(48 * var(--u)) 0 calc(54 * var(--u)); }
 .v3 .defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 .v3 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.v3 .skip { position: absolute; left: 12px; top: -60px; z-index: 100; padding: 10px 16px; border-radius: var(--radius-s); background: var(--ink); color: var(--bg); font-weight: 600; }
+.v3 .skip { position: absolute; left: 12px; top: -60px; z-index: var(--z-skip); padding: 10px 16px; border-radius: var(--radius-s); background: var(--ink); color: var(--bg); font-weight: 600; }
 .v3 .skip:focus { top: 12px; }
 .v3 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
 .v3 :focus:not(:focus-visible) { outline: none; }
@@ -166,7 +272,7 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 .v3 .banner :focus-visible, .v3 .foot :focus-visible { outline-color: #fff; }
 
 /* ---- D. Kop --------------------------------------------------------------- */
-.v3 .nav { position: relative; z-index: 20; }
+.v3 .nav { position: relative; z-index: var(--z-nav); }
 .v3 .nav-bar { display: flex; align-items: center; justify-content: space-between; gap: 24px; height: 64px; }
 .v3 .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 23px; letter-spacing: -.04em; color: var(--ink); }
 .v3 .brand-mark { width: 26px; height: 34px; }
