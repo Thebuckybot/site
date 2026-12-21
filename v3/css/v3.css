@@ -503,9 +503,11 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
   .v3 .s span { font-size: max(12px, calc(13.6 * var(--tu))); line-height: 1.34; color: var(--text); white-space: nowrap; letter-spacing: -.012em; }
 
   /* Powerful Features */
-  .v3 .feat { height: calc(280 * var(--u)); }
-  .v3 .feat-grid { height: 100%; }
-  .v3 .feat-copy { position: absolute; left: calc(59 * var(--u)); top: calc(24 * var(--u)); width: calc(360 * var(--u)); }
+  /* De tekst staat in de gewone stroom en de sectie is minstens zo hoog als in het ontwerp (280). Is de tekst hoger
+     (kleine vensters: de letters krimpen minder hard dan de maten; of een vergrote letter), dan groeit de sectie mee,
+     zodat "Explore all features" nooit onder het cijferblok of de banner komt te liggen. */
+  .v3 .feat { min-height: calc(280 * var(--u)); }
+  .v3 .feat-copy { position: relative; width: calc(360 * var(--u)); margin-left: calc(5 * var(--u)); padding: calc(24 * var(--u)) 0 calc(10 * var(--u)); }
   .v3 .kick { font-size: max(12px, calc(12.5 * var(--tu))); margin-bottom: calc(6 * var(--u)); }
   /* de kop is in het ontwerp hoger en smaller dan Inter 800: zelfde hoogte, letters versmald (zie MEET); de rode regel is er iets groter */
   .v3 .big { margin-bottom: calc(11 * var(--u)); font-size: calc(61.5 * var(--u)); line-height: .9; letter-spacing: -.036em; transform: scaleX(.91); transform-origin: 0 50%; white-space: nowrap; }
@@ -717,11 +719,8 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
   .v3 .soc { width: 44px; height: 44px; }
   .v3 .fgrid li a { padding: 0; }
   .v3 .fgrid > nav:nth-child(2)::before { height: 100%; }
-  /* De twee secties met een vaste ontwerphoogte en een knop erin groeien hier mee: een knop van 44 px past niet altijd in
-     die hoogte (anders lag de banner over "Explore all features"). Daarvoor staat de tekst in de gewone stroom. */
-  .v3 .feat { height: auto; min-height: calc(280 * var(--u)); }
-  .v3 .feat-grid { height: auto; }
-  .v3 .feat-copy { position: relative; left: auto; top: auto; margin-left: calc(-2 * var(--u)); padding-top: calc(24 * var(--u)); }
+  /* De banner heeft een vaste ontwerphoogte en een knop erin: een knop van 44 px past daar niet altijd in, dus hij groeit
+     hier mee. (Het features-blok groeit in elke brede opmaak al mee met zijn tekst.) */
   .v3 .banner { height: auto; min-height: calc(190 * var(--u)); }
   .v3 .banner-body { padding-bottom: calc(14 * var(--u)); }
   /* De knoppen van de held reiken dan tot in de golven: zonder eigen laag voor .hero-wrap ligt de tekst boven de golf

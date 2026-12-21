@@ -240,3 +240,96 @@ def test_card_glass_only_blurs_where_cards_overlap(browser, server, width, blur)
         assert (value != "none") == blur, value
     finally:
         ctx.close()
+
+
+# ---------------------------------------------------------------- review 1 of the follow-up
+
+NODE = __import__("shutil").which("node")
+GOLVEN_JS = SITE / "v3" / "js" / "golven.js"
+
+
+def _node(script):
+    import json
+    import subprocess
+    res = subprocess.run([NODE, "-e", script, GOLVEN_JS.as_uri()], capture_output=True, text=True, check=True, timeout=30)
+    return json.loads(res.stdout)
+
+
+@pytest.mark.skipif(NODE is None, reason="Node is missing")
+def test_wave_heights_are_worked_out_once_per_frame():
+    """M1: every point of every edge used to be recomputed for every sample (and for each of the 15 threads). A slow phone
+    then fell below the frame budget and v3.js stopped the waves for good. Counted in sines, not in milliseconds."""
+    n = _node("""
+        import(process.argv[1]).then((m) => {
+          const sin = Math.sin; let n = 0; Math.sin = (x) => { n++; return sin(x); };
+          m.golfPaden('hero', 1.234); console.log(JSON.stringify(n));
+        });""")
+    assert n < 1200, f"{n} sines for one frame of the hero waves (was about 30,000 before the fix)"
+
+
+@pytest.mark.skipif(NODE is None, reason="Node is missing")
+def test_ribbon_runs_on_to_the_right_without_a_dip():
+    """M2: the ribbon ended in a V-shaped point against the far wave. It now keeps rising behind the far wave and fades."""
+    tops = _node("""
+        import(process.argv[1]).then((m) => {
+          const out = [];
+          for (let t = 0; t < 40; t += 1.7) {
+            const pts = m.golfPaden('hero', t).ribbon.slice(1).split('L').map((p) => p.replace('Z', '').split(' ').map(Number));
+            out.push(pts.slice(0, pts.findIndex((p, i) => i > 0 && p[0] <= pts[i - 1][0])));
+          }
+          console.log(JSON.stringify(out));
+        });""")
+    for top in tops:
+        assert top[0][0] == 360 and top[-1][0] == 816, (top[0], top[-1])
+        right = [y for x, y in top if x >= 700]
+        assert max(right) - right[0] < 4, f"the ribbon dips again to the right of the slab: {right}"
+        assert right[-1] < right[0], f"the ribbon no longer rises towards the back ribbon: {right}"
+    html = (SITE / "v3" / "index.html").read_text(encoding="utf-8")
+    grad = html[html.index('id="wvRibbon"'):]
+    grad = grad[:grad.index("</linearGradient>")]
+    assert grad.rstrip().endswith('stop-opacity="0"/>'), "the ribbon no longer fades out at its right end"
+    css = (SITE / "v3" / "css" / "v3.css").read_text(encoding="utf-8")
+    assert ".w-veil { fill: url(#wvRibbon); opacity:" in css and ".w-ribbon { fill: url(#wvRibbon); opacity:" in css, "the ribbon is solid again"
+
+
+FEAT_JS = """() => {
+    const btn = document.querySelector('.feat-copy .btn');
+    btn.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const b = btn.getBoundingClientRect(), f = document.querySelector('section.feat').getBoundingClientRect();
+    const hit = (fy) => { const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height * fy); return !!e && btn.contains(e); };
+    return { top: hit(.08), mid: hit(.5), bottom: hit(.92), inside: f.bottom - b.bottom,
+             lines: Math.round(document.querySelector('.feat-lead').getBoundingClientRect().height / parseFloat(getComputedStyle(document.querySelector('.feat-lead')).lineHeight)) };
+}"""
+
+
+@pytest.mark.parametrize("width", [861, 880, 900, 915, 980, 1024])
+@pytest.mark.parametrize("stats", [True, False], ids=["numbers", "no-numbers"])
+@pytest.mark.parametrize("long_text", [False, True], ids=["as-is", "one-line-more"])
+def test_explore_all_features_can_be_clicked_in_a_small_wide_window(browser, server, width, stats, long_text):
+    """H1: the copy column had a fixed design height. In a small wide window the text is taller than that, the button sank
+    under the (transparent) numbers block and a click in the middle landed on the numbers. The section now grows."""
+    ctx, pg = _open(browser, server, width, 760, stats=stats)
+    try:
+        if long_text:
+            pg.evaluate("() => { document.querySelector('.feat-lead').style.maxWidth = '11em'; }")
+        m = pg.evaluate(FEAT_JS)
+        if long_text:
+            assert m["lines"] >= 3, m
+        assert m["top"] and m["mid"] and m["bottom"], f"something lies over the button: {m}"
+        assert m["inside"] >= 4, f"the button reaches the end of its section: {m}"
+    finally:
+        ctx.close()
+
+
+def test_copy_column_is_on_the_same_spot_with_mouse_and_touch(browser, server):
+    """The touch layout kept its own left edge and stayed 7 design px behind when the mouse layout moved to x 59."""
+    spots = []
+    for touch in (False, True):
+        extra = {"has_touch": True, "is_mobile": True} if touch else {}
+        ctx, pg = _open(browser, server, 1024, 2400, **extra)
+        try:
+            spots.append(pg.evaluate("() => { const k = document.querySelector('.feat-copy .kick').getBoundingClientRect(), f = document.querySelector('section.feat').getBoundingClientRect(); return [k.left, k.top - f.top]; }"))
+        finally:
+            ctx.close()
+    assert abs(spots[0][0] - 59) <= 0.5 and abs(spots[0][1] - 24) <= 0.5, spots
+    assert abs(spots[0][0] - spots[1][0]) <= 0.5 and abs(spots[0][1] - spots[1][1]) <= 0.5, spots
