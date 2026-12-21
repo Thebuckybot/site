@@ -687,6 +687,7 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 @media (min-width: 861px) and (pointer: coarse) {
   .v3 .brand, .v3 .nav-links a, .v3 .nav-login, .v3 .fgrid li a, .v3 .flegal a, .v3 .fb { display: inline-flex; align-items: center; min-height: 44px; }
   .v3 .btn, .v3 .btn-nav, .v3 .btn-white { min-height: 44px; }
+  .v3 .nav-login { justify-content: center; min-width: 44px; }
   .v3 .thema-knop { --thema-knop-maat: 44px; }
   .v3 .soc { width: 44px; height: 44px; }
   .v3 .fgrid li a { padding: 0; }

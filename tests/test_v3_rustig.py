@@ -349,14 +349,15 @@ def test_dark_red_numbers_have_contrast(browser, server, width):
         ctx.close()
 
 
-@pytest.mark.parametrize("width,height", [(1024, 768), (1024, 1366), (1366, 1024)], ids=["1024x768", "1024x1366", "1366x1024"])
+@pytest.mark.parametrize("width,height", [(861, 700), (932, 430), (1024, 768), (1024, 1366), (1366, 1024)],
+                         ids=["861x700", "932x430", "1024x768", "1024x1366", "1366x1024"])
 def test_touch_targets_on_a_wide_touch_screen(browser, server, width, height):
     ctx, pg = _open(browser, server, width, height, has_touch=True, is_mobile=True)
     try:
         low = pg.evaluate("""[...document.querySelectorAll('.nav a[href], .nav button, .foot a[href], .hero a[href], .feat .btn, .banner .btn')].filter((e) => {
             const c = getComputedStyle(e);
             return c.display !== 'none' && c.visibility !== 'hidden' && e.getClientRects().length && !e.closest('[hidden]');
-        }).map((e) => [(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 24), e.offsetHeight]).filter((x) => x[1] < 44)""")
+        }).map((e) => [(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 24), e.offsetWidth, e.offsetHeight]).filter((x) => x[1] < 44 || x[2] < 44)""")
         assert not low, low
     finally:
         ctx.close()
