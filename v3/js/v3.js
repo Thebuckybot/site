@@ -359,6 +359,8 @@ function parallax() {
    De stapel (.deck) is een 3D-waaier (v3.css, K). Wie met de muis over de stapel gaat, opent hem (data-open) en
    de kaart in die zone wordt de actieve (--a = zijn rij). De zones staan vast (in delen van de breedte van de stapel),
    niet op wat er nu onder de muis zit: de kaarten bewegen, en dat zou anders heen en weer klapperen.
+   Het vlak van de stapel zelf vangt geen muis (v3.css: het lag in de diepte vóór de kaarten en hield de klik tegen).
+   Daarom luistert het vak om de stapel heen, en telt of de muis binnen het vak van de stapel of op een kaart staat.
    Met toetsenbord: focus op een kaart doet hetzelfde. Bij "minder beweging" wisselt alleen de kleur (zie de CSS). */
 function kaarten() {
     const stapel = document.querySelector("[data-deck]");
@@ -374,13 +376,18 @@ function kaarten() {
     };
     const GRENZEN = [0.453, 0.648, 0.826];   // rechter rand van kaart 1, 2 en 3, als deel van de stapelbreedte
     if (wijzeMuis.matches) {
-        stapel.addEventListener("pointermove", (e) => {
+        const vak = stapel.closest("section") || stapel.parentElement;   // de sectie: die omvat het hele vak van de stapel
+        let binnen = false;      // sluiten alleen op het moment dat de muis de stapel verlaat, net als voorheen
+        vak.addEventListener("pointermove", (e) => {
             const r = stapel.getBoundingClientRect();
+            const nu = stapel.contains(e.target) || (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom);
+            if (!nu) { if (binnen) open(false); binnen = false; return; }
+            binnen = true;
             const f = (e.clientX - r.left) / r.width;
             open(true);
             zet(GRENZEN.filter((g) => f > g).length);
         });
-        stapel.addEventListener("pointerleave", () => open(false));
+        vak.addEventListener("pointerleave", () => { if (binnen) open(false); binnen = false; });
     }
     lijst.forEach((k, i) => k.addEventListener("focusin", () => { open(true); zet(i); }));
     stapel.addEventListener("focusout", (e) => { if (!stapel.contains(e.relatedTarget)) open(false); });

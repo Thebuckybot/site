@@ -426,6 +426,93 @@ def test_copy_column_is_on_the_same_spot_with_mouse_and_touch(browser, server):
 
 # ---------------------------------------------------------------- review 2 of the follow-up
 
+CARD_PAGES = ["security.html", "arcade.html", "organisations.html", "discord.gg"]
+
+CARD_SPOTS = """() => [...document.querySelectorAll('.deck .card')].map((c) => {
+    const mid = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+    return { href: c.querySelector('a').getAttribute('href'), icon: mid(c.querySelector('.card-ic')), title: mid(c.querySelector('.card-t')),
+             title_shown: +getComputedStyle(c.querySelector('.card-body')).opacity === 1 };
+})"""
+
+CATCH_CLICKS = """() => { window.__opened = []; document.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('a'); window.__opened.push(a ? a.getAttribute('href') : 'no link'); e.preventDefault(); }, true); }"""
+
+
+@pytest.mark.parametrize("width,height", [(861, 760), (1024, 768), (1440, 900), (1920, 1080)])
+@pytest.mark.parametrize("card", [0, 1, 2, 3], ids=["security", "arcade", "organisations", "community"])
+def test_every_feature_card_opens_with_a_mouse_click(browser, server, width, height, card):
+    """Review 2 (R2-H1): the plane of the stack lay in depth in front of the cards and caught the click, so in Chrome and Edge
+    Organisations and Community lit up but did not open. A real mouse: move to the icon, let the stack fan out, click."""
+    ctx, pg = _open(browser, server, width, height, reduced_motion="no-preference")
+    try:
+        pg.evaluate("() => document.querySelector('.deck').scrollIntoView({ block: 'center', behavior: 'instant' })")
+        pg.wait_for_timeout(400)
+        pg.evaluate(CATCH_CLICKS)
+        spots = pg.evaluate(CARD_SPOTS)
+        assert [any(p in s["href"] for p in CARD_PAGES) for s in spots] == [True] * 4, spots
+        x, y = spots[card]["icon"]
+        pg.mouse.move(x - 30, y - 10)
+        pg.mouse.move(x, y, steps=4)
+        pg.wait_for_timeout(900)                     # the fan takes 0.6 s
+        assert pg.evaluate("() => document.querySelector('.deck').hasAttribute('data-open')"), "the stack does not open under the mouse"
+        assert pg.evaluate("(i) => document.querySelectorAll('.deck .card')[i].classList.contains('is-active')", card)
+        under = pg.evaluate("([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor", [x, y])
+        assert under == "pointer", f"no hand over the card: {under}"
+        pg.mouse.click(x, y)
+        assert pg.evaluate("window.__opened") == [spots[card]["href"]], f"card {card} at {width}"
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("width", [861, 1024, 1180, 1366])
+def test_every_feature_card_opens_with_a_tap(browser, server, width):
+    """Review 2 (R2-H1), touch: a tap on the icon and on the title of each card opens that card.
+    The window opens tall and is never resized (resizing drops the touch emulation in this Chromium)."""
+    ctx, pg = _open(browser, server, width, 2400, has_touch=True, is_mobile=True)
+    try:
+        assert pg.evaluate("() => matchMedia('(hover: none)').matches")
+        pg.evaluate(CATCH_CLICKS)
+        spots = pg.evaluate(CARD_SPOTS)
+        want, got = [], []
+        for s in spots:
+            for where in ("icon", "title"):
+                if where == "title" and not s["title_shown"]:
+                    continue
+                pg.evaluate("window.__opened = []")
+                pg.touchscreen.tap(*s[where])
+                pg.wait_for_timeout(120)
+                want.append([s["href"]])
+                got.append(pg.evaluate("window.__opened"))
+        assert len(want) == 8, "on a touch screen every card shows its title"
+        assert got == want
+    finally:
+        ctx.close()
+
+
+def test_stack_opens_over_its_whole_box_and_closes_on_leaving(browser, server):
+    """The plane of the stack no longer catches the mouse, so the opening listens on the box around it: anywhere inside the
+    box of the stack counts (also the gaps between cards, or the stack would flap), outside it closes."""
+    ctx, pg = _open(browser, server, 1440, 900, reduced_motion="no-preference")
+    try:
+        pg.evaluate("() => document.querySelector('.deck').scrollIntoView({ block: 'center', behavior: 'instant' })")
+        pg.wait_for_timeout(400)
+        box = pg.evaluate("() => { const r = document.querySelector('.deck').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }")
+        is_open = "() => document.querySelector('.deck').hasAttribute('data-open')"
+        active = "() => [...document.querySelectorAll('.deck .card')].findIndex((c) => c.classList.contains('is-active'))"
+        assert not pg.evaluate(is_open) and pg.evaluate(active) == 0
+        corner = (box[0] + box[2] - 6, box[1] + box[3] - 6)          # bottom right of the box: no card there
+        pg.mouse.move(corner[0] - 40, corner[1] - 40)
+        pg.mouse.move(*corner, steps=3)
+        assert pg.evaluate("([x, y]) => !document.elementFromPoint(x, y).closest('.card')", list(corner)), "pick an empty spot"
+        assert pg.evaluate(is_open) and pg.evaluate(active) == 3
+        pg.mouse.move(box[0] + box[2] * .5, box[1] + box[3] * .5, steps=3)
+        assert pg.evaluate(is_open) and pg.evaluate(active) == 1
+        pg.mouse.move(box[0] - 120, box[1] + box[3] * .5, steps=4)   # onto the copy column, left of the stack
+        assert not pg.evaluate(is_open) and pg.evaluate(active) == 0
+    finally:
+        ctx.close()
+
+
 @pytest.mark.parametrize("width,height", [(390, 844), (1440, 900)])
 def test_no_smooth_scrolling_with_reduced_motion(browser, server, width, height):
     """Review 2 (R2-L3): html.v3 scrolls smoothly, and the reduced-motion rule (.v3 *) does not reach html itself."""

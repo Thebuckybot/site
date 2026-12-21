@@ -357,6 +357,11 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
    ontwerp (afwijking ≈ 8 px). De actieve kaart (.is-active, via JS ook --a op .deck) komt naar voren; de stapel waaiert open
    zolang de muis of de focus erop staat (data-open). */
 .v3 .deck { position: relative; perspective: calc(2520 * var(--u)); perspective-origin: calc(377.8 * var(--u)) calc(196.1 * var(--u)); transform-style: preserve-3d; --open: 0; }
+/* Het vlak van de stapel zelf ligt op diepte 0 en de kaarten liggen erachter (z onder 0): in Chrome en Edge ving dat vlak
+   de klik en de tik op, zodat een kaart wel oplichtte maar niet te openen was. Het vlak doet daarom niet mee; alleen de
+   kaarten vangen de muis. Het openen bij aanwijzen luistert op het vak eromheen (v3.js, E). */
+.v3 .deck { pointer-events: none; }
+.v3 .card { pointer-events: auto; }
 .v3 .deck[data-open] { --open: 1; }
 .v3 .card {
   --d: calc(var(--i) - var(--a, 0));                                   /* afstand tot de actieve kaart */
@@ -749,12 +754,12 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
 /* ---- N. Beweging: wie dat liever niet heeft, krijgt alles stil en klaar ------- */
 @media (prefers-reduced-motion: reduce) {
   .v3 *, .v3 *::before, .v3 *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  html.v3 { scroll-behavior: auto; }   /* de regel hierboven raakt html zelf niet (html.v3 is geen kind van .v3) */
   .v3 .reveal-pre { opacity: 1; transform: none; }
   .v3 .lay { transform: none !important; }
 }
 
 /* ---- O. Golfkleuren (verloop van boven naar onder; donker overschrijft ze met variabelen) ---- */
-  html.v3 { scroll-behavior: auto; }   /* de regel hierboven raakt html zelf niet (html.v3 is geen kind van .v3) */
 .v3 .wf1 { stop-color: var(--wf1, #D21C2D); }
 .v3 .wf2 { stop-color: var(--wf2, #B91627); }
 .v3 .wf3 { stop-color: var(--wf3, #C92636); }
