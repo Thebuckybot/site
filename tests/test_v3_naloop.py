@@ -321,6 +321,48 @@ def test_explore_all_features_can_be_clicked_in_a_small_wide_window(browser, ser
         ctx.close()
 
 
+@pytest.mark.parametrize("width,height", [(1024, 768), (1440, 900), (1920, 1080)])
+def test_number_columns_stay_clear_of_the_small_isle(browser, server, width, height):
+    """L2: the right-hand column of digits ran behind the small isle. In the mockup the two bright columns stand at x 925
+    and 957 and the isle begins at 975. (The mockup has a third, faint column at 892, behind the tips of the B: left out,
+    because no column may run through a shape, see test_binary_columns_stand_beside_the_shapes.)"""
+    ctx, pg = _open(browser, server, width, height)
+    try:
+        m = pg.evaluate("""() => {
+            const r = (s) => document.querySelector(s).getBoundingClientRect();
+            const b = r('.lay-bin2'), i = r('.lay-isle3'), slab = r('.lay-slab');
+            const u = slab.width / 316, x0 = slab.left - 462 * u;       // the slab stands at design x 462 and is 316 wide
+            return { u, left: b.left - x0, w: b.width, isle: i.left - x0 };
+        }""")
+        u = m["u"]
+        last = m["left"] + m["w"] * (32 + 17) / 66          # centre of the second column
+        assert abs(last / u - 957) <= 3, m
+        assert m["isle"] - (last + 6 * u) >= 6 * u, f"the last column of digits touches the small isle: {m}"
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("width,height", [(390, 844), (1024, 768), (1440, 900), (1920, 1080)])
+def test_banner_bucky_stays_under_the_rim_while_breathing(browser, server, width, height):
+    """L3: at the top of a breath the picture came 1.4 px above the banner and its crown was cut flat."""
+    ctx, pg = _open(browser, server, width, height, reduced_motion="no-preference")
+    try:
+        m = pg.evaluate(r"""() => {
+            const el = document.querySelector('.b-bucky .breathe'), name = getComputedStyle(el).animationName;
+            let grow = 1;
+            for (const sheet of document.styleSheets) for (const rule of sheet.cssRules)
+                if (rule.type === CSSRule.KEYFRAMES_RULE && rule.name === name)
+                    for (const k of rule.cssRules) { const s = /scale\(([\d.]+)(?:,\s*([\d.]+))?\)/.exec(k.style.transform); if (s) grow = Math.max(grow, +(s[2] || s[1])); }
+            // the box without the breath of this moment: the holder does not move, the picture fills it
+            const r = document.querySelector('.b-bucky').getBoundingClientRect(), b = document.querySelector('.banner').getBoundingClientRect();
+            return { name, grow, room: r.top - b.top, height: el.offsetHeight, origin: getComputedStyle(el).transformOrigin };
+        }""")
+        assert m["grow"] > 1, m
+        assert m["height"] * (m["grow"] - 1) <= m["room"] - 0.5, f"Bucky breathes through the top of the banner: {m}"
+    finally:
+        ctx.close()
+
+
 def test_copy_column_is_on_the_same_spot_with_mouse_and_touch(browser, server):
     """The touch layout kept its own left edge and stayed 7 design px behind when the mouse layout moved to x 59."""
     spots = []

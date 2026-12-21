@@ -255,7 +255,7 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
    het kasteel (hoogste punt onder die kolom: y 183), de rechter begint rechts van de B (tot x 903) en eindigt boven de
    eilanden. Achter alles (z 1). */
 .v3 .lay-bin1   { --x: 580; --y: 70;  --w: 62;  --h: 96;  z-index: 1; color: var(--bin); }
-.v3 .lay-bin2   { --x: 906; --y: 68;  --w: 105; --h: 236; z-index: 1; color: var(--bin); }
+.v3 .lay-bin2   { --x: 908; --y: 68;  --w: 66;  --h: 236; z-index: 1; color: var(--bin); }
 .v3 .lay-cloud  { --x: 395; --y: 100; --w: 130; --h: 62;  z-index: 2; }
 .v3 .lay-cloud2 { --x: 806; --y: 66;  --w: 76;  --h: 36;  z-index: 1; opacity: .55; }
 .v3 .lay-b      { --x: 660; --y: 64;  --w: 244; --h: 336; z-index: 3; }
@@ -274,7 +274,7 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 /* het kasteel ligt in de verte (de render zelf is dof rozerood, zie renders.json): de voet van het eiland lost op in de nevel */
 .v3 .lay-castle .slot { -webkit-mask-image: linear-gradient(#000 62%, rgba(0, 0, 0, .22) 100%); mask-image: linear-gradient(#000 62%, rgba(0, 0, 0, .22) 100%); }
 /* donker: wat ver weg is, zakt weg in het donker in plaats van op te lichten */
-html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle1, html.v3[data-thema="donker"] .lay-isle2, html.v3[data-thema="donker"] .lay-isle3 { opacity: .62; }
+html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle1, html.v3[data-thema="donker"] .lay-isle2, html.v3[data-thema="donker"] .lay-isle3 { opacity: .8; }
 
 
 /* Bucky zit in het blok: de voorlip (lay-slabf) ligt over zijn onderste deel. Op Bucky zelf een donkere rand
@@ -422,7 +422,9 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
 .v3 .b-bucky { position: absolute; }
 .v3 .b-bucky .flip { position: relative; transform: scaleX(-1); }
 .v3 .b-bucky picture, .v3 .b-bucky img { display: block; width: 100%; height: auto; }
-.v3 .b-bucky .breathe { height: auto; transform-origin: 50% 100%; }
+/* in de banner ademt Bucky kleiner: zijn kruin staat vlak onder de bovenrand en mag daar niet tegenaan komen */
+.v3 .b-bucky .breathe { height: auto; transform-origin: 50% 100%; animation-name: breathe-banner; }
+@keyframes breathe-banner { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.008, 1.012); } }
 /* alleen een zachte schaduw aan de kant van de donkere hoek (het beeld is gespiegeld: 100% is hier links op het scherm) */
 .v3 .sh-banner { background: radial-gradient(ellipse 60% 70% at 100% 86%, rgba(70, 0, 12, .42), transparent 72%); }
 .v3 .b-slab { position: absolute; }
@@ -589,7 +591,7 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
   .v3 .lay-cloud { --x: 408; }
   /* een korte, zachte binaire kolom rechts van de B: dezelfde groep, smaller gesneden tot de eerste kolom */
   .v3 .lay-bin2 { --x: 918; --y: 96; --w: 36; --h: 180; }
-  .v3 .lay-bin2 .bin svg { width: 292%; }
+  .v3 .lay-bin2 .bin svg { width: 183%; }
   .v3 .lay-isle2 { --x: 912; --y: 350; --w: 52; --h: 37; }
   .v3 .lay-gem2 { --y: 398; }
   .v3 .strip { padding: 32px 0 40px; }
