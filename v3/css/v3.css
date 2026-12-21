@@ -49,8 +49,8 @@ html.v3 {
   --focus: #111110;
   --glow: rgba(240, 70, 80, 0.20);
   --btn-line: #2B2625;
-  --sun-a: #F4A09E; --sun-b: #F8C4BF;
-  --cloud-shade: #F6D3CF; --cloud-top: #FFFFFF;
+  --sun-a: #EF6168; --sun-b: #F9CFC9;
+  --cloud-shade: #F0CAC4; --cloud-top: #FFF3EE;
   --hole: #FBD9D4;
   --bin: #E4121C;
   --fog: rgba(250, 215, 208, .55);
@@ -105,7 +105,7 @@ html.v3[data-thema="donker"] {
   --glow: rgba(232, 16, 46, 0.26);
   --btn-line: #E9DAD7;
   --sun-a: #6A1520; --sun-b: #3A0C13;
-  --cloud-shade: #3A1A1E; --cloud-top: #6A3238;
+  --cloud-shade: #2A1014; --cloud-top: #47191F;
   --hole: #2A1215;
   --bin: #FF5468;
   --fog: rgba(120, 20, 34, .38);
@@ -250,12 +250,12 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
    het kasteel (hoogste punt onder die kolom: y 183), de rechter begint rechts van de B (tot x 903) en eindigt boven de
    eilanden. Achter alles (z 1). */
 .v3 .lay-bin1   { --x: 580; --y: 70;  --w: 62;  --h: 96;  z-index: 1; color: var(--bin); }
-.v3 .lay-bin2   { --x: 906; --y: 68;  --w: 105; --h: 176; z-index: 1; color: var(--bin); }
+.v3 .lay-bin2   { --x: 906; --y: 68;  --w: 105; --h: 236; z-index: 1; color: var(--bin); }
 .v3 .lay-cloud  { --x: 395; --y: 100; --w: 130; --h: 62;  z-index: 2; }
-.v3 .lay-cloud2 { --x: 806; --y: 66;  --w: 76;  --h: 36;  z-index: 1; opacity: .8; }
+.v3 .lay-cloud2 { --x: 806; --y: 66;  --w: 76;  --h: 36;  z-index: 1; opacity: .55; }
 .v3 .lay-b      { --x: 660; --y: 64;  --w: 244; --h: 336; z-index: 3; }
 .v3 .lay-castle { --x: 436; --y: 118; --w: 190; --h: 166; z-index: 3; }
-.v3 .lay-isle1  { --x: 412; --y: 322; --w: 50;  --h: 36;  z-index: 3; }
+.v3 .lay-isle1  { --x: 415; --y: 325; --w: 50;  --h: 36;  z-index: 3; }
 .v3 .lay-isle2  { --x: 912; --y: 312; --w: 64;  --h: 46;  z-index: 3; }
 .v3 .lay-isle3  { --x: 972; --y: 252; --w: 42;  --h: 30;  z-index: 3; }
 .v3 .lay-slab   { --x: 462; --y: 335; --w: 316; --h: 165; z-index: 4; }
@@ -266,8 +266,10 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 .v3 .lay-gem2   { --x: 447; --y: 413; --w: 20;  --h: 34;  z-index: 7; }
 .v3 .slot .castle-b { position: absolute; inset: auto; left: 48.6%; top: 43%; width: 8.2%; height: 9.8%; }
 .v3 .slot:not(.has-img) .castle-b { display: none; }
-/* het kasteel ligt in de verte: alleen de voet van het eiland lost iets op */
-.v3 .lay-castle .slot { -webkit-mask-image: linear-gradient(#000 78%, rgba(0, 0, 0, .6) 100%); mask-image: linear-gradient(#000 78%, rgba(0, 0, 0, .6) 100%); }
+/* het kasteel ligt in de verte (de render zelf is dof rozerood, zie renders.json): de voet van het eiland lost op in de nevel */
+.v3 .lay-castle .slot { -webkit-mask-image: linear-gradient(#000 62%, rgba(0, 0, 0, .22) 100%); mask-image: linear-gradient(#000 62%, rgba(0, 0, 0, .22) 100%); }
+/* donker: wat ver weg is, zakt weg in het donker in plaats van op te lichten */
+html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle1, html.v3[data-thema="donker"] .lay-isle2, html.v3[data-thema="donker"] .lay-isle3 { opacity: .62; }
 
 
 /* Bucky zit in het blok: de voorlip (lay-slabf) ligt over zijn onderste deel. Op Bucky zelf een donkere rand
