@@ -67,6 +67,8 @@ html.v3 {
   --glass-shadow: rgba(190, 50, 60, .42);
   --card-ic: #FFFFFF;
   --card-pale-ink: #B00A20;
+  --card-chip: rgba(255, 255, 255, .9);      /* plaatje onder een kaarttitel op een breed aanraakscherm */
+  --card-chip-ink: #A0081C;
   --card-ink: #1E1C1B;        /* kleine kaarttekst op het bleke glas (smal) */
 
   /* de golven: voor, midden, achter */
@@ -120,6 +122,8 @@ html.v3[data-thema="donker"] {
   --glass-shadow: rgba(0, 0, 0, .55);
   --card-ic: #FFD9DD;
   --card-pale-ink: #FFC2CA;   /* kaarttitel (smal): 2,9:1 met #FF8E9A, nu hoger */
+  --card-chip: rgba(22, 6, 9, .82);
+  --card-chip-ink: #FFE3E6;
   --card-ink: #FFF4F1;        /* kaarttekst (smal): 4,1:1 met #EADCD9, nu hoger */
   --wave-line: #FF5468;
   --foot-bg: #3B050F;
@@ -690,7 +694,9 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
    welke kaart welke is (het ontwerp toont daar alleen het icoon, op hover komt de tekst). Op een muisscherm blijft het ontwerp. */
 @media (min-width: 861px) and (hover: none) {
   .v3 .card--d1 .card-body, .v3 .card--d2 .card-body, .v3 .card--d3 .card-body { opacity: 1; }
-  .v3 .card--d1:not(.is-active) .card-t, .v3 .card--d2:not(.is-active) .card-t, .v3 .card--d3:not(.is-active) .card-t { color: var(--card-pale-ink); }
+  /* de titel staat op een eigen plaatje: het glas erachter wisselt van tint waar kaarten over elkaar liggen, en zonder
+     vaste ondergrond haalt de tekst daar geen 4,5:1 (donker was het 2,3:1) */
+  .v3 .card--d1:not(.is-active) .card-t, .v3 .card--d2:not(.is-active) .card-t, .v3 .card--d3:not(.is-active) .card-t { display: inline-block; margin-left: calc(-7 * var(--u)); padding: calc(3 * var(--u)) calc(7 * var(--u)); border-radius: calc(7 * var(--u)); background: var(--card-chip); color: var(--card-chip-ink); }
   .v3 .card--d1 .card-t, .v3 .card--d2 .card-t { font-size: calc(15 * var(--u)); }
   .v3 .card--d1 .card-body { top: calc(150 * var(--u)); left: calc(188 * var(--u)); width: calc(110 * var(--u)); }
   .v3 .card--d2 .card-body { top: calc(150 * var(--u)); left: calc(168 * var(--u)); width: calc(120 * var(--u)); }

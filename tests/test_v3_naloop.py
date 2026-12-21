@@ -363,6 +363,42 @@ def test_banner_bucky_stays_under_the_rim_while_breathing(browser, server, width
         ctx.close()
 
 
+def _contrast(a, b):
+    def lum(c):
+        c = np.asarray(c, dtype=float) / 255
+        c = np.where(c <= .03928, c / 12.92, ((c + .055) / 1.055) ** 2.4)
+        return c[..., 0] * .2126 + c[..., 1] * .7152 + c[..., 2] * .0722
+    la, lb = lum(a), lum(b)
+    return (np.maximum(la, lb) + .05) / (np.minimum(la, lb) + .05)
+
+
+@pytest.mark.parametrize("width", [861, 1024, 1366])
+@pytest.mark.parametrize("theme", ["licht", "donker"])
+def test_card_titles_on_a_wide_touch_screen_reach_aa(browser, server, width, theme):
+    """Review 1 (N5 from the earlier review): on an iPad the pale cards show their title, and on the glass that title
+    reached 2.2:1 (dark) to 4.1:1 (light). Measured on the pixels behind the text, text made transparent.
+    The window opens tall and is never resized: resizing drops the touch emulation in this Chromium."""
+    ctx, pg = _open(browser, server, width, 2400, theme=theme, has_touch=True, is_mobile=True)
+    try:
+        assert pg.evaluate("() => matchMedia('(hover: none)').matches"), "this context is not a touch screen"
+        items = pg.evaluate(r"""() => [...document.querySelectorAll('.card--d1 .card-t, .card--d2 .card-t, .card--d3 .card-t')].map((e) => {
+            const r = e.getBoundingClientRect(), colour = getComputedStyle(e).color.match(/[\d.]+/g).slice(0, 3).map(Number);
+            e.style.color = 'transparent';      // after reading: the computed style is live
+            return { text: e.textContent.trim(), colour, box: [r.left, r.top, r.width, r.height], shown: +getComputedStyle(e.closest('.card-body')).opacity };
+        })""")
+        assert len(items) == 3 and all(i["shown"] == 1 for i in items), items
+        pg.wait_for_timeout(150)
+        shot = np.asarray(Image.open(io.BytesIO(pg.screenshot())).convert("RGB"))
+        for it in items:
+            x, y, w, h = it["box"]
+            # the middle of the plate: the bounding box of a tilted plate also holds its corners
+            behind = shot[int(y + h * .3):int(y + h * .7), int(x + w * .12):int(x + w * .88)].reshape(-1, 3)
+            worst = float(_contrast(np.array(it["colour"]), behind).min())
+            assert worst >= 4.5, f"{it['text']} at {width} {theme}: {worst:.2f}:1"
+    finally:
+        ctx.close()
+
+
 def test_copy_column_is_on_the_same_spot_with_mouse_and_touch(browser, server):
     """The touch layout kept its own left edge and stayed 7 design px behind when the mouse layout moved to x 59."""
     spots = []
