@@ -140,3 +140,102 @@ def test_banner_bucky_stands_inside_the_banner(browser, server, width, height, t
         assert m["right"] <= m["text"] - 8, f"Bucky runs into the banner text: {m}"
     finally:
         ctx.close()
+
+
+# ---------------------------------------------------------------- the numbers: only real data
+
+def _open_with_stats(browser, server, answer, width=1024, height=768):
+    """answer: None = the API does not answer, an int = that HTTP status, anything else = the JSON body."""
+    import json
+    ctx = browser.new_context(viewport={"width": width, "height": height}, reduced_motion="reduce")
+    pg = ctx.new_page()
+
+    def route(r):
+        url = r.request.url
+        if url.startswith(server):
+            return r.continue_()
+        cors = {"access-control-allow-origin": "*"}
+        if url.endswith("/api/site/stats"):
+            if answer is None:
+                return r.abort()
+            if isinstance(answer, int):
+                return r.fulfill(status=answer, body="{}", content_type="application/json", headers=cors)
+            return r.fulfill(status=200, body=json.dumps(answer), content_type="application/json", headers=cors)
+        if "api.buckybot.app" in url:
+            return r.fulfill(status=401, body="{}", content_type="application/json", headers=cors)
+        return r.abort()
+
+    pg.route("**/*", route)
+    pg.goto(server + "/v3/index.html?site=v3")
+    pg.wait_for_timeout(700)
+    return ctx, pg
+
+
+NO_DATA = [None, 500, 404, {}, {"stats": None}, {"stats": []}, {"stats": {}}, {"stats": {"servers": 0, "members": 0, "commands": 0}},
+           {"stats": {"servers": "1234", "members": "56789"}}, {"stats": {"servers": 12.5, "members": -3, "commands": None}},
+           {"servers": 1234, "members": 56789, "commands": 321}]
+
+
+@pytest.mark.parametrize("answer", NO_DATA, ids=[str(i) for i in range(len(NO_DATA))])
+def test_numbers_stay_hidden_without_real_data(browser, server, answer):
+    ctx, pg = _open_with_stats(browser, server, answer)
+    try:
+        m = pg.evaluate("""() => { const s = document.querySelector('[data-stats]');
+            return { hidden: s.hidden, shown: s.getClientRects().length, text: s.textContent.trim() }; }""")
+        assert m == {"hidden": True, "shown": 0, "text": ""}, m
+    finally:
+        ctx.close()
+
+
+def test_numbers_show_exactly_what_the_api_gives(browser, server):
+    ctx, pg = _open_with_stats(browser, server, {"stats": {"servers": 1234, "members": "many", "commands": 321, "extra": 99}})
+    try:
+        m = pg.evaluate("""() => { const s = document.querySelector('[data-stats]');
+            return { hidden: s.hidden, values: [...s.querySelectorAll('dd .sr-only')].map((e) => e.textContent) }; }""")
+        assert m == {"hidden": False, "values": ["1,234", "321"]}, m
+    finally:
+        ctx.close()
+
+
+def test_no_numbers_are_written_into_the_page_itself():
+    """The block is empty in the HTML and v3.js holds no fallback figures."""
+    import re
+    html = (SITE / "v3" / "index.html").read_text(encoding="utf-8")
+    block = html[html.index("data-stats hidden"):html.index("</section>", html.index("data-stats hidden"))]
+    assert re.search(r'<dl class="wrap stats-list" data-stats-list data-reveal></dl>', block), "the numbers list is not empty in the HTML"
+    js = (SITE / "v3" / "js" / "v3.js").read_text(encoding="utf-8")
+    stats = js[js.index("async function stats()"):js.index("\n}\n", js.index("async function stats()"))]
+    assert not re.search(r"\b\d{3,}\b", stats), "a figure is written into the numbers code"
+
+
+# ---------------------------------------------------------------- round 2
+
+def test_page_is_as_tall_as_the_mockup_on_1024(browser, server):
+    """With the numbers block the mockup is 1536 px tall."""
+    ctx, pg = _open(browser, server, 1024, 768, stats=True)
+    try:
+        assert abs(pg.evaluate("document.documentElement.scrollHeight") - 1536) <= 3
+    finally:
+        ctx.close()
+
+
+def test_menu_sheet_has_no_loose_line_under_the_last_item(browser, server):
+    ctx, pg = _open(browser, server, 390, 844)
+    try:
+        pg.click(".nav-toggle")
+        pg.wait_for_timeout(200)
+        last = pg.evaluate("""() => { const all = [...document.querySelectorAll('#nav-menu a')].filter((a) => a.getClientRects().length);
+            const a = all[all.length - 1]; return [a.textContent.trim(), parseFloat(getComputedStyle(a).borderBottomWidth)]; }""")
+        assert last == ["Log in", 0], last
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("width,blur", [(390, False), (768, False), (1024, True)])
+def test_card_glass_only_blurs_where_cards_overlap(browser, server, width, blur):
+    ctx, pg = _open(browser, server, width, 900)
+    try:
+        value = pg.evaluate("(() => { const cs = getComputedStyle(document.querySelector('.g-rim')); return cs.backdropFilter || cs.webkitBackdropFilter; })()")
+        assert (value != "none") == blur, value
+    finally:
+        ctx.close()

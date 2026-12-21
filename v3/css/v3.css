@@ -60,11 +60,11 @@ html.v3 {
   /* de kaarten (glas) */
   --glass-tint-a: rgba(255, 236, 232, .62);
   --glass-tint-b: rgba(238, 120, 120, .68);
-  --glass-tint-c: rgba(240, 124, 124, .68);
-  --glass-tint-d: rgba(240, 132, 130, .62);
-  --glass-tint-e: rgba(240, 140, 138, .56);
+  --glass-tint-c: rgba(234, 116, 114, .8);
+  --glass-tint-d: rgba(226, 160, 146, .7);
+  --glass-tint-e: rgba(234, 188, 172, .62);
   --glass-rim: rgba(255, 255, 255, .9);
-  --glass-shadow: rgba(190, 50, 60, .34);
+  --glass-shadow: rgba(190, 50, 60, .42);
   --card-ic: #FFFFFF;
   --card-pale-ink: #B00A20;
   --card-ink: #1E1C1B;        /* kleine kaarttekst op het bleke glas (smal) */
@@ -177,7 +177,7 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 /* ---- D. Kop --------------------------------------------------------------- */
 .v3 .nav { position: relative; z-index: 20; }
 .v3 .nav-bar { display: flex; align-items: center; justify-content: space-between; gap: 24px; height: 64px; }
-.v3 .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 23px; letter-spacing: -.025em; color: var(--ink); }
+.v3 .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 23px; letter-spacing: -.04em; color: var(--ink); }
 .v3 .brand-mark { width: 26px; height: 34px; }
 .v3 .nav-menu { display: none; }
 .v3 .nav-links { display: flex; gap: 34px; font-weight: 600; font-size: 14px; color: var(--ink); }
@@ -201,7 +201,9 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 }
 .v3 .nav.is-open .nav-links { flex-direction: column; gap: 0; }
 .v3 .nav.is-open .nav-links a, .v3 .nav-sheet-extra a { display: block; padding: 13px 2px; border-bottom: 1px solid var(--line); font-weight: 600; color: var(--ink); }
-.v3 .nav-sheet-extra a:last-child { border-bottom: 0; }
+/* geen losse lijn onder het laatste zichtbare item (Dashboard is uitgelogd verborgen): de lijn staat tussen twee items */
+.v3 .nav-sheet-extra a { border-bottom: 0; }
+.v3 .nav-sheet-extra a + a { border-top: 1px solid var(--line); }
 
 /* ---- E. Held (breed: vaste verhouding van het ontwerp) ---------------------- */
 .v3 .hero { position: relative; }
@@ -441,7 +443,7 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
 .v3 .foot .wrap { position: relative; z-index: 1; }
 .v3 .fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
 .v3 .fcol-brand { grid-column: 1 / -1; }
-.v3 .fb { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: -.025em; }
+.v3 .fb { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: -.04em; }
 .v3 .fb svg { width: 26px; height: 34px; }
 .v3 .tag { color: var(--foot-text); }
 .v3 .soc { display: inline-grid; place-items: center; width: 44px; height: 44px; color: #fff; }
@@ -506,7 +508,7 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
   /* de kop is in het ontwerp hoger en smaller dan Inter 800: zelfde hoogte, letters versmald (zie MEET); de rode regel is er iets groter */
   .v3 .big { margin-bottom: calc(11 * var(--u)); font-size: calc(61.5 * var(--u)); line-height: .9; letter-spacing: -.036em; transform: scaleX(.91); transform-origin: 0 50%; white-space: nowrap; }
   .v3 .big em { font-size: 1.06em; line-height: .93; letter-spacing: -.02em; }
-  .v3 .feat-lead { max-width: calc(300 * var(--u)); margin-bottom: calc(16 * var(--u)); font-size: calc(16 * var(--tu)); }
+  .v3 .feat-lead { max-width: calc(300 * var(--u)); margin-bottom: calc(16 * var(--u)); font-size: calc(15.6 * var(--tu)); letter-spacing: -.016em; }
   .v3 .feat-copy .btn { width: calc(188 * var(--u)); }
   .v3 .deck { position: absolute; left: calc(390 * var(--u)); top: calc(5 * var(--u)); width: calc(580 * var(--u)); height: calc(270 * var(--u)); margin: 0; }
 
@@ -534,7 +536,7 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
 
   /* voet: begint op y = 1283 (de golf), inhoud vanaf 1348 */
   .v3 .foot { margin-top: calc(18 * var(--u)); padding-top: calc(64 * var(--u)); }
-  .v3 .fgrid { grid-template-columns: calc(240 * var(--u)) calc(218 * var(--u)) calc(175 * var(--u)) 1fr; gap: 0; padding: 0 0 calc(26 * var(--u)); border-bottom: 1px solid var(--foot-line); }
+  .v3 .fgrid { grid-template-columns: calc(240 * var(--u)) calc(218 * var(--u)) calc(175 * var(--u)) 1fr; gap: 0; padding: 0 0 calc(23 * var(--u)); border-bottom: 1px solid var(--foot-line); }
   .v3 .fcol-brand { grid-column: auto; padding-left: calc(9 * var(--u)); margin-top: calc(-5 * var(--u)); }
   .v3 .fgrid > nav { padding-top: calc(3 * var(--u)); }
   .v3 .fb { margin-bottom: calc(8 * var(--u)); gap: calc(8 * var(--u)); font-size: calc(24 * var(--u)); }
@@ -548,7 +550,7 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
   /* de regelhoogte staat op de li: anders bepaalt de regelhoogte van de pagina (22,5 px) de afstand tussen de links */
   .v3 .fgrid li { font-size: max(12px, calc(12.5 * var(--tu))); line-height: 1.2; letter-spacing: -.012em; }
   .v3 .fgrid li a { padding: calc(1.7 * var(--u)) 0; }
-  .v3 .fbot { align-items: center; padding: calc(14 * var(--u)) 0 calc(20 * var(--u)); font-size: max(12px, calc(12.5 * var(--tu))); }
+  .v3 .fbot { align-items: center; padding: calc(13 * var(--u)) 0 calc(18 * var(--u)); font-size: max(12px, calc(12.5 * var(--tu))); }
   .v3 .flegal { gap: 0 calc(30 * var(--u)); }
   .v3 .flegal a { padding: calc(4 * var(--u)) 0; }
 }
@@ -557,6 +559,8 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
    M. SMAL (< 861 px): alles onder elkaar, dezelfde vormen
    ========================================================================= */
 @media (max-width: 860px) {
+  /* de kaarten liggen hier plat naast of onder elkaar: er ligt niets achter het glas om te vervagen (scheelt schilderwerk) */
+  .v3 .g-rim { -webkit-backdrop-filter: none; backdrop-filter: none; }
   .v3 .wrap { padding: 0 var(--gutter); }
   .v3 .nav-bar { height: 64px; }
   .v3 .skip { display: flex; align-items: center; min-height: 44px; }
@@ -746,9 +750,9 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
 .v3 .wf4 { stop-color: var(--wf4, #E5565F); }
 .v3 .wf5 { stop-color: var(--wf5, #F6ABA8); }
 .v3 .wf6 { stop-color: var(--wf6, #FDEEE8); stop-opacity: 0; }
-.v3 .wr1 { stop-color: var(--wr1, #CC1528); }
-.v3 .wr2 { stop-color: var(--wr2, #DA2636); }
-.v3 .wr3 { stop-color: var(--wr3, #EE666D); }
+.v3 .wr1 { stop-color: var(--wr1, #CF1A2C); }
+.v3 .wr2 { stop-color: var(--wr2, #D62434); }
+.v3 .wr3 { stop-color: var(--wr3, #E24852); }
 .v3 .wn { stop-color: var(--wn, #FFF8F5); }
 .v3 .wfb1 { stop-color: var(--wfb1, #DB2233); }
 .v3 .wfb2 { stop-color: var(--wfb2, #A61122); }
