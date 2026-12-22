@@ -103,19 +103,56 @@ def test_the_page_starts_its_parts_after_the_first_frame(browser, server):
         started = "document.querySelector('[data-reveal].reveal-pre') !== null"
         assert not pg.evaluate(started), "the parts ran inside the module task"
         pg.evaluate("window.__held.forEach((f) => f())")      # the safety net for a page without frames
-        pg.wait_for_function(started)
+        pg.wait_for_function(started, polling=50)   # the default polls on the held frames
     finally:
         ctx.close()
 
 
-def _open_held(browser, server, script):
-    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+def _open_held(browser, server, script, width=1440, height=900):
+    ctx = browser.new_context(viewport={"width": width, "height": height})
     pg = ctx.new_page()
     pg.route("**/*", lambda r: r.continue_() if r.request.url.startswith(server) else r.abort())
     pg.add_init_script(script)
     pg.goto(server + "/v3/index.html?site=v3")
     pg.wait_for_timeout(900)
     return ctx, pg
+
+
+#: Records where a block stood (without its own shift) at the moment it was hidden.
+HIDDEN_AT = """(() => { window.__hidden = [];
+    new MutationObserver((list) => { for (const m of list) {
+        const el = m.target;
+        if (!el.classList.contains('reveal-pre') || (m.oldValue || '').includes('reveal-pre')) continue;
+        const t = getComputedStyle(el).transform;
+        const shift = t === 'none' ? 0 : new DOMMatrix(t).m42;
+        window.__hidden.push([el.className, (el.getBoundingClientRect().top - shift) / window.innerHeight]);
+    } }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+})()"""
+
+
+def test_a_block_that_is_already_drawn_is_never_hidden(browser, server):
+    """The parts start after the first paint, so a block in the lowest tenth of the screen was on screen already."""
+    ctx, pg = _open_held(browser, server, HIDDEN_AT, width=1280, height=720)
+    try:
+        tops = pg.evaluate("[...document.querySelectorAll('[data-reveal]')].map((e) => e.getBoundingClientRect().top / innerHeight)")
+        assert any(0.9 <= t < 1 for t in tops), ("no block in the lowest tenth: this test proves nothing", tops)
+        hidden = pg.evaluate("window.__hidden")
+        assert hidden, "nothing was hidden: the reveal itself is gone"
+        assert [h for h in hidden if h[1] < 1] == []
+    finally:
+        ctx.close()
+
+
+def test_a_block_below_the_fold_comes_in_when_it_is_scrolled_to(browser, server):
+    ctx, pg = _open_held(browser, server, "0")
+    try:
+        assert pg.evaluate("document.querySelectorAll('.reveal-pre:not(.is-in)').length") > 0
+        for _ in range(30):
+            pg.mouse.wheel(0, 400)
+            pg.wait_for_timeout(60)
+        pg.wait_for_function("document.querySelectorAll('.reveal-pre:not(.is-in)').length === 0")
+    finally:
+        ctx.close()
 
 
 @pytest.mark.parametrize("width", [390, 1440])

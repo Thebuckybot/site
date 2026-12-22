@@ -346,11 +346,17 @@ function onthul() {
     const kijker = new IntersectionObserver((items) => {
         for (const i of items) if (i.isIntersecting) { i.target.classList.add("is-in"); kijker.unobserve(i.target); }
     }, { threshold: 0.12 });
-    for (const el of document.querySelectorAll("[data-reveal]")) {
-        if (el.getBoundingClientRect().top < window.innerHeight * 0.9) continue;   // al in beeld: niet verbergen
-        el.classList.add("reveal-pre");
-        kijker.observe(el);
-    }
+    // De eerste melding van een observer zegt waar elk blok staat, zonder een layout af te dwingen. Dit draait
+    // na de eerste weergave: wat in beeld staat (of al voorbij is) is getekend en blijft staan.
+    const eerste = new IntersectionObserver((items) => {
+        for (const i of items) {
+            eerste.unobserve(i.target);
+            if (i.boundingClientRect.top < window.innerHeight) continue;
+            i.target.classList.add("reveal-pre");
+            kijker.observe(i.target);
+        }
+    });
+    for (const el of document.querySelectorAll("[data-reveal]")) eerste.observe(el);
 }
 
 /* ---- Starten ---------------------------------------------------------------------
