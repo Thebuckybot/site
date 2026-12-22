@@ -272,7 +272,7 @@ def test_a_phone_gets_the_small_variant(browser, server):
         ctx.close()
 
 
-@pytest.mark.parametrize("name,width", [("b", 600), ("bucky", 480), ("castle", 400), ("isle", 200)])
+@pytest.mark.parametrize("name,width", [("b", 600), ("bucky", 480), ("castle", 400), ("isle", 200), ("slab", 560)])
 def test_small_variants_show_the_same_picture_as_the_full_render(name, width):
     """A new render has to replace its variant too, or phones keep showing the old one."""
     full = PIL.open(RENDERS / f"{name}.avif").convert("RGBA")

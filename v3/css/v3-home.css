@@ -9,15 +9,18 @@
 /* de golven en vormen: kleuren komen uit de variabelen (in de <symbol>s telt alleen de losse klasse) */
 .v3 .sun-a { stop-color: var(--sun-a); stop-opacity: .95; }
 .v3 .sun-b { stop-color: var(--sun-b); stop-opacity: .06; }
-.cloud-shade { fill: var(--cloud-shade, #F0C9C6); }
-.cloud-top { fill: var(--cloud-top, #FFF7F5); }
+.cloud-shade { fill: var(--cloud-shade, #F0C9C6); opacity: .38; }
+.cloud-top { fill: url(#cloudG); }
+.cg1 { stop-color: var(--cloud-top, #FFF7F5); }
+.cg2 { stop-color: var(--cloud-low, #F7D5CF); }
 .b-hole { fill: var(--hole, #FBD9D4); }
 
 /* ---- E. Held (breed: vaste verhouding van het ontwerp) ---------------------- */
 .v3 .hero { position: relative; }
 .v3 .hero-wrap { position: relative; z-index: 2; }
 .v3 .eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12.5px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; color: var(--accent-text); }
-.v3 .eyebrow i { display: block; width: 14px; height: 1px; background: currentColor; opacity: .75; }
+/* ronde stippen: de lijntjes uit het ontwerp lazen als em-streepjes, en die wil de eigenaar niet in de tekst (22-12-2026) */
+.v3 .eyebrow i { display: block; width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: .75; }
 .v3 .mega { font-weight: 800; font-size: 56px; line-height: .87; letter-spacing: -.06em; color: var(--ink); }
 /* MEET is in het ontwerp smaller gezet dan Inter 800 is. De letters versmallen (scaleX) en maar licht aanspatieren:
    met alleen aanspatieren schoven de E en de T in elkaar. Gemeten tussenruimte in het ontwerp: 8, 6 en 3 px bij 72 px hoogte. */
@@ -50,6 +53,8 @@
 .v3 .slot { position: relative; }
 .v3 .slot picture, .v3 .slot img { display: block; width: 100%; height: 100%; }
 .v3 .slot img { object-fit: contain; }
+/* het bestand van de sokkel heeft rondom 8 ontwerp-px ruimte (het vak is 316 x 165), zodat een glinstering op de punt heel blijft */
+.v3 .slot[data-slot="slab"] picture { position: absolute; left: calc(-800% / 316); top: calc(-800% / 165); width: calc(33200% / 316); height: calc(18100% / 165); }
 .v3 .slot .fallback { position: absolute; inset: 0; }
 .v3 .slot.has-img .fallback { display: none; }
 .v3 .slot.has-img.no-img .fallback { display: block; }
@@ -72,8 +77,8 @@
 .v3 .lay-isle3  { --x: 972; --y: 252; --w: 42;  --h: 30;  z-index: 3; }
 .v3 .lay-slab   { --x: 462; --y: 335; --w: 316; --h: 165; z-index: 4; }
 .v3 .lay-bucky  { --x: 508; --y: 205; --w: 232; --h: 194; z-index: 5; }
-/* de voorlip volgt de rand van het bovenvlak van de sokkel (slab.py: punten a, b, c, d, e) */
-.v3 .lay-slabf  { --x: 462; --y: 335; --w: 316; --h: 165; z-index: 6; clip-path: polygon(-3% 110%, -3% 70%, 10.1% 47.9%, 32.6% 37%, 52.5% 38.2%, 73.7% 22.4%, 99.4% 9.7%, 104% 8%, 104% 110%); }
+/* de voorlip: alles vóór de schuine lichte rand die over Bucky's buik loopt, net als in het ontwerp */
+.v3 .lay-slabf  { --x: 462; --y: 335; --w: 316; --h: 165; z-index: 6; clip-path: polygon(-3% 110%, -3% 44%, 10% 44%, 32.3% 36.7%, 58.8% 18.1%, 82% .2%, 86% -3%, 104% -3%, 104% 110%); }
 .v3 .lay-gem1   { --x: 469; --y: 345; --w: 38;  --h: 64;  z-index: 7; }
 .v3 .lay-gem2   { --x: 447; --y: 413; --w: 20;  --h: 34;  z-index: 7; }
 .v3 .slot .castle-b { position: absolute; inset: auto; left: 48.6%; top: 43%; width: 8.2%; height: 9.8%; }
@@ -84,11 +89,11 @@
 html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle1, html.v3[data-thema="donker"] .lay-isle2, html.v3[data-thema="donker"] .lay-isle3 { opacity: .8; }
 
 /* Bucky zit in het blok: de voorlip (lay-slabf) ligt over zijn onderste deel. Op Bucky zelf een donkere rand
-   (omgevingsschaduw) vlak boven de snijlijn en een smalle strook bounce-licht; op het blok een zachte contactschaduw.
+   (omgevingsschaduw) die naar de snijlijn toe gelijkmatig dieper wordt; op het blok een zachte contactschaduw.
    De schaduw is een verloop dat met de render zelf is uitgesneden (mask, js/v3.js zet --mask): geen filter en geen
    tweede kopie van het beeld, dus het beeld eronder blijft scherp. Zonder JavaScript is er geen schaduw. */
 .v3 .contact { position: absolute; left: 6%; top: 76%; width: 96%; height: 30%; transform: rotate(-13deg); border-radius: 50%; background: radial-gradient(closest-side, rgba(52, 0, 10, .55), rgba(52, 0, 10, .24) 55%, transparent 100%); pointer-events: none; }
-.v3 .sh-hero { background: linear-gradient(167deg, transparent 66%, rgba(255, 110, 122, .24) 73%, rgba(255, 110, 122, .24) 75%, transparent 80%), linear-gradient(167deg, transparent 56%, rgba(96, 0, 16, .42) 86%); }
+.v3 .sh-hero { background: linear-gradient(160deg, transparent 46%, rgba(74, 0, 10, .1) 58%, rgba(66, 0, 9, .3) 70%, rgba(56, 0, 8, .54) 82%, rgba(48, 0, 7, .68) 92%); }
 .v3 .slot:not(.has-img) .sh, .v3 .slot.no-img .sh, .v3 .slot:not(.has-img) .contact { display: none; }
 .v3 .slot.has-img .occ { display: none; }
 
@@ -111,16 +116,27 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
 /* golven: JS tekent de vormen (js/v3.js, C); zonder JS staan dezelfde vormen als vaste paden in de HTML */
 /* De golven van de held staan in hetzelfde stelsel als het beeld (ontwerp-px): --wu is de maat van een ontwerp-px op deze
    breedte en --wx de plek van ontwerp-x 0. Zo loopt het lint altijd voor de voet van de sokkel langs, ook op een telefoon
-   (andere uitsnede) en op een scherm breder dan de inhoud. De paden lopen links en rechts vlak door (golven.js, BUITEN). */
+   (andere uitsnede) en op een scherm breder dan de inhoud. De paden golven links en rechts van 0-1024 door (golven.js). */
 .v3 .hero { --wu: var(--u); --wx: calc(50% - 512 * var(--u)); overflow-x: clip; }
 .v3 .wave-hero { position: absolute; z-index: 3; left: var(--wx); top: calc(320 * var(--u)); width: calc(1024 * var(--wu)); height: calc(180 * var(--wu)); pointer-events: none; }
 .v3 .wave-hero .w-pale { fill: url(#wvPale); }
 .v3 .wave-hero .w-back { fill: url(#wvBack); }
 .v3 .wave-hero .w-far { fill: url(#wvFar); }
-/* het lint heeft een zachte bovenrand: vier dunne lagen, elk 1,6 px hoger, die samen een verloop van 6 px geven, zodat de
-   sokkelvoet in het lint oplost. Het lint zelf is dicht (de voet schemert er niet doorheen). */
-.v3 .wave-hero .w-ribbon { fill: url(#wvRibbon); }
-.v3 .wave-hero .w-veila, .v3 .wave-hero .w-veilb, .v3 .wave-hero .w-veilc, .v3 .wave-hero .w-veild { fill: url(#wvRibbon); opacity: .24; }
+/* het lint heeft een zachte bovenrand: vier dunne lagen, elk 1,6 px hoger, en van elke laag en het lint zelf nog een kopie
+   een halve stap hoger (.half, een <use>: kost geen rekenwerk). Samen tien gelijke stappen van elk een tiende over 7 px,
+   zodat de sokkelvoet in het lint oplost zonder streepjes. Het lint zelf is dicht (de voet schemert er niet doorheen). */
+/* zonder .v3 .wave-hero ervoor: binnen een <use> gelden regels met een voorouder niet, en dan wordt de kopie zwart */
+.w-ribbon { fill: url(#wvRibbon); }
+.w-veild { fill: url(#wvRibbon); opacity: .111; }
+.w-veilc { fill: url(#wvRibbon); opacity: .143; }
+.w-veilb { fill: url(#wvRibbon); opacity: .2; }
+.w-veila { fill: url(#wvRibbon); opacity: .333; }
+/* de dekking van een kopie komt boven op die van het pad zelf */
+.v3 .h-veild { opacity: .9; }
+.v3 .h-veilc { opacity: .875; }
+.v3 .h-veilb { opacity: .833; }
+.v3 .h-veila { opacity: .75; }
+.v3 .h-ribbon { opacity: .5; }
 .v3 .wave-hero .w-front { fill: url(#wvFront); }
 .v3 .wave-hero .w-lines { fill: none; stroke: url(#wvLine); stroke-width: .7; vector-effect: non-scaling-stroke; }
 .v3 .wave-stats .w-back { fill: var(--fog); }
@@ -143,13 +159,14 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
 .v3 .feat-lead { font-size: 16px; line-height: 1.3; color: var(--text); }
 
 /* K. De kaarten: EEN component, vier diepten.
-   Alle vier delen vorm (228 x 244,5 u), hoekstraal en kanteling (rotateX/Y/Z) en staan in een gedeelde perspectief-container
+   Alle vier delen vorm (384 x 230 u, plat gemeten), hoekstraal en kanteling (rotateX/Y/Z) en staan in een gedeelde perspectief-container
    (.deck: een perspectief en een gemeenschappelijk verdwijnpunt, preserve-3d, zodat de diepte de volgorde bepaalt). Een diepte
    (card--d0 .. d3) zet alleen wat verschilt: --i (rij), --dx/--dy/--z (plek in de stapel, in ontwerp-eenheden), --alpha (hoe
-   vaag), --tint (kleur van het glas) en waar het icoon en de tekst op het vlak staan. De getallen komen uit een fit op het
-   ontwerp (afwijking ≈ 8 px). De actieve kaart (.is-active, via JS ook --a op .deck) komt naar voren; de stapel waaiert open
+   vaag), --tint (kleur van het glas) en waar het icoon en de tekst op het vlak staan. Het vlak staat schuin, dus alles erop is in de breedte
+   samengedrukt; --sx rekt icoon en tekst even veel op. De getallen komen uit een fit op het ontwerp (hoeken ≤ 5 px,
+   bovenrand van de voorste kaart 10 graden). De actieve kaart (.is-active, via JS ook --a op .deck) komt naar voren; de stapel waaiert open
    zolang de muis of de focus erop staat (data-open). */
-.v3 .deck { position: relative; perspective: calc(2520 * var(--u)); perspective-origin: calc(377.8 * var(--u)) calc(196.1 * var(--u)); transform-style: preserve-3d; --open: 0; }
+.v3 .deck { position: relative; perspective: calc(1259 * var(--u)); perspective-origin: calc(283.2 * var(--u)) calc(201.6 * var(--u)); transform-style: preserve-3d; --open: 0; }
 /* Het vlak van de stapel zelf ligt op diepte 0 en de kaarten liggen erachter (z onder 0): in Chrome en Edge ving dat vlak
    de klik en de tik op, zodat een kaart wel oplichtte maar niet te openen was. Het vlak doet daarom niet mee; alleen de
    kaarten vangen de muis. Het openen bij aanwijzen luistert op het vak eromheen (v3.js, E). */
@@ -160,32 +177,39 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
   --d: calc(var(--i) - var(--a, 0));                                   /* afstand tot de actieve kaart */
   --fan: calc(clamp(-2, var(--d), 3) * 20 * var(--open));             /* waaier: de voorste schuiven weg, de achterste aan */
   --lift-z: 0; --lift-y: 0;
-  --card-r: calc(26 * var(--u)); --sx: 1.32;
-  position: absolute; left: 0; top: 0; width: calc(322.6 * var(--u)); height: calc(239.3 * var(--u));
+  --card-r: calc(31 * var(--u)) / calc(17 * var(--u)); --sx: 1.5;
+  position: absolute; left: 0; top: 0; width: calc(384.2 * var(--u)); height: calc(230.4 * var(--u));
   opacity: var(--alpha, 1);
-  transform: translate3d(calc((var(--dx) + var(--fan)) * var(--u)), calc((var(--dy) + var(--lift-y)) * var(--u)), calc((var(--z) + var(--lift-z)) * var(--u))) rotateX(21.4deg) rotateY(-43.3deg) rotateZ(14.4deg);
+  transform: translate3d(calc((var(--dx) + var(--fan)) * var(--u)), calc((var(--dy) + var(--lift-y)) * var(--u)), calc((var(--z) + var(--lift-z)) * var(--u))) rotateX(22.16deg) rotateY(-49.31deg) rotateZ(17.58deg);
   transition: transform .6s cubic-bezier(.2, .8, .2, 1), opacity .4s;
 }
-.v3 .deck[data-open] .card.is-active { --lift-z: 220; --lift-y: -12; }
-.v3 .card--d0 { --i: 0; --dx: -27.4; --dy: 21;   --z: -8;    --alpha: 1;   --tint: var(--glass-tint-b);
-  --is: 58;  --ix: 108; --iy: 75;  --bx: 50;  --by: 112; --bw: 196; --ts: 25; }
-.v3 .card--d1 { --i: 1; --dx: 79.5;  --dy: 15.6; --z: -190;  --alpha: 1;   --tint: var(--glass-tint-c);
-  --is: 62;  --ix: 226; --iy: 99;  --bx: 150; --by: 134; --bw: 150; --ts: 16; }
-.v3 .card--d2 { --i: 2; --dx: 200.6; --dy: 9.8;  --z: -528;  --alpha: .97; --tint: var(--glass-tint-d);
-  --is: 68;  --ix: 231; --iy: 110; --bx: 150; --by: 146; --bw: 150; --ts: 16; }
-.v3 .card--d3 { --i: 3; --dx: 389.5; --dy: -15.5; --z: -1671; --alpha: .92; --tint: var(--glass-tint-e);
-  --is: 96;  --ix: 211; --iy: 111; --bx: 60;  --by: 158; --bw: 200; --ts: 26; }
+.v3 .deck[data-open] .card.is-active { --lift-z: 165; --lift-y: -12; }
+.v3 .deck[data-open] .card--d0.is-active { --lift-z: 90; }
+.v3 .card--d0 { --i: 0; --dx: -65;   --dy: 25.7; --z: -1.6;   --tint: var(--glass-tint-b);
+  --is: 60;  --sx: 1.86; --ix: 141; --iy: 67;  --bx: 81;  --by: 107; --bw: 156; --ts: 23; }
+.v3 .card--d1 { --i: 1; --dx: 44.1;  --dy: 18.1; --z: -153.4; --tint: var(--glass-tint-c);
+  --is: 58;  --sx: 1.58; --ix: 281; --iy: 94;  --bx: 236; --by: 124; --bw: 90;  --ts: 16; }
+.v3 .card--d2 { --i: 2; --dx: 178.3; --dy: 10.9; --z: -344.6; --tint: var(--glass-tint-d);
+  --is: 61;  --sx: 1.48; --ix: 292; --iy: 106; --bx: 206; --by: 138; --bw: 116; --ts: 16; }
+.v3 .card--d3 { --i: 3; --dx: 370.4; --dy: -6.5; --z: -736.6; --tint: var(--glass-tint-e);
+  --is: 70;  --sx: 1.36; --ix: 288; --iy: 106; --bx: 184; --by: 142; --bw: 150; --ts: 22; }
 .v3 .card a { position: absolute; inset: 0; display: block; color: #fff; border-radius: var(--card-r); }
-.v3 .glass { position: absolute; inset: 0; border-radius: var(--card-r); box-shadow: 0 calc(18 * var(--u)) calc(34 * var(--u)) calc(-8 * var(--u)) var(--glass-shadow); }
+.v3 .glass { position: absolute; inset: 0; border-radius: var(--card-r); box-shadow: 0 calc(16 * var(--u)) calc(30 * var(--u)) calc(-8 * var(--u)) var(--glass-shadow); transition: box-shadow .35s; }
+/* de rode kaart gloeit: het licht valt ook op de kaart erachter */
+.v3 .card.is-active .glass { box-shadow: 0 0 calc(26 * var(--u)) calc(1 * var(--u)) var(--glass-glow), 0 calc(20 * var(--u)) calc(30 * var(--u)) calc(-10 * var(--u)) var(--glass-shadow); }
 .v3 .glass > span { position: absolute; inset: 0; display: block; border-radius: inherit; }
-.v3 .g-rim { background: linear-gradient(115deg, var(--glass-rim) 0%, rgba(255, 255, 255, .25) 38%, rgba(255, 255, 255, .55) 100%); -webkit-backdrop-filter: blur(6px) saturate(1.35); backdrop-filter: blur(6px) saturate(1.35); }
-.v3 .g-rim::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(120deg, #FF7C84 0%, #E5121F 40%, #FF3B49 100%); opacity: 0; transition: opacity .35s; }
-.v3 .g-fill { inset: calc(1.6 * var(--u)); border-radius: calc(24.4 * var(--u)); background: linear-gradient(112deg, var(--glass-tint-a), var(--tint, var(--glass-tint-b))); transition: opacity .35s; }
-.v3 .g-red { inset: calc(1.6 * var(--u)); border-radius: calc(24.4 * var(--u)); opacity: 0; transition: opacity .35s;
+/* De rand is de dikte van het glas: het vlak ligt er iets naar linksboven overheen, dus rechts en onder zie je de zijkant
+   met een lichte lijn. */
+.v3 .g-rim { background: linear-gradient(105deg, var(--glass-edge) 0%, var(--glass-rim) 55%, var(--glass-edge) 100%); box-shadow: inset calc(-2.2 * var(--u)) calc(-1 * var(--u)) 0 var(--glass-side); -webkit-backdrop-filter: blur(6px) saturate(1.35); backdrop-filter: blur(6px) saturate(1.35); }
+.v3 .g-rim::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(100deg, #FF5A62 0%, #F01A2A 45%, #FF2D3C 82%, #D90F20 100%); box-shadow: inset 0 calc(-1.6 * var(--u)) 0 #FFC4C2, inset calc(-1.6 * var(--u)) 0 0 #C80C1C; opacity: 0; transition: opacity .35s; }
+.v3 .card { --glass-in: calc(1 * var(--u)) calc(7 * var(--u)) calc(3.2 * var(--u)) calc(1.4 * var(--u)); --glass-r: calc(29 * var(--u)) / calc(16 * var(--u)); }
+/* .glass > erbij: anders wint de inset: 0 van .glass > span hierboven en dekt het vlak de rand helemaal af */
+.v3 .glass > .g-fill { inset: var(--glass-in); border-radius: var(--glass-r); background: linear-gradient(164deg, var(--glass-tint-a), var(--tint, var(--glass-tint-b)) 78%); transition: opacity .35s; }
+.v3 .glass > .g-red { inset: var(--glass-in); border-radius: var(--glass-r); opacity: 0; transition: opacity .35s;
   background:
-    radial-gradient(120% 90% at 0% 0%, rgba(255, 90, 96, .9), transparent 55%),
-    radial-gradient(90% 70% at 0% 100%, rgba(255, 40, 55, .55), transparent 60%),
-    linear-gradient(104deg, #E21629 0%, #B8111F 36%, #7E0A15 72%, #920C18 100%); }
+    radial-gradient(34% 26% at 24% 0%, rgba(255, 112, 112, .75), transparent 100%),
+    radial-gradient(62% 66% at 73% 45%, #5E030D 0%, rgba(100, 4, 15, .94) 36%, rgba(128, 7, 20, .6) 66%, rgba(170, 10, 26, 0) 100%),
+    linear-gradient(96deg, #F5222F 0%, #DC1022 30%, #C60C1D 62%, #D40E20 100%); }
 .v3 .card.is-active .g-red, .v3 .card.is-active .g-rim::after { opacity: 1; }
 .v3 .card.is-active .g-fill { opacity: 0; }
 .v3 .c-in { position: absolute; inset: 0; display: block; pointer-events: none; }
@@ -193,8 +217,8 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
 .v3 .card-body, .v3 .go { opacity: 0; transition: opacity .3s .05s; }
 .v3 .card-body { position: absolute; left: calc(var(--bx) * var(--u)); top: calc(var(--by) * var(--u)); width: calc(var(--bw) * var(--u)); transform: scaleX(var(--sx)); transform-origin: 0 0; }
 .v3 .card-t { display: block; font-size: calc(var(--ts) * var(--u)); line-height: 1.05; font-style: italic; font-weight: 700; letter-spacing: -.015em; }
-.v3 .card-d { display: block; margin-top: calc(8 * var(--u)); font-family: "Inter Slant", var(--font); font-size: max(12px, calc(12.8 * var(--tu))); line-height: 1.38; font-style: italic; font-weight: 400; color: #FFE7E9; }
-.v3 .go { position: absolute; display: none; place-items: center; left: calc(250 * var(--u)); top: calc(188 * var(--u)); width: calc(33 * var(--u)); height: calc(35 * var(--u)); border-radius: calc(9 * var(--u)); transform: scaleX(var(--sx)); background: #fff; color: var(--accent); font-weight: 800; font-size: calc(16 * var(--u)); line-height: 1; box-shadow: 0 6px 14px rgba(70, 0, 10, .3); }
+.v3 .card-d { display: block; margin-top: calc(9 * var(--u)); font-family: "Inter Slant", var(--font); font-size: max(12px, calc(12.2 * var(--tu))); line-height: 1.5; font-style: italic; font-weight: 400; color: #FFE7E9; }
+.v3 .go { position: absolute; display: none; place-items: center; left: calc(325 * var(--u)); top: calc(191 * var(--u)); width: calc(30 * var(--u)); height: calc(28 * var(--u)); border-radius: calc(6 * var(--u)); transform: scaleX(var(--sx)); background: #fff; color: var(--accent); font-weight: 800; font-size: calc(16 * var(--u)); line-height: 1; box-shadow: 0 6px 14px rgba(70, 0, 10, .3); }
 .v3 .card--d0 .go { display: grid; }
 .v3 .card.is-active .card-body, .v3 .card.is-active .go { opacity: 1; }
 .v3 .card--d1 .card-d, .v3 .card--d2 .card-d, .v3 .card--d3 .card-d { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -225,7 +249,7 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
   .v3 .hero-wrap { height: 100%; }
   .v3 .hero-copy { width: calc(410 * var(--u)); padding-top: calc(36 * var(--u)); }
   .v3 .eyebrow { gap: calc(4 * var(--u)) calc(8 * var(--u)); font-size: max(12px, calc(11.4 * var(--tu))); letter-spacing: 0; }
-  .v3 .eyebrow i { width: calc(11 * var(--u)); }
+  .v3 .eyebrow i { width: calc(3.4 * var(--u)); height: calc(3.4 * var(--u)); margin: 0 calc(1.5 * var(--u)); }
   .v3 .mega { margin: calc(12 * var(--u)) 0 calc(6 * var(--u)); font-size: calc(99 * var(--u)); }
   .v3 .lead { font-size: calc(16 * var(--tu)); line-height: 1.28; margin-bottom: calc(15 * var(--u)); }
   .v3 .ctas { gap: calc(23 * var(--u)); }
@@ -277,7 +301,6 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
   .v3 .g-rim { -webkit-backdrop-filter: none; backdrop-filter: none; }
   .v3 .hero-copy { padding-top: 28px; }
   .v3 .eyebrow { gap: 6px 8px; font-size: 12px; letter-spacing: 0; }
-  .v3 .eyebrow i { width: 10px; }
   .v3 .mega { margin: 22px 0 24px; font-size: clamp(64px, 21.5vw, 112px); }
   .v3 .lead { max-width: 360px; margin-bottom: 32px; font-size: clamp(16px, 4.3vw, 19px); line-height: 1.45; }
   .v3 .br-d { display: none; }
@@ -313,7 +336,10 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
   .v3 .card { position: relative; left: auto; top: auto; width: auto; height: auto; min-height: 112px; opacity: 1; transform: none !important; --card-r: 22px; }
   .v3 .card a { position: relative; inset: auto; min-height: 112px; padding: 20px 20px 20px 22px; display: flex; align-items: center; gap: 16px; overflow: hidden; color: var(--card-pale-ink); }
   .v3 .glass { box-shadow: 0 8px 18px -8px var(--glass-shadow); }
-  .v3 .g-fill, .v3 .g-red { inset: 1.5px; border-radius: 20.5px; }
+  .v3 .card { --glass-in: 1px 2.5px 2.5px 1px; --glass-r: 20.5px; }
+  .v3 .g-rim { box-shadow: none; }
+  .v3 .g-rim::after { box-shadow: inset 0 -1px 0 #FFC4C2; }
+  .v3 .card.is-active .glass { box-shadow: 0 8px 20px -8px var(--glass-shadow); }
   .v3 .c-in { position: relative; inset: auto; display: flex; align-items: center; gap: 16px; width: 100%; }
   .v3 .card-ic { position: static; flex: none; width: 44px; height: 44px; margin: 0; stroke: currentColor; transform: none; }
   .v3 .card-body { position: static; opacity: 1; width: auto; flex: 1; transform: none; }
@@ -348,11 +374,11 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
   /* de titel staat op een eigen plaatje: het glas erachter wisselt van tint waar kaarten over elkaar liggen, en zonder
      vaste ondergrond haalt de tekst daar geen 4,5:1 (donker was het 2,3:1) */
   .v3 .card--d1:not(.is-active) .card-t, .v3 .card--d2:not(.is-active) .card-t, .v3 .card--d3:not(.is-active) .card-t { display: inline-block; margin-left: calc(-7 * var(--u)); padding: calc(3 * var(--u)) calc(7 * var(--u)); border-radius: calc(7 * var(--u)); background: var(--card-chip); color: var(--card-chip-ink); }
-  .v3 .card--d1 .card-t, .v3 .card--d2 .card-t { font-size: calc(15 * var(--u)); }
-  .v3 .card--d1 .card-body { top: calc(150 * var(--u)); left: calc(188 * var(--u)); width: calc(110 * var(--u)); }
-  .v3 .card--d2 .card-body { top: calc(150 * var(--u)); left: calc(168 * var(--u)); width: calc(120 * var(--u)); }
-  .v3 .card--d3 .card-body { top: calc(168 * var(--u)); left: calc(112 * var(--u)); width: calc(150 * var(--u)); }
-  .v3 .card--d3 .card-t { font-size: calc(22 * var(--u)); }
+  .v3 .card--d1 .card-t, .v3 .card--d2 .card-t { font-size: calc(14.5 * var(--u)); }
+  .v3 .card--d1 .card-body { top: calc(134 * var(--u)); left: calc(246 * var(--u)); width: calc(80 * var(--u)); }
+  .v3 .card--d2 .card-body { top: calc(146 * var(--u)); left: calc(210 * var(--u)); width: calc(114 * var(--u)); }
+  .v3 .card--d3 .card-body { top: calc(152 * var(--u)); left: calc(200 * var(--u)); width: calc(130 * var(--u)); }
+  .v3 .card--d3 .card-t { font-size: calc(19 * var(--u)); }
 }
 /* =========================================================================
    P. TELEFOON (< 600 px): alleen Bucky, de sokkel, de B en twee kristallen. Een kolom met kenmerken.
@@ -378,11 +404,10 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
 
 /* niet-glas: waar backdrop-filter ontbreekt of transparantie liever uit staat, een dichter vlak */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .v3 .g-fill { background: linear-gradient(112deg, rgba(255, 255, 255, .78), rgba(247, 190, 186, .78)); }
+  .v3 .g-fill { background: linear-gradient(164deg, var(--glass-tint-a), var(--tint, var(--glass-tint-b)) 78%); }
 }
 @media (prefers-reduced-transparency: reduce) {
   .v3 .g-rim { -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .v3 .g-fill { background: linear-gradient(112deg, rgba(255, 255, 255, .85), rgba(247, 190, 186, .85)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

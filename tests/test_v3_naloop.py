@@ -17,6 +17,7 @@ import io
 
 import pytest
 
+from test_v3_design_gap import path_points
 from test_v3_rustig import RENDERS, SITE, _open, browser, server  # noqa: F401  (fixtures)
 
 Image = pytest.importorskip("PIL.Image")
@@ -88,6 +89,9 @@ def test_bucky_cutout_has_no_loose_specks(name):
     top = np.array([np.argmax(col > 128) if (col > 128).any() else -1 for col in a.T])
     top = top[top >= 0].astype(float)
     spikes = np.abs(top[1:-1] - (top[:-2] + top[2:]) / 2)
+    # not at the far left and right: there the outline stands upright, so the top of a column says nothing about spikes
+    # (it no longer lies flat against the edge of the file)
+    spikes = spikes[np.abs(top[2:] - top[:-2]) <= 8]
     assert float(spikes.max()) < 2.5 * max(1, scale), f"ragged outline in {name}: {spikes.max():.1f} px"
 
 
@@ -285,12 +289,12 @@ def test_ribbon_runs_on_to_the_right_without_a_dip():
         import(process.argv[1]).then((m) => {
           const out = [];
           for (let t = 0; t < 40; t += 1.7) {
-            const pts = m.golfPaden('hero', t).ribbon.slice(1).split('L').map((p) => p.replace('Z', '').split(' ').map(Number));
-            out.push(pts.slice(0, pts.findIndex((p, i) => i > 0 && p[0] <= pts[i - 1][0])));
+            out.push(m.golfPaden('hero', t).ribbon);
           }
           console.log(JSON.stringify(out));
         });""")
-    for top in tops:
+    for d in tops:
+        top = path_points(d)
         assert top[0][0] == 360 and top[-1][0] == 816, (top[0], top[-1])
         right = [y for x, y in top if x >= 700]
         assert max(right) - right[0] < 4, f"the ribbon dips again to the right of the slab: {right}"
@@ -300,7 +304,7 @@ def test_ribbon_runs_on_to_the_right_without_a_dip():
     grad = grad[:grad.index("</linearGradient>")]
     assert grad.rstrip().endswith('stop-opacity="0"/>'), "the ribbon no longer fades out at its right end"
     css = (SITE / "v3" / "css" / "v3-home.css").read_text(encoding="utf-8")
-    assert ".v3 .wave-hero .w-veild { fill: url(#wvRibbon); opacity:" in css, "the soft upper edge of the ribbon is gone"
+    assert "\n.w-veild { fill: url(#wvRibbon); opacity:" in css, "the soft upper edge of the ribbon is gone"
 
 
 FEAT_JS = """() => {
@@ -541,6 +545,6 @@ def test_card_stack_keeps_its_depth_while_it_fades_in(browser, server):
         assert during["shown"] and during["deck"] == 1, during                      # the stack itself never goes see-through
         pg.wait_for_timeout(1200)
         after = pg.evaluate(state)
-        assert after["deck"] == 1 and after["cards"] == [1, 1, .97, .92], after
+        assert after["deck"] == 1 and after["cards"] == [1, 1, 1, 1], after        # see-through cards show the card behind them
     finally:
         ctx.close()

@@ -2,7 +2,7 @@
 
 Bewaakt in Chromium:
   * wijst renders.json naar een bestand dat niet bestaat, dan valt elke plek met een <picture> (b, castle,
-    isle, bucky) terug op de SVG: klasse no-img, het beeld is verborgen, geen kapotte afbeelding;
+    isle, bucky, slab) terug op de SVG: klasse no-img, het beeld is verborgen, geen kapotte afbeelding;
   * wijst renders.json naar bestaande bestanden, dan wordt de PNG-terugval NIET binnengehaald (b.png is
     1,2 MB): er komt alleen AVIF, geen PNG, en geen plek krijgt no-img;
   * ontbreekt renders.json (404), dan blijft de pagina zoals hij is.
@@ -21,7 +21,7 @@ import pytest
 
 SITE = pathlib.Path(__file__).resolve().parent.parent
 playwright_api = pytest.importorskip("playwright.sync_api")
-MET_PICTURE = ("b", "castle", "isle", "bucky")
+MET_PICTURE = ("b", "castle", "isle", "bucky", "slab")
 
 
 class _StilleHandler(http.server.SimpleHTTPRequestHandler):

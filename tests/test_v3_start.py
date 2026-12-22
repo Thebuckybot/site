@@ -103,7 +103,12 @@ def test_the_page_starts_its_parts_after_the_first_frame(browser, server):
         started = "document.querySelector('[data-reveal].reveal-pre') !== null"
         assert not pg.evaluate(started), "the parts ran inside the module task"
         pg.evaluate("window.__held.forEach((f) => f())")      # the safety net for a page without frames
-        pg.wait_for_function(started, polling=50)   # the default polls on the held frames
+        # polled from here: wait_for_function polls on the held frames, or with eval, and the page's CSP blocks that
+        for _ in range(40):
+            if pg.evaluate(started):
+                break
+            pg.wait_for_timeout(50)
+        assert pg.evaluate(started), "the safety net did not start the parts"
     finally:
         ctx.close()
 

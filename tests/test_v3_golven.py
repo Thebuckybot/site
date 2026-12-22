@@ -16,6 +16,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 HTML = ROOT / "v3" / "index.html"
+COMPONENTEN = ROOT / "tests" / "v3_componenten.html"   # dezelfde voet, dus ook dezelfde voetgolf
 GOLVEN_JS = ROOT / "v3" / "js" / "golven.js"
 
 NODE = shutil.which("node")
@@ -45,16 +46,18 @@ def _paden_in_html(html, naam):
     return {k: d for k, d in re.findall(r'<path class="w-([a-z]+)"[^>]*? d="([^"]*)"', blok)}
 
 
-def schrijf():
-    html = HTML.read_text(encoding="utf-8")
+def schrijf(bestand=HTML, namen=("hero", "stats", "foot")):
+    html = bestand.read_text(encoding="utf-8")
     for naam, paden in _berekend().items():
+        if naam not in namen:
+            continue
         blok = _blok(html, naam)
         nieuw = blok.group(0)
         for klasse, d in paden.items():
             nieuw, n = re.subn(r'(<path class="w-%s"[^>]*? d=")[^"]*(")' % klasse, lambda m: m.group(1) + d + m.group(2), nieuw)
             assert n == 1, "pad w-%s ontbreekt in golf %s" % (klasse, naam)
         html = html[: blok.start()] + nieuw + html[blok.end():]
-    HTML.write_text(html, encoding="utf-8")
+    bestand.write_text(html, encoding="utf-8")
 
 
 @pytest.mark.skipif(NODE is None, reason="Node ontbreekt")
@@ -77,6 +80,7 @@ def test_elke_golf_heeft_een_vast_pad():
 if __name__ == "__main__":
     if "--schrijf" in sys.argv:
         schrijf()
-        print("v3/index.html bijgewerkt")
+        schrijf(COMPONENTEN, ("foot",))
+        print("v3/index.html en tests/v3_componenten.html bijgewerkt")
     else:
         sys.exit(pytest.main([__file__, "-q"]))

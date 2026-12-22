@@ -95,7 +95,7 @@ async function stats() {
 /* ---- B. De wisselbare plekken van het beeld -----------------------------------
    Elke plek (data-slot) heeft een SVG als terugval. B, het kasteel, Bucky en het eiland staan
    al als <picture> (AVIF, WebP, PNG) in de HTML; laadt zo'n beeld niet, dan komt de SVG terug
-   (klasse no-img). Voor de overige plekken (cloud, gem, isle, slab) noemt
+   (klasse no-img). Voor de overige plekken (cloud, gem) noemt
    img/renders/renders.json de naam van een render, zonder extensie ("cloud": "cloud"), en dan
    zet dit bestand de <picture> neer. Zo zijn de Blender-renders later in te zetten
    zonder dat de pagina verandert. Een oude naam met extensie ("b.webp") blijft werken. */

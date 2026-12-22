@@ -48,20 +48,23 @@ html.v3 {
   --glow: rgba(240, 70, 80, 0.20);
   --btn-line: #2B2625;
   --sun-a: #EF6168; --sun-b: #F9CFC9;
-  --cloud-shade: #F0CAC4; --cloud-top: #FFF3EE;
+  --cloud-shade: #E9A8A4; --cloud-top: #FFF6F2; --cloud-low: #F7D5CF;
   --hole: #FBD9D4;
   --bin: #E4121C;
   --fog: rgba(250, 215, 208, .55);
   --glow-1: rgba(255, 120, 125, .30);
   --glow-2: rgba(255, 255, 255, .5);
 
-  /* de kaarten (glas) */
-  --glass-tint-a: rgba(255, 236, 232, .62);
-  --glass-tint-b: rgba(238, 120, 120, .68);
-  --glass-tint-c: rgba(234, 116, 114, .8);
-  --glass-tint-d: rgba(226, 160, 146, .7);
-  --glass-tint-e: rgba(234, 188, 172, .62);
-  --glass-rim: rgba(255, 255, 255, .9);
+  /* de kaarten (glas): bijna dicht, zodat een kaart erachter niet als tweede vlak doorschijnt */
+  --glass-tint-a: rgba(251, 212, 206, .95);
+  --glass-tint-b: rgba(240, 150, 148, .95);
+  --glass-tint-c: rgba(240, 146, 145, .95);
+  --glass-tint-d: rgba(231, 184, 173, .95);
+  --glass-tint-e: rgba(236, 198, 187, .95);
+  --glass-rim: rgba(255, 255, 255, .95);
+  --glass-edge: rgba(255, 238, 234, .9);     /* de zijkant van het glas */
+  --glass-side: rgba(232, 118, 118, .55);    /* de schaduwkant daarvan */
+  --glass-glow: rgba(240, 24, 42, .5);       /* de gloed van de rode kaart */
   --glass-shadow: rgba(190, 50, 60, .42);
   --card-ic: #FFFFFF;
   --card-pale-ink: #B00A20;
@@ -78,7 +81,8 @@ html.v3 {
   --foot-glow: #EE4650;
   --foot-text: #F6E3E4;
   --foot-line: #8B1D29;
-  --banner: linear-gradient(100deg, #5B0713 0%, #6E0A17 34%, #8A0F1E 58%, #A61524 80%, #C01D2D 100%);
+  --banner: linear-gradient(100deg, #5E0713 0%, #640A15 36%, #7A0C19 56%, #940F1E 70%, #B31B29 82%, #CB2030 100%);
+  --banner-low: rgba(208, 32, 48, .8);
 
   /* vorm */
   --radius-s: 8px;
@@ -185,18 +189,21 @@ html.v3[data-thema="donker"] {
   --glow: rgba(232, 16, 46, 0.26);
   --btn-line: #E9DAD7;
   --sun-a: #6A1520; --sun-b: #3A0C13;
-  --cloud-shade: #2A1014; --cloud-top: #47191F;
+  --cloud-shade: #14080A; --cloud-top: #53202A; --cloud-low: #32121A;
   --hole: #2A1215;
   --bin: #FF5468;
   --fog: rgba(120, 20, 34, .38);
   --glow-1: rgba(232, 16, 46, .22);
   --glow-2: rgba(232, 16, 46, .10);
-  --glass-tint-a: rgba(255, 90, 110, .16);
-  --glass-tint-b: rgba(232, 24, 48, .5);
-  --glass-tint-c: rgba(232, 24, 48, .46);
-  --glass-tint-d: rgba(232, 24, 48, .42);
-  --glass-tint-e: rgba(232, 24, 48, .38);
-  --glass-rim: rgba(255, 120, 135, .55);
+  --glass-tint-a: rgba(84, 22, 32, .96);
+  --glass-tint-b: rgba(122, 18, 34, .96);
+  --glass-tint-c: rgba(116, 16, 32, .96);
+  --glass-tint-d: rgba(92, 15, 28, .96);
+  --glass-tint-e: rgba(72, 14, 25, .96);
+  --glass-rim: rgba(255, 140, 150, .75);
+  --glass-edge: rgba(190, 58, 74, .8);
+  --glass-side: rgba(120, 14, 30, .8);
+  --glass-glow: rgba(240, 24, 48, .42);
   --glass-shadow: rgba(0, 0, 0, .55);
   --card-ic: #FFD9DD;
   --card-pale-ink: #FFC2CA;   /* kaarttitel (smal): 2,9:1 met #FF8E9A, nu hoger */
@@ -211,7 +218,8 @@ html.v3[data-thema="donker"] {
   --foot-glow: #8E1226;
   --foot-text: #E7BEC3;
   --foot-line: #5E1A24;
-  --banner: linear-gradient(100deg, #3F040D 0%, #5E0A18 40%, #7E0F20 72%, #A3182A 100%);
+  --banner: linear-gradient(100deg, #3F040D 0%, #560917 40%, #760D1D 68%, #A3182A 100%);
+  --banner-low: rgba(168, 20, 36, .7);
   --surface: #161012;
   --surface-2: #1F1518;
   --surface-raised: #221719;
@@ -314,7 +322,7 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 .v3 .wave path { transition: none; }
 .v3 .wave-foot .w-back { fill: url(#wvFootBack); }
 .v3 .wave-foot .w-mid { fill: url(#wvFootMid); }
-.v3 .wave-foot .w-front { fill: var(--foot-bg); }
+.v3 .wave-foot .w-front { fill: url(#wvFootFront); }
 
 /* ---- I. De rode banner ------------------------------------------------------
    Een blok met drie lagen: de achtergrond (.banner-bg, afgerond en afgesneden), het beeld (.banner-art: Bucky, kristallen en
@@ -324,9 +332,10 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
    linksboven. De hele banner is klikbaar via de knop (uitgerekte ::after): een link in de HTML, een grote klikvlak. */
 .v3 .banner { position: relative; isolation: isolate; display: block; border-radius: var(--radius-l); color: #fff; box-shadow: 0 26px 50px -30px rgba(138, 10, 30, .7); transition: box-shadow .3s; }
 .v3 .banner:hover { box-shadow: 0 30px 56px -28px rgba(138, 10, 30, .85); }
-.v3 .banner-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; background: var(--banner); }
+/* naar onderen loopt het rood op, het lichtst onder de tekst; de hoeken blijven donker */
+.v3 .banner-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; background: radial-gradient(38% 78% at 50% 118%, var(--banner-low), transparent), var(--banner); }
 .v3 .banner-bg::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(34% 70% at 96% 2%, rgba(255, 150, 160, .16), transparent 72%); }
-.v3 .banner-swoosh { position: absolute; right: 0; bottom: 0; width: 58%; height: 100%; pointer-events: none; }
+.v3 .banner-swoosh { position: absolute; right: 0; bottom: 0; width: 58%; height: 100%; overflow: visible; pointer-events: none; }
 .v3 .banner-art { position: absolute; inset: 0; pointer-events: none; }
 .v3 .b-bucky { position: absolute; }
 .v3 .b-bucky .flip { position: relative; transform: scaleX(-1); }
@@ -462,6 +471,31 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
   .v3 .flegal { gap: 0 24px; }
   .v3 .flegal a { display: inline-flex; align-items: center; min-height: 44px; padding: 0; }
 }
+/* TABLET (600 tot 860 px): zoals in de blauwdruk staat Bucky naast de tekst en heeft de voet vier kolommen */
+@media (min-width: 600px) and (max-width: 860px) {
+  .v3 .banner { grid-template-columns: 43% 1fr; align-items: center; min-height: clamp(214px, 32cqw, 268px); }
+  .v3 .banner-art { position: absolute; inset: 0; height: auto; clip-path: inset(0 round 28px); }
+  .v3 .b-bucky { left: 5%; top: auto; bottom: 20px; width: 34%; margin-left: 0; }
+  .v3 .b-gem1 { left: 37.6%; top: 12%; width: 21px; height: 35px; }
+  .v3 .b-gem2 { left: 2%; top: 30%; width: 28px; height: 47px; }
+  .v3 .b-gem3 { left: 39.3%; top: 50%; width: 13px; height: 22px; }
+  .v3 .banner-body { grid-column: 2; padding: 22px 16px 24px 0; }
+  .v3 .banner h2 { font-size: clamp(25px, 4.5cqw, 37px); }
+  .v3 .banner p { margin-bottom: 16px; }
+  /* laag en rechts, zodat de lichtstreep onder de tekst door loopt en niet erdoorheen */
+  .v3 .banner-swoosh { width: 46%; height: 52%; opacity: 1; }
+  .v3 .banner-bg::after { background: none; }
+  .v3 .fgrid { grid-template-columns: 1.55fr 1fr 1.25fr 1fr; gap: 0 18px; padding: 14px 0 20px; }
+  .v3 .fcol-brand { grid-column: auto; }
+  .v3 .fgrid > nav { padding-top: 13px; }
+  .v3 .fh { margin-bottom: 6px; }
+  .v3 .soc { margin-top: 6px; }
+  .v3 .fbot { padding: 12px 0 18px; }
+}
+/* met een muis hoeven de links niet 44 px hoog te zijn */
+@media (min-width: 600px) and (max-width: 860px) and (hover: hover) and (pointer: fine) {
+  .v3 .fgrid li a, .v3 .flegal a { min-height: 28px; }
+}
 /* Smalste telefoons (320 tot 359 px) */
 @media (max-width: 359px) {
   .v3 .banner-body { padding: 8px 20px 28px; }
@@ -504,12 +538,15 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 }
 
 /* ---- O. Wave colours of the footer (dark overrides them with variables) ---- */
-.v3 .wfb1 { stop-color: var(--wfb1, #DB2233); }
-.v3 .wfb2 { stop-color: var(--wfb2, #A61122); }
-.v3 .wfm1 { stop-color: var(--wfm1, #CC1C2F); }
-.v3 .wfm2 { stop-color: var(--wfm2, #8F0C1C); }
+.v3 .wfb1 { stop-color: var(--wfb1, #E2283B); }
+.v3 .wfb2 { stop-color: var(--wfb2, #FBCDC7); }
+.v3 .wfm1 { stop-color: var(--wfm1, #A81226); }
+.v3 .wfm2 { stop-color: var(--wfm2, #DB2C3D); }
+/* hetzelfde verloop als het vlak eronder (.foot::before), anders zie je rechts een naad */
+.v3 .wff1 { stop-color: var(--foot-bg); }
+.v3 .wff2 { stop-color: var(--foot-bg-r); }
 html.v3[data-thema="donker"] {
-  --wfb1: #A3182A; --wfb2: #6A0B19; --wfm1: #7E0F1F; --wfm2: #4E0812;
+  --wfb1: #A3182A; --wfb2: #C4525C; --wfm1: #6E0C1B; --wfm2: #9A1A2C;
 }
 
 /* =========================================================================
