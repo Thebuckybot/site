@@ -105,10 +105,13 @@ function literalToNode(name, value, owner) {
     return dir;
 }
 
-/** The authored base filesystem seeded into every session. */
-function buildSeedTree(username) {
+/**
+ * The authored base filesystem seeded into every session. A caller may bring its
+ * own seed literal instead (vm.html does); without one nothing changes.
+ */
+function buildSeedTree(username, seed) {
     const user = safeUserName(username);
-    const literal = {
+    const literal = seed || {
         users: {
             [user]: {
                 home: {
@@ -206,12 +209,13 @@ function buildSeedTree(username) {
  * Create a FileSystemService bound to an event bus.
  * @param {string} username
  * @param {{emit:Function}} [bus]
+ * @param {{seed?:(user:string)=>object}} [options] seed: builds the literal tree
  */
-export function createVirtualFilesystem(username, bus) {
+export function createVirtualFilesystem(username, bus, options = {}) {
     const user = safeUserName(username);
     const homePath = `/users/${user}/home`;
     const desktopPath = `${homePath}/Desktop`;
-    const tree = buildSeedTree(username);
+    const tree = buildSeedTree(username, options.seed ? options.seed(user) : null);
 
     function emit(eventName, payload) {
         if (bus && typeof bus.emit === "function") bus.emit(eventName, payload);
