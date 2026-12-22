@@ -68,8 +68,8 @@ const J=(r)=>r.output.join(" ");
   assert(/3 Exit/.test(o.join(" ")), "BUG1 menu.show(title,items) swapped order still works");
 
   // BUG 3 — print(table.render(rows)) renders once; capture still works.
-  let r = await run('rows=[{"u":"Owner"},{"u":"Bucky"}]\nprint(table.render(rows))');
-  assert(r.output.filter(l=>/Owner/.test(l)).length===1, "BUG3 print(table.render) shows table once");
+  let r = await run('rows=[{"u":"Robin"},{"u":"Bucky"}]\nprint(table.render(rows))');
+  assert(r.output.filter(l=>/Robin/.test(l)).length===1, "BUG3 print(table.render) shows table once");
   r = await run('b=table.render([{"a":1}])\nfiles.write("/p.txt",b)\nprint("C:",files.read("/p.txt"))');
   assert(/C: A/.test(r.output.join("\n")), "BUG3 table.render return still captures text");
 
@@ -133,8 +133,8 @@ const J=(r)=>r.output.join(" ");
   assert(/False True True True True/.test(J(r)) && r.ok, "LANG boolean logic + comparisons");
   r = await run('print(17//5, 17%5, 2**8, 10/4)');
   assert(/3 2 256 2\.5/.test(J(r)) && r.ok, "LANG operators // % ** /");
-  r = await run('n="Owner"\nprint(f"{n} L{2**4}")\nprint("a,b".split(",")[1].upper())');
-  assert(/Owner L16/.test(J(r)) && /\bB\b/.test(J(r)) && r.ok, "LANG f-string + string methods");
+  r = await run('n="Robin"\nprint(f"{n} L{2**4}")\nprint("a,b".split(",")[1].upper())');
+  assert(/Robin L16/.test(J(r)) && /\bB\b/.test(J(r)) && r.ok, "LANG f-string + string methods");
   r = await run('json.save("/d.json",{"k":42})\nv=json.load("/d.json")\nprint(v["k"])');
   assert(/\b42\b/.test(J(r)) && r.ok, "LANG file/json round-trip");
 
@@ -401,8 +401,8 @@ const J=(r)=>r.output.join(" ");
   assert((s2.profile&&s2.profile.level===57)&&((s2.leaderboards.kinds.richest||[]).length>0), "HYDRATION cold-empty re-hydrates when data appears");
 
   // Markdown table renders to a table element with escaped cells.
-  const html=renderMarkdown("| U | L |\n|---|---|\n| Owner | 57 |\n| <b>x</b> | 1 |");
-  assert(/<table class="vm-md-table">/.test(html)&&/<td>Owner<\/td>/.test(html)&&/&lt;b&gt;/.test(html), "MARKDOWN GFM table renders + escapes");
+  const html=renderMarkdown("| U | L |\n|---|---|\n| Robin | 57 |\n| <b>x</b> | 1 |");
+  assert(/<table class="vm-md-table">/.test(html)&&/<td>Robin<\/td>/.test(html)&&/&lt;b&gt;/.test(html), "MARKDOWN GFM table renders + escapes");
 
   // All bundled examples execute without error.
   const examples = {...EXAMPLE_DEMOS, ...EXAMPLE_SCRIPTS};

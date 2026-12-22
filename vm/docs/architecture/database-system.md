@@ -89,8 +89,8 @@ The leak database is the heart of the OSINT game. It is a collection of **leak r
 | Field | Meaning | Example values |
 |-------|---------|----------------|
 | `id` | Record id. | `leak-0142` |
-| `name` | The person's name (may be partial). | `Owner` |
-| `email` | An email address — comma form (`mail-system.md`). | `owner@bucky,net` |
+| `name` | The person's name (may be partial). | `Robin` |
+| `email` | An email address — comma form (`mail-system.md`). | `robin@bucky,net` |
 | `bankcode` | An economy bankcode — **may be full, partial, or unknown**. | `1X22`, `1234`, `-` |
 | `tags` | Free-form labels for filtering and correlation. | `arcade`, `vip`, `flagged` |
 | `incidentType` | The kind of incident that exposed this record. | `credential-dump`, `breach`, `phishing`, `insider-leak` |
@@ -102,9 +102,9 @@ The leak database is the heart of the OSINT game. It is a collection of **leak r
 
 ### 5.2 Partial and missing data is the point
 
-Leak records are deliberately **incomplete**. A `bankcode` may be the full `1234`, a partial `1X22` (some characters unknown/masked), or entirely unknown `-`. A `name` may be just `Owner`. This is not a data-quality bug — it is the core mechanic: **the player must correlate fragments across sources** to reconstruct a complete picture.
+Leak records are deliberately **incomplete**. A `bankcode` may be the full `1234`, a partial `1X22` (some characters unknown/masked), or entirely unknown `-`. A `name` may be just `Robin`. This is not a data-quality bug — it is the core mechanic: **the player must correlate fragments across sources** to reconstruct a complete picture.
 
-Example: one leak record has `name: Owner`, `email: owner@bucky,net`, `bankcode: 1X22`. Another record, or a mail, or a Hutch profile, supplies the missing characters so `1X22` resolves to `1234`. The player assembles the answer; no single record hands it to them. See §8 and `osint-system.md`.
+Example: one leak record has `name: Robin`, `email: robin@bucky,net`, `bankcode: 1X22`. Another record, or a mail, or a Hutch profile, supplies the missing characters so `1X22` resolves to `1234`. The player assembles the answer; no single record hands it to them. See §8 and `osint-system.md`.
 
 ### 5.3 Leak records link outward
 
@@ -213,11 +213,11 @@ mission step completes → emit mission:state-changed
 ### 10.2 Flow — a player looks someone up
 
 ```
-Leak Viewer: search "owner@bucky,net"
+Leak Viewer: search "robin@bucky,net"
   → db.search on the leaks dataset, email index
-  → returns leak-0142 { name:"Owner", bankcode:"1X22", organization:"Helix Dynamics", … }
+  → returns leak-0142 { name:"Robin", bankcode:"1X22", organization:"Helix Dynamics", … }
   → player clicks "organization" → resolveLinks → corporate host + breach-04
-  → player pivots to bnet://hutch to find the handle for "Owner"
+  → player pivots to bnet://hutch to find the handle for "Robin"
 ```
 
 ### 10.3 Flow — completing a partial bankcode

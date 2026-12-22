@@ -23,7 +23,7 @@ STANDEN = {
     "features-geen-object": (200, {"features": ["kaart_editor"], "site": {"version": "v2"}}),
 }
 OPBOUW = {"accent": "#4BC987", "onderdelen": [
-    {"type": "sectie", "tekst": "## Owner's Profile\n-# Elite", "plaat": "avatar:discord"},
+    {"type": "sectie", "tekst": "## Robin's Profile\n-# Elite", "plaat": "avatar:discord"},
     {"type": "tekst", "tekst": "**Level:** 27"}, {"type": "scheiding"}]}
 
 
@@ -143,7 +143,7 @@ def test_de_dashboardtegel_toont_een_kleine_preview_en_een_link_met_de_vlag_aan(
     tegel = t.page.locator("[data-kaart-tegel]")
     tegel.wait_for(state="visible", timeout=6000)
     wacht_op(t, "() => document.querySelector('[data-kaart-mini] .kc-dc')")
-    assert t.page.locator("[data-kaart-mini] .kc-dc h3").inner_text() == "Owner's Profile"
+    assert t.page.locator("[data-kaart-mini] .kc-dc h3").inner_text() == "Robin's Profile"
     assert t.page.locator("[data-kaart-tegel] a.btn").get_attribute("href") == "v2/cards.html"
     assert api.bodies("POST", "/api/v1/me/kaart/preview") == [{"kaart": "profiel", "wijzig": {}}]
     assert t.page.evaluate("() => window.__csp") == []
@@ -286,7 +286,7 @@ def test_twee_keer_het_dashboard_openen_geeft_een_previewaanroep(tab):
     assert api.aantal("POST", "/api/v1/me/kaart/preview") == 1
     _open_v1(t)
     wacht_op(t, "() => document.querySelector('[data-kaart-mini] .kc-dc')")
-    assert t.page.locator("[data-kaart-mini] .kc-dc h3").inner_text() == "Owner's Profile"
+    assert t.page.locator("[data-kaart-mini] .kc-dc h3").inner_text() == "Robin's Profile"
     assert api.aantal("POST", "/api/v1/me/kaart/preview") == 1, "de tweede keer komt uit de cache"
 
 

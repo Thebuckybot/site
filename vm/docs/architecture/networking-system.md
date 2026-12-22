@@ -81,7 +81,7 @@ The address parser is pure and the single interpreter of `bnet://` syntax — an
 
 ### 3.4 Mail addressing is separate
 
-Mail does **not** use `bnet://`. Mail addresses use the deliberate comma form `name@host,net` (`owner@bucky,net`) — see `mail-system.md`. The comma replacing the dot is an intentional anti-realism marker so a VM mail address can never be mistaken for a real email. The networking system and the mail system share the *host registry* (a mail host is a host record) but use different address schemes for different transports.
+Mail does **not** use `bnet://`. Mail addresses use the deliberate comma form `name@host,net` (`robin@bucky,net`) — see `mail-system.md`. The comma replacing the dot is an intentional anti-realism marker so a VM mail address can never be mistaken for a real email. The networking system and the mail system share the *host registry* (a mail host is a host record) but use different address schemes for different transports.
 
 ---
 

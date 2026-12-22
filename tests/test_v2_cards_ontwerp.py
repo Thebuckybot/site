@@ -20,7 +20,7 @@ from test_v2_cards import (  # noqa: F401  (fixtures en nep-API van de paginates
     API, HASH, NepApi, browser, ok, plaat, preview_basis, server, tab, tegel, wacht_op)
 
 PROFIEL_OPBOUW = {"accent": "#4BC987", "onderdelen": [
-    {"type": "sectie", "tekst": "## Owner's Profile\n-# Elite\n-# Vault Breaker", "plaat": "plaat:embleem"},
+    {"type": "sectie", "tekst": "## Robin's Profile\n-# Elite\n-# Vault Breaker", "plaat": "plaat:embleem"},
     {"type": "media", "plaat": "plaat:plaquette", "alt": "Title: Vault Breaker"},
     {"type": "media", "plaat": "plaat:banner", "alt": ""},
     {"type": "media", "plaat": "plaat:profiel", "alt": "Level 27, 400 of 1,000 XP, 1,234,567 shards"},
@@ -29,7 +29,7 @@ PROFIEL_OPBOUW = {"accent": "#4BC987", "onderdelen": [
     {"type": "media", "plaat": "plaat:blokken", "alt": "Stack: A 2 / B 1."}]}
 
 SALDO_OPBOUW = {"accent": "#F35168", "onderdelen": [
-    {"type": "sectie", "tekst": "## Owner's Balance", "plaat": "avatar:discord"},
+    {"type": "sectie", "tekst": "## Robin's Balance", "plaat": "avatar:discord"},
     {"type": "media", "plaat": "plaat:banner", "alt": ""}, {"type": "scheiding"},
     {"type": "tekst", "tekst": "**Status**\n- Your bank code is still the default.\n\n**Bank Capacity:** 12%\n**Bank:** <:vault:123456789> 5,678\n**Net Worth:** 6,912\n\n-# Global net worth rank: #1"},
     {"type": "media", "plaat": "plaat:divider", "alt": ""}]}
@@ -107,7 +107,7 @@ def test_discord_markdown_wordt_koppen_vet_kleine_tekst_opsommingen_en_emoji_zon
     t = tab(_api(SALDO_OPBOUW, "banner", "divider")).open()
     t.page.locator('[data-kc-tab="saldo"]').click()
     wacht_op(t, "() => document.querySelector('.kc-dc h3')")
-    assert t.page.locator(".kc-dc h3").inner_text() == "Owner's Balance"
+    assert t.page.locator(".kc-dc h3").inner_text() == "Robin's Balance"
     assert t.page.locator(".kc-dc strong").all_inner_texts() == ["Status", "Bank Capacity:", "Bank:", "Net Worth:"]
     assert t.page.locator(".kc-dc .kc-dc-punt").inner_text() == "Your bank code is still the default."
     assert t.page.locator(".kc-dc .kc-dc-klein").inner_text() == "Global net worth rank: #1"

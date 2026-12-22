@@ -192,7 +192,7 @@ def preview_basis(opbouw=None, **platen):
 
 SPELER = {"available": True, "item": {"level": 27, "xp_into_level": 400, "xp_to_next_level": 1000, "equipped_title": "Vault Breaker",
                                       "coins": 1_234_567, "bank": 89_000}}
-GEBRUIKER = {"id": "80351110224678912", "username": "tester", "global_name": "Owner", "avatar": None}
+GEBRUIKER = {"id": "80351110224678912", "username": "tester", "global_name": "Robin", "avatar": None}
 
 
 def ok(data):
@@ -433,7 +433,7 @@ def test_de_preview_toont_je_eigen_cijfers_ook_als_tekst(tab):
     t = tab().open()
     wacht_op(t, "() => document.querySelector('[data-kc-pod]').innerText.includes('1,234,567')")
     pod = t.page.locator("[data-kc-pod]").inner_text()
-    for verwacht in ("Owner", "Level", "27", "Vault Breaker", "1,234,567", "89,000", "400 / 1,000 XP"):
+    for verwacht in ("Robin", "Level", "27", "Vault Breaker", "1,234,567", "89,000", "400 / 1,000 XP"):
         assert verwacht in pod, verwacht
     assert t.page.locator(".kc-xp-spoor").get_attribute("aria-label") == "40 percent to the next level"
 
@@ -709,7 +709,7 @@ def test_een_preview_die_faalt_laat_het_kiezen_werken(tab):
     assert "Preview unavailable" in t.page.locator("[data-kc-previewstatus]").inner_text()
     tegel(t, "banner_circuit").click()
     assert t.page.locator("[data-kc-equip]").is_visible()
-    assert "Owner" in t.page.locator("[data-kc-pod]").inner_text(), "de tekstpreview blijft staan"
+    assert "Robin" in t.page.locator("[data-kc-pod]").inner_text(), "de tekstpreview blijft staan"
 
 
 def test_een_401_op_een_preview_toont_de_sessiemelding(tab):

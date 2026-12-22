@@ -3,7 +3,7 @@
  *
  * Bucky Mail uses DOT-form addresses: `local@host.tld`, e.g.
  *
- *     example_user@bucky.net      (the operator, derived from the Discord name)
+ *     _.robin___@bucky.net      (the operator, derived from the Discord name)
  *     security@bucky.net        system / security notices
  *     intel@shadownet.mail      NPC / story senders
  *
@@ -23,7 +23,7 @@ export const DEFAULT_HOST = "bucky.net";
 
 // A pragmatic dot-form matcher: a non-empty local part, '@', a host with at
 // least one dot and an alphabetic TLD of 2+ chars. Permissive in the local
-// part (the operator handle may contain dots/underscores like `example_user`).
+// part (the operator handle may contain dots/underscores like `_.robin___`).
 const ADDRESS_RE = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
 
 // `Display Name <local@host.tld>` form, used by some seed senders.
@@ -32,7 +32,7 @@ const DISPLAY_RE = /^\s*(.*?)\s*<\s*([^\s<>@]+@[^\s<>@]+\.[A-Za-z]{2,})\s*>\s*$/
 /**
  * Derive the operator's `<handle>@bucky.net` address from a Discord username.
  * Whitespace is stripped and any stray '@' removed; dots/underscores are kept
- * so `example_user` round-trips to `example_user@bucky.net`.
+ * so `_.robin___` round-trips to `_.robin___@bucky.net`.
  */
 export function fromUsername(username, host = DEFAULT_HOST) {
     const handle = String(username == null ? "" : username)

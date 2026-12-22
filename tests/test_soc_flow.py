@@ -1,6 +1,6 @@
 """Browsertest van de Flow-weergave van de SOC-regelbouwer (1.8.0, D2): de vierde weergave van dezelfde boom.
 
-Tweede ronde (feedback van Owner): een canvas zoals de NIEUWE Power Automate-designer. Vast: leeg begin met
+Tweede ronde (feedback van de eigenaar): een canvas zoals de NIEUWE Power Automate-designer. Vast: leeg begin met
 "Add a trigger", een triggerkiezer met groepen en zoeken, kleine kaarten met een plus ertussen, het plusmenu
 (Add a condition / Add an action), een actiekiezer met zoeken en uitleg, de Condition met If true / If false
 ("Nothing happens", zonder plus), een paneel met de echte rijen en de teller, Test mode / Active, zoom, en elke
