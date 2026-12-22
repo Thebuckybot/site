@@ -5,7 +5,7 @@ Dit bewaakt wat die ronde veranderde. Elke test hieronder faalt op 6c0339d (de s
   documentElement ÉN body (de body heeft overflow-x: hidden, dus alleen documentElement ziet niets; het
   kenmerkenblok was op 320 px 355 px breed),
 - de focus blijft op een bruikbare plek als het venster breed wordt met de focus in het open menu,
-- bannertekst haalt op 390 px minstens 4,5:1 (laagste pixel) in beide thema's,
+- bannertekst haalt van 320 tot 1440 px minstens 4,5:1 (laagste pixel) in beide thema's,
 - links met target=_blank zeggen dat ze een nieuw tabblad openen,
 - de pagina vraagt /api/site/features niet zelf op (alleen js/site-version.js doet dat),
 - het LCP-element (de kristal-B) wordt vooraf geladen met hoge prioriteit,
@@ -159,12 +159,13 @@ def _slechtste_contrast(pg, breedte, selector):
 
 
 @pytest.mark.parametrize("thema", ["licht", "donker"])
-def test_bannertekst_contrast_op_390(browser, server, thema):
-    ctx, pg = _pagina(browser, server, 390, thema, bypass_csp=True)
+@pytest.mark.parametrize("breedte", [320, 390, 768, 861, 1024, 1440])
+def test_bannertekst_contrast(browser, server, thema, breedte):
+    ctx, pg = _pagina(browser, server, breedte, thema, bypass_csp=True)
     try:
         pg.evaluate("document.querySelectorAll('.reveal-pre').forEach((e) => e.classList.add('is-in'))")
-        alinea = _slechtste_contrast(pg, 390, ".banner p")
-        kop = _slechtste_contrast(pg, 390, ".banner h2")
+        alinea = _slechtste_contrast(pg, breedte, ".banner p")
+        kop = _slechtste_contrast(pg, breedte, ".banner h2")
         assert alinea >= 4.5, f"bannertekst {alinea:.2f} ({thema})"
         assert kop >= 3.0, f"bannerkop {kop:.2f} ({thema})"
     finally:
