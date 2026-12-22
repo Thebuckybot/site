@@ -54,10 +54,20 @@ const DEFAULT_TIMEOUT = 8000;
  */
 const SOFT_REFRESH_TTL = 60000;
 
+/**
+ * Read a property only when the object itself has it. Request settings must
+ * never come from a prototype: one polluted property there would otherwise
+ * decide the method, body or address of every call with the session cookie.
+ */
+function own(object, key) {
+    return object && Object.prototype.hasOwnProperty.call(object, key) ? object[key] : undefined;
+}
+
 /** Resolve the backend base URL, honouring an embedder override. */
 function resolveBase() {
-    if (typeof window !== "undefined" && window.BUCKY_API_BASE) {
-        return String(window.BUCKY_API_BASE).replace(/\/+$/, "");
+    const override = typeof window !== "undefined" ? own(window, "BUCKY_API_BASE") : undefined;
+    if (override) {
+        return String(override).replace(/\/+$/, "");
     }
     return DEFAULT_BASE;
 }
@@ -124,37 +134,39 @@ async function request(path, options = {}) {
 
     const controller =
         typeof AbortController === "function" ? new AbortController() : null;
-    const timeoutMs = options.timeout || DEFAULT_TIMEOUT;
+    const timeoutMs = own(options, "timeout") || DEFAULT_TIMEOUT;
     const timer = controller
         ? setTimeout(() => controller.abort(), timeoutMs)
         : null;
 
-    const headers = { Accept: "application/json", ...(options.headers || {}) };
+    // No prototype: fetch() reads inherited members of the objects it is given.
+    const headers = Object.assign(Object.create(null), { Accept: "application/json" }, own(options, "headers"));
 
     // Phase 5.0A — JSON body support (the mail platform is the VM's first WRITE
     // surface: send / mark-read are POSTs). A body is serialised to JSON and the
     // Content-Type set unless the caller already provided one.
     let bodyPayload;
-    if (options.body !== undefined && options.body !== null) {
-        bodyPayload = typeof options.body === "string"
-            ? options.body
-            : JSON.stringify(options.body);
+    const body = own(options, "body");
+    if (body !== undefined && body !== null) {
+        bodyPayload = typeof body === "string"
+            ? body
+            : JSON.stringify(body);
         if (!headers["Content-Type"] && !headers["content-type"]) {
             headers["Content-Type"] = "application/json";
         }
     }
 
     try {
-        const response = await fetch(url, {
-            method: options.method || "GET",
+        const response = await fetch(url, Object.assign(Object.create(null), {
+            method: own(options, "method") || "GET",
             headers,
             // Ingelogd: de sessiecookie gaat mee. Een expliciete `omit` (een
             // publieke lezing) wint nog steeds.
-            credentials: options.credentials
+            credentials: own(options, "credentials")
                 || (_signedIn ? "include" : "omit"),
             body: bodyPayload,
             signal: controller ? controller.signal : undefined,
-        });
+        }));
 
         if (!response.ok) {
             return {

@@ -31,7 +31,11 @@
  *
  * SAFETY MODEL
  *   The interpreter never reaches host code: no eval, no Function, no IO, no
- *   network. The original interpreter guaranteed termination by having no
+ *   network. Scripts can come from another player and run inside the signed-in
+ *   page, so a script value must never lead to a host object either: names that
+ *   reach a prototype are refused, only own properties are visible, script dicts
+ *   have no prototype, and large values are bounded (see SANDBOX BOUNDARY).
+ *   The original interpreter guaranteed termination by having no
  *   loops; now that loops and recursion exist, termination is guaranteed by
  *   hard budgets instead — a step budget, a per-loop iteration cap, a call
  *   recursion-depth cap and an output-line cap. Exceeding any budget yields a
@@ -51,8 +55,15 @@ const DEFAULT_LIMITS = {
     loops: 100000,   // iterations of any single loop
     depth: 200,      // call recursion depth
     output: 2000,    // printed lines
-    range: 1000000   // max range() length
+    range: 1000000,  // max range() length
+    text: 1000000,   // characters in one string
+    items: 1000000,  // entries in one list
+    outputChars: 1000000, // characters printed per run
+    allocation: 40000000  // characters + entries in large values created per run
 };
+
+/** Values smaller than this are free; the step budget already bounds them. */
+const ALLOCATION_FLOOR = 256;
 
 /**
  * The input() marker. input() is NOT a callable — it is a sentinel the
@@ -810,12 +821,110 @@ class PyFunction {
     }
 }
 
+// ----- SANDBOX BOUNDARY ------------------------------------------------------
+
+const FORBIDDEN_NAMES = new Set(["constructor", "prototype"]);
+// Every dunder: __proto__, __defineGetter__ and friends, and the markers the
+// interpreter itself uses (__module__, __input__, ...), so none can be forged.
+const DUNDER = /^__[\s\S]*__$/;
+
+function hasOwn(obj, key) {
+    return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+/** Refuse a script-chosen name that could reach a prototype. */
+function checkName(name, line) {
+    if (FORBIDDEN_NAMES.has(name) || DUNDER.test(name)) {
+        throw new BuckyError("SecurityError", `the name '${name}' is not allowed`, line, name);
+    }
+    return name;
+}
+
+/** A subscript / dict-method key, as the property name it becomes. */
+function keyOf(key, line) {
+    return checkName(String(checkSize(key)), line);
+}
+
+/** A script dict: no prototype, optionally filled from another object's own keys. */
+export function makeDict(source) {
+    const dict = Object.create(null);
+    // Host code coerces script values with String(); keep that working. A symbol,
+    // so no script key can reach or replace it.
+    Object.defineProperty(dict, Symbol.toPrimitive, { value: () => "[object Object]" });
+    if (source) for (const k of Object.keys(source)) dict[k] = source[k];
+    return dict;
+}
+
+/** JSON.parse for data a script can write: dicts without prototype, no dunder keys. */
+export function parseData(text) {
+    return JSON.parse(text, (key, value) => {
+        if (DUNDER.test(key)) return undefined;
+        return value && typeof value === "object" && !Array.isArray(value) ? makeDict(value) : value;
+    });
+}
+
+export function checkText(length, line) {
+    if (length > DEFAULT_LIMITS.text) {
+        throw new BuckyError("MemoryError", `text too large (limit ${DEFAULT_LIMITS.text} characters)`, line || 0);
+    }
+}
+
+export function checkItems(length, line) {
+    if (length > DEFAULT_LIMITS.items) {
+        throw new BuckyError("MemoryError", `list too large (limit ${DEFAULT_LIMITS.items} items)`, line || 0);
+    }
+}
+
+/**
+ * Refuse a value that is too big once fully unfolded, before anything walks or
+ * prints it. A list holding itself twice, forty levels deep, is tiny in memory
+ * and endless to print; a self-referencing list ends here too. Returns `value`.
+ */
+function checkSize(value) {
+    if (typeof value !== "string" && (value === null || typeof value !== "object")) return value;
+    const limit = 2 * DEFAULT_LIMITS.text;
+    let total = 0;
+    const stack = [value];
+    while (stack.length) {
+        const v = stack.pop();
+        if (typeof v === "string") total += v.length;
+        else if (Array.isArray(v)) {
+            total += v.length;
+            if (total <= limit) for (let i = 0; i < v.length; i++) stack.push(v[i]);
+        } else if (isDict(v) || isNamespace(v)) {
+            for (const k of Object.keys(v)) { total += k.length + 1; stack.push(v[k]); }
+        }
+        if (total > limit) {
+            throw new BuckyError("MemoryError", "value too large or self-referencing (size limit)", 0);
+        }
+    }
+    return value;
+}
+
+/**
+ * A plain data object. Host prototypes, class instances and the interpreter's
+ * own marker objects (input, the form/menu widgets) are not dicts.
+ */
 function isDict(v) {
-    return v && typeof v === "object" && !Array.isArray(v) && !v.__pyfunc__ && !v.__module__;
+    if (!v || typeof v !== "object" || v === Object.prototype) return false;
+    const proto = Object.getPrototypeOf(v);
+    if (proto !== null && proto !== Object.prototype) return false;
+    return !isNamespace(v) && !hasOwn(v, "__pyfunc__") && !hasOwn(v, "__input__")
+        && !hasOwn(v, "__interactive__");
 }
 
 /** Render a value the way Python's str()/print would. */
 function pyStr(value) {
+    const text = render(checkSize(value));
+    checkText(text.length);
+    return text;
+}
+function pyRepr(value) {
+    const text = renderRepr(checkSize(value));
+    checkText(text.length);
+    return text;
+}
+function render(value) {
     if (value === true) return "True";
     if (value === false) return "False";
     if (value === null || value === undefined) return "None";
@@ -825,18 +934,18 @@ function pyStr(value) {
     if (value && value.__display__ === true) return String(value.text == null ? "" : value.text);
     if (typeof value === "string") return value;
     if (typeof value === "number") return numStr(value);
-    if (Array.isArray(value)) return "[" + value.map(pyRepr).join(", ") + "]";
+    if (Array.isArray(value)) return "[" + value.map(renderRepr).join(", ") + "]";
     if (value instanceof PyFunction) return `<function ${value.def.name}>`;
     if (value && value.__module__) return `<module ${value.__name__ || ""}>`;
     if (typeof value === "function") return `<builtin ${value.pyName || "fn"}>`;
     if (isDict(value)) {
-        return "{" + Object.keys(value).map((k) => `${pyRepr(k)}: ${pyRepr(value[k])}`).join(", ") + "}";
+        return "{" + Object.keys(value).map((k) => `${renderRepr(k)}: ${renderRepr(value[k])}`).join(", ") + "}";
     }
     return String(value);
 }
-function pyRepr(value) {
+function renderRepr(value) {
     if (typeof value === "string") return "'" + value.replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'";
-    return pyStr(value);
+    return render(value);
 }
 function numStr(n) {
     if (Number.isInteger(n)) return String(n);
@@ -885,6 +994,8 @@ class Interpreter {
         this.modules = options.modules || {};
         this.steps = 0;
         this.depth = 0;
+        this.allocated = 0;
+        this.outputChars = 0;
         this.global = new Scope(null);
         this.callStack = [];
         // Program arguments -> global `args` (user args, program name excluded).
@@ -901,6 +1012,20 @@ class Interpreter {
         }
     }
 
+    /** Count the size of a newly produced value against the run's budget. */
+    charge(value) {
+        let size = 0;
+        if (typeof value === "string" || Array.isArray(value)) size = value.length;
+        else if (isDict(value)) size = Object.keys(value).length;
+        if (size > ALLOCATION_FLOOR) {
+            this.allocated += size;
+            if (this.allocated > this.limits.allocation) {
+                throw new BuckyError("MemoryError", "memory limit exceeded: this run created too much data", 0);
+            }
+        }
+        return value;
+    }
+
     print(...vals) {
         // Phase 4.5B BUG 3: a lone, already-streamed display token (the return of
         // table.render()/status.card()/progress.*/notify) must NOT be re-emitted,
@@ -911,7 +1036,8 @@ class Interpreter {
             return null;
         }
         const line = vals.map(pyStr).join(" ");
-        if (this.output.length >= this.limits.output) {
+        this.outputChars += line.length;
+        if (this.output.length >= this.limits.output || this.outputChars > this.limits.outputChars) {
             throw new BuckyError("RuntimeError", "output limit reached", 0);
         }
         this.output.push(line);
@@ -953,7 +1079,7 @@ class Interpreter {
             case "AugAssign": {
                 const current = yield* this.eval(stmt.target, scope);
                 const rhs = yield* this.eval(stmt.value, scope);
-                yield* this.assign(stmt.target, this.binop(stmt.op, current, rhs, stmt.line), scope);
+                yield* this.assign(stmt.target, this.charge(this.binop(stmt.op, current, rhs, stmt.line)), scope);
                 return;
             }
             case "If": {
@@ -1072,7 +1198,8 @@ class Interpreter {
             return;
         }
         stmt.names.forEach(({ name, alias }) => {
-            if (!(name in mod)) {
+            checkName(name, stmt.line);
+            if (!hasOwn(mod, name)) {
                 throw new BuckyError("ImportError", `cannot import name '${name}' from '${stmt.module}'`, stmt.line, name);
             }
             scope.set(alias || name, mod[name]);
@@ -1090,10 +1217,14 @@ class Interpreter {
             const obj = yield* this.eval(target.object, scope);
             const key = yield* this.eval(target.index, scope);
             if (Array.isArray(obj)) {
+                if (!Number.isInteger(key)) throw new BuckyError("TypeError", "indices must be integers", target.line);
                 const idx = key < 0 ? obj.length + key : key;
+                if (idx < 0 || idx >= obj.length) {
+                    throw new BuckyError("IndexError", "assignment index out of range", target.line);
+                }
                 obj[idx] = value;
             } else if (isDict(obj)) {
-                obj[String(key)] = value;
+                obj[keyOf(key, target.line)] = value;
             } else {
                 throw new BuckyError("TypeError", "object does not support item assignment", target.line);
             }
@@ -1101,7 +1232,7 @@ class Interpreter {
         }
         if (target.type === "Attribute") {
             const obj = yield* this.eval(target.object, scope);
-            if (isDict(obj) || isNamespace(obj)) obj[target.attr] = value;
+            if (isDict(obj) || isNamespace(obj)) obj[checkName(target.attr, target.line)] = value;
             else throw new BuckyError("TypeError", "cannot set attribute on this value", target.line);
             return;
         }
@@ -1142,7 +1273,7 @@ class Interpreter {
             case "Num": return node.value;
             case "Str": return node.value;
             case "Const": return node.value;
-            case "FStr": return yield* this.evalFString(node.value, scope, node.line);
+            case "FStr": return this.charge(yield* this.evalFString(node.value, scope, node.line));
             case "Name": {
                 const s = scope.hasLocalChain(node.id);
                 if (!s) throw new BuckyError("NameError", `name '${node.id}' is not defined`, node.line, node.id);
@@ -1155,10 +1286,10 @@ class Interpreter {
                 return out;
             }
             case "Dict": {
-                const obj = {};
+                const obj = makeDict();
                 for (let i = 0; i < node.keys.length; i++) {
-                    const k = yield* this.eval(node.keys[i], scope);
-                    obj[String(k)] = yield* this.eval(node.values[i], scope);
+                    const k = keyOf(yield* this.eval(node.keys[i], scope), node.line);
+                    obj[k] = yield* this.eval(node.values[i], scope);
                 }
                 return obj;
             }
@@ -1169,14 +1300,14 @@ class Interpreter {
             }
             case "Unary": {
                 if (node.op === "not") return !truthy(yield* this.eval(node.operand, scope));
-                const v = yield* this.eval(node.operand, scope);
+                const v = checkSize(yield* this.eval(node.operand, scope));
                 if (node.op === "-") return -v;
                 return +v;
             }
             case "BinOp": {
                 const l = yield* this.eval(node.left, scope);
                 const r = yield* this.eval(node.right, scope);
-                return this.binop(node.op, l, r, node.line);
+                return this.charge(this.binop(node.op, l, r, node.line));
             }
             case "Compare": {
                 const l = yield* this.eval(node.left, scope);
@@ -1195,7 +1326,7 @@ class Interpreter {
                 return this.subscript(obj, idx, node.line);
             }
             case "Slice":
-                return yield* this.slice(node, scope);
+                return this.charge(yield* this.slice(node, scope));
             case "Call":
                 return yield* this.evalCall(node, scope);
             default:
@@ -1231,6 +1362,7 @@ class Interpreter {
                     throw new BuckyError("SyntaxError", `invalid f-string expression: ${exprText.trim()}`, line);
                 }
                 out += pyStr(yield* this.eval(astNode, scope));
+                checkText(out.length, line);
                 continue;
             }
             if (ch === "}") {
@@ -1251,16 +1383,33 @@ class Interpreter {
     }
 
     binop(op, a, b, line) {
+        // Any operator may coerce a list to text.
+        if (typeof a === "object" || typeof b === "object") { checkSize(a); checkSize(b); }
         switch (op) {
             case "+":
                 if (typeof a === "number" && typeof b === "number") return a + b;
-                if (Array.isArray(a) && Array.isArray(b)) return a.concat(b);
-                if (typeof a === "string" || typeof b === "string") return pyStr(a) + pyStr(b);
+                if (Array.isArray(a) && Array.isArray(b)) { checkItems(a.length + b.length, line); return a.concat(b); }
+                if (typeof a === "string" || typeof b === "string") {
+                    const left = pyStr(a);
+                    const right = pyStr(b);
+                    checkText(left.length + right.length, line);
+                    return left + right;
+                }
                 return a + b;
             case "-": return a - b;
             case "*":
-                if (typeof a === "string" && typeof b === "number") return a.repeat(Math.max(0, b | 0));
-                if (Array.isArray(a) && typeof b === "number") { const r = []; for (let k = 0; k < b; k++) r.push(...a); return r; }
+                if (typeof a === "string" && typeof b === "number") {
+                    const times = Math.max(0, Math.floor(b)) || 0;
+                    checkText(a.length * times, line);
+                    return a.repeat(times);
+                }
+                if (Array.isArray(a) && typeof b === "number") {
+                    const r = [];
+                    const times = a.length ? Math.max(0, Math.ceil(b)) : 0;
+                    checkItems(a.length * times, line);
+                    for (let k = 0; k < times; k++) for (let j = 0; j < a.length; j++) r.push(a[j]);
+                    return r;
+                }
                 return a * b;
             case "/":
                 if (b === 0) throw new BuckyError("ZeroDivisionError", "division by zero", line);
@@ -1287,6 +1436,7 @@ class Interpreter {
     }
 
     compare(op, a, b, line) {
+        if (typeof a === "object" || typeof b === "object") { checkSize(a); checkSize(b); }
         switch (op) {
             case "==": return pyEquals(a, b);
             case "!=": return !pyEquals(a, b);
@@ -1305,22 +1455,22 @@ class Interpreter {
 
     contains(container, item, line) {
         if (Array.isArray(container)) return container.some((x) => pyEquals(x, item));
-        if (typeof container === "string") return container.includes(String(item));
-        if (isDict(container)) return Object.prototype.hasOwnProperty.call(container, String(item));
+        if (typeof container === "string") return container.includes(String(checkSize(item)));
+        if (isDict(container)) return hasOwn(container, String(checkSize(item)));
         throw new BuckyError("TypeError", "argument is not iterable", line);
     }
 
     subscript(obj, key, line) {
         if (Array.isArray(obj) || typeof obj === "string") {
             let idx = key;
-            if (typeof idx !== "number") throw new BuckyError("TypeError", "indices must be integers", line);
+            if (!Number.isInteger(idx)) throw new BuckyError("TypeError", "indices must be integers", line);
             if (idx < 0) idx += obj.length;
             if (idx < 0 || idx >= obj.length) throw new BuckyError("IndexError", "index out of range", line);
             return obj[idx];
         }
         if (isDict(obj)) {
-            const k = String(key);
-            if (!(k in obj)) throw new BuckyError("KeyError", `'${k}'`, line, k);
+            const k = keyOf(key, line);
+            if (!hasOwn(obj, k)) throw new BuckyError("KeyError", `'${k}'`, line, k);
             return obj[k];
         }
         throw new BuckyError("TypeError", `'${typeName(obj)}' object is not subscriptable`, line);
@@ -1348,7 +1498,7 @@ class Interpreter {
             throw new BuckyError("TypeError", "object is not sliceable", node.line);
         }
         const len = obj.length;
-        const step = node.step != null ? (yield* this.eval(node.step, scope)) : 1;
+        const step = node.step != null ? checkSize(yield* this.eval(node.step, scope)) : 1;
         if (step === 0) {
             throw new BuckyError("ValueError", "slice step cannot be zero", node.line);
         }
@@ -1356,12 +1506,12 @@ class Interpreter {
 
         let startRaw = omlaag ? len - 1 : 0;
         if (node.start != null) {
-            startRaw = yield* this.eval(node.start, scope);
+            startRaw = checkSize(yield* this.eval(node.start, scope));
             if (startRaw < 0) startRaw += len;
         }
         let stopRaw = omlaag ? -1 : len;
         if (node.stop != null) {
-            stopRaw = yield* this.eval(node.stop, scope);
+            stopRaw = checkSize(yield* this.eval(node.stop, scope));
             if (stopRaw < 0) stopRaw += len;
         }
 
@@ -1383,16 +1533,17 @@ class Interpreter {
 
     getAttr(obj, name, line) {
         if (isNamespace(obj)) {
-            if (name in obj) return obj[name];
+            if (name !== "__name__") checkName(name, line);
+            if (hasOwn(obj, name)) return obj[name];
             throw new BuckyError("AttributeError", `module has no attribute '${name}'`, line, name);
         }
+        checkName(name, line);
         const method = lookupMethod(obj, name, this);
         if (method) return method;
-        if (isDict(obj) && name in obj) return obj[name];
-        // Own-property fallback for host-provided rich values (e.g. the `args`
-        // flag parser attaches has()/get()/raw()/flags() to its list). Only OWN
-        // function props resolve — prototype methods (push, map, ...) never leak.
-        if (obj && typeof obj === "object" && Object.prototype.hasOwnProperty.call(obj, name) && typeof obj[name] === "function") {
+        if (isDict(obj) && hasOwn(obj, name)) return obj[name];
+        // Own-property fallback for the `args` list (has()/get()/raw()/flags()).
+        // Only OWN function props resolve; prototype methods never leak.
+        if (Array.isArray(obj) && hasOwn(obj, name) && typeof obj[name] === "function") {
             return obj[name];
         }
         throw new BuckyError("AttributeError", `'${typeName(obj)}' object has no attribute '${name}'`, line, name);
@@ -1419,7 +1570,7 @@ class Interpreter {
         // same friendly "needs the interactive Terminal" error input() raises.
         if (callee && callee.__interactive__ === true) {
             const iargs = [];
-            for (const a of node.args) iargs.push(yield* this.eval(a.value, scope));
+            for (const a of node.args) iargs.push(checkSize(yield* this.eval(a.value, scope)));
             let prompt = "";
             if (typeof callee.prompt === "function") {
                 try { prompt = String(callee.prompt(iargs, this) || ""); } catch (_e) { prompt = ""; }
@@ -1429,10 +1580,10 @@ class Interpreter {
             return typeof callee.resume === "function" ? callee.resume(line, iargs, this) : line;
         }
         const args = [];
-        const kwargs = {};
+        const kwargs = makeDict();
         for (const a of node.args) {
             const v = yield* this.eval(a.value, scope);
-            if (a.kw) kwargs[a.kw] = v;
+            if (a.kw) kwargs[checkName(a.kw, node.line)] = v;
             else args.push(v);
         }
         return yield* this.callValue(callee, args, kwargs, node.line);
@@ -1444,7 +1595,16 @@ class Interpreter {
         }
         if (typeof callee === "function") {
             try {
+                // Host functions stringify and walk their arguments.
+                if (!callee.trusted) {
+                    args.forEach(checkSize);
+                    Object.keys(kwargs).forEach((k) => checkSize(kwargs[k]));
+                }
                 const r = callee(args, kwargs, this);
+                if (typeof r === "string") checkText(r.length, line);
+                else if (Array.isArray(r)) checkItems(r.length, line);
+                // A borrowed value (d.get, l.pop) already exists: not charged.
+                if (!callee.borrows) this.charge(r);
                 return r === undefined ? null : r;
             } catch (e) {
                 if (e instanceof BuckyError || e instanceof ReturnSignal || e === BREAK || e === CONTINUE || (e && e.__exit__)) throw e;
@@ -1464,7 +1624,7 @@ class Interpreter {
         for (let idx = 0; idx < params.length; idx++) {
             const p = params[idx];
             if (idx < args.length) scope.set(p.name, args[idx]);
-            else if (p.name in kwargs) scope.set(p.name, kwargs[p.name]);
+            else if (hasOwn(kwargs, p.name)) scope.set(p.name, kwargs[p.name]);
             else if (p.default !== null) scope.set(p.name, yield* this.eval(p.default, fn.env));
             else { this.depth--; throw new BuckyError("TypeError", `${fn.def.name}() missing argument '${p.name}'`, line, p.name); }
         }
@@ -1489,7 +1649,7 @@ class Interpreter {
 // ----- value helpers reused by methods/builtins -----------------------------
 
 function isNamespace(v) {
-    return v && typeof v === "object" && v.__module__ === true;
+    return !!v && typeof v === "object" && hasOwn(v, "__module__") && v.__module__ === true;
 }
 function typeName(v) {
     if (v === null || v === undefined) return "NoneType";
@@ -1503,13 +1663,19 @@ function typeName(v) {
 }
 function pyEquals(a, b) {
     if (a === b) return true;
+    checkSize(a);
+    checkSize(b);
+    return equalValues(a, b);
+}
+function equalValues(a, b) {
+    if (a === b) return true;
     if (Array.isArray(a) && Array.isArray(b)) {
-        return a.length === b.length && a.every((x, i) => pyEquals(x, b[i]));
+        return a.length === b.length && a.every((x, i) => equalValues(x, b[i]));
     }
     if (isDict(a) && isDict(b)) {
         const ka = Object.keys(a);
         const kb = Object.keys(b);
-        return ka.length === kb.length && ka.every((k) => k in b && pyEquals(a[k], b[k]));
+        return ka.length === kb.length && ka.every((k) => hasOwn(b, k) && equalValues(a[k], b[k]));
     }
     return false;
 }
@@ -1533,15 +1699,29 @@ function native(name, fn) {
     fn.pyName = name;
     return fn;
 }
+/** A native that may receive any value as it is: it never stringifies unchecked. */
+function trusted(fn) {
+    fn.trusted = true;
+    return fn;
+}
+/** A native that returns an existing value rather than a new one. */
+function borrows(fn) {
+    fn.borrows = true;
+    return fn;
+}
 
 function lookupMethod(obj, name, interp) {
-    if (typeof obj === "string") return STRING_METHODS[name] ? bindMethod(STRING_METHODS[name], obj) : null;
-    if (Array.isArray(obj)) return LIST_METHODS[name] ? bindMethod(LIST_METHODS[name], obj) : null;
-    if (isDict(obj)) return DICT_METHODS[name] ? bindMethod(DICT_METHODS[name], obj) : null;
-    return null;
+    let table = null;
+    if (typeof obj === "string") table = STRING_METHODS;
+    else if (Array.isArray(obj)) table = LIST_METHODS;
+    else if (isDict(obj)) table = DICT_METHODS;
+    return table && hasOwn(table, name) ? bindMethod(table[name], obj) : null;
 }
 function bindMethod(fn, self) {
-    return native(fn.pyName || "method", (args, kwargs, interp) => fn(self, args, kwargs, interp));
+    const bound = native(fn.pyName || "method", (args, kwargs, interp) => fn(self, args, kwargs, interp));
+    bound.trusted = fn.trusted;
+    bound.borrows = fn.borrows;
+    return bound;
 }
 
 const STRING_METHODS = {
@@ -1552,16 +1732,30 @@ const STRING_METHODS = {
     rstrip: native("rstrip", (s, a) => a && a[0] ? trimChars(s, a[0], false, true) : s.replace(/\s+$/, "")),
     title: native("title", (s) => s.replace(/\w\S*/g, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase())),
     capitalize: native("capitalize", (s) => s ? s[0].toUpperCase() + s.slice(1).toLowerCase() : s),
-    replace: native("replace", (s, a) => s.split(a[0]).join(a[1])),
+    replace: native("replace", (s, a) => {
+        const parts = s.split(a[0]);
+        const by = a[1] === undefined ? "," : String(a[1]);
+        checkText(parts.reduce((n, p) => n + p.length, (parts.length - 1) * by.length));
+        return parts.join(by);
+    }),
     split: native("split", (s, a) => (a && a[0] != null ? s.split(a[0]) : s.trim().split(/\s+/).filter(Boolean))),
-    join: native("join", (s, a) => (a[0] || []).map(pyStr).join(s)),
+    join: native("join", (s, a) => {
+        let length = 0;
+        const parts = (a[0] || []).map((v) => {
+            const text = pyStr(v);
+            length += text.length + s.length;
+            checkText(length - s.length);
+            return text;
+        });
+        return parts.join(s);
+    }),
     startswith: native("startswith", (s, a) => s.startsWith(a[0])),
     endswith: native("endswith", (s, a) => s.endsWith(a[0])),
     find: native("find", (s, a) => s.indexOf(a[0])),
     count: native("count", (s, a) => a[0] === "" ? s.length + 1 : s.split(a[0]).length - 1),
-    zfill: native("zfill", (s, a) => s.padStart(a[0], "0")),
-    ljust: native("ljust", (s, a) => s.padEnd(a[0], a[1] || " ")),
-    rjust: native("rjust", (s, a) => s.padStart(a[0], a[1] || " ")),
+    zfill: native("zfill", (s, a) => { checkText(Number(a[0])); return s.padStart(a[0], "0"); }),
+    ljust: native("ljust", (s, a) => { checkText(Number(a[0])); return s.padEnd(a[0], a[1] || " "); }),
+    rjust: native("rjust", (s, a) => { checkText(Number(a[0])); return s.padStart(a[0], a[1] || " "); }),
     // BLOK 4 - de methoden waar een speler het snelst tegenaan loopt. Ze zijn
     // los stuk voor stuk triviaal, en samen schelen ze meer frustratie dan
     // try/except: dit is wat je typt zodra je tekst uit een leak of een
@@ -1581,6 +1775,7 @@ const STRING_METHODS = {
         (a[0] && s.endsWith(a[0]) ? s.slice(0, -a[0].length) : s)),
     center: native("center", (s, a) => {
         const n = Number(a[0]) || 0;
+        checkText(n);
         if (s.length >= n) return s;
         const links = Math.floor((n - s.length) / 2);
         const vul = a.length > 1 ? String(a[1])[0] : " ";
@@ -1608,7 +1803,13 @@ const STRING_METHODS = {
     }),
     format: native("format", (s, a) => {
         let idx = 0;
-        return s.replace(/\{\}/g, () => pyStr(a[idx++]));
+        let length = s.length;
+        return s.replace(/\{\}/g, () => {
+            const text = pyStr(a[idx++]);
+            length += text.length;
+            checkText(length);
+            return text;
+        });
     })
 };
 function trimChars(s, chars, left, right) {
@@ -1620,17 +1821,23 @@ function trimChars(s, chars, left, right) {
 }
 
 const LIST_METHODS = {
-    append: native("append", (l, a) => { l.push(a[0]); return null; }),
-    extend: native("extend", (l, a) => { (a[0] || []).forEach((x) => l.push(x)); return null; }),
-    insert: native("insert", (l, a) => { l.splice(a[0], 0, a[1]); return null; }),
-    pop: native("pop", (l, a) => (a.length ? l.splice(a[0], 1)[0] : l.pop())),
-    remove: native("remove", (l, a) => { const i = l.findIndex((x) => pyEquals(x, a[0])); if (i >= 0) l.splice(i, 1); return null; }),
-    index: native("index", (l, a) => l.findIndex((x) => pyEquals(x, a[0]))),
-    count: native("count", (l, a) => l.filter((x) => pyEquals(x, a[0])).length),
-    sort: native("sort", (l, a, kw) => { sortInPlace(l, kw); return null; }),
-    clear: native("clear", (l) => { l.length = 0; return null; }),
-    reverse: native("reverse", (l) => { l.reverse(); return null; }),
-    copy: native("copy", (l) => l.slice())
+    append: trusted(native("append", (l, a) => { checkItems(l.length + 1); l.push(a[0]); return null; })),
+    extend: trusted(native("extend", (l, a, kw, interp) => {
+        const more = a[0] || [];
+        checkItems(l.length + (more.length || 0));
+        interp.charge(more);
+        more.forEach((x) => l.push(x));
+        return null;
+    })),
+    insert: trusted(native("insert", (l, a) => { checkItems(l.length + 1); l.splice(checkSize(a[0]), 0, a[1]); return null; })),
+    pop: trusted(borrows(native("pop", (l, a) => (a.length ? l.splice(checkSize(a[0]), 1)[0] : l.pop())))),
+    remove: trusted(native("remove", (l, a) => { const i = l.findIndex((x) => pyEquals(x, a[0])); if (i >= 0) l.splice(i, 1); return null; })),
+    index: trusted(native("index", (l, a) => l.findIndex((x) => pyEquals(x, a[0])))),
+    count: trusted(native("count", (l, a) => l.filter((x) => pyEquals(x, a[0])).length)),
+    sort: trusted(native("sort", (l, a, kw) => { sortInPlace(l, kw); return null; })),
+    clear: trusted(native("clear", (l) => { l.length = 0; return null; })),
+    reverse: trusted(native("reverse", (l) => { l.reverse(); return null; })),
+    copy: trusted(native("copy", (l) => l.slice()))
 };
 /**
  * `'%s scored %d' % value` — printf-style formatting.
@@ -1642,6 +1849,7 @@ const LIST_METHODS = {
 function pyFormat(fmt, arg, line) {
     const args = Array.isArray(arg) ? arg.slice() : [arg];
     let i = 0;
+    let length = fmt.length;
     const uit = fmt.replace(/%(-)?(\d+)?(?:\.(\d+))?([sdifgr%])/g,
         (heel, links, breedte, precisie, soort) => {
             if (soort === "%") return "%";
@@ -1658,8 +1866,11 @@ function pyFormat(fmt, arg, line) {
             else s = pyStr(v);
             if (breedte) {
                 const n = Number(breedte);
+                checkText(n, line);
                 s = links ? s.padEnd(n) : s.padStart(n);
             }
+            length += s.length;
+            checkText(length, line);
             return s;
         });
     if (i < args.length) {
@@ -1687,47 +1898,66 @@ function sortInPlace(l, kw) {
             + "a loop that appends [key, item] and sort that.", 0);
     }
     const rev = kw && truthy(kw.reverse);
+    checkSize(l);
     l.sort((x, y) => (x < y ? -1 : x > y ? 1 : 0));
     if (rev) l.reverse();
 }
 
 const DICT_METHODS = {
-    keys: native("keys", (d) => Object.keys(d)),
-    values: native("values", (d) => Object.values(d)),
-    items: native("items", (d) => Object.keys(d).map((k) => [k, d[k]])),
-    get: native("get", (d, a) => (a[0] in d ? d[a[0]] : (a.length > 1 ? a[1] : null))),
-    copy: native("copy", (d) => ({ ...d })),
-    update: native("update", (d, a) => { Object.assign(d, a[0] || {}); return null; }),
+    keys: trusted(native("keys", (d) => Object.keys(d))),
+    values: trusted(native("values", (d) => Object.values(d))),
+    items: trusted(native("items", (d) => Object.keys(d).map((k) => [k, d[k]]))),
+    get: trusted(borrows(native("get", (d, a) => {
+        const k = keyOf(a[0]);
+        return hasOwn(d, k) ? d[k] : (a.length > 1 ? a[1] : null);
+    }))),
+    copy: trusted(native("copy", (d) => makeDict(d))),
+    update: trusted(native("update", (d, a, kw, interp) => {
+        const more = a[0] || {};
+        interp.charge(more);
+        for (const k of Object.keys(more)) d[checkName(k)] = more[k];
+        return null;
+    })),
     // Blok 4. `setdefault` is wat je typt bij de eerste teller of groepering,
     // en zonder hem schrijf je elke keer drie regels met een `in`-controle.
-    setdefault: native("setdefault", (d, a) => {
-        const k = String(a[0]);
-        if (!(k in d)) d[k] = a.length > 1 ? a[1] : null;
+    setdefault: trusted(borrows(native("setdefault", (d, a) => {
+        const k = keyOf(a[0]);
+        if (!hasOwn(d, k)) d[k] = a.length > 1 ? a[1] : null;
         return d[k];
-    }),
-    clear: native("clear", (d) => { Object.keys(d).forEach((k) => delete d[k]); return null; }),
-    pop: native("pop", (d, a) => { const k = String(a[0]); if (k in d) { const v = d[k]; delete d[k]; return v; } return a.length > 1 ? a[1] : null; })
+    }))),
+    clear: trusted(native("clear", (d) => { Object.keys(d).forEach((k) => delete d[k]); return null; })),
+    pop: trusted(borrows(native("pop", (d, a) => {
+        const k = keyOf(a[0]);
+        if (hasOwn(d, k)) { const v = d[k]; delete d[k]; return v; }
+        return a.length > 1 ? a[1] : null;
+    })))
 };
 
 // ----- builtins --------------------------------------------------------------
 
 function makeBuiltins(interp) {
     return {
-        print: native("print", (args) => interp.print(...args)),
-        len: native("len", (a) => {
+        print: trusted(native("print", (args) => interp.print(...args))),
+        len: trusted(native("len", (a) => {
             const v = a[0];
             if (typeof v === "string" || Array.isArray(v)) return v.length;
             if (isDict(v)) return Object.keys(v).length;
             throw new BuckyError("TypeError", `object of type '${typeName(v)}' has no len()`, 0);
-        }),
+        })),
         range: native("range", (a) => {
             let start = 0, stop = 0, step = 1;
             if (a.length === 1) stop = a[0];
             else if (a.length >= 2) { start = a[0]; stop = a[1]; if (a.length >= 3) step = a[2]; }
             if (step === 0) throw new BuckyError("ValueError", "range() step must not be zero", 0);
             const out = [];
-            if (step > 0) for (let k = start; k < stop; k += step) { if (out.length > interp.limits.range) break; out.push(k); }
-            else for (let k = start; k > stop; k += step) { if (out.length > interp.limits.range) break; out.push(k); }
+            const push = (k) => {
+                if (out.length >= interp.limits.range) {
+                    throw new BuckyError("MemoryError", `range() too large (limit ${interp.limits.range} items)`, 0);
+                }
+                out.push(k);
+            };
+            if (step > 0) for (let k = start; k < stop; k += step) push(k);
+            else for (let k = start; k > stop; k += step) push(k);
             return out;
         }),
         str: native("str", (a) => (a.length ? pyStr(a[0]) : "")),
@@ -1746,11 +1976,11 @@ function makeBuiltins(interp) {
         }),
         bool: native("bool", (a) => truthy(a[0])),
         list: native("list", (a) => (a.length ? Array.from(interp.toIterable(a[0], 0)) : [])),
-        dict: native("dict", (a) => (a.length && isDict(a[0]) ? { ...a[0] } : {})),
+        dict: native("dict", (a) => makeDict(a.length && isDict(a[0]) ? a[0] : null)),
         abs: native("abs", (a) => Math.abs(a[0])),
         round: native("round", (a) => (a.length > 1 ? Number(a[0].toFixed(a[1])) : Math.round(a[0]))),
-        min: native("min", (a) => reduceNums(a, "min")),
-        max: native("max", (a) => reduceNums(a, "max")),
+        min: borrows(native("min", (a) => reduceNums(a, "min"))),
+        max: borrows(native("max", (a) => reduceNums(a, "max"))),
         sum: native("sum", (a) => { const l = a[0] || []; return l.reduce((s, x) => s + x, a.length > 1 ? a[1] : 0); }),
         sorted: native("sorted", (a, kw) => { const l = Array.from(interp.toIterable(a[0], 0)); sortInPlace(l, kw); return l; }),
         reversed: native("reversed", (a) => Array.from(interp.toIterable(a[0], 0)).reverse()),

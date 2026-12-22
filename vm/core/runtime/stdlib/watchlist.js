@@ -18,6 +18,7 @@
  * capability is asserted alongside `watchlist` because the store is file-backed.
  */
 import { mod, def, asList, raise } from "./kit.js";
+import { parseData } from "../../pseudoPython.js";
 
 const STORE = "/projects/data/watchlists.json";
 const CATEGORIES = ["operators", "organizations", "incidents"];
@@ -35,7 +36,7 @@ export function createWatchlistModule(ctx) {
         const r = fs.read(STORE);
         if (!r.ok) return { operators: [], organizations: [], incidents: [] };
         try {
-            const data = JSON.parse(r.content || "{}");
+            const data = parseData(r.content || "{}");
             return {
                 operators: asList(data.operators),
                 organizations: asList(data.organizations),
