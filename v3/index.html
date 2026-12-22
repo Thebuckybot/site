@@ -25,9 +25,12 @@
   <meta name="twitter:image" content="https://buckybot.app/pics/og/bucky-banner-1200x630.jpg" />
 
   <!-- Letters van de eigen site, nooit van Google (tests/test_fonts_lokaal.py). Alleen
-       wat boven de vouw staat wordt vooraf geladen: de kop (800) en de tekst (400). -->
+       wat boven de vouw staat wordt vooraf geladen: kop (800, ook cursief), tekst (400) en knoppen (600).
+       Komt een letter pas na de eerste layout binnen, dan volgt een tweede layout (op een telefoon ±200 ms). -->
   <link rel="preload" href="fonts/inter-800.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/inter-400.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/inter-600.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/inter-800-italic.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="img/renders/b.avif" as="image" type="image/avif" fetchpriority="high" imagesrcset="img/renders/b-600.avif 600w, img/renders/b.avif 1100w" imagesizes="(max-width: 599px) min(49vw, 254px), (max-width: 860px) min(42vw, 261px), min(24vw, 400px)" />
   <link rel="preload" href="img/renders/bucky.avif" as="image" type="image/avif" imagesrcset="img/renders/bucky-480.avif 480w, img/renders/bucky.avif 900w" imagesizes="(max-width: 599px) min(47vw, 242px), (max-width: 860px) min(40vw, 248px), min(23vw, 381px)" />
   <link rel="stylesheet" href="css/v3-basis.css" />

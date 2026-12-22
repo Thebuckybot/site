@@ -8,6 +8,7 @@ import { GOLF_NAMEN, golfPaden } from "./golven.js";
 
 const minderBeweging = window.matchMedia("(prefers-reduced-motion: reduce)");
 const wijzeMuis = window.matchMedia("(hover: hover) and (pointer: fine)");
+const smal = window.matchMedia("(max-width: 860px)");
 
 /* ---- A3. De cijfers ----------------------------------------------------------
    Uit /api/site/stats, zoals v2: alleen positieve gehele getallen komen op de pagina.
@@ -195,6 +196,9 @@ async function renders() {
    dat beeld staan. Hier beweegt alleen wat in beeld is, en zacht (±24 beeld/s). */
 function golven() {
     if (minderBeweging.matches) return;
+    // Onder 861 blijven de golven de stilstaande tekening uit de HTML: op een telefoon is elke hertekening een lange
+    // taak. Wordt het scherm breed, dan beginnen ze alsnog; wordt het weer smal, dan tekent de lus niet.
+    if (smal.matches) { smal.addEventListener("change", golven, { once: true }); return; }
     const lijst = [];
     for (const svg of document.querySelectorAll("svg.wave[data-wave]")) {
         const naam = svg.dataset.wave;
@@ -238,7 +242,7 @@ function golven() {
         const dt = ts - laatst;
         if (dt >= STAP) {
             t += dt / 1000 * 0.9; laatst = ts;
-            if (!document.hidden) {
+            if (!document.hidden && !smal.matches) {
                 for (const w of lijst) {
                     if (!w.zichtbaar) continue;
                     const nieuw = golfPaden(w.naam, t);
@@ -349,9 +353,22 @@ function onthul() {
     }
 }
 
-stats();
-renders();
-golven();
-parallax();
-kaarten();
-onthul();
+/* ---- Starten ---------------------------------------------------------------------
+   Pas na de eerste weergave, en elk onderdeel in een eigen taak. Meteen starten dwong de eerste layout binnen de
+   scripttaak af (op een telefoon een taak van een halve seconde, waarin een tik niets deed). De timer van 500 ms
+   is het vangnet voor als er geen animatieframe komt (verborgen tabblad). */
+const taken = [stats, renders, golven, parallax, kaarten, onthul];
+let gestart = false;
+function volgende() {
+    const taak = taken.shift();
+    if (!taak) return;
+    setTimeout(volgende, 0);    // eerst plannen: een onderdeel dat struikelt houdt de rest niet tegen
+    taak();
+}
+function start() {
+    if (gestart) return;
+    gestart = true;
+    volgende();
+}
+requestAnimationFrame(() => setTimeout(start, 0));
+setTimeout(start, 500);
