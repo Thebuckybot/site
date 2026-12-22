@@ -200,7 +200,7 @@ def test_user_menu_opens_closes_and_returns_the_focus(browser, server):
         assert pg.get_attribute(button, "aria-expanded") == "false"
         assert pg.evaluate("document.activeElement.classList.contains('ui-usermenu-btn')")
         pg.click(button)
-        pg.click("#h-servers")
+        pg.click("#h-profile")
         assert not pg.is_visible(".ui-usermenu-panel")
         # widening with the menu open loses no focus
         pg.click(button)
@@ -208,6 +208,77 @@ def test_user_menu_opens_closes_and_returns_the_focus(browser, server):
         pg.set_viewport_size({"width": 1440, "height": 900})
         pg.wait_for_timeout(200)
         assert pg.evaluate("document.activeElement.textContent.trim()") == "My cards"
+    finally:
+        ctx.close()
+
+
+_OUTSIDE = """(() => { const max = document.documentElement.clientWidth;
+  return [...document.querySelectorAll('.ui-usermenu-panel, .ui-usermenu-panel a, .ui-usermenu-panel button')]
+    .map((e) => { const r = e.getBoundingClientRect(); return [e.textContent.trim().slice(0, 20), Math.round(r.left), Math.round(r.right), max]; })
+    .filter((x) => x[1] < 0 || x[2] > max); })()"""
+
+
+@pytest.mark.parametrize("width,height", WIDTHS, ids=[f"{w}" for w, _ in WIDTHS])
+def test_user_menu_panel_is_inside_the_window(browser, server, width, height):
+    ctx, pg = _open(browser, server, width, height)
+    try:
+        pg.click(".ui-usermenu-btn")
+        assert pg.evaluate(_OUTSIDE) == []
+        assert pg.evaluate("document.documentElement.scrollWidth") == width
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("push", ["0 auto 0 0", "0 0 0 auto", "0 auto"], ids=["left", "right", "middle"])
+def test_user_menu_panel_fits_wherever_the_button_is(browser, server, push):
+    """A short name makes a narrow button; in the middle of 320 px neither side alignment fits the panel."""
+    ctx, pg = _open(browser, server, 320, 700, bypass_csp=True)
+    try:
+        pg.evaluate("document.querySelector('.ui-usermenu-btn').lastChild.textContent = 'al'")
+        pg.add_style_tag(content=".v3 .ui-usermenu { display: block; width: max-content; margin: %s; }" % push)
+        pg.click(".ui-usermenu-btn")
+        assert pg.evaluate(_OUTSIDE) == []
+    finally:
+        ctx.close()
+
+
+def test_an_open_user_menu_stays_inside_when_the_window_narrows(browser, server):
+    ctx, pg = _open(browser, server, 1440, 900)
+    try:
+        pg.click(".ui-usermenu-btn")
+        pg.set_viewport_size({"width": 320, "height": 700})
+        pg.wait_for_timeout(200)
+        assert pg.is_visible(".ui-usermenu-panel")
+        assert pg.evaluate(_OUTSIDE) == []
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("key,presses", [("Tab", 3), ("Shift+Tab", 1)])
+def test_tabbing_out_of_the_user_menu_closes_it(browser, server, key, presses):
+    ctx, pg = _open(browser, server, 390, 844)
+    try:
+        pg.focus(".ui-usermenu-btn")
+        pg.keyboard.press("Enter")
+        for _ in range(presses):
+            pg.keyboard.press(key)
+        assert not pg.is_visible(".ui-usermenu-panel")
+        assert pg.get_attribute(".ui-usermenu-btn", "aria-expanded") == "false"
+    finally:
+        ctx.close()
+
+
+def test_the_user_menu_stays_open_when_the_focus_goes_nowhere_or_up(browser, server):
+    """Safari does not focus a clicked button or link: the focus then leaves for nothing, or for an ancestor."""
+    ctx, pg = _open(browser, server, 390, 844)
+    try:
+        pg.focus(".ui-usermenu-btn")
+        pg.keyboard.press("Enter")
+        pg.evaluate("document.activeElement.blur()")
+        assert pg.is_visible(".ui-usermenu-panel")
+        pg.focus(".ui-usermenu-btn")
+        pg.evaluate("const m = document.querySelector('main'); m.tabIndex = -1; m.focus()")
+        assert pg.is_visible(".ui-usermenu-panel")
     finally:
         ctx.close()
 
@@ -259,6 +330,66 @@ def test_a_toast_without_an_action_leaves_after_six_seconds(browser, server):
         assert pg.evaluate("document.querySelectorAll('.ui-toast').length") == 2
         pg.clock.fast_forward(1000)
         assert pg.evaluate("[...document.querySelectorAll('.ui-toast span')].map((e) => e.textContent)") == ["Failed"]
+    finally:
+        ctx.close()
+
+
+_TOAST = """async (label) => { const m = await import('/v3/js/v3-componenten.js'); m.toast(label); }"""
+
+
+@pytest.mark.parametrize("how", ["Enter", "click"])
+def test_dismissing_a_toast_gives_the_focus_back(browser, server, how):
+    ctx, pg = _open(browser, server)
+    try:
+        pg.evaluate(_TOAST, "Saved")
+        pg.focus("[data-dialog-open]")
+        pg.focus("[data-toasts] button")
+        if how == "Enter":
+            pg.keyboard.press("Enter")
+        else:
+            pg.click("[data-toasts] button")
+        assert pg.evaluate("document.querySelectorAll('.ui-toast').length") == 0
+        assert pg.evaluate("document.activeElement.matches('[data-dialog-open]')")
+    finally:
+        ctx.close()
+
+
+def test_dismissing_a_toast_with_nothing_to_return_to_keeps_the_focus_in_the_page(browser, server):
+    ctx, pg = _open(browser, server)
+    try:
+        pg.evaluate(_TOAST, "Saved")
+        pg.focus("[data-toasts] button")
+        pg.keyboard.press("Enter")
+        assert pg.evaluate("document.activeElement.tagName") == "MAIN"
+        assert pg.evaluate("window.scrollY") == 0
+        pg.focus("[data-dialog-open]")
+        assert pg.evaluate("document.querySelector('main').getAttribute('tabindex')") is None
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("hold", ["hover", "focus"])
+def test_a_toast_stays_while_it_is_hovered_or_has_the_focus(browser, server, hold):
+    ctx, pg = _open(browser, server)
+    try:
+        pg.clock.install()
+        pg.reload()
+        pg.wait_for_function("document.querySelector('.ui-usermenu-panel').hidden === true")
+        pg.evaluate(_TOAST, "Saved")
+        if hold == "hover":
+            pg.hover("[data-toasts] .ui-toast")
+        else:
+            pg.focus("[data-toasts] button")
+        pg.clock.fast_forward(20000)
+        assert pg.evaluate("document.querySelectorAll('.ui-toast').length") == 1
+        if hold == "hover":
+            pg.mouse.move(0, 0)
+        else:
+            pg.evaluate("document.activeElement.blur()")
+        pg.clock.fast_forward(5500)
+        assert pg.evaluate("document.querySelectorAll('.ui-toast').length") == 1
+        pg.clock.fast_forward(1000)
+        assert pg.evaluate("document.querySelectorAll('.ui-toast').length") == 0
     finally:
         ctx.close()
 
