@@ -69,9 +69,17 @@ def test_header_and_footer_are_the_same_on_every_v3_page():
     home = (SITE / "v3" / "index.html").read_text(encoding="utf-8")
     pages = [p for p in (SITE / "v3").glob("*.html") if p.name != "index.html"]
     pages.append(SITE / "tests" / "v3_componenten.html")
+    # The signed-in pages (step 2b) have their own app header: Dashboard, Arcade and My Cards, with the user menu.
+    # Their footer is the shared one; "#features" points back to the homepage from there.
+    app_pages = {"dashboard.html"}
     for pattern in (r'<header class="nav" data-nav>.*?</header>', r'<footer class="foot">.*?</footer>'):
         for page in pages:
-            assert _part(page.read_text(encoding="utf-8"), pattern) == _part(home, pattern), f"{page.name}: {pattern}"
+            if page.name in app_pages and pattern.startswith("<header"):
+                continue
+            text = page.read_text(encoding="utf-8")
+            if page.name in app_pages:
+                text = text.replace('href="./#features"', 'href="#features"')
+            assert _part(text, pattern) == _part(home, pattern), f"{page.name}: {pattern}"
 
 
 def test_a_link_to_a_new_tab_says_so_and_has_noopener():

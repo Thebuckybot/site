@@ -1,6 +1,9 @@
 /* v3 zonder JavaScript (alleen geladen via <noscript>): de Menu-knop zou niets doen, dus staat het menu gewoon
    uitgeklapt onder het merk. De themaknop heeft zonder script ook geen functie. */
 .v3 .thema-knop, .v3 .nav-toggle { display: none; }
+/* the dashboard needs JavaScript; its <noscript> block says so */
+.v3 .dash-js { display: none; }
+.v3 .nav-app .ui-usermenu { display: none; }
 @media (max-width: 980px) {
   .v3 .nav-bar { flex-wrap: wrap; height: auto; gap: 4px 24px; padding-top: 8px; padding-bottom: 8px; }
   .v3 .nav-menu { display: block; order: 3; width: 100%; }

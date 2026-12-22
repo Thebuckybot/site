@@ -62,4 +62,6 @@ function auth() {
 }
 
 nav();
-auth();
+// A page that reads the session itself (the dashboard) says so: a second /api/me here would be wasted, and on a
+// network error it would wipe the cached list that page still shows.
+if (!document.body.hasAttribute("data-eigen-sessie")) auth();

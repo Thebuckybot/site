@@ -1,0 +1,99 @@
+/* buckybot.app v3: the dashboard, after art/refs/dashboard-mockup.png. Loaded after v3-basis.css.
+   Colours come from tokens only (tests/test_v3_basis.py). The page lines up with the header (.wrap). */
+
+/* ---- header of the signed-in pages: the current page is a pill ------------ */
+.v3 .nav-app .nav-links a { display: inline-flex; align-items: center; min-height: var(--hit); padding: 0 var(--space-5); border: 0; border-radius: var(--radius-pill); }
+.v3 .nav-app .nav-links a:hover { background: var(--row-hover); }
+.v3 .nav-app .nav-links a[aria-current="page"] { background: var(--pill-active); color: var(--accent-text); }
+.v3 .nav-app .nav-right { gap: var(--space-3); }
+.v3 .nav-app .ui-usermenu-btn { max-width: 15rem; box-shadow: var(--shadow-card); }
+.v3 .nav-app .ui-usermenu-btn .ui-avatar { width: 32px; height: 32px; }
+.v3 .nav-app .user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v3 .nav-app.is-open .nav-links a { border-radius: var(--radius-s); border-bottom: 0; }
+.v3 .nav-app .user-chevron { width: 16px; height: 16px; }
+
+/* ---- hero ------------------------------------------------------------------ */
+.v3 .dash-hero { position: relative; padding: var(--space-6) 0 var(--space-5); }
+/* the waves fade out at the bottom, so there is no hard edge above the columns */
+.v3 .dash-hero-wave { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; pointer-events: none; -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent); mask-image: linear-gradient(to bottom, #000 55%, transparent); }
+.v3 .dash-hero-wave .a { fill: var(--wave-soft-1); }
+.v3 .dash-hero-wave .b { fill: var(--wave-soft-2); opacity: .55; }
+.v3 .dash-hero-grid { position: relative; display: grid; gap: var(--space-4); align-items: center; }
+.v3 .dash-hero .ui-display { font-size: clamp(2.25rem, 1rem + 3.9vw, 5rem); }
+.v3 .dash-hero .ui-lead { font-size: clamp(1rem, .8rem + .5vw, 1.375rem); }
+
+/* Bucky sits on a crystal; one shard floats beside them. Sizes hang on the width of this box. */
+.v3 .dash-art { position: relative; justify-self: center; width: min(100%, 15rem); aspect-ratio: 560 / 360; container-type: inline-size; }
+.v3 .dash-art picture { display: block; }
+.v3 .dash-art img { display: block; width: 100%; height: auto; }
+.v3 .dash-slab { position: absolute; left: 12%; bottom: 0; width: 84%; }
+.v3 .dash-bucky { position: absolute; left: 24%; bottom: 27%; width: 56%; }
+.v3 .dash-gem { position: absolute; left: 7%; top: 10%; width: 9%; height: auto; aspect-ratio: 60 / 100; }
+
+/* ---- the two columns ------------------------------------------------------- */
+.v3 .dash-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; padding-top: var(--space-4); padding-bottom: var(--space-8); }
+.v3 .dash-profile { padding: var(--space-5); }
+.v3 .dash-profile .ui-h2 { font-size: 1.625rem; }
+.v3 .dash-profile .ui-profile-body { gap: var(--space-3); }
+.v3 .dash-face { width: 64px; height: 64px; }
+.v3 .dash-who { flex: 1; min-width: 0; display: grid; justify-items: start; gap: var(--space-2); }
+.v3 .dash-who .ui-profile-name { font-size: 1.0625rem; }
+.v3 .dash-org { font-size: var(--fs-small); color: var(--muted); overflow-wrap: anywhere; }
+.v3 .dash-profile-go { border-color: transparent; background: transparent; box-shadow: none; }
+.v3 .dash-profile-go:hover { background: var(--row-hover); }
+
+.v3 .dash-servers { min-width: 0; }
+.v3 .dash-toolbar { margin-bottom: var(--space-2); }
+.v3 .dash-toolbar .ui-search { min-height: 3.5rem; max-width: 44rem; background: var(--surface-2); }
+.v3 .dash-spacer { flex: 1; }
+.v3 .dash-plus { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.v3 .dash-toolbar .btn-red { min-height: 3.25rem; font-size: var(--fs-body); }
+.v3 .dash-toolbar .ui-icon-btn { width: 3.25rem; height: 3.25rem; }
+.v3 .ui-icon-btn[aria-disabled="true"] { opacity: .55; cursor: default; }
+.v3 .ui-icon-btn.is-busy svg { animation: dash-spin .8s linear infinite; }
+@keyframes dash-spin { to { transform: rotate(360deg); } }
+.v3 .dash-count { min-height: 1.3125rem; margin: 0 0 var(--space-2); }
+.v3 .dash-servers .ui-error { margin-bottom: var(--space-4); }
+
+/* as many columns as fit, never narrower than a card needs */
+.v3 .dash-list.ui-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 15.5rem), 1fr)); }
+.v3 .dash-list a.ui-card { height: 100%; min-height: 6.5rem; padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5); }
+.v3 .dash-list .ui-card-title { margin-bottom: var(--space-1); font-size: 1.0625rem; line-height: 1.3; }
+.v3 .dash-list .ui-skeleton { min-height: 6.5rem; }
+
+/* the mockup has waves only above the footer; the footer itself is the shared one */
+.v3 .dash + .foot, .v3 .dash .foot { margin-top: 0; }
+
+/* phones: the name in the header is for screen readers only, so the bar fits on 320 */
+@media (max-width: 599px) {
+  .v3 .nav-app .user-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .v3 .nav-app .user-chevron { display: none; }
+  .v3 .nav-app .ui-usermenu-btn { min-width: var(--hit); padding: var(--space-1); justify-content: center; }
+  .v3 .nav-app .brand { font-size: 20px; }
+  .v3 .dash-hero { padding-top: var(--space-3); }
+  .v3 .dash-art { width: min(100%, 12rem); }
+  .v3 .dash-toolbar .ui-search { flex-basis: 100%; }
+}
+/* 320: brand, theme, account and menu button have to fit side by side */
+@media (max-width: 359px) {
+  .v3 .nav-app .nav-bar { gap: var(--space-2); }
+  .v3 .nav-app .nav-right { gap: var(--space-1); }
+  .v3 .nav-app .brand { font-size: 18px; gap: var(--space-2); }
+  .v3 .dash-profile { padding: var(--space-4); }
+  .v3 .dash-face { width: 56px; height: 56px; }
+}
+@media (min-width: 861px) {
+  .v3 .nav-app .nav-bar { height: calc(72 * var(--u)); min-height: 64px; }
+  .v3 .dash-hero { padding: calc(20 * var(--u)) 0 0; min-height: calc(200 * var(--u)); }
+  .v3 .dash-hero-grid { grid-template-columns: 3fr 2fr; }
+  .v3 .dash-art { justify-self: end; width: min(100%, 31rem); }
+  .v3 .dash-grid { grid-template-columns: minmax(19rem, 25%) minmax(0, 1fr); gap: var(--space-6); }
+  .v3 .dash-toolbar .ui-search { flex: 1 1 14rem; }
+}
+@media (min-width: 981px) {
+  .v3 .nav-app .nav-bar { grid-template-columns: minmax(auto, calc(245 * var(--u))) 1fr auto; }
+  .v3 .nav-app .nav-links { gap: var(--space-2); }
+  .v3 .nav-app .nav-links li:nth-child(n) { width: auto; }
+  .v3 .nav-app .nav-right { gap: var(--space-3); }
+  .v3 .nav-app .nav-right .thema-knop { margin-right: 0; --thema-knop-maat: var(--hit); }
+}
