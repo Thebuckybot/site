@@ -361,6 +361,11 @@ def test_laden_en_dan_de_editor_met_de_eerst_gelezen_staat(tab):
     t.vrij(200, {"ok": True, "data": staat_basis()})
     t.wacht_staat("editor")
     wacht_op(t, "() => document.querySelector('[data-kc-pod] .kc-pod-naam')")
+    # De preview wordt na het tekenen verstuurd, dus wacht tot hij er is (begrensd) voor de volgorde.
+    for _ in range(120):
+        if api.aantal("POST", "/api/v1/me/kaart/preview"):
+            break
+        t.page.wait_for_timeout(50)
     volgorde = [(c["methode"], c["pad"]) for c in api.calls]
     assert volgorde.index(("GET", "/api/v1/me/kaart")) < volgorde.index(("POST", "/api/v1/me/kaart/preview"))
 
