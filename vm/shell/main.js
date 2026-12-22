@@ -34,6 +34,7 @@ export function start(body) {
         if (slot) slot.el.remove();
         slot = maakLock({ stand, user, klok, onOpen: openen, onUit: uitloggenVanaf });
         if (werkplek) werkplek.el.hidden = true;
+        meldingen.sluit(); // een melding noemt bestandsnamen; terug te lezen achter de klok
         toneel.prepend(slot.el);
         os.dataset.stand = "lock";
         slot.focus();

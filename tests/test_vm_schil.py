@@ -252,6 +252,22 @@ def test_vergrendelen_verbergt_het_bureaublad_en_logt_niet_uit(tab):
     assert pg.locator(".os-win[data-app=files]").is_visible(), "wat open stond, staat er nog"
 
 
+def test_een_melding_blijft_niet_staan_op_het_lockscherm(tab):
+    """Een melding noemt bestandsnamen en heeft een Undo-knop: dat hoort achter het slot, niet ervoor."""
+    t = tab()
+    pg = t.binnen()
+    win = t.app("Files")
+    win.get_by_role("button", name="Documents").first.click()
+    win.get_by_role("button", name="More for shortcuts.txt").click()
+    pg.get_by_role("menuitem", name="Delete").click()
+    pg.locator(".os-toast").get_by_role("button", name="Undo").wait_for()
+    pg.locator(".os-bar").get_by_role("button", name="Start").click()
+    pg.get_by_role("button", name="Lock").click()
+    pg.wait_for_selector("#os[data-stand=lock]")
+    assert pg.locator(".os-toast").count() == 0
+    assert "shortcuts.txt" not in pg.locator("#os").inner_text()
+
+
 def test_een_verlopen_sessie_valt_terug_op_het_lockscherm(tab):
     t = tab()
     pg = t.binnen()
@@ -401,6 +417,17 @@ def test_files_blijft_leesbaar_in_een_smal_venster(tab, breedte, hoogte, smal):
     maten = win.locator(".os-files-lijst .os-files-naam").evaluate_all("e => e.map(x => [x.textContent, x.clientWidth, x.scrollWidth])")
     assert maten and all(b >= w and b > 60 for _, b, w in maten), maten
     assert win.locator(".os-files").evaluate("e => e.scrollWidth <= e.clientWidth")
+
+
+def test_snel_weggelegd_en_teruggehaald_houdt_de_focus(tab):
+    """Tijdens de korte animatie is het venster `inert`. Wie het dan alweer oproept, moet er gewoon in kunnen typen."""
+    t = tab(rustig=False)
+    pg = t.binnen()
+    t.app("Terminal")
+    pg.evaluate("() => { const k = document.querySelector('.os-bar [data-id=terminal]'); k.click(); k.click(); }")
+    pg.wait_for_timeout(400)
+    assert pg.locator(".os-win[data-app=terminal]").is_visible()
+    assert pg.evaluate("() => !!document.activeElement.closest('.os-win[data-app=terminal]')")
 
 
 def test_1440_heeft_vrije_vensters_met_slepen_en_snappen(tab):

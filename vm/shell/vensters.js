@@ -91,6 +91,7 @@ export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVeranderi
     function kies(w, metFocus = true) {
         const terug = w.min;
         w.min = false;
+        w.el.inert = false; // nog bezig met wegzakken: dan is het nu weer gewoon te gebruiken
         z += 1;
         w.z = z;
         actief = w;
