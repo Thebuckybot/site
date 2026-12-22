@@ -32,12 +32,12 @@ TRANSCRIPT = {"ok": True, "data": {
     "ticket": {"id": 41, "type_label": "Support", "guild_name": "Bucky HQ", "channel_name": "ticket-0041",
                "created_at": "2026-09-27T09:00:00Z", "closed_at": "2026-09-27T10:00:00Z",
                "message_count": 3, "reopen_count": 1},
-    "owner": {"id": "42", "name": "owner", "display": "Owner"},
+    "owner": {"id": "42", "name": "robin", "display": "Robin"},
     "claimer": {"id": "43", "name": "mod", "display": "A moderator"},
     "closer": {"id": "43", "name": "mod", "display": "A moderator"},
     "participants": [{"id": "44", "name": "helper"}],
     "messages": [
-        {"author_id": "42", "author_name": "owner", "display_name": "Owner", "is_bot": False, "system": False,
+        {"author_id": "42", "author_name": "robin", "display_name": "Robin", "is_bot": False, "system": False,
          "avatar_url": None, "created_at": "2026-09-27T09:01:00Z",
          "content": "My daily did not pay out. Here is the `+daily` output: ```Offer Changed``` see <@43>",
          "attachments": [{"filename": "screenshot.png", "url": "https://x.test/a.png", "is_image": False}],
@@ -87,7 +87,7 @@ def nieuw(browser, breed, thema=None, *, opslag=True, kleur=None):
 def open_kiezer(browser, breed, thema=None, **kw):
     page, fouten = nieuw(browser, breed, thema, **kw)
     page.context.route("**/api/me", lambda r: _json(r, {"logged_in": True, "user": {
-        "id": "123456789012345678", "username": "owner", "global_name": "owner", "avatar": None}, "guilds": SERVERS}))
+        "id": "123456789012345678", "username": "robin", "global_name": "robin", "avatar": None}, "guilds": SERVERS}))
     page.goto_doel = "dashboard.html"
     return page, fouten
 

@@ -97,7 +97,7 @@ def open_premium(browser, breed, ingelogd, *, media=None):
                                                          body=json.dumps({"available": True, "tiers": RIJEN})))
     if ingelogd:
         page.route("**/api/me*", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(
-            {"logged_in": True, "user": {"id": "1200000000000000001", "username": "owner", "avatar": None}, "guilds": []})))
+            {"logged_in": True, "user": {"id": "1200000000000000001", "username": "robin", "avatar": None}, "guilds": []})))
     # Alleen verschuivingen IN de inhoud (#pr-main). De gedeelde balk schuift op elke
     # pagina een beetje zodra nav-auth.js het menu vult; dat hoort niet bij deze pagina.
     page.add_init_script("""window.__ls = 0; new PerformanceObserver(l => { for (const e of l.getEntries()) {

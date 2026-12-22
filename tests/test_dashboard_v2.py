@@ -214,7 +214,7 @@ MELDINGEN = ".srv-empty, .sec-empty, .sec-empty-card, .srv-warn, .sec-warn-card,
 def ingelogd(page, servers=SERVERS):
     page.add_init_script("localStorage.setItem('bucky_active_guild', JSON.stringify({id: '%s', name: 'Bucky HQ', icon: null}));" % GID)
     page.route("**/api/me", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(
-        {"logged_in": True, "user": {"id": "123456789012345678", "username": "owner", "global_name": "owner", "avatar": None},
+        {"logged_in": True, "user": {"id": "123456789012345678", "username": "robin", "global_name": "robin", "avatar": None},
          "guilds": servers})))
 
 
@@ -509,7 +509,7 @@ def open_echt(browser, soort, breed, *, safari=False, cache=True):
 
     def me(r):
         r.fulfill(status=200, content_type="application/json", body=json.dumps(
-            {"logged_in": True, "user": {"id": "1200000000000000001", "username": "owner", "discriminator": "0", "avatar": None},
+            {"logged_in": True, "user": {"id": "1200000000000000001", "username": "robin", "discriminator": "0", "avatar": None},
              "guilds": ECHTE_SERVERS}))
     page.route("**/api/me", me)
     page.goto(f"{BASIS}/{soort}.html?guild_id={GID}#overview", wait_until="networkidle")

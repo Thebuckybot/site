@@ -24,7 +24,7 @@ if (!isLocal) {
 } else {
     const { BuckyVMRuntime } = await import("./core/vmRuntime.js");
     const root = document.getElementById("bucky-vm-root");
-    const vm = new BuckyVMRuntime(root, { username: "Owner" }, { debug: true });
+    const vm = new BuckyVMRuntime(root, { username: "Robin" }, { debug: true });
     vm.start();
 
     // Exposed for manual inspection in the devtools console.
