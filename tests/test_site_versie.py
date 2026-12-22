@@ -666,6 +666,28 @@ def test_de_login_poort_van_een_gedeelde_pagina_met_v3_blijft_onder_v2(opstellin
     assert any(u.startswith(API + "/login?redirect=_gedeeld.html") for u in gezien), gezien
 
 
+@pytest.mark.parametrize("ingelogd", [False, True], ids=["uitgelogd", "ingelogd"])
+def test_de_login_poort_van_een_gedeelde_pagina_geldt_ook_onder_v3(opstelling, ingelogd):
+    o = _gedeeld(opstelling, stand("v3"), 'data-page="beide" data-v3="v3/" data-gate="login"')
+    gezien = []
+    o.page.on("request", lambda r: gezien.append(r.url))
+    body = '{"logged_in": true, "user": {"id": "1", "username": "x"}}' if ingelogd else "{}"
+    o.page.route(f"{API}/api/me", lambda r: r.fulfill(
+        status=200 if ingelogd else 401, content_type="application/json", body=body,
+        headers={"access-control-allow-origin": o.server, "access-control-allow-credentials": "true"}))
+    o.page.goto(o.server + "/_gedeeld.html", wait_until="commit")
+    eind = time.monotonic() + 6
+    klaar = lambda: (o.pad == "/v3/") if ingelogd else any(u.startswith(API + "/login?") for u in gezien)
+    while time.monotonic() < eind and not klaar():
+        o.page.wait_for_timeout(50)
+    if ingelogd:
+        assert o.pad == "/v3/", gezien
+        assert not any(u.startswith(API + "/login?") for u in gezien), gezien
+    else:
+        assert any(u.startswith(API + "/login?redirect=_gedeeld.html") for u in gezien), gezien
+        assert not any(u.startswith(o.server + "/v3/") for u in gezien), gezien
+
+
 def test_een_v3_pagina_gaat_onder_v2_naar_de_gedeelde_pagina_en_daar_blijft_hij(opstelling):
     o = _gedeeld(opstelling, stand("v2"), 'data-page="beide" data-v3="_v3.html"')
     _pagina_met(o, "/_v3.html", 'data-page="v3" data-v1="_gedeeld.html" data-v2="_gedeeld.html"')

@@ -19,7 +19,8 @@
  *                daarna terug naar deze pagina. Dat is een nette deur aan de
  *                voorkant, geen beveiliging: de data achter de arcade bewaakt de
  *                backend zelf (elke persoonlijke route eist een sessie).
- *                With `data-v3` it jumps there under v3 only.
+ *                With `data-v3` it jumps there under v3 only; the login gate
+ *                holds there too and is checked before the jump.
  * Pagina's zonder deze scripttag (de dashboards) zijn altijd v1.
  *
  * DIT IS DE SCHAKELAAR EN GEEN VAN BEIDE VERSIES. Beide pagina's laden dit ene
@@ -232,7 +233,7 @@
         root.style.visibility = "";
     }
 
-    // ---- De login-poort (alleen op een gedeelde pagina, alleen onder v2) ----
+    // ---- De login-poort (alleen op een gedeelde pagina, onder v2 en v3) ----
     // Hergebruikt de sessie van de site: dezelfde /api/me die js/nav-auth.js
     // vraagt, en dezelfde cache (sessionStorage "user_info") die nav-auth.js
     // vult en bij uitloggen wist.
@@ -261,13 +262,14 @@
         });
     }
 
-    function loginPoort() {
+    // `verder` is wat er met een bezoeker met sessie gebeurt: tonen, of springen.
+    function loginPoort(verder) {
         var bekend = null;
         try { bekend = JSON.parse(lees("sessionStorage", SESSIE_SLEUTEL) || "null"); } catch (e) { bekend = null; }
         if (bekend) {
-            // Ingelogd volgens deze tab: meteen tonen, op de achtergrond nagaan.
+            // Ingelogd volgens deze tab: meteen door, op de achtergrond nagaan.
             // Verliep de sessie intussen, dan alsnog naar de login.
-            toon();
+            verder();
             vraagSessie().then(function (ok) { if (!ok) naarLogin(); }, function () { /* onbekend: laten */ });
             return;
         }
@@ -275,17 +277,17 @@
         var klaar = false;
         // Onbereikbare backend: open laten (de data is zonder sessie toch dicht)
         // in plaats van een lege pagina of een lus naar een login die niet antwoordt.
-        var klok = setTimeout(function () { if (!klaar) { klaar = true; toon(); } }, POORT_MS);
+        var klok = setTimeout(function () { if (!klaar) { klaar = true; verder(); } }, POORT_MS);
         vraagSessie().then(function (ok) {
             if (klaar) return;
             klaar = true;
             clearTimeout(klok);
-            if (ok) toon(); else naarLogin();
+            if (ok) verder(); else naarLogin();
         }, function () {
             if (klaar) return;
             klaar = true;
             clearTimeout(klok);
-            toon();
+            verder();
         });
     }
 
@@ -296,10 +298,14 @@
         // Voor pagina-scripts die op de versie wachten (js/arcade-uitloggen.js).
         try { document.dispatchEvent(new CustomEvent("bucky:site-versie", { detail: versie })); } catch (e) { /* oud */ }
         if (gedeeld && versie !== "v3") {
-            if (versie === "v2" && poort === "login") loginPoort(); else toon();
+            if (versie === "v2" && poort === "login") loginPoort(toon); else toon();
             return;
         }
         if (!gedeeld && versie === pagina) { toon(); return; }
+        if (gedeeld && poort === "login") loginPoort(function () { spring(versie); }); else spring(versie);
+    }
+
+    function spring(versie) {
         // LUSBEVEILIGING. Kwamen we hier net met een sprong NAARTOE en willen we
         // meteen weer weg, dan zijn de twee pagina's het oneens (opslag die niet
         // werkt plus een backend die omzet). Dan blijven we staan.
