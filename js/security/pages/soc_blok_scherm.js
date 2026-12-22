@@ -232,7 +232,7 @@ export function createBlockTools({ soc, registry, canEdit, onImported }) {
     if (dest.length) {
       kids.push(el("p", { class: "rb2-blk-destructive", "data-soc-destructive": "" }, [
         el("span", { class: "rb2-blk-warn", text: "⚠ Destructive when enforced" }),
-        el("span", { text: ` — ${dest.join(", ")}. Nothing runs while it is Log only.` }),
+        el("span", { text: `: ${dest.join(", ")}. Nothing runs while it is Log only.` }),
       ]));
     }
     // 1.9.0: a rule with an Everything else branch ("If false" until 1.9.1) acts on events that do NOT match. The backend says so (acts_when_false);
@@ -266,7 +266,7 @@ export function createBlockTools({ soc, registry, canEdit, onImported }) {
       input.value = (S.values[i] && S.values[i][ph.name]) || "";
       input.addEventListener("input", () => { (S.values[i] = S.values[i] || {})[ph.name] = input.value; const e = document.getElementById(`${id}-err`); if (e) e.remove(); input.removeAttribute("aria-invalid"); });
       kids.push(el("div", { class: "rb2-field rb2-blk-ph" }, [
-        el("label", { class: "rb2-label", for: id, text: `${ph.label} — which ${ph.kind} on your server?` }),
+        el("label", { class: "rb2-label", for: id, text: `${ph.label}: which ${ph.kind} on your server?` }),
         input,
         el("p", { class: "rb2-hint", id: `${id}-hint`, text: `Needed before this rule can be saved. The ${ph.kind} must exist on this server; Bucky checks it when you confirm.` }),
       ]));
