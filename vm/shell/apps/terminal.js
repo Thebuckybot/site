@@ -265,7 +265,7 @@ export const terminalApp = {
 
         /* De rij hulptoetsen op een telefoon: wat een schermtoetsenbord niet of slecht heeft. */
         const typ = (t) => { veld.setRangeText(t, veld.selectionStart, veld.selectionEnd, "end"); };
-        for (const [naam, tekst, doe] of [["Complete", "Tab", vulAan], ["Earlier command", null, () => uitOud(-1)], ["Later command", null, () => uitOud(1)],
+        for (const [naam, tekst, doe] of [["Tab, complete a name", "Tab", vulAan], ["Earlier command", null, () => uitOud(-1)], ["Later command", null, () => uitOud(1)],
             ["Tilde", "~", () => typ("~")], ["Slash", "/", () => typ("/")], ["Quote", '"', () => typ('"')], ["Greater than", ">", () => typ(">")]]) {
             const b = h("button", { type: "button", "aria-label": naam, onclick: () => { doe(); veld.focus({ preventScroll: true }); } }, tekst ? h("span", { text: tekst }) : icoon(naam === "Earlier command" ? "up" : "down"));
             b.addEventListener("pointerdown", (e) => e.preventDefault());

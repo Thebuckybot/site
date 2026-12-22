@@ -252,6 +252,20 @@ def test_vergrendelen_verbergt_het_bureaublad_en_logt_niet_uit(tab):
     assert pg.locator(".os-win[data-app=files]").is_visible(), "wat open stond, staat er nog"
 
 
+@pytest.mark.parametrize("breedte,hoogte", [(390, 844), (1440, 900)])
+def test_een_knop_met_tekst_heet_ook_zo(tab, breedte, hoogte):
+    """Wie met zijn stem bedient, zegt wat er staat. Een aria-label moet het zichtbare woord dus bevatten (WCAG 2.5.3)."""
+    t = tab(breedte, hoogte, touch=breedte < 600)
+    pg = t.binnen()
+    for app in ("Terminal", "Files", "Settings"):
+        t.app(app)
+        mis = pg.evaluate("""() => [...document.querySelectorAll('#os button[aria-label], #os a[aria-label]')].filter((b) => {
+            const woorden = (b.innerText || '').toLowerCase().match(/[a-z]{2,}/g) || [];
+            return b.offsetParent && woorden.some((w) => !b.getAttribute('aria-label').toLowerCase().includes(w));
+        }).map((b) => [b.innerText, b.getAttribute('aria-label')])""")
+        assert mis == [], (app, mis)
+
+
 def test_een_melding_blijft_niet_staan_op_het_lockscherm(tab):
     """Een melding noemt bestandsnamen en heeft een Undo-knop: dat hoort achter het slot, niet ervoor."""
     t = tab()
