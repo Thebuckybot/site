@@ -75,18 +75,17 @@ export function maak(ctx) {
     }
 
     const shared = { ask, ui, orders };
-    let quote = null;
     const pages = {};
     const app = makeFrame({
         ctx, once, label: "Exchange", home: "Companies", start: "all", pages,
         words: (frame) => {
             Object.assign(shared, { frame });
-            quote = makeQuote(shared);
+            const quote = makeQuote(shared);
             Object.assign(pages, {
                 all: allPage({ ...shared, board, left: () => side }), company: companyPage({ ...shared, quote, board: () => last }), shares: sharesPage(shared),
                 orders: ordersPage(shared), news: newsPage(shared), guide: guidePage(shared)
             });
-            return orderWords(frame, quote.quote);
+            return orderWords(frame, quote);
         },
         left,
         due() {

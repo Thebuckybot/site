@@ -290,6 +290,44 @@ def test_a_slow_sum_says_so_and_can_be_stopped(trade, app, page, title):
     assert world.executed == []
 
 
+# Two presses in the same moment, however busy this computer is.
+PRESS_BOTH = "(w, keys) => keys.forEach((k) => w.querySelector(k).click())"
+
+
+def test_leaving_a_slow_sum_leaves_both_when_two_offers_were_pressed(trade):
+    t, world = trade()
+    w = t.app("Market")
+    ready(w)
+    go(w, "item", "116")
+    offers = w.locator('[data-k^="offer:"]', has_text="Buy")
+    keys = [offers.nth(i).get_attribute("data-k") for i in range(2)]
+    for key in keys:
+        t.stand.traag[f"/api/v1/me/market/offers/{key.split(':')[1]}/quote"] = 1.6
+    w.evaluate(PRESS_BOTH, [f'[data-k="{key}"]' for key in keys])
+    w.get_by_role("heading", name="Asking Bucky").wait_for()
+    t.pg.wait_for_timeout(200)
+    w.locator(".os-tr-ask").get_by_role("button", name="Cancel").click()
+    t.pg.wait_for_timeout(1800)
+    assert w.locator(".os-tr-ask").count() == 0
+    assert world.executed == []
+
+
+@pytest.mark.parametrize("app, page, other", [("Exchange", ("company", "GOLDWR"), "news"), ("Market", ("item", "116"), "history")])
+def test_a_sum_does_not_follow_somebody_to_another_page(trade, app, page, other):
+    t, world = trade()
+    w = t.app(app)
+    ready(w)
+    go(w, *page)
+    key = "buy" if app == "Exchange" else w.locator('[data-k^="offer:"]', has_text="Buy").first.get_attribute("data-k")
+    t.stand.traag["/api/v1/me/exchange/quote" if app == "Exchange" else f"/api/v1/me/market/offers/{key.split(':')[1]}/quote"] = 1.2
+    w.evaluate(PRESS_BOTH, [f'[data-k="{key}"]', f'.os-tr-nav [data-page="{other}"]'])
+    ready(w)
+    for _ in range(10):
+        t.pg.wait_for_timeout(200)
+        assert w.locator(".os-tr-ask").count() == 0, "a question about the page somebody left"
+    assert world.executed == []
+
+
 def test_the_post_form_says_what_is_wrong_before_anything_leaves(trade):
     t, world = trade()
     w = t.app("Market")

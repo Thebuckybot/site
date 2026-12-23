@@ -257,5 +257,5 @@ export function makeDeals({ ask, frame }) {
         if (frame.ctx.schil() !== "pocket") field.input.select();
     }
 
-    return { take, post, cancel, newPrice, drop() { turn += 1; clearTimeout(timer); } };
+    return { take, post, cancel, newPrice };
 }

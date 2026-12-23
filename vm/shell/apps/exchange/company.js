@@ -57,7 +57,7 @@ export function companyPage({ ask, frame, quote, orders, ui, board }) {
         const chips = h("div", { class: "os-tr-chips" });
         const watch = h("button", { type: "button", class: "os-knop", "data-k": "watch", onclick: toggle }, icoon("osint"), h("span"));
         const [note, price, plot, tail, news, own] = Array.from({ length: 6 }, () => h("div", { class: "os-tr-slot" }));
-        const order = makeOrder({ ask, frame, quote: quote.quote, ticker });
+        const order = makeOrder({ ask, frame, quote, ticker });
         let chart = null;
 
         const pane = makePane({
@@ -142,7 +142,6 @@ export function companyPage({ ask, frame, quote, orders, ui, board }) {
             stop() {
                 pane.stop();
                 order.stop();
-                quote.drop();
                 if (chart) chart.stop();
             }
         };

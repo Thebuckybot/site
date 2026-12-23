@@ -16,6 +16,8 @@ const SLOW_MS = 1500;
 /** `root` is the element of the app, `rest` everything in it that has to wait. */
 export function makeDialog(root, rest) {
     let here = null;
+    /** Goes up with every page. */
+    let visit = 0;
 
     /** Back to the button that opened it. The page may have been drawn again since; then to the same button there. */
     function close() {
@@ -63,7 +65,7 @@ export function makeDialog(root, rest) {
             rest.inert = true;
             root.append(veil);
         }
-        Object.assign(here, { about, box, buttons, go, head, inside, wait, waits: false, slow: 0 });
+        Object.assign(here, { about, box, buttons, go, head, inside, wait, waits: false, asks: false, slow: 0 });
         if (main) setMain(main);
         head.focus({ preventScroll: true });
     }
@@ -97,19 +99,23 @@ export function makeDialog(root, rest) {
 
     /**
      * A sum was asked for. A question that is open says so at once; without one the screen says it when it takes long, and there is a way
-     * back. Gives a function for when the answer is there: it stops the waiting, and says whether the player still wants to know.
+     * back. Gives a function for when the answer is there: it stops the waiting, and says whether the player still wants to know. That is
+     * so on the same page, with the same screen still there, or still none.
      */
     function asking() {
-        let mine = here;
+        const from = visit;
+        let screen = here;
         busy("Asking\u2026", true);
         const timer = setTimeout(() => {
-            if (here) return;
+            // Two sums asked for right after each other share one screen, so leaving it leaves both.
+            if (from !== visit || (here && !here.asks)) return;
             show({ about: null, title: "Asking Bucky", body: h("p", { text: "This can take a moment. Nothing moves yet." }) });
-            mine = here;
+            here.asks = true;
+            screen = here;
         }, SLOW_SUM_MS);
         return () => {
             clearTimeout(timer);
-            return !mine || here === mine;
+            return from === visit && here === screen;
         };
     }
 
@@ -118,6 +124,8 @@ export function makeDialog(root, rest) {
         close,
         busy,
         asking,
+        /** To another page: a sum that is on its way for this one is not wanted any more. */
+        leave: () => { visit += 1; },
         main: setMain,
         is: (about) => Boolean(here) && here.about === about,
         open: () => Boolean(here),

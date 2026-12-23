@@ -109,6 +109,7 @@ export function makeFrame({ ctx, once, words, label, home, left, pages, start, d
     }
 
     function go(name, arg, { focus = true } = {}) {
+        dialog.leave();
         if (now && now.made.stop) now.made.stop();
         const title = h("h3", { class: "os-tr-title", tabindex: "-1" });
         const made = pages[name](arg, title);
@@ -159,6 +160,7 @@ export function makeFrame({ ctx, once, words, label, home, left, pages, start, d
             gone = true;
             clearInterval(clock);
             document.removeEventListener("visibilitychange", look);
+            dialog.leave();
             if (now && now.made.stop) now.made.stop();
             flow.stop(reason);
         }

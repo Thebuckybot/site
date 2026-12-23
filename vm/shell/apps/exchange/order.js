@@ -54,7 +54,7 @@ export function makeQuote({ ask, frame }) {
         const again = frame.dialog.open();
         const wanted = frame.dialog.asking();
         const answer = await ask.send("POST", "/quote", { ticker, side, qty });
-        // Closed the question, asked for something else since, or gone to another page.
+        // Closed the question, gone to another page, or asked for something else since.
         if (!wanted() || mine !== turn) return null;
         if (answer.kind !== "ok") {
             if (again) frame.dialog.show({ about: null, title: `Nothing was ${VERB[side][2]}`, body: h("p", { text: answer.message }), others: [{ text: "Close" }] });
@@ -74,7 +74,7 @@ export function makeQuote({ ask, frame }) {
         });
         return null;
     }
-    return { quote, drop: () => { turn += 1; } };
+    return quote;
 }
 
 /** The block next to the chart. `quote` is the one of makeQuote. `set(company page)` gives it the newest figures. */
