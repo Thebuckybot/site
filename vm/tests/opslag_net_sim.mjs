@@ -15,6 +15,7 @@ import assert from "node:assert/strict";
 import { createEventBus } from "../core/eventBus.js";
 import { maakBestanden } from "../shell/seed.js";
 import { maakKluis, maakOpslag } from "../shell/opslag.js";
+import { padFout } from "../shell/vergelijk.js";
 import { GRENS, boom, dobbel, maakHandelingen, maakServer } from "./opslag_hulp.mjs";
 
 /* ---------- de klok: niets wacht echt ---------- */
@@ -101,6 +102,8 @@ async function laad(d, naam) {
     return dit;
 }
 const alsMap = (regels) => new Map(regels.map((r) => { const i = r.endsWith("/") ? r.length - 1 : r.search(/ [x-] "/); return [r.slice(0, i), r.slice(i + 1)]; }));
+/** Staat er iets dieper dan bewaard kan worden? Dat blijft in de tab, met de reden erbij, en is na herladen dus weg. */
+const teDiep = (x) => [...alsMap(x.boom()).keys()].some((pad) => padFout(pad.replace(x.fs.homePath, "~"))?.startsWith("Folders can be"));
 
 const REEKSEN = Number(process.argv[2] || 100);
 const EERSTE = Number(process.argv[3] || 1);
@@ -169,7 +172,7 @@ for (let zaad = EERSTE; zaad < EERSTE + REEKSEN; zaad += 1) {
             net.vlug = true;
             while (agenda.some((a) => a.heen)) await tik();
             const vers = await laad(d, "a");
-            if (server.lijst().length < 90) assert.deepEqual(vers.boom(), laatste, "zonder vraag gesloten, en toch werk weg");
+            if (server.lijst().length < 90 && !teDiep(x)) assert.deepEqual(vers.boom(), laatste, "zonder vraag gesloten, en toch werk weg");
             continue;
         }
         // Iedereen is klaar en het netwerk doet het weer.
@@ -184,7 +187,7 @@ for (let zaad = EERSTE; zaad < EERSTE + REEKSEN; zaad += 1) {
             while (agenda.length) { await tik(); kijkNa(); }
             rustig();
         }
-        if (server.lijst().length > 90) continue;                      // vol: dan blijft er met reden iets achter
+        if (server.lijst().length > 90 || allen.some(teDiep)) continue;     // vol of te diep: dan blijft er met reden iets achter
         const vers = await laad(d, "vers");
         for (const x of allen) {
             assert.equal(x.opslag.regel(), "Saved.", `${x.naam} is niet klaar`);
