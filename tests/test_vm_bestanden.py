@@ -368,6 +368,26 @@ def test_sluiten_zonder_bewaren_kun_je_terugdraaien(tab):
     assert antwoord(t, "cat ~/kept.txt") == "not saved anywhere"
 
 
+def test_een_open_bestand_loopt_mee_als_je_het_hernoemt(tab):
+    """Punt 6 uit fase 1a: de editor raakte een hernoemd bestand kwijt, en bewaren maakte dan een tweede bestand."""
+    t = tab()
+    t.binnen(); t.app("Terminal")
+    t.term("mkdir ~/plans", "echo first > ~/plans/a.txt", "edit ~/plans/a.txt")
+    win = t.win("buckycode")
+    veld, stand = win.get_by_label("Text"), win.locator(".os-code-stand")
+    # Niets te bewaren: na het hernoemen nog steeds niets te bewaren.
+    t.term("mv ~/plans/a.txt ~/plans/b.txt")
+    assert "b.txt" in win.locator(".os-title").inner_text() and stand.inner_text() == "Saved"
+    # Wel iets te bewaren, en dan verhuist de map eromheen.
+    veld.fill("second")
+    t.term("mv ~/plans ~/done")
+    assert stand.inner_text() == "Unsaved changes" and veld.input_value() == "second"
+    veld.press("Control+s")
+    assert stand.inner_text() == "Saved" and antwoord(t, "cat ~/done/b.txt") == "second"
+    assert "No such file" in antwoord(t, "ls ~/plans") and antwoord(t, "ls ~/done") == "b.txt"
+    t.controle()
+
+
 @regel("1.5.2")
 def test_kleur_inspringen_en_markdown(tab):
     t = tab()
