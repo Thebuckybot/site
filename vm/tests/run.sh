@@ -18,5 +18,12 @@ node "$tmp/vm/tests/xss_surfaces.mjs" || code=$?
 # Sandbox escapes: the interpreter runs other players' scripts, so its
 # boundary has its own table of attempts.
 node "$tmp/vm/tests/sandbox_escapes.mjs" || code=$?
+# Saving: random edits on two devices against a simulated server. No work may
+# get lost, and a reload shows exactly what was saved.
+node "$tmp/vm/tests/opslag_sim.mjs" 100 || code=$?
+# The same over a bad network: the real saving code with its own clock, and
+# answers that come late, out of order or never.
+cp -r "$here/../js" "$tmp/js"
+node "$tmp/vm/tests/opslag_net_sim.mjs" 100 || code=$?
 rm -rf "$tmp"
 exit $code

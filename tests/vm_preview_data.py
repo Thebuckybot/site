@@ -1,8 +1,8 @@
-"""Verzonnen antwoorden voor vm_preview_server.py (stap 1a2).
+"""Verzonnen antwoorden voor vm_preview_server.py (stap 1a2 en 1b).
 
-Alles hier is bedacht: namen, bedragen, lekken en post. De VORM is overgenomen uit de backend (tak spoor-vm, a1c99971):
-api/mail.py, api/leaks.py, api/player.py, api/org.py, api/coding.py, api/worldcontent.py, api/devposts.py en
-services/leaderboard_service.py. Verandert daar een veld, dan hoort het hier ook te veranderen.
+Alles hier is bedacht: namen, bedragen, lekken en post. De VORM is overgenomen uit de backend (tak spoor-vm):
+api/mail.py, api/leaks.py, api/player.py, api/org.py, api/coding.py, api/worldcontent.py, api/devposts.py,
+api/vm_storage.py en services/leaderboard_service.py. Verandert daar een veld, dan hoort het hier ook te veranderen.
 
 Twee accounts, zodat een wissel van gebruiker te zien is: "operator" zit in CyTek en heeft post, "nova" zit nergens in.
 """
@@ -18,6 +18,10 @@ NOVA = {"id": "100000000000000002", "username": "nova", "discriminator": "0", "a
 ACCOUNTS = {"operator": OPERATOR, "nova": NOVA}
 
 SEND_LIMIT, SEND_WINDOW, MAX_RECIPIENTS, LIJST = 10, 60, 20, 10
+#: Gelijk aan services/vm_storage.py (tests/test_vm_opslag_regels.py vergelijkt ze).
+TEKSTVERSIE = "2026-12-23"
+GRENZEN = {"file_bytes": 24 * 1024, "files": 100, "folders": 40, "bytes": 256 * 1024, "depth": 6, "name": 64, "path": 255}
+TE_VEEL = {"files": "You have reached the limit of 100 files.", "folders": "You have reached the limit of 40 folders.", "bytes": "Your saved files are at the limit of 256 KB together."}
 
 
 def _nu():
@@ -263,14 +267,82 @@ class Wereld:
             {"id": 2, "author_id": "100000000000000431", "author_rank": "council", "reply_to": 1, "body": "I can do until 03:00.", "created_at": _geleden(hours=19), "reports": 0},
             {"id": 3, "author_id": OPERATOR["id"], "author_rank": "officer", "reply_to": None, "body": "Bank codes changed on my side. Do the same before the attack reaches you.", "created_at": _geleden(hours=3), "reports": 0}]
         self.coding = {"attempts": 0, "solved": False}
+        self.kluizen: dict[str, dict] = {}
         self._begin_post()
+
+    # ----- opslag -----
+    def kluis(self, wie):
+        """Wat er van een speler bewaard is. `leeftijd` is wat zijn account zegt: True, False of None (nog nooit gevraagd)."""
+        return self.kluizen.setdefault(wie["id"], {"sinds": None, "leeftijd": None, "hier": False, "rev": 1000, "rijen": {}, "s": {}, "laatst": ("", 0), "begin": 1000})
+
+    def _opslag(self, methode, pad, vraag, lichaam, wie):
+        if vraag.get("user_id", wie["id"]) != wie["id"]:
+            return 400, {"error": "This works on your own account; 'user_id' can only point to you."}
+        k = self.kluis(wie)
+        mag = k["leeftijd"] is True or (k["leeftijd"] is None and k["hier"])
+        nee = (403, {"error": "Saving your workstation is for players aged 16 or older.", "code": "age_16_required"})
+        uit = (403, {"error": "Saving is off, so there is nothing to save to.", "code": "saving_off"})
+
+        def tel(rijen):
+            return {"files": sum(r["kind"] == "text" for r in rijen.values()), "folders": sum(r["kind"] == "dir" for r in rijen.values()), "bytes": sum(len(r["content"].encode()) for r in rijen.values())}
+
+        if pad == "storage":
+            if methode == "PUT":
+                if lichaam.get("text_version") != TEKSTVERSIE:
+                    return 409, {"error": "The text about saving has changed. Reload the page to read it.", "code": "text_changed"}
+                if k["leeftijd"] is False:
+                    return nee
+                if k["leeftijd"] is None and lichaam.get("age_16") is not True:
+                    return 403, {"error": "Confirm that you are 16 or older to save your workstation.", "code": "age_16_required"}
+                k["hier"], k["sinds"], mag = k["leeftijd"] is None, k["sinds"] or f"{_nu():%Y-%m-%dT%H:%M:%SZ}", True
+            elif methode == "DELETE":
+                k.update(sinds=None, hier=False, rijen={}, s={}, rev=k["rev"] + 1000, begin=k["rev"] + 1000, laatst=("", 0))
+                return 200, {"saving": False}
+            return 200, {"saving": bool(k["sinds"]), "can_save": mag, "age_answered": k["leeftijd"] is not None, "text_version": TEKSTVERSIE, "since": k["sinds"], "limits": GRENZEN, "used": tel(k["rijen"])}
+        if pad == "storage/export":
+            return 200, {"about": "Everything this local preview keeps for you. Nothing is real.", "exported_at": f"{_nu():%Y-%m-%dT%H:%M:%SZ}", "saving": k["sinds"] and {"since": k["sinds"], "text_version": TEKSTVERSIE}, "settings": k["s"], "files": list(k["rijen"].values()), "profile_card": None}
+        if pad == "settings" and methode == "GET":
+            return 200, {"v": 1, "saving": bool(k["sinds"]), "s": k["s"]}
+        if not k["sinds"]:
+            return uit
+        if pad == "files" and methode == "GET":
+            return 200, {"rev": k["rev"], "files": list(k["rijen"].values()), "used": tel(k["rijen"]), "limits": GRENZEN}
+        if not mag:
+            return nee
+        if pad == "settings" and methode == "PATCH":
+            # Net als de server: wat gelijk is aan de standaard staat er niet.
+            k["s"] = {s: w for s, w in {**k["s"], **lichaam.get("set", {})}.items() if s not in lichaam.get("unset", []) and (s, w) != ("personalisation.mode", "dark")}
+            return 200, {"v": 1, "saving": True, "s": k["s"]}
+        if pad != "files" or methode != "POST":
+            return None
+        if not lichaam.get("tab") or type(lichaam.get("nr")) is not int or type(lichaam.get("rev")) is not int:
+            return 400, {"error": "This request has no number.", "code": "bad_request"}
+        if (lichaam["tab"] == k["laatst"][0] and lichaam["nr"] <= k["laatst"][1]) or lichaam["rev"] < k["begin"]:
+            return 409, {"error": "This request came too late.", "code": "late"}
+        stapel = {w["path"]: w for w in lichaam["changes"]}
+        for p, w in stapel.items():
+            if "PRIVATE KEY" in (w.get("content") or ""):
+                return 400, {"error": "This looks like a real secret. Remove it before saving.", "code": "looks_secret", "path": p}
+        heeft = lambda p: k["rijen"].get(p, {"rev": 0})["rev"]
+        botst = [p for p, w in stapel.items() if heeft(p) != w["rev"] and not (w["kind"] is None and p not in k["rijen"])]
+        if botst:
+            return 409, {"error": "This changed on another device.", "code": "conflict", "paths": botst}
+        rev = k["rev"] + 1
+        straks = {p: r for p, r in k["rijen"].items() if p not in stapel}
+        straks |= {p: {"path": p, "kind": w["kind"], "content": w["content"], "executable": w["executable"], "rev": rev, "updated_at": f"{_nu():%Y-%m-%dT%H:%M:%SZ}"} for p, w in stapel.items() if w["kind"]}
+        was, wordt = tel(k["rijen"]), tel(straks)
+        for soort in wordt:
+            if wordt[soort] > GRENZEN[soort] and wordt[soort] > was[soort]:
+                return 413, {"error": TE_VEEL[soort], "code": "storage_full", "limit": soort}
+        k.update(rijen=straks, rev=rev, laatst=(lichaam["tab"], lichaam["nr"]))
+        return 200, {"rev": rev, "used": wordt}
 
     # ----- mail -----
     def _begin_post(self):
         def van(naam, adres, aan, onderwerp, tekst, minuten, prio="normal", bijlagen=(), gelezen=False):
             self._bewaar({"id": None, "adres": adres}, naam, {"subject": onderwerp, "body": tekst, "priority": prio, "to": [aan], "attachments": list(bijlagen)}, self.klok() - minuten * 60, gelezen)
         op, nova = "operator@bucky.net", "nova@bucky.net"
-        van("Bucky Operations", "ops@bucky.net", op, "Your workstation is ready", "Welcome back.\n\nYour files are where you left them for as long as this tab is open. Mail stays.\n\nBucky Operations", 60 * 24 * 3, gelezen=True)
+        van("Bucky Operations", "ops@bucky.net", op, "Your workstation is ready", "Welcome back.\n\nIf you save your workstation, your files are where you left them. Mail always stays.\n\nBucky Operations", 60 * 24 * 3, gelezen=True)
         van("CyTek Industries", "relay@cytek.net", op, "Relay 7 is quiet again", "The certificate was renewed at 04:10. Nothing else needs doing.\n\nThe short version for the log is attached.", 60 * 26, bijlagen=[{"filename": "relay-7.txt", "mime_type": "text/plain", "content": "04:02  relay 7 answers\n04:10  certificate renewed\n04:11  route through sector 9 open\n"}])
         van("nova", nova, op, "A little counter", "Run this and tell me what it prints. It only counts.", 95, bijlagen=[{"filename": "counter.py", "mime_type": "text/plain", "content": "# counts the even numbers up to twenty\ntotal = 0\nfor n in range(1, 21):\n    if n % 2 == 0:\n        total += n\nprint(\"even numbers add up to\", total)\n"}])
         van("Grid Security", "alerts@bucky.net", op, "An attack is rolling out", "Null Division is working through your organization. Five of fourteen members have been reached.\n\nChange your bank code the moment you are hit.", 12, "high")
@@ -413,6 +485,8 @@ class Wereld:
         n = int(vraag.get("limit") or 25) if str(vraag.get("limit") or 25).isdigit() else 25
         if deel[0] == "vm" and deel[1:2] == ["mail"]:
             return self._mail(methode, deel[2:] or [""], lichaam, wie) if wie else NIET_INGELOGD
+        if deel[0] == "vm" and deel[1:2] and deel[1] in ("storage", "files", "settings"):
+            return self._opslag(methode, "/".join(deel[1:]), vraag, lichaam, wie) if wie else NIET_INGELOGD
         if deel[0] == "org":
             return self._org(methode, deel[1:] or [""], vraag, lichaam, wie)
         if deel[:2] == ["minigames", "coding"]:

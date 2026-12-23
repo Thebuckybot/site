@@ -247,12 +247,14 @@ export function maak(ctx) {
 
     zet(typeof ctx.vraag.tekst === "string" ? ctx.vraag.tekst : bewaard ?? "");
     veld.setSelectionRange(0, 0);
+    const mist = () => vuil() && !slot() && Boolean(veld.value);
     return {
         el,
+        vuil: mist,
         focus: () => (leest ? lees : veld).focus({ preventScroll: true }),
         stop(reden) {
             los.forEach((f) => f());
-            if (reden !== "dicht" || !vuil() || slot() || !veld.value) return;
+            if (reden !== "dicht" || !mist()) return;
             const tekst = veld.value;
             const was = pad;
             meld(`Closed ${naam()} without saving.`, { naam: "Reopen", doe: () => ctx.open("buckycode", { pad: was && fs.exists(was) ? was : null, tekst }) });

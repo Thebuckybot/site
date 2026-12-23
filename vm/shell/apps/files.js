@@ -8,7 +8,7 @@ import { basis, dicht, mapVan, naamFout, plak, snelkoppeling, vast, verplaats, v
 import { h, nieuwId, opentBij } from "../dom.js";
 import { icoon } from "../icons.js";
 import { leesbaar } from "../leesbaar.js";
-import { grootte } from "../status.js";
+import { grootte, opslagRegel, wanneer } from "../status.js";
 
 const SOORTEN = { txt: "Text", md: "Markdown", log: "Log", json: "Data", csv: "Data", py: "Script", js: "Script" };
 const soort = (k) => (k.type === "dir" ? "Folder" : /\.link$/i.test(k.name) ? "Shortcut" : SOORTEN[k.name.split(".").pop().toLowerCase()] || "File");
@@ -24,8 +24,7 @@ export const filesApp = {
     vast: true,
     uitleg: "Browse, preview, rename and delete your files.",
     maak(ctx) {
-        const { fs, bus, meld, fly } = ctx;
-        const tijd = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
+        const { fs, bus, meld, fly, opslag } = ctx;
         let map = fs.homePath;
         let gekozen = null;
         let bewerk = null;
@@ -45,7 +44,8 @@ export const filesApp = {
         const zij = h("nav", { class: "os-files-zij", "aria-label": "Places" });
         const lijst = h("div", { class: "os-files-lijst" });
         const kijk = h("aside", { class: "os-files-kijk", "aria-label": "Preview" });
-        const voet = h("p", { class: "os-files-voet" });
+        const telling = h("span");
+        const voet = h("p", { class: "os-files-voet" }, telling, " ", opslagRegel("span", opslag, opslag.regel));
         const nieuwMap = knop("New folder", "folderplus", () => begin({ soort: "map" }), true);
         const nieuwFile = knop("New file", "fileplus", () => begin({ soort: "bestand" }), true);
         const el = h("div", { class: "os-files" }, h("div", { class: "os-files-balk" }, bBack, bNext, bUp, pad, bVorm, h("div", { class: "os-files-nieuw" }, nieuwMap, nieuwFile)), zij, lijst, voet, kijk);
@@ -91,7 +91,7 @@ export const filesApp = {
             const fout = h("p", { id, class: "os-fout", role: "alert" });
             const veld = h("input", { type: "text", "aria-label": "Name", "aria-describedby": id, value: bewerk.pad ? basis(bewerk.pad) : bewerk.soort === "map" ? "New folder" : "New file.txt", maxlength: "200", autocomplete: "off", autocapitalize: "off", spellcheck: "false" });
             const klaar = () => {
-                const naam = veld.value;
+                const naam = veld.value.trim(); // een telefoon zet graag een spatie achter een woord
                 const mis = naamFout(fs, map, naam, bewerk.pad ? basis(bewerk.pad) : null);
                 fout.textContent = mis || "";
                 veld.setAttribute("aria-invalid", String(Boolean(mis)));
@@ -102,8 +102,10 @@ export const filesApp = {
                 if (oud && doel !== oud) {
                     const r = verplaats(fs, oud, doel, bus);
                     if (!r.ok) meld(`${r.error}.`);
-                } else if (!oud && wat === "map") fs.mkdir(doel, { owner: fs.username });
-                else if (!oud) fs.touch(doel, { owner: fs.username });
+                } else if (!oud) {
+                    const r = wat === "map" ? fs.mkdir(doel, { owner: fs.username }) : fs.touch(doel, { owner: fs.username });
+                    if (!r.ok) meld(`${naam} was not made: ${r.error}.`);
+                }
                 gekozen = doel;
                 teken();
                 return focusRij(doel);
@@ -164,7 +166,8 @@ export const filesApp = {
             kijk.replaceChildren(
                 h("div", { class: "os-kijk-kop" }, h("h3", { text: k.name }), h("button", { type: "button", class: "os-icoonknop os-kijk-sluit", "aria-label": "Close preview", title: "Close preview", onclick: sluitKijk }, icoon("close"))),
                 h("dl", { class: "os-status" }, h("dt", { text: "Kind" }), h("dd", { text: soort(k) }), k.type === "file" && [h("dt", { text: "Size" }), h("dd", { text: grootte(knoop.size) })],
-                    h("dt", { text: "Owner" }), h("dd", { text: knoop.owner || "unknown" }), h("dt", { text: "Changed" }), h("dd", { text: tijd.format(knoop.modifiedAt) })),
+                    h("dt", { text: "Owner" }), h("dd", { text: knoop.owner || "unknown" }), h("dt", { text: "Changed" }), h("dd", { text: wanneer(knoop.modifiedAt) }),
+                    opslag.reden(gekozen) && [h("dt", { text: "Not saved" }), h("dd", { text: opslag.reden(gekozen) })]),
                 h("button", { type: "button", class: "os-knop", onclick: () => open(k) }, icoon(app ? app.icoon : k.type === "dir" ? "folder" : "buckycode"), h("span", { text: app ? `Open ${app.naam}` : k.type === "dir" ? "Open" : "Open in BuckyCode" })),
                 h("div", { class: "os-kijk-inhoud", tabindex: "0", role: "group", "aria-label": "Contents" }, inhoud));
         }
@@ -203,7 +206,7 @@ export const filesApp = {
             const m = h("button", { type: "button", class: "os-icoonknop", "aria-label": `More for ${k.name}`, "aria-haspopup": "menu", "aria-expanded": "false", onclick: () => meer(k, m, m) }, icoon("more"));
             const li = h("li", { class: "os-files-rij" }, icoon(beeld(k), k.type === "dir" ? "is-map" : ""), b,
                 h("span", { class: "os-kol", text: soort(k) }), h("span", { class: "os-kol is-getal", text: k.type === "dir" ? "" : grootte(k.node.size) }),
-                h("span", { class: "os-kol is-getal", text: tijd.format(k.node.modifiedAt) }), m);
+                h("span", { class: "os-kol is-getal", text: wanneer(k.node.modifiedAt) }), m);
             li.addEventListener("contextmenu", (e) => { e.preventDefault(); kies(k.path); meer(k, { x: e.clientX, y: e.clientY }, b); });
             b.addEventListener("keydown", (e) => {
                 const namen = [...lijst.querySelectorAll(".os-files-naam")];
@@ -250,7 +253,7 @@ export const filesApp = {
             lijst.replaceChildren(rijen.length
                 ? h("ul", { "aria-label": basis(map), class: tegels ? "is-tegels" : null }, rijen)
                 : h("div", { class: "os-leeg" }, h("p", { text: "This folder is empty." }), h("p", { class: "os-stiltekst", text: "Give it time." })));
-            voet.textContent = `${inhoud.length} ${inhoud.length === 1 ? "item" : "items"}. Kept in memory only.`;
+            telling.textContent = `${inhoud.length} ${inhoud.length === 1 ? "item" : "items"}.`;
             bBack.disabled = !terug.length;
             bNext.disabled = !heen.length;
             bUp.disabled = map === "/";

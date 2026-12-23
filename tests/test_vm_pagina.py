@@ -157,11 +157,13 @@ def test_html_uit_tekst_gaat_altijd_door_de_brug():
         assert "innerHTML" not in _zonder_commentaar(_lees(pad))
 
 
-def test_niets_kan_iets_bewaren_of_vreemde_code_draaien():
-    """Wat iemand maakt, blijft in het geheugen van de tab. js/sessie.js is van de hele site: vm.html gebruikt alleen wat niet bewaart."""
+def test_er_is_een_plek_die_bewaart_en_er_draait_geen_vreemde_code():
+    """Bewaren gaat alleen via opslag.js, na een keuze (tests/test_vm_opslag.py). js/sessie.js is van de hele site: vm.html gebruikt alleen wat niet bewaart."""
     for woord in ("indexedDB", "document.cookie", "caches.open", "serviceWorker", "new Function", "WebSocket", "XMLHttpRequest", "sendBeacon", "postMessage(", "window.open"):
         assert _met(woord) == set(), woord
-    assert _met("localStorage") | _met("sessionStorage") == {"js/sessie.js"}
+    assert _met("sessionStorage") == {"js/sessie.js"} and _met("localStorage") == {"js/sessie.js", "vm/shell/opslag.js"}
+    opslag = BOOM["vm/shell/opslag.js"]
+    assert opslag.count("localStorage") == len(re.findall(r"window\.localStorage\.(?:getItem|setItem|removeItem)\(APPARAAT\b", opslag)) == 3, "in de browser staat alleen de ene sleutel met instellingen van dit apparaat"
     gebruikt = {n.strip() for p, js in BOOM.items() for m in re.findall(r"""import\s*\{([^}]*)\}\s*from\s*["'][^"']*sessie\.js["']""", js) for n in m.split(",") if n.strip()}
     assert gebruikt == {"fetchMetDeadline", "loginUrl", "uitloggen"}
     assert _met("fetch(") == {"js/sessie.js", "js/kaart-ingang.js", "vm/core/gatewayClient.js", "vm/shell/haal.js"}, "een nieuwe plek die met de server praat hoort hier een keuze te zijn"

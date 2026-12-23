@@ -1,4 +1,4 @@
-"""Een lokale server om vm.html te bekijken en te testen (fase 1a en 1a2, december 2026).
+"""Een lokale server om vm.html te bekijken en te testen (fase 1a, 1a2 en 1b, december 2026).
 
 Dit is GEEN backend. Hij dient de site uit deze map en bootst de routes na die de
 VM gebruikt: login en sessie hier, de gegevens van de apps in vm_preview_data.py.
@@ -12,7 +12,8 @@ server zelf, en dat past binnen de CSP van de pagina ('self').
 
 De nagebootste login vraagt geen wachtwoord: je kiest een van twee verzonnen
 accounts. "operator" zit in een organisatie en heeft post, "nova" nog niet. Mail
-tussen die twee komt aan, tot je de server stopt. Alleen bereikbaar op 127.0.0.1.
+tussen die twee komt aan, en wat je bewaart blijft staan, tot je de server stopt.
+Alleen bereikbaar op 127.0.0.1.
 """
 from __future__ import annotations
 
@@ -166,14 +167,9 @@ class Afhandelaar(http.server.SimpleHTTPRequestHandler):
                                                 ("Set-Cookie", f"{KOEK}={als or 1}; Path=/; HttpOnly; SameSite=Lax")])
         return self._api("GET", deel) or super().do_GET()
 
-    def do_DELETE(self):
-        deel = urlsplit(self.path)
-        self.stand.log.append(("DELETE", deel.path))
-        return self._api("DELETE", deel) or self._stuur(404, json.dumps({"error": "not in this preview"}))
-
     def do_POST(self):
         deel = urlsplit(self.path)
-        self.stand.log.append(("POST", deel.path))
+        self.stand.log.append((self.command, deel.path))
         lengte = int(self.headers.get("Content-Length") or 0)
         if self._naar_echt(deel):
             return self._door(self.rfile.read(lengte))
@@ -182,12 +178,15 @@ class Afhandelaar(http.server.SimpleHTTPRequestHandler):
         except ValueError:
             lichaam = {}
         if deel.path != "/logout":
-            return self._api("POST", deel, lichaam) or self._stuur(404, json.dumps({"error": "not in this preview"}))
+            return self._api(self.command, deel, lichaam) or self._stuur(404, json.dumps({"error": "not in this preview"}))
         if self.stand.logout != 200:
             return self._stuur(self.stand.logout, json.dumps({"error": "preview"}))
         self.stand.altijd_ingelogd = False
         self._stuur(200, json.dumps({"success": True, "message": "Logged out successfully"}),
                     koppen=[("Set-Cookie", f"{KOEK}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax")])
+
+
+    do_PUT = do_PATCH = do_DELETE = do_POST
 
 
 class _Server(http.server.ThreadingHTTPServer):

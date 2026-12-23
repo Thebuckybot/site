@@ -18,7 +18,7 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import vm_pariteit as vp  # noqa: E402
-from vm_hulp import SITE, browser, geen_overloop, regel, tab  # noqa: E402,F401
+from vm_hulp import BINNEN, SITE, browser, geen_overloop, regel, tab  # noqa: E402,F401
 
 
 # --------------------------------------------------------------------------- #
@@ -62,8 +62,7 @@ def test_er_is_een_opstartscherm(tab):
     t = tab()
     t.stand.traag["/api/me"] = 0.8
     pg = t.open()
-    pg.locator(".os-boot").wait_for()
-    assert "Bucky VM" in pg.locator(".os-boot").inner_text()
+    assert "Bucky VM" in pg.locator(".os-boot").inner_text()      # in een stap: op een drukke computer is hij anders alweer weg
     pg.wait_for_selector("#os[data-stand=lock]")
     assert pg.locator(".os-boot").count() == 0
 
@@ -217,7 +216,7 @@ def test_een_oude_link_stuurt_door_naar_de_nieuwe_pagina(tab):
     pg = t.pg
     pg.goto(t.adres + "/arcade.html?app=org&maximize=1#the-vm")
     pg.wait_for_url("**/vm.html?app=org&maximize=1")
-    pg.get_by_role("button", name="Enter workstation").click()
+    pg.get_by_role("button", name=BINNEN).click()
     win = t.win("org")
     win.wait_for()
     assert win.bounding_box()["width"] == 1440

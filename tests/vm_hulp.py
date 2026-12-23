@@ -1,16 +1,19 @@
-"""Gedeeld gereedschap voor de browsertests van vm.html (fase 1a2, 23-12-2026).
+"""Gedeeld gereedschap voor de browsertests van vm.html (fase 1a2 en 1b, 23-12-2026).
 
 Alles draait tegen tests/vm_preview_server.py op 127.0.0.1. Elk ander adres wordt
 geweigerd en is een fout. Elke test sluit af met dezelfde eisen (Tab.controle):
-geen fout in de console, geen CSP-overtreding, en niets opgeslagen in de browser.
+geen fout in de console, geen CSP-overtreding, en niets opgeslagen in de browser
+(behalve `Tab.mag_opslaan`, voor wie zijn werkplek bewaart).
 
 Gebruik in een testbestand:  from vm_hulp import browser, tab  # noqa: F401
 """
 from __future__ import annotations
 
 import base64
+import os
 import pathlib
 import re
+import signal
 import sys
 from urllib.parse import urlsplit
 
@@ -38,6 +41,10 @@ document.addEventListener("securitypolicyviolation", (e) => window.__csp.push(e.
 """
 
 
+#: De knop waarmee je naar binnen gaat zonder iets te kiezen: wie bewaart, en wie dat (nog) niet doet.
+BINNEN = re.compile("^(Enter workstation|Use as guest)$")
+
+
 def regel(*ids):
     """Deze test bewijst regels uit deel 1 van de VM-lijst (tests/vm_pariteit.py leest dit terug)."""
     def zet(f):
@@ -60,6 +67,8 @@ class Tab:
     def __init__(self, ctx, adres, stand):
         self.ctx, self.adres, self.stand = ctx, adres, stand
         self.fouten, self.buiten, self.verwacht, self.mag_buiten = [], [], (), ()
+        self.mag_opslaan: set[str] = set()
+        self.gecrasht = False
         ctx.add_init_script(LUISTER)
         self.pg = ctx.new_page()
         self.pg.set_default_timeout(8000)
@@ -91,8 +100,20 @@ class Tab:
         return self.pg
 
     def binnen(self, pad="/vm.html"):
+        """Naar binnen: als gast, of met zijn werk als deze speler al bewaart."""
         self.lock(pad)
-        self.pg.get_by_role("button", name="Enter workstation").click()
+        self.pg.get_by_role("button", name=BINNEN).click()
+        self.pg.wait_for_selector("#os[data-stand=desk]")
+        self.rust()
+        return self.pg
+
+    def bewaar(self, pad="/vm.html"):
+        """Naar binnen via "Save my workstation", met het vinkje als het account nog nooit zijn leeftijd gaf."""
+        self.lock(pad)
+        vink = self.pg.get_by_label("I am 16 or older")
+        if vink.count():
+            vink.check()
+        self.pg.get_by_role("button", name="Save my workstation").click()
         self.pg.wait_for_selector("#os[data-stand=desk]")
         self.rust()
         return self.pg
@@ -130,10 +151,20 @@ class Tab:
             veld.press("Enter")
         return self.win("terminal").locator(".os-term-uit").inner_text()
 
+    def crash(self):
+        """De tab gaat onderuit, zoals bij geheugennood: de processen van de tabs van deze testbrowser stoppen. Daarna valt er niets meer te vragen."""
+        processen = self.ctx.browser.new_browser_cdp_session().send("SystemInfo.getProcessInfo")["processInfo"]
+        with self.pg.expect_event("crash", timeout=5000):
+            for p in processen:
+                if p["type"] == "renderer":
+                    os.kill(p["id"], signal.SIGTERM)
+        self.gecrasht = True
+
     def controle(self):
-        if "vm.html" in self.pg.url:
-            assert self.pg.evaluate("() => window.__opslag") == [], "er is iets opgeslagen"
-            assert self.pg.evaluate("() => [localStorage.length, sessionStorage.length, document.cookie]") == [0, 0, ""]
+        if "vm.html" in self.pg.url and not self.gecrasht:
+            assert {(s, k) for s, k in self.pg.evaluate("() => window.__opslag")} <= {("storage", k) for k in self.mag_opslaan}, "er is iets opgeslagen"
+            assert set(self.pg.evaluate("() => Object.keys(localStorage)")) <= self.mag_opslaan
+            assert self.pg.evaluate("() => [sessionStorage.length, document.cookie]") == [0, ""]
             assert self.pg.evaluate("() => window.__csp") == []
         over = [f for f in self.fouten if not any(v in f for v in self.verwacht)]
         assert over == [], over
@@ -145,9 +176,13 @@ class Tab:
 def tab(browser):
     open_, servers = [], []
 
-    def maak(breedte=1440, hoogte=900, *, vlag=True, ingelogd=True, rustig=True, thema="dark", touch=False, **meer):
-        srv, stand, adres = vps.start(vlag=vlag, altijd_ingelogd=ingelogd)
-        servers.append((srv, stand))
+    def maak(breedte=1440, hoogte=900, *, vlag=True, ingelogd=True, rustig=True, thema="dark", touch=False, bij=None, **meer):
+        """`bij`: een andere tab. Dan is dit een tweede apparaat bij dezelfde server."""
+        if bij:
+            adres, stand = bij.adres, bij.stand
+        else:
+            srv, stand, adres = vps.start(vlag=vlag, altijd_ingelogd=ingelogd)
+            servers.append((srv, stand))
         ctx = browser.new_context(viewport={"width": breedte, "height": hoogte}, color_scheme=thema, has_touch=touch,
                                   reduced_motion="reduce" if rustig else "no-preference", **meer)
         t = Tab(ctx, adres, stand)

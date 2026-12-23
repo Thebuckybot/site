@@ -18,7 +18,7 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import contrast_meting as cm  # noqa: E402
 import vm_preview_server as vps  # noqa: E402
-from vm_hulp import browser, doelen_te_klein as _doelen, geen_overloop as _geen_overloop, regel, tab  # noqa: E402,F401
+from vm_hulp import BINNEN, browser, doelen_te_klein as _doelen, geen_overloop as _geen_overloop, regel, tab  # noqa: E402,F401
 
 
 # --------------------------------------------------------------------------- #
@@ -361,7 +361,10 @@ def _actief(pg):
 def test_alles_kan_met_het_toetsenbord(tab):
     t = tab(1440, 900)
     pg = t.lock()
-    pg.keyboard.press("Enter")          # de focus staat al op Enter workstation
+    for _ in range(3):                  # vanaf de kop: het vinkje, Save my workstation, Use as guest
+        pg.keyboard.press("Tab")
+    assert _actief(pg) == "Use as guest"
+    pg.keyboard.press("Enter")
     pg.wait_for_selector("#os[data-stand=desk]")
     assert _actief(pg) == "Start"
     pg.keyboard.press("Enter")
@@ -516,7 +519,7 @@ def test_minder_beweging_betekent_geen_beweging(tab):
     t = tab(rustig=True)
     pg = t.lock()
     assert pg.evaluate(BEWEEGT) == []
-    pg.get_by_role("button", name="Enter workstation").click()
+    pg.get_by_role("button", name=BINNEN).click()
     pg.wait_for_selector("#os[data-stand=desk]")
     pg.locator(".os-bar").get_by_role("button", name="Files").click()
     assert pg.evaluate("() => document.getAnimations().length") == 0
@@ -631,10 +634,10 @@ def test_terminal_en_files_delen_dezelfde_bestanden(tab):
     assert "note.txt" not in lijst.inner_text()
     pg.locator(".os-toast").get_by_role("button", name="Undo").click()
     assert "note.txt" in lijst.inner_text()
-    # Na herladen is alles weg: er is niets opgeslagen.
+    # Na herladen is alles weg: een gast bewaart niets.
     pg.reload()
     pg.wait_for_selector("#os[data-stand=lock]")
-    pg.get_by_role("button", name="Enter workstation").click()
+    pg.get_by_role("button", name=BINNEN).click()
     term = t.app("Terminal")
     _typ(pg, "ls ~/Documents")
     assert "case-7" not in term.inner_text()
@@ -647,18 +650,19 @@ def test_files_maakt_en_hernoemt_met_nette_namen(tab):
     lijst = win.locator(".os-files-lijst")
     win.get_by_role("button", name="New folder").click()
     veld = win.get_by_role("textbox", name="Name")
-    for fout in ("", "a/b", "..", "Documents", "x" * 65):
+    for fout in ("", "a/b", "..", "Documents", "x" * 65, "<b>evidence", "caf\u00e9"):
         veld.fill(fout)
         pg.keyboard.press("Enter")
         assert veld.is_visible(), f"{fout!r} hoort geweigerd te worden"
+    assert "Names can have letters, numbers, spaces and . _ - ( )." in lijst.inner_text()
     veld.fill("__proto__")
     pg.keyboard.press("Enter")
     assert "__proto__" in lijst.inner_text()
     lijst.get_by_role("button", name="More for __proto__").click()
     pg.get_by_role("menuitem", name="Rename").click()
-    win.get_by_role("textbox", name="Name").fill("<b>evidence")
+    win.get_by_role("textbox", name="Name").fill("evidence (2) ")       # een telefoon zet zelf een spatie achter een woord
     pg.keyboard.press("Enter")
-    assert "<b>evidence" in lijst.inner_text() and "__proto__" not in lijst.inner_text()
+    assert "evidence (2)" in lijst.inner_text() and "__proto__" not in lijst.inner_text()
 
 
 def test_terminal_zoekt_letterlijk_en_loopt_niet_vast(tab):

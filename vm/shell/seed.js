@@ -3,8 +3,7 @@
  * core/filesystem.js), plus een paar dingen die alleen hier horen.
  */
 import { createVirtualFilesystem } from "../core/filesystem.js";
-import { dicht } from "./bestanden.js";
-import { plak } from "./bestanden.js";
+import { dicht, plak } from "./bestanden.js";
 
 const SHORTCUTS = `Alt + ]              next window
 Alt + [              previous window

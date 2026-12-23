@@ -21,7 +21,7 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import vm_preview_data as data  # noqa: E402
-from vm_hulp import browser, regel, tab  # noqa: E402,F401
+from vm_hulp import BINNEN, browser, regel, tab  # noqa: E402,F401
 
 #: Zo ziet een 401 van /api/me eruit als alleen Discord even niet antwoordt (backend/api/auth.py). De sessie is dan goed.
 HAPERING = (401, json.dumps({"logged_in": False, "error": "Could not fetch user data"}))
@@ -86,14 +86,14 @@ def test_inloggen_brengt_je_terug_en_daarna_naar_binnen(tab):
     t = tab(ingelogd=False)
     pg = t.lock()
     pg.get_by_role("link", name="Sign in with Discord").click()
-    pg.get_by_role("button", name="Enter workstation").wait_for()
+    pg.get_by_role("button", name=BINNEN).wait_for()
     assert urlsplit(pg.url).path == "/vm.html"
     tekst = pg.locator(".os-lock").inner_text()
     assert "Welcome back" in tekst and "operator" in tekst
-    # Tot 1a2 stond hier "Nothing you make here is saved". Mail blijft nu wel bewaard, dus dat klopt niet meer.
-    assert "Files you make here are not saved yet." in tekst and "Mail stays." in tekst
-    assert pg.evaluate("() => document.activeElement.textContent.trim()") == "Enter workstation"
-    pg.keyboard.press("Enter")
+    assert "As a guest everything works too, but your files are gone when you close this tab. Mail always stays." in tekst
+    # Geen van de twee knoppen heeft de focus: Enter mag niet per ongeluk een keuze zijn (tests/test_vm_opslag.py).
+    assert pg.evaluate("() => document.activeElement.textContent.trim()") == "Welcome back"
+    pg.get_by_role("button", name=BINNEN).click()
     pg.wait_for_selector("#os[data-stand=desk]")
     assert pg.locator(".os-lock").count() == 0
     assert pg.locator(".os-bar").is_visible()
@@ -107,7 +107,7 @@ def test_een_link_met_een_app_overleeft_de_login(tab):
     doel = pg.get_by_role("link", name="Sign in with Discord").get_attribute("href")
     assert parse_qs(urlsplit(doel).query) == {"redirect": ["vm.html?app=org&maximize=1"]}
     pg.get_by_role("link", name="Sign in with Discord").click()
-    pg.get_by_role("button", name="Enter workstation").click()
+    pg.get_by_role("button", name=BINNEN).click()
     win = t.win("org")
     win.wait_for()
     assert win.bounding_box()["width"] == 1440, "maximize=1"
@@ -161,7 +161,7 @@ def test_een_storing_is_niet_hetzelfde_als_uitgelogd(tab, vorm):
     assert slot.get_by_role("link", name="Sign in with Discord").count() == 0, "opnieuw inloggen helpt dan niet"
     t.stand.me = None
     slot.get_by_role("button", name="Try again").click()
-    pg.get_by_role("button", name="Enter workstation").wait_for()
+    pg.get_by_role("button", name=BINNEN).wait_for()
 
 
 def test_een_hapering_bij_discord_kost_je_werk_niet(tab):
@@ -242,8 +242,8 @@ def test_uitloggen_dat_blijft_hangen_zegt_dat_eerlijk(tab, vanaf, verwerkt):
     `verwerkt`: de server heeft je wel uitgelogd, alleen kwam zijn antwoord niet. Daarom staat er "may".
     """
     t = tab()
-    t.haast()
-    t.stand.traag["/logout"] = 3
+    t.haast(2000)
+    t.stand.traag["/logout"] = 4
     t.stand.logout = 200 if verwerkt else 500
     pg = t.binnen()
     if vanaf == "slot":
@@ -252,7 +252,7 @@ def test_uitloggen_dat_blijft_hangen_zegt_dat_eerlijk(tab, vanaf, verwerkt):
         assert pg.get_by_role("button", name="Unlock").is_disabled(), "zolang het loopt is te zien dat de rest wacht"
     else:
         _startknop(pg, "Sign out")
-    pg.locator(".os-toast").wait_for(timeout=2500)
+    pg.locator(".os-toast").wait_for(timeout=3800)
     assert "Bucky did not answer. You may still be signed in, so try again." in pg.locator(".os-toast").inner_text()
     assert pg.locator("[aria-busy]").count() == 0
     if vanaf == "slot":
@@ -298,7 +298,7 @@ def test_een_oud_ja_na_uitloggen_telt_niet(tab):
     assert laat.value.json()["logged_in"] is True, "anders bewijst deze test niets"
     pg.wait_for_timeout(200)
     assert "operator" not in pg.locator("#os").inner_text()
-    assert pg.get_by_role("button", name="Enter workstation").count() == 0
+    assert pg.get_by_role("button", name=BINNEN).count() == 0
     assert pg.get_by_role("link", name="Sign in with Discord").is_visible()
 
 
@@ -405,9 +405,9 @@ def test_een_andere_gebruiker_krijgt_een_lege_werkplek(tab):
     _vergrendel(pg)
     t.stand.gebruiker = dict(data.NOVA)
     pg.get_by_role("button", name="Unlock").click()
-    pg.get_by_role("button", name="Enter workstation").wait_for()
+    pg.get_by_role("button", name=BINNEN).wait_for()
     assert "nova" in pg.locator(".os-lock").inner_text() and "operator" not in pg.locator("#os").inner_text()
-    pg.get_by_role("button", name="Enter workstation").click()
+    pg.get_by_role("button", name=BINNEN).click()
     pg.wait_for_selector("#os[data-stand=desk]")
     _niets_van_operator(t)
 
@@ -419,12 +419,12 @@ def test_uitloggen_en_als_ander_inloggen_begint_schoon(tab):
     pg = t.lock()
     pg.get_by_role("link", name="Sign in with Discord").click()
     pg.get_by_role("link", name="Sign in as operator").click()
-    pg.get_by_role("button", name="Enter workstation").click()
+    pg.get_by_role("button", name=BINNEN).click()
     pg.wait_for_selector("#os[data-stand=desk]")
     _maak_sporen(t)
     _startknop(pg, "Sign out")
     pg.get_by_role("link", name="Sign in with Discord").click()
     pg.get_by_role("link", name="Sign in as nova").click()
-    pg.get_by_role("button", name="Enter workstation").click()
+    pg.get_by_role("button", name=BINNEN).click()
     pg.wait_for_selector("#os[data-stand=desk]")
     _niets_van_operator(t)

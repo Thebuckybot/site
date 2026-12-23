@@ -2,8 +2,8 @@
  * vm.html: van lockscherm naar bureaublad en terug.
  *
  * Deze module weet drie dingen: wie er ingelogd is (van de server, nooit onthouden), of het lockscherm of het bureaublad te zien
- * is, en wanneer de sessie opnieuw nagekeken moet worden. De rest zit in desktop.js en de apps. Er wordt niets opgeslagen: geen
- * localStorage, sessionStorage, IndexedDB of cookie. Herladen is opnieuw beginnen.
+ * is, en wanneer de sessie opnieuw nagekeken moet worden. De rest zit in desktop.js en de apps. Bewaren gebeurt in opslag.js, en
+ * alleen voor wie daar op het lockscherm voor kiest.
  */
 import { leesStart } from "../core/launch.js";
 import { h } from "./dom.js";
@@ -11,6 +11,7 @@ import { maakWerkplek } from "./desktop.js";
 import { maakKlok } from "./klok.js";
 import { avatar, maakLock } from "./lock.js";
 import { maakMeldingen } from "./meldingen.js";
+import { maakKluis } from "./opslag.js";
 import { leesSessie, loginLink, logUit } from "./session.js";
 
 /** Bij terugkeer naar de tab kijken we de sessie na, maar niet vaker dan dit. */
@@ -29,6 +30,9 @@ export function start(body) {
 
     const begin = leesStart(window.location.search);
     let user = null;
+    /** De opslag van deze speler bij de server, en wat die over bewaren zei (`null`: geen antwoord). */
+    let kluis = null;
+    let keuze = null;
     let werkplek = null;
     let slot = null;
     let gekeken = 0;
@@ -38,9 +42,9 @@ export function start(body) {
     /** Er heeft op deze pagina al een bureaublad gestaan. */
     let gebruikt = false;
 
-    function toonLock(stand) {
+    function toonLock(stand, bewaarde) {
         if (slot) slot.el.remove();
-        slot = maakLock({ stand, user, klok, login: loginLink(begin), onOpen: openen, onUit: uitloggenVanaf });
+        slot = maakLock({ stand, user, klok, keuze, bewaarde, login: loginLink(begin), onOpen: openen, onBinnen: naarBinnen, onUit: uitloggenVanaf });
         if (werkplek) werkplek.el.hidden = true;
         meldingen.sluit(); // een melding noemt bestandsnamen; terug te lezen achter de klok
         toneel.prepend(slot.el);
@@ -48,10 +52,10 @@ export function start(body) {
         slot.focus();
     }
 
-    function toonBureau() {
+    function toonBureau(bewaard = null) {
         const nieuw = !werkplek;
         if (nieuw) {
-            werkplek = maakWerkplek({ os, user, klok, meldingen, avatar, kijk, vergrendel: () => toonLock("slot"), uitloggen: uitloggenVanaf });
+            werkplek = maakWerkplek({ os, user, klok, meldingen, avatar, kijk, kluis, bewaard, vergrendel: () => toonLock("slot"), uitloggen: uitloggenVanaf });
             gebruikt = true;
             toneel.append(werkplek.el);
         }
@@ -69,7 +73,7 @@ export function start(body) {
             werkplek.el.remove();
         }
         werkplek = null;
-        user = null;
+        user = kluis = keuze = null;
         meldingen.wis();
     }
 
@@ -78,6 +82,8 @@ export function start(body) {
         const toen = tijdperk;
         const om = Date.now();
         const antwoord = await leesSessie();
+        // Wie nieuw binnenkomt, ziet op het lockscherm meteen of zijn werk bewaard wordt.
+        if (antwoord.stand === "in" && !(user && user.id === antwoord.user.id)) antwoord.keuze = await maakKluis(antwoord.user).keuze();
         if (toen !== tijdperk) return null;
         if (antwoord.stand !== "stil") gekeken = om;
         return antwoord;
@@ -96,11 +102,14 @@ export function start(body) {
                 return false;
             }
             user = antwoord.user;
+            kluis = maakKluis(user);
+            keuze = antwoord.keuze;
             toonLock("welkom");
         } else if (antwoord.stand === "uit") {
             const was = Boolean(user);
+            const bewaarde = Boolean(werkplek && werkplek.opslag.stand() !== "gast") && (werkplek.rest() ? "bijna" : "alles");
             ruimOp();
-            toonLock(was ? "verlopen" : "uit");
+            toonLock(was ? "verlopen" : "uit", bewaarde);
         } else if (!user || slot) {
             toonLock("stil");
         }
@@ -129,8 +138,41 @@ export function start(body) {
         if (slot) toonBureau();
     }
 
-    async function uitloggenVanaf(knop) {
+    /**
+     * Voor het eerst naar binnen. `hoe`: "gast", "bewaar" (de keuze op het slot), of "open" met alles wat er al bewaard is. Zonder dat werk
+     * gaat het slot niet open: een leeg bureaublad lijkt dan op werk dat weg is. Geeft de zin als kiezen niet lukte.
+     */
+    async function naarBinnen(knop, hoe, age16) {
+        if (bezig) return null;
+        return metKnop(knop, async () => {
+            if (Date.now() - gekeken >= NAKIJKEN_NA_MS && !verwerk(await vraag())) return null;
+            if (hoe === "gast") return void toonBureau();
+            if (hoe === "bewaar") {
+                const mis = await kluis.kies(age16);
+                if (mis) return mis;
+            } else {
+                const eerst = keuze;
+                keuze ??= await kluis.keuze();
+                if (!eerst && keuze && !keuze.saving) return void toonLock("welkom");
+            }
+            const bewaard = keuze && await kluis.haal();
+            if (bewaard) return void toonBureau({ ...bewaard, mag: hoe === "bewaar" || keuze.can_save, vers: hoe === "bewaar" });
+            keuze = null;
+            toonLock("welkom");
+            meldingen.meld("Your saved files did not load. Nothing was changed, so try again.");
+            return null;
+        });
+    }
+
+    async function uitloggenVanaf(knop, toch = false) {
         if (bezig) return;
+        if (!toch && werkplek) {
+            await metKnop(knop, werkplek.opslag.klaar);
+            if (werkplek.rest()) {
+                meldingen.meld("Some changes are not saved yet. Sign out now and they are gone.", { naam: "Sign out anyway", doe: () => uitloggenVanaf(knop, true) });
+                return;
+            }
+        }
         tijdperk += 1; // een vraag die nog onderweg is, mag je straks niet weer binnenzetten
         const uitslag = await metKnop(knop, logUit);
         if (uitslag === "uit") {

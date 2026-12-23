@@ -52,8 +52,8 @@ function eenmaal(doe) {
     };
 }
 
-/** `geweigerd` wordt geroepen als de server de sessie niet meer aanneemt. */
-export function maakDiensten({ user, fs, bus, geweigerd }) {
+/** `geweigerd` wordt geroepen als de server de sessie niet meer aanneemt, `voorScript` vlak voordat er een bestand gaat draaien. */
+export function maakDiensten({ user, fs, bus, geweigerd, voorScript }) {
     // De sessie zelf is een cookie waar geen script bij kan. Dit zegt alleen: er is iemand ingelogd, dus stuur hem mee.
     gatewayClient.setAuthToken(true);
     let gemeld = 0;
@@ -90,6 +90,7 @@ export function maakDiensten({ user, fs, bus, geweigerd }) {
             const m = await motor();
             const r = pad && fs.read(pad);
             if (r && r.ok && /\bmail\b/.test(r.content)) await gevuld().catch(() => {});
+            voorScript();
             return m;
         },
         /** Een bijlage draaien: geen bestanden, geen profiel, geen mail, geen server. Alleen tekst erin en tekst eruit. */

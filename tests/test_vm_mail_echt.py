@@ -22,7 +22,7 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import vm_echte_backend as veb  # noqa: E402
-from vm_hulp import browser, regel, tab  # noqa: E402,F401
+from vm_hulp import BINNEN, browser, regel, tab  # noqa: E402,F401
 
 
 @pytest.fixture(scope="module")
@@ -235,7 +235,7 @@ def test_uitloggen_trekt_de_sessie_op_de_server_in(als, backend):
     assert backend.rijen("SELECT revoked_at IS NOT NULL AS ja FROM sessions WHERE user_id = %s", gijs["id"]) == [{"ja": 1}]
     # Met de oude cookie terug op de pagina: nog steeds het slot.
     t.lock()
-    assert t.pg.get_by_role("button", name="Enter workstation").count() == 0
+    assert t.pg.get_by_role("button", name=BINNEN).count() == 0
 
 
 def test_ergens_anders_uitgelogd_zet_ook_deze_vm_op_slot(als, backend):
@@ -245,7 +245,7 @@ def test_ergens_anders_uitgelogd_zet_ook_deze_vm_op_slot(als, backend):
     assert rechtstreeks(backend, hanna, "/logout", {})[0] == 200
     ververs(t)
     t.pg.wait_for_selector("#os[data-stand=lock]")
-    assert t.pg.get_by_role("button", name="Enter workstation").count() == 0
+    assert t.pg.get_by_role("button", name=BINNEN).count() == 0
 
 
 def test_een_hapering_bij_discord_kost_je_concept_niet(als, backend):

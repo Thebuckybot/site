@@ -13,7 +13,7 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from vm_hulp import tab  # noqa: E402,F401
+from vm_hulp import BINNEN, tab  # noqa: E402,F401
 
 
 @pytest.fixture(scope="module")
@@ -36,7 +36,7 @@ def test_alle_apps_werken_in_webkit(tab, breedte, hoogte):
     t.avatars()
     pg = t.lock()
     pg.get_by_role("link", name="Sign in with Discord").click()
-    pg.get_by_role("button", name="Enter").click()
+    pg.get_by_role("button", name=BINNEN).click()
     pg.wait_for_selector("#os[data-stand=desk]")
 
     assert "readme.txt" in t.app("Files").inner_text()
@@ -63,3 +63,22 @@ def test_alle_apps_werken_in_webkit(tab, breedte, hoogte):
     for naam in ("Mission Hub", "Settings", "Apps"):
         t.app(naam)
     # Niets opgeslagen, geen CSP-melding, geen fout in de console: dat kijkt `tab` na elke test na.
+
+
+def test_bewaren_werkt_in_webkit(tab):
+    """Op een iPhone: kiezen om te bewaren, iets maken, meteen weg uit de tab, en later staat het er weer."""
+    t = tab(390, 844, touch=True, is_mobile=True)
+    t.verwacht += ('Viewport argument key "interactive-widget"',)
+    pg = t.bewaar()
+    t.app("Terminal")
+    t.term("echo first > ~/a.txt")
+    pg.get_by_role("button", name="Home").first.click()
+    t.app("Settings").get_by_text("Saved.").wait_for()
+    t.app("Terminal")
+    t.term("echo second > ~/a.txt")
+    pg.goto("about:blank")                       # zonder te wachten: het laatste verzoek gaat mee terwijl de pagina sluit
+    pg = t.lock()
+    pg.get_by_role("button", name="Enter workstation").click()
+    pg.wait_for_selector("#os[data-stand=desk]")
+    t.app("Terminal")
+    assert "second" in t.term("cat ~/a.txt")

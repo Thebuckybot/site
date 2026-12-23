@@ -50,7 +50,7 @@ html[data-thema="donker"] .os {
 :where(.os) a { color: var(--red-text); text-underline-offset: 3px; }
 .os :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* Een titel krijgt focus van het script, niet van Tab, en doet zelf niets: het actieve venster is de aanwijzing. */
-.os h2:focus-visible { outline: none; }
+.os :is(h1, h2, .os-bewaren, .os-acties > p):focus-visible { outline: none; }
 .os [aria-busy="true"] { opacity: .6; pointer-events: none; }
 .os-ic { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .os-ic .vol { fill: currentColor; stroke: none; }
@@ -92,6 +92,7 @@ html[data-thema="licht"] .os:not([data-stand="desk"]) .os-wall { filter: blur(14
 @media (hover: hover) {
   .os .os-knop:hover:not(:disabled), .os-stil:hover, .os-icoonknop:hover:not(:disabled) { background: var(--raised); }
   .os .os-primary:hover { background: #BE0C1E; }
+  .os-keuze-knop:hover { background: var(--raised); }
 }
 
 /* ---- opstarten en lockscherm ---- */
@@ -101,7 +102,7 @@ html[data-thema="licht"] .os:not([data-stand="desk"]) .os-wall { filter: blur(14
 .os-boot-balk::after { content: ""; display: block; width: 40%; height: 100%; border-radius: 2px; background: var(--red); animation: os-loop 1.1s ease-in-out infinite; }
 @keyframes os-loop { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
 
-.os-lock { position: absolute; inset: 0; overflow: auto; display: grid; grid-template-rows: auto minmax(0, 1fr); justify-items: center; padding: calc(9vh + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom)); }
+.os-lock { position: absolute; inset: 0; overflow: auto; display: grid; grid-template-rows: auto minmax(min-content, 1fr); justify-items: center; padding: calc(9vh + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom)); }
 .os-lock-klok { display: grid; justify-items: center; color: var(--ink); }
 .os-lock-klok .os-clock { font-size: 72px; line-height: 1; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .os-lock-klok .os-date { margin-top: 10px; font-size: 16px; }
@@ -111,14 +112,37 @@ html[data-thema="licht"] .os:not([data-stand="desk"]) .os-wall { filter: blur(14
 .os-lock-kaart .os-wie { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
 .os-lock-kaart .os-primary { width: 100%; min-height: 48px; margin-top: 24px; font-size: 16px; }
 .os-lock-kaart .os-stil { width: 100%; min-height: 44px; margin-top: 4px; }
+.os-lock-voet { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
 .os-lock-kaart .os-klein { margin-top: 16px; font-size: 13px; color: var(--muted); }
+/* Bewaren of gast: twee knoppen die even zwaar wegen, dus geen van de twee is rood. */
+.os-lock-kaart:has(.os-keuze) { width: min(100%, 480px); }
+.os-keuze { display: grid; gap: 16px; }
+.os-lock-kaart .os-keuze { width: 100%; margin-top: 20px; }
+.os-lock-kaart .os-keuze p { margin-top: 0; }
+.os-keuze ul { display: grid; gap: 8px; text-align: left; }
+.os-keuze li { position: relative; padding-left: 20px; }
+.os-keuze li::before { content: ""; position: absolute; left: 4px; top: calc(.725em - 3px); width: 6px; height: 6px; border-radius: 50%; background: var(--ctl); }
+.os-keuze-knoppen { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 184px), 1fr)); gap: 8px; }
+.os-keuze-knop { min-height: 48px; padding: 8px 12px; border: 1px solid var(--ctl); border-radius: var(--r2); color: var(--ink); font-weight: 600; text-align: center; }
+.os-vink { position: relative; display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--ink); }
+.os-vink input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.os-vink i { display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--ctl); border-radius: var(--r1); flex: none; }
+.os-vink :checked + i { border-color: var(--ink); background: var(--ink); }
+.os-vink :checked + i::after { content: ""; width: 6px; height: 11px; margin-top: -3px; border: solid var(--surface); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.os-vink:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r1); }
 .os-merk { display: block; width: 56px; height: auto; border-radius: var(--r3); }
 .os-avatar { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; background: var(--raised); color: var(--ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); flex: none; }
 .os-avatar.is-groot { width: 72px; height: 72px; font-size: 28px; }
 .os-avatar img { width: 100%; height: 100%; object-fit: cover; }
 
 /* ---- bureaublad ---- */
-.os-desk { position: absolute; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.os-desk { position: absolute; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; }
+.os-werk { grid-row: 2; }
+:is(.os-bar, .os-tabs) { grid-row: 4; }
+/* Een vraag van de opslag: naast het werk, nooit eroverheen. */
+.os-botsing { grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--line); color: var(--ink); }
+.os-botsing .os-ic { color: var(--warn); }
+.os-botsing p { min-width: 0; overflow-wrap: anywhere; }
 /* Een eigen stapel: het volgnummer van een venster loopt op bij elke wissel, en kwam zo boven menu's, Start en meldingen uit. */
 .os-werk { position: relative; isolation: isolate; overflow: hidden; min-height: 0; }
 .os-icons { position: absolute; inset: 12px auto 12px 12px; display: grid; grid-auto-flow: column; grid-template-rows: repeat(auto-fill, 96px); grid-auto-columns: 96px; gap: 4px; align-content: start; }
@@ -508,6 +532,8 @@ html[data-thema="donker"] .os-term { background: #0F0B0D; }
 .os-blok { display: grid; gap: 12px; padding: 20px 0; border-top: 1px solid var(--line); max-width: 520px; }
 .os-blok:first-child { border-top: 0; }
 .os-blok h3 { font-size: 16px; }
+.os-bewaren { display: grid; gap: 12px; }
+.os-acties > p { flex: 1 0 100%; }
 .os-toetsen { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; align-items: center; }
 .os kbd { display: inline-block; padding: 2px 8px; border-radius: var(--r1); border: 1px solid var(--ctl); font: 500 13px/1.5 var(--mono); color: var(--ink); }
 .os-settings a { display: inline-block; padding: 4px 0; }
@@ -535,6 +561,7 @@ html[data-thema="donker"] .os-term { background: #0F0B0D; }
 /* ---- Pocket: een app per scherm ---- */
 .os[data-schil="pocket"] { --ctl-h: 44px; --titel: calc(52px + env(safe-area-inset-top)); font-size: 16px; }
 .os[data-schil="pocket"] .os-bar { display: none; }
+.os[data-schil="pocket"] .os-botsing { grid-row: 3; border: solid var(--line); border-width: 1px 0 0; }
 .os[data-schil="pocket"] .os-tabs { display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); background: var(--bar); border-top: 1px solid var(--line); }
 .os-tabs button { position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 52px; border-radius: var(--r2); font-size: 12px; color: var(--muted); }
 .os-tabs .os-ic { width: 22px; height: 22px; }
@@ -579,12 +606,21 @@ html[data-thema="donker"] .os-term { background: #0F0B0D; }
   .os-lock-kaart { padding: 20px; }
 }
 
+/* De keuze heeft meer tekst, dus daar maakt de klok eerder plaats. */
+@media (max-height: 860px) {
+  .os-lock:has(.os-keuze) { padding-top: calc(16px + env(safe-area-inset-top)); gap: 12px; }
+  .os-lock:has(.os-keuze) .os-clock { font-size: 40px; }
+  .os-lock:has(.os-keuze) .os-date { margin-top: 2px; }
+}
+@media (max-height: 760px) { .os-lock:has(.os-keuze) .os-avatar { display: none; } }
+
 /* ---- minder beweging ---- */
 .os[data-effecten="uit"], .os[data-effecten="uit"] *, .os[data-effecten="uit"] *::before, .os[data-effecten="uit"] *::after { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .os, .os *, .os *::before, .os *::after { animation: none !important; transition: none !important; } }
 /* Hoog contrast van het besturingssysteem: vlakken krijgen een rand. */
 @media (forced-colors: active) {
   .os-win-vlak, .os-paneel, .os-menu, .os-toast, .os-lock-kaart { border: 1px solid CanvasText; }
+  .os-vink :checked + i::after { border-color: CanvasText; }
   .os-code-kleur { visibility: hidden; }
   .os-code-vlak.is-kleur textarea { -webkit-text-fill-color: CanvasText; }
 }

@@ -1,4 +1,4 @@
-"""De ECHTE backend voor de mailtests van de VM, op een eigen wegwerp-MySQL (fase 1a2, 23-12-2026).
+"""De ECHTE backend voor de tests van mail en opslag in de VM, op een eigen wegwerp-MySQL (fase 1a2 en 1b, 23-12-2026).
 
 Hier draait `create_app()` uit een backendwerkboom: de echte routes, toegangslaag, limieten,
 versleuteling en SQL. Wat hier NOOIT gebeurt:
@@ -7,6 +7,9 @@ versleuteling en SQL. Wat hier NOOIT gebeurt:
   * echte instellingen gebruiken: ligt er een .env bij de backend of in een map erboven, dan start dit niet
     (er wordt alleen gekeken of het bestand bestaat, nooit erin). Alle waarden hieronder zijn verzonnen;
   * een verbinding naar buiten. Ook niet naar Discord: "wie ben je" komt uit de testaccounts hieronder.
+
+De backend zelf werkt als een databasegebruiker die alleen mag lezen, toevoegen, wijzigen en weghalen, zoals op de server: hij kan geen
+tabel maken of veranderen. De vlag `vm_pagina` staat alleen in dit proces aan; in de repo blijft hij uit.
 
 De database start je zelf (zie `KAN` voor waarom een test wordt overgeslagen):
   mysqld --no-defaults --initialize-insecure --datadir=<lege map>
@@ -143,6 +146,9 @@ def _bouw(connector, schema):
     for tekst in [_MINIMAAL] + [open(p, encoding="utf-8").read() for p in paden]:
         for opdracht in (split_sql(tekst) if tekst is not _MINIMAAL else [s for s in tekst.split(";") if s.strip()]):
             cur.execute(opdracht)
+    cur.execute("CREATE USER IF NOT EXISTS 'vm_web'@'%' IDENTIFIED WITH mysql_native_password BY 'x'")
+    cur.execute(f"GRANT SELECT, INSERT, UPDATE, DELETE ON `{schema}`.* TO 'vm_web'@'%'")
+    os.environ.update(DB_USER="vm_web", DB_PASSWORD="x", DB_AUTH="mysql_native_password")
     return con
 
 
@@ -158,8 +164,11 @@ def _server():
 
     from api import auth, create_app
     from providers import db_pool
-    from services import mail_service, sessions
+    from services import mail_service, sessions, site_features
+    vlag = site_features.aan
+    site_features.aan = lambda naam: naam == "vm_pagina" or vlag(naam)
     app = create_app()
+    assert db_pool.query_one("SELECT CURRENT_USER() AS wie")["wie"] == "vm_web@%"
     mensen, discord = {}, {"antwoordt": True}
     auth.get_cached_user_and_guilds = lambda uid, token, force_refresh=False: (mensen.get(int(uid)) if discord["antwoordt"] else None, [])
 
@@ -196,6 +205,7 @@ def _server():
             zeg(fout=f"{type(e).__name__}: {e}")
     srv.shutdown()
     con.cursor().execute(f"DROP DATABASE `{schema}`")
+    con.cursor().execute(f"REVOKE ALL PRIVILEGES ON `{schema}`.* FROM 'vm_web'@'%'")
 
 
 if __name__ == "__main__":

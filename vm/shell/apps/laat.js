@@ -50,6 +50,7 @@ export function laat(kop, haal) {
                 el,
                 focus: () => (app && app.focus ? app.focus() : el.focus({ preventScroll: true })),
                 vraag: (v) => { if (app && app.vraag) app.vraag(v); else vragen.push(v); },
+                vuil: () => Boolean(app && app.vuil && app.vuil()),
                 stop: (reden) => {
                     weg = true;
                     if (app && app.stop) app.stop(reden);

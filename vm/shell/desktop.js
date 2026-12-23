@@ -7,11 +7,12 @@
 import { createEventBus } from "../core/eventBus.js";
 import { fromUsername } from "../core/mail/mailAddress.js";
 import { APPS, appMet } from "./apps/index.js";
-import { naamFout, plak, snelkoppeling } from "./bestanden.js";
+import { basis, naamFout, plak, snelkoppeling } from "./bestanden.js";
 import { maakDiensten } from "./diensten.js";
 import { h, opentBij } from "./dom.js";
 import { maakFly } from "./fly.js";
 import { icoon } from "./icons.js";
+import { maakOpslag } from "./opslag.js";
 import { maakBestanden } from "./seed.js";
 import { maakStart } from "./start.js";
 import { statusBlok } from "./status.js";
@@ -29,11 +30,15 @@ export function schilVoor(b, kant) {
 const schilNu = () => schilVoor(window.innerWidth, Math.min(window.screen.width, window.screen.height));
 const typt = (doel) => Boolean(doel && doel.closest && doel.closest("input, textarea, [contenteditable]"));
 
-export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, uitloggen, kijk }) {
+/** `bewaard` is wat er bij de server stond, met `mag` (mag er iets bij) en `vers` (net pas gekozen); `null` voor een gast. */
+export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, uitloggen, kijk, kluis, bewaard }) {
     const bus = createEventBus();
     const fs = maakBestanden(user.username, bus);
-    const diensten = maakDiensten({ user, fs, bus, geweigerd: () => kijk(true) });
-    const uiterlijk = maakUiterlijk(os);
+    const geweigerd = () => kijk(true);
+    // Eerst het werk van de speler terug, dan pas de rest: niemand luistert nog naar het bestandssysteem.
+    const opslag = maakOpslag({ fs, bus, kluis, bewaard, meld: meldingen.meld, geweigerd });
+    const diensten = maakDiensten({ user, fs, bus, geweigerd, voorScript: opslag.nu });
+    const uiterlijk = maakUiterlijk(os, opslag, bewaard && bewaard.vers);
     let schil = schilNu();
     let scherm = "home";
     let gekozen = null;
@@ -48,7 +53,8 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
     const werk = h("main", { class: "os-werk", "aria-label": "Workstation" }, huisKop, icons, hint, pagina, snap);
     const balk = h("nav", { class: "os-bar", "aria-label": "Taskbar" });
     const tabs = h("nav", { class: "os-tabs", "aria-label": "Workstation" });
-    const el = h("div", { class: "os-desk" }, werk, balk, tabs);
+    const botsing = h("section", { class: "os-botsing", role: "alert", hidden: true });
+    const el = h("div", { class: "os-desk" }, botsing, werk, balk, tabs);
     const fly = maakFly(el);
     const meld = meldingen.meld;
 
@@ -69,10 +75,10 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
         const los = app.meer || (app.perBestand && !vraag.pad);
         const sleutel = los ? `${app.id}#${nieuwNr += 1}` : app.perBestand ? `${app.id}:${vraag.pad}` : app.id;
         const { w, nieuw } = vensters.open(app, sleutel, (win) => ({
-            fs, bus, user, avatar, vraag, uiterlijk, fly, meld, vergrendel, uitloggen, openPad, diensten,
+            fs, bus, user, avatar, vraag, uiterlijk, fly, meld, vergrendel, uitloggen, openPad, diensten, opslag, kluis,
             apps: () => APPS,
             open: openApp,
-            status: () => statusBlok({ fs, kijk }),
+            status: () => statusBlok({ fs, kijk, opslag }),
             schil: () => schil,
             voor: () => vensters.actief() === win && !el.hidden,
             titel: (t, sub) => vensters.titel(win, t, sub),
@@ -131,8 +137,9 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
         let naam = soort === "map" ? "New folder" : "New file.txt";
         for (let i = 2; naamFout(fs, fs.desktopPath, naam); i += 1) naam = soort === "map" ? `New folder ${i}` : `New file ${i}.txt`;
         const pad = plak(fs.desktopPath, naam);
-        if (soort === "map") fs.mkdir(pad);
-        else fs.touch(pad);
+        const r = soort === "map" ? fs.mkdir(pad) : fs.touch(pad);
+        if (!r.ok) meld(`${naam} was not made: ${r.error}.`);
+        tekenIcons();
         focusIcoon(pad);
     }
 
@@ -269,8 +276,7 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
         const kop = h("h2", { tabindex: "-1", text: scherm === "apps" ? "Open apps" : "Profile" });
         if (scherm === "apps") pagina.replaceChildren(kop, vensterLijst());
         else {
-            pagina.replaceChildren(kop, h("div", { class: "os-profile" }, wie(true), uiterlijk.keuzes(), statusBlok({ fs, kijk }), laatste(true),
-                h("p", { class: "os-stiltekst", text: "Files and windows are not saved yet. They last as long as this tab. Mail is." })));
+            pagina.replaceChildren(kop, h("div", { class: "os-profile" }, wie(true), uiterlijk.keuzes(), statusBlok({ fs, kijk, opslag }), laatste(true)));
         }
         kop.focus({ preventScroll: true });
     }
@@ -286,7 +292,7 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
             if (document.fullscreenElement) document.exitFullscreen();
             else document.documentElement.requestFullscreen().catch(() => meld("Your browser did not allow full screen."));
         } }, icoon("fullscreen"), h("span", { text: document.fullscreenElement ? "Leave full screen" : "Full screen" }));
-        const p = paneel("os-p-rechts", "Quick controls", h("h2", { text: "Quick controls" }), uiterlijk.keuzes(), statusBlok({ fs, kijk }), vol);
+        const p = paneel("os-p-rechts", "Quick controls", h("h2", { text: "Quick controls" }), uiterlijk.keuzes(), statusBlok({ fs, kijk, opslag }), vol);
         fly.toon(p, { opener: regelKnop, focus: () => p.querySelector("input:checked").focus({ preventScroll: true }) });
     }
 
@@ -300,9 +306,40 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
         fly.toon(p, { opener: klokKnop, focus: () => kop.focus({ preventScroll: true }) });
     }
 
+    /** Zet de focus in het voorste venster, of anders op het begin van het bureaublad. */
+    function naarWerk() {
+        const w = vensters.actief();
+        if (w) vensters.kies(w);
+        else (schil === "pocket" ? icons.querySelector("button") : start).focus({ preventScroll: true });
+    }
+
+    /* ---------- hier en op een ander apparaat veranderd: de speler kiest ---------- */
+    let getoond = "";
+    function tekenBotsing() {
+        const paden = opslag.botsingen();
+        if (paden.join() === getoond) return;
+        getoond = paden.join();
+        const had = botsing.contains(document.activeElement);
+        const namen = paden.slice(0, 3).map(basis).join(", ") + (paden.length > 3 ? ` and ${paden.length - 3} more` : "");
+        const kies = (naam, mijn) => h("button", { type: "button", class: "os-knop", text: naam, onclick: () => opslag.losOp(mijn) });
+        botsing.hidden = !paden.length;
+        botsing.replaceChildren(...(paden.length ? [icoon("warn"), h("p", { text: `Changed here and on another device: ${namen}.` }), kies("Keep mine", true), kies("Use the other", false)] : []));
+        vensters.teken();
+        if (had) naarWerk();
+    }
+    opslag.bij(tekenBotsing);
+
     /* ---------- luisteren ---------- */
+    let iconsGepland = false;
     const opFs = (e) => {
-        if (e.parentPath === fs.desktopPath) tekenIcons();
+        if (e.parentPath === fs.desktopPath && !iconsGepland) {
+            // Een script kan honderd bestanden achter elkaar neerzetten: dat is een keer opnieuw tekenen, niet honderd keer.
+            iconsGepland = true;
+            queueMicrotask(() => {
+                iconsGepland = false;
+                tekenIcons();
+            });
+        }
         if (!e.node || e.node.type !== "file" || e.path.endsWith(".link")) return;
         const i = recent.indexOf(e.path);
         if (i >= 0) recent.splice(i, 1);
@@ -337,6 +374,11 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
             vensters.draai(e.code === "BracketRight" ? 1 : -1);
         }
     };
+    /** Staat er in een venster tekst die nog in geen bestand staat? */
+    const losseTekst = () => vensters.lijst().some((w) => w.inhoud.vuil && w.inhoud.vuil());
+    /** De browser vraagt alleen of je zeker weg wilt als er iets verloren gaat. */
+    const bijSluiten = (e) => { if (opslag.mist() || losseTekst()) e.preventDefault(); };
+    window.addEventListener("beforeunload", bijSluiten);
     window.addEventListener("resize", meet);
     if (window.visualViewport) window.visualViewport.addEventListener("resize", meet);
     document.addEventListener("keydown", toets);
@@ -346,13 +388,15 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
 
     return {
         el,
+        opslag,
+        /** Is er werk dat nog nergens bewaard is? */
+        rest: () => opslag.rest() || losseTekst(),
         /** Het bureaublad komt in beeld: de eerste keer, of na het slot. `begin` is wat een link vroeg te openen. */
         binnen(eerste, begin) {
             meet();
             tekenPagina();
-            const w = vensters.actief();
-            if (w) vensters.kies(w);
-            else (schil === "pocket" ? icons.querySelector("button") : start).focus({ preventScroll: true });
+            tekenBotsing();
+            naarWerk();
             if (eerste && begin && appMet(begin.app)) {
                 const venster = openApp(begin.app);
                 if (begin.maximize && schil !== "pocket") vensters.maximaliseer(venster);
@@ -364,7 +408,9 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
             stopKlok();
             vensters.stop();
             diensten.stop();
+            opslag.stop();
             bus.clear();
+            window.removeEventListener("beforeunload", bijSluiten);
             window.removeEventListener("resize", meet);
             if (window.visualViewport) window.visualViewport.removeEventListener("resize", meet);
             document.removeEventListener("keydown", toets);
