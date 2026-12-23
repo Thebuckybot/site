@@ -31,8 +31,10 @@ class Net:
     """
 
     def __init__(self, pg):
-        self.plan, self.sent = [], []
+        self.plan, self.sent, self.answers = [], [], {}
         pg.route("**/api/v1/me/**", self._handle)
+        # The newest answer of every address, for `only_what_the_server_said`.
+        pg.on("response", lambda r: self.answers.__setitem__((r.request.method, r.url), r) if re.search(r"/api/v1/me/(exchange|market)", r.url) else None)
 
     def _handle(self, route):
         r = route.request
@@ -119,8 +121,10 @@ def test_buying_and_selling_moves_what_is_on_the_button(desk, chain, size):
     question(w, qty=7)
     total = amount(w)
     assert f"{before['coins']:,} shards now, {before['coins'] - total:,} after this." in w.locator(".os-tr-ask").inner_text()
+    only_what_the_server_said(w, net, ASK)
     press(w)
     heading(w, "Bought 7 GOLDWR")
+    only_what_the_server_said(w, net, ASK)
     held = one_order(chain, me, before, "buy", 7, total)
     assert f"You now have {held['coins']:,} shards." in w.locator(".os-tr-ask").inner_text()
     assert held["shares"] == {"GOLDWR": [7, total]}
@@ -129,9 +133,11 @@ def test_buying_and_selling_moves_what_is_on_the_button(desk, chain, size):
     w.get_by_text(f"You have {held['coins']:,} shards").wait_for()
     w.get_by_role("button", name="All 7 shares you own").click()
     question(w, "sell", None)
+    only_what_the_server_said(w, net, ASK)
     back = amount(w)
     press(w)
     heading(w, "Sold 7 GOLDWR")
+    only_what_the_server_said(w, net, ASK)
     after = one_order(chain, me, held, "sell", 7, back)
     assert after["shares"] == {} and f"That is {total - back:,} less than you paid for them." in w.locator(".os-tr-ask").inner_text()
     assert len(net.sent) == 2
@@ -420,11 +426,17 @@ def test_buying_some_of_an_offer(desk, chain):
     main(w).click(force=True)
     listens(w)
     assert net.sent == [] and main(w).inner_text() == "Buy 4 for 5,600,000"
+    only_what_the_server_said(w, net, ASK)
     main(w).dblclick()
     w.get_by_role("heading", name=re.compile("^Bought 4")).wait_for()
+    only_what_the_server_said(w, net, ASK)
     now, sold = chain.do("see", id=me["id"]), chain.do("see", id=seller["id"])
     assert (now["coins"], now["items"], now["sales"]) == (3_400_000, {CHIP: 4}, [[offer, 4, 1_400_000, 112_000]])
     assert (sold["coins"], sold["items"][CHIP], sold["offers"][0][2]) == (5_488_000, 4, 2) and len(net.sent) == 1
+    press(w)
+    w.locator('.os-tr-nav [data-page="history"]').click()
+    w.locator(".os-tr-table", has_text="5,600,000").wait_for()
+    only_what_the_server_said(w, net, least=2)
 
 
 def test_selling_into_a_bid_after_a_lost_answer(desk, chain):
@@ -439,9 +451,11 @@ def test_selling_into_a_bid_after_a_lost_answer(desk, chain):
     w.get_by_role("button", name="All 2").click()
     listens(w)
     assert main(w).inner_text() == "Sell 2 for 2,548,000" and "Tax 2%" in w.locator(".os-tr-ask").inner_text()
+    only_what_the_server_said(w, net, ASK)
     net.plan = ["lost"]
     press(w)
     w.get_by_role("heading", name=re.compile("^Sold 2")).wait_for(timeout=15000)
+    only_what_the_server_said(w, net, ASK)
     now = chain.do("see", id=me["id"])
     assert (now["coins"], now["items"], now["sales"]) == (2_548_100, {CHIP: 3}, [[bid, 2, 1_300_000, 52_000]])
     assert len(net.sent) == 2 and chain.do("see", id=buyer["id"])["offers"][0][4] == "filled"
@@ -460,6 +474,7 @@ def test_an_extreme_price_asks_twice(desk, chain):
     heading(w, "Are you sure?")
     t.pg.wait_for_timeout(300)
     assert net.sent == [] and "This cannot be undone." in w.locator(".os-tr-ask").inner_text()
+    only_what_the_server_said(w, net, ASK)
     w.get_by_role("button", name="Cancel").click()
     assert chain.do("see", id=me["id"])["coins"] == 60_000_000
     w.locator(f'[data-k="offer:{offer}"]').click()
@@ -499,10 +514,12 @@ def test_posting_after_a_lost_answer_is_one_offer(desk, chain):
     w.locator('[data-k="review"]').click()
     listens(w)
     assert main(w).inner_text() == "Post offer, 4,800,000"
+    only_what_the_server_said(w, net, ASK)
     net.plan = ["lost"]
     main(w).dblclick()
     heading(w, "No answer yet")
     w.locator(".os-tr-ask-buttons > :first-child", has_text="Done").wait_for(timeout=15000)
+    only_what_the_server_said(w, net, ASK)
     now = chain.do("see", id=me["id"])
     assert [o[1:] for o in now["offers"]] == [["sell", 3, 1_600_000, "open"]] and now["items"] == {CHIP: 2}
     assert len(net.sent) == 2 and net.sent[0] == net.sent[1]
@@ -522,6 +539,7 @@ def test_another_price_and_cancelling_after_a_lost_answer(desk, chain):
     w.get_by_label("New price each").fill("1,250,000")
     press(w)
     w.locator(".os-tr-ask[data-listens]", has_text="1,250,000 each").wait_for()
+    only_what_the_server_said(w, net, ASK)
     net.plan = ["lost"]
     press(w)
     heading(w, "No answer yet")
@@ -592,10 +610,47 @@ def same_as_discord(w, chain, me, cog, command, *leave_out, named=None, least=4)
 CLOCK = r"\d\d:\d\d( UTC)?"
 PAGES = r"\b[Pp]age \d+ of \d+"
 
+ASK = ".os-tr-ask"
+DAY = r"\b\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b"
+#: Numbers that are part of what the window says itself: "The last 30 days", "Bought in 24 hours", "\u22125% to +5%".
+OWN_WORDS = (CLOCK, DAY, r"\b\d+ (days|hours)\b", "\u22125% to \\+5%")
+#: The text of a part of the window, without the charts (they have round numbers along the side) and the buttons 10 and 100.
+TEXT = """(e) => {
+    const out = [...e.querySelectorAll('.os-tr-chart, .os-tr-quick > button')].filter((x) => x.matches('.os-tr-chart') || /^\\d+$/.test(x.textContent));
+    for (const x of out) x.hidden = true;
+    const text = e.innerText;
+    for (const x of out) x.hidden = false;
+    return text;
+}"""
+
+
+def only_what_the_server_said(w, net, where=".os-tr-page", least=3):
+    """The other way round: every figure on the screen is in the newest answers of the server, digit for digit. This window works nothing
+    out by itself, so a figure nobody gave is wrong. Without plus and minus: a fee is +35 for who buys and \u221235 for who sells."""
+    given = set()
+
+    def take(v):
+        if isinstance(v, dict):
+            v = list(v.values())
+        if isinstance(v, list):
+            for x in v:
+                take(x)
+        elif isinstance(v, str):
+            given.update(f.lstrip("+\u2212") for f in figures(v, r"^\d{4}-\d\d-\d\d.*"))
+        elif isinstance(v, (int, float)) and not isinstance(v, bool):
+            given.add(f"{abs(v):,}")
+
+    for answer in list(net.answers.values()):
+        take(answer.json())
+    text = w.locator(where).evaluate(TEXT)
+    there = {f.lstrip("+\u2212") for f in figures(text, *OWN_WORDS)}
+    made_up = sorted(f for f in there if len(f) > 1 and f not in given and f.rstrip("%") not in given)
+    assert len(there) >= least and not made_up, f"{made_up} did not come from the server\n{text}"
+
 
 def test_the_exchange_says_what_the_discord_cards_say(desk, chain):
     me = chain.do("player", name="mara")
-    t, w, _ = desk(me)
+    _, w, net = desk(me)
     company(w)
     question(w, qty=12)
     press(w)
@@ -605,12 +660,18 @@ def test_the_exchange_says_what_the_discord_cards_say(desk, chain):
     w.get_by_role("button", name="Refresh").click()
     w.get_by_text(f"{chain.do('prices')['GOLDWR']:,}").first.wait_for()
     same_as_discord(w, chain, me, "Stock", "quote", CLOCK, named={"company": "GOLDWR"}, least=8)
+    only_what_the_server_said(w, net, least=12)
     w.locator('.os-tr-nav [data-page="all"]').click()
     w.locator(".os-tr-table").wait_for()
     same_as_discord(w, chain, me, "Stock", "stock", CLOCK, least=16)
+    only_what_the_server_said(w, net, least=16)
     w.locator('.os-tr-nav [data-page="shares"]').click()
     w.locator(".os-tr-equation").wait_for()
     same_as_discord(w, chain, me, "Stock", "portfolio", CLOCK)
+    only_what_the_server_said(w, net, least=8)
+    w.locator('.os-tr-nav [data-page="orders"]').click()
+    w.locator(".os-tr-table").wait_for()
+    only_what_the_server_said(w, net)
 
 
 def test_the_market_says_what_the_discord_cards_say(desk, chain):
@@ -620,12 +681,19 @@ def test_the_market_says_what_the_discord_cards_say(desk, chain):
         chain.do("offer", owner=seller["id"], kind=kind, item=CHIP, qty=qty, each=each)
     chain.do("offer", owner=me["id"], kind="sell", item=CHIP, qty=2, each=1_888_000)
     chain.do("offer", owner=me["id"], kind="bid", item=CHIP, qty=1, each=1_111_000)
-    _, w, _ = desk(me, "Market")
+    _, w, net = desk(me, "Market")
     item(w)
     same_as_discord(w, chain, me, "Market", "info", r"\b14 days", PAGES, named={"item": f"#{NO}"})
+    only_what_the_server_said(w, net, least=8)
     w.locator('.os-tr-nav [data-page="mine"]').click()
     w.locator(".os-tr-table").wait_for()
     same_as_discord(w, chain, me, "Market", "offers", PAGES)
+    only_what_the_server_said(w, net, least=5)
     w.locator('.os-tr-nav [data-page="start"]').click()
     w.locator(".os-tr-table").wait_for()
     same_as_discord(w, chain, me, "Market", "market", PAGES, least=2)
+    only_what_the_server_said(w, net)
+    for page in ("sell", "bid"):
+        w.locator(f'.os-tr-nav [data-page="{page}"]').click()
+        w.locator(".os-tr-table", has_text="1,555,000" if page == "sell" else "1,222,000").wait_for()
+        only_what_the_server_said(w, net)
