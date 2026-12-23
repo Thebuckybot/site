@@ -130,7 +130,8 @@ export function makeOrder({ ask, frame, quote, ticker }) {
         const { state, mine, company } = now;
         if (!frame.flow.free()) return ["There is an order without an answer. First see how that one ended."];
         if (company.status === "paused") return ["Paused after a big move. You can trade again when it opens."];
-        return [state.can_buy ? null : "Buying is closed right now.",
+        if (!state.can_buy && !state.can_sell) return ["Buying and selling are closed right now."];
+        return [state.can_buy ? null : "Buying is paused right now.",
             state.can_sell ? mine.qty ? null : `You own no ${ticker} yet, so there is nothing to sell.` : "Selling is closed right now."];
     }
 

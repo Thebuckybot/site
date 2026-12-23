@@ -353,6 +353,12 @@ def test_what_can_be_wrong_on_the_exchange_is_said_next_to_the_button(trade):
     w.get_by_role("button", name="Refresh").click()
     w.get_by_text("Paused after a big move. You can trade again when it opens.").wait_for()
     assert w.locator('[data-k="buy"]').is_disabled() and w.locator('[data-k="sell"]').is_disabled()
+    world.paused.clear()
+    world.can_buy = False
+    w.get_by_role("button", name="Refresh").click()
+    # The same words above the page, next to the button and on the card in Discord.
+    w.get_by_text("Buying is paused right now. Selling still works.").wait_for()
+    w.get_by_text("Buying is paused right now. You own no QHBR yet, so there is nothing to sell.").wait_for()
     assert world.executed == []
 
 

@@ -35,7 +35,7 @@ def test_trading_works_in_webkit(trade, width, height):  # noqa: F811
     w = t.app("Exchange")
     ready(w)
     go(w, "company", "GOLDWR")
-    assert w.locator(".os-tr-chart path").count() > 0
+    w.locator(".os-tr-chart path").first.wait_for(state="attached")             # drawn as soon as the chart knows its size, a frame later
     for look in ("Candles", "Table", "Line"):
         pick(w, look)
     w.locator('[data-k="buy"]').click()
