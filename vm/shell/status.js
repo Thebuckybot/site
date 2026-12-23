@@ -50,6 +50,6 @@ export function statusBlok({ fs, kijk, opslag }) {
     kijk().then((stand) => { net.textContent = VERBINDING[stand]; });
     const { aantal, tekens } = tel(fs);
     return h("dl", { class: "os-status" }, h("dt", { text: "Connection" }), net,
-        h("dt", { text: "Files" }), h("dd", { text: `${aantal} files, ${grootte(tekens)}` }),
+        h("dt", { text: "In this VM" }), h("dd", { text: `${aantal} files, ${grootte(tekens)}` }),
         h("dt", { text: "Saving" }), opslagRegel("dd", opslag, opslag.regel));
 }

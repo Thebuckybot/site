@@ -142,7 +142,7 @@ html[data-thema="licht"] .os:not([data-stand="desk"]) .os-wall { filter: blur(14
 /* Een vraag van de opslag: naast het werk, nooit eroverheen. */
 .os-botsing { grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--line); color: var(--ink); }
 .os-botsing .os-ic { color: var(--warn); }
-.os-botsing p { min-width: 0; overflow-wrap: anywhere; }
+.os-botsing p { min-width: 0; max-width: calc(100% - 32px); overflow-wrap: anywhere; }
 /* Een eigen stapel: het volgnummer van een venster loopt op bij elke wissel, en kwam zo boven menu's, Start en meldingen uit. */
 .os-werk { position: relative; isolation: isolate; overflow: hidden; min-height: 0; }
 .os-icons { position: absolute; inset: 12px auto 12px 12px; display: grid; grid-auto-flow: column; grid-template-rows: repeat(auto-fill, 96px); grid-auto-columns: 96px; gap: 4px; align-content: start; }
@@ -269,8 +269,10 @@ html[data-thema="licht"] .os:not([data-stand="desk"]) .os-wall { filter: blur(14
 /* ---- meldingen ---- */
 .os-toasts { position: absolute; z-index: 9; right: 8px; bottom: calc(var(--balk) + env(safe-area-inset-bottom) + 8px); display: grid; gap: 8px; width: 360px; max-width: calc(100% - 16px); }
 .os[data-stand="lock"] .os-toasts { bottom: 16px; }
-.os-toast { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-radius: var(--r3); background: var(--surface); box-shadow: var(--sh-2); color: var(--ink); animation: os-op 160ms cubic-bezier(.2, .7, .2, 1); }
-.os-toast p { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.os-toast { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 8px 8px 16px; border-radius: var(--r3); background: var(--surface); box-shadow: var(--sh-2); color: var(--ink); animation: os-op 160ms cubic-bezier(.2, .7, .2, 1); }
+.os-toast p { flex: 1 1 55%; min-width: 0; overflow-wrap: anywhere; }
+/* Knop en kruisje blijven bij elkaar. Passen ze niet naast de tekst, dan staan ze eronder. */
+.os-toast-knoppen { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 @keyframes os-op { from { opacity: 0; transform: translateY(8px); } }
 
 /* ---- Files ---- */
@@ -562,6 +564,7 @@ html[data-thema="donker"] .os-term { background: #0F0B0D; }
 .os[data-schil="pocket"] { --ctl-h: 44px; --titel: calc(52px + env(safe-area-inset-top)); font-size: 16px; }
 .os[data-schil="pocket"] .os-bar { display: none; }
 .os[data-schil="pocket"] .os-botsing { grid-row: 3; border: solid var(--line); border-width: 1px 0 0; }
+.os[data-schil="pocket"] .os-botsing .os-knop { flex: 1; }
 .os[data-schil="pocket"] .os-tabs { display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); background: var(--bar); border-top: 1px solid var(--line); }
 .os-tabs button { position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 52px; border-radius: var(--r2); font-size: 12px; color: var(--muted); }
 .os-tabs .os-ic { width: 22px; height: 22px; }

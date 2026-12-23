@@ -517,6 +517,22 @@ def test_wat_niet_kan_staat_er_met_de_reden_en_de_rest_gaat_door(tab):
     assert "Not saved" not in files.locator(".os-files-kijk dl").inner_text()
 
 
+def test_buckycode_zegt_eerlijk_dat_een_bestand_alleen_in_deze_tab_staat(tab):
+    """"Saved" naast de melding dat het niet bewaard wordt, zet een speler op het verkeerde been."""
+    t = tab()
+    t.bewaar()
+    t.app("Terminal")
+    t.term("edit ~/groot.txt")
+    win = t.win("buckycode")
+    veld, stand = win.get_by_label("Text"), win.locator(".os-code-stand")
+    # Het lege bestand dat `edit` maakt, wordt wel bewaard. Wat niet past, laat bij de server de vorige versie staan.
+    for tekst, zin, server in (("x" * 24577, "Only kept in this tab", ""), ("klein", "Saved", "klein"), ("y" * 24577, "Only kept in this tab", "klein")):
+        veld.fill(tekst)
+        assert stand.inner_text() == "Unsaved changes"
+        veld.press("Control+s")
+        wacht(t, lambda: stand.inner_text() == zin and bewaard(t).get("~/groot.txt") == server)
+
+
 def test_vol_is_vol_en_weggooien_maakt_plaats(tab):
     t = tab()
     t.bewaar()
@@ -697,6 +713,27 @@ def test_de_vraag_bij_een_botsing_ligt_niet_over_het_werk(tab, breedte, hoogte):
     assert win["y"] >= werk["y"] - 1 and win["y"] + win["height"] <= werk["y"] + werk["height"] + 1
     geen_overloop(t.pg)
     assert [d for d in doelen_te_klein(t.pg, 36) if d[0] in ("Keep mine", "Use the other")] == []
+    tekst, icoon = balk.locator("p").bounding_box(), balk.locator(".os-ic").bounding_box()
+    assert icoon["x"] + icoon["width"] <= tekst["x"] and tekst["y"] <= icoon["y"] + icoon["height"] / 2 <= tekst["y"] + tekst["height"], "het driehoekje staat los van de tekst"
+
+
+@pytest.mark.parametrize("breedte, hoogte", [(1440, 900), (390, 844), (320, 568)])
+def test_een_melding_met_een_lange_knop_houdt_plaats_voor_zijn_tekst(tab, breedte, hoogte):
+    t = tab(breedte, hoogte)
+    t.bewaar()
+    t.app("BuckyCode").get_by_label("Text").fill("print('nog niet bewaard')")
+    if breedte < 768:
+        t.pg.get_by_role("button", name="Home").first.click()
+        t.app("Settings").get_by_role("button", name="Sign out").click()
+    else:
+        t.pg.locator(".os-bar").get_by_role("button", name="Start").click()
+        t.pg.locator(".os-start").get_by_role("button", name="Sign out").click()
+    toast = t.pg.locator(".os-toast")
+    toast.get_by_role("button", name="Sign out anyway").wait_for()
+    vak, tekst, kruis = toast.bounding_box(), toast.locator("p").bounding_box(), toast.get_by_role("button", name="Dismiss").bounding_box()
+    assert tekst["width"] >= 0.55 * (vak["width"] - 26), "de tekst zit in een smal kolommetje"
+    assert kruis["x"] + kruis["width"] <= vak["x"] + vak["width"] and vak["x"] + vak["width"] <= breedte
+    geen_overloop(t.pg)
 
 
 # --------------------------------------------------------------------------- #

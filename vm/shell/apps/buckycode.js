@@ -22,7 +22,7 @@ const MAX_KLEUR = 40000;
 const TALEN = { python: "Python", json: "JSON", javascript: "JavaScript", markdown: "Markdown", log: "Log", plain: "Text" };
 
 export function maak(ctx) {
-    const { fs, bus, diensten, meld } = ctx;
+    const { fs, bus, diensten, meld, opslag } = ctx;
     let pad = ctx.vraag.pad && fs.get(ctx.vraag.pad) && !fs.isDir(ctx.vraag.pad) ? fs.normalize(ctx.vraag.pad) : null;
     /** Wat er in het bestand staat, of null als er (nog) geen bestand is. */
     let bewaard = pad ? fs.read(pad).content : null;
@@ -70,7 +70,8 @@ export function maak(ctx) {
     function tekenStand() {
         const v = vuil();
         bSave.disabled = slot() || (!v && Boolean(pad));
-        stand.textContent = slot() ? "Read only" : bewaard === null && pad ? "This file was deleted. Save puts it back." : v ? "Unsaved changes" : pad ? "Saved" : "Not a file yet";
+        stand.textContent = slot() ? "Read only" : bewaard === null && pad ? "This file was deleted. Save puts it back." : v ? "Unsaved changes"
+            : !pad ? "Not a file yet" : opslag.reden(pad) ? "Only kept in this tab" : "Saved";
         ctx.titel(naam(), v && !slot() ? "Unsaved" : "");
         voet.textContent = `${pad ? kort(pad) : "Not saved yet"}, ${TALEN[taal()]}, ${grootte(veld.value.length)}. Tab indents; press Esc first to leave the text.`;
     }
@@ -223,6 +224,7 @@ export function maak(ctx) {
 
     /* ---------- meelopen met de rest van de VM ---------- */
     const los = [
+        opslag.bij(tekenStand),
         bus.on("fs:node-updated", (e) => {
             if (e.path !== pad || e.node.content === bewaard) return;
             const was = vuil();

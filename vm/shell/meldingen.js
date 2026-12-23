@@ -21,9 +21,9 @@ export function maakMeldingen() {
     function meld(tekst, actie) {
         geschiedenis.unshift({ tekst, op: new Date() });
         geschiedenis.length = Math.min(geschiedenis.length, BEWAAR);
-        const toast = h("div", { class: "os-toast" }, h("p", { text: tekst }),
+        const toast = h("div", { class: "os-toast" }, h("p", { text: tekst }), h("div", { class: "os-toast-knoppen" },
             actie && h("button", { type: "button", class: "os-knop", text: actie.naam, onclick: () => { toast.remove(); actie.doe(); } }),
-            h("button", { type: "button", class: "os-icoonknop", "aria-label": "Dismiss", onclick: () => toast.remove() }, icoon("close")));
+            h("button", { type: "button", class: "os-icoonknop", "aria-label": "Dismiss", onclick: () => toast.remove() }, icoon("close"))));
         while (el.childElementCount >= TEGELIJK) el.firstElementChild.remove();
         el.append(toast);
         const wacht = () => setTimeout(() => {
