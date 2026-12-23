@@ -2,6 +2,10 @@
  * Wat Files en Terminal allebei nodig hebben bovenop vm/core/filesystem.js: namen keuren, hernoemen, verwijderen met een weg terug.
  */
 const MAX_NAAM = 64;
+/** Gewone letters, cijfers, spaties en . _ - ( ), niet alleen punten en zonder spatie aan een van de kanten. */
+const NAAM = /^(?!\.+$)[A-Za-z0-9._()-](?:[A-Za-z0-9._ ()-]{0,62}[A-Za-z0-9._()-])?$/;
+/** Zo heten straks de modules van BuckyScript. Een eigen bestand met die naam zou ze verbergen. */
+const BEZET = new Set(["bucky", "sys", "os", "socket", "__init__"]);
 
 export function basis(pad) {
     return pad.split("/").filter(Boolean).pop() || "/";
@@ -15,13 +19,19 @@ export function plak(map, naam) {
     return map === "/" ? `/${naam}` : `${map}/${naam}`;
 }
 
-/** Waarom deze naam niet kan, of null als hij goed is. */
+/** Waarom een bestand of map zo niet kan heten, of null. Dezelfde regel als de server (backend/services/vm_storage.py, keur_pad). */
+export function naamRegel(naam) {
+    if (naam.length > MAX_NAAM) return `Keep it under ${MAX_NAAM + 1} characters.`;
+    if (!NAAM.test(naam)) return "Names can have letters, numbers, spaces and . _ - ( ).";
+    return BEZET.has(naam.toLowerCase().replace(/\.py$/, "")) ? "That name is reserved." : null;
+}
+
+/** Waarom deze naam hier niet kan, of null als hij goed is. */
 export function naamFout(fs, map, naam, eigen = null) {
     if (!naam.trim()) return "Type a name.";
-    if (naam === "." || naam === ".." || naam.includes("/")) return "A name cannot contain a slash or be just dots.";
-    if (naam.length > MAX_NAAM) return `Keep it under ${MAX_NAAM + 1} characters.`;
-    if (naam !== eigen && fs.exists(plak(map, naam))) return "That name is already taken here.";
-    return null;
+    if (/^\.+$/.test(naam) || naam.includes("/")) return "A name cannot contain a slash or be just dots.";
+    if (naam === eigen) return null;
+    return naamRegel(naam) || (fs.exists(plak(map, naam)) ? "That name is already taken here." : null);
 }
 
 /** Alles onder /system is alleen om te lezen. De rest is van de speler. */
@@ -43,15 +53,15 @@ export function snelkoppeling(fs, pad) {
     return k && k.type === "file" ? k.content.trim() : null;
 }
 
-/** Zet een knoop (map of bestand) met alles erin op `pad`. */
+/** Zet een knoop (map of bestand) met alles erin op `pad`. Past er iets niet, dan geeft hij die fout terug. */
 export function zetNeer(fs, pad, knoop) {
     if (knoop.type !== "dir") {
         const f = fs.write(pad, knoop.content, { create: true, owner: knoop.owner });
         for (const [vlag, waarde] of Object.entries(knoop.flags || {})) fs.setFlag(pad, vlag, waarde);
         return f;
     }
-    const r = fs.mkdir(pad, { owner: knoop.owner });
-    if (r.ok) for (const kind of Object.values(knoop.children)) zetNeer(fs, plak(pad, kind.name), kind);
+    let r = fs.mkdir(pad, { owner: knoop.owner });
+    for (const kind of Object.values(knoop.children)) if (r.ok) r = zetNeer(fs, plak(pad, kind.name), kind);
     return r;
 }
 
@@ -61,8 +71,12 @@ export function verplaats(fs, van, naar, bus) {
     if (!knoop) return { ok: false, error: "No such file or folder" };
     if (vast(fs, van)) return { ok: false, error: "That belongs to the system" };
     if (naar === van || naar.startsWith(`${van}/`)) return { ok: false, error: "A folder cannot move into itself" };
+    if (fs.exists(naar)) return { ok: false, error: "That name is already taken" };
     const r = zetNeer(fs, naar, knoop);
-    if (!r.ok) return r;
+    if (!r.ok) {
+        fs.remove(naar, { recursive: true }); // half verplaatst is stuk: alles blijft waar het stond
+        return r;
+    }
     if (bus) bus.emit("os:moved", { van, naar });
     return fs.remove(van, { recursive: true });
 }

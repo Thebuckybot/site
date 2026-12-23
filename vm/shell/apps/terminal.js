@@ -282,7 +282,10 @@ export const terminalApp = {
                 if (!args.length) fout("touch: missing file operand");
                 for (const p of args) {
                     const doel = plekVoor("touch", p, true);
-                    if (doel && fs.touch(doel, { owner: fs.username, source: "touch" }).ok) goed(`touched ${kort(doel)}`);
+                    if (!doel) continue;
+                    const r = fs.touch(doel, { owner: fs.username, source: "touch" });
+                    if (r.ok) goed(`touched ${kort(doel)}`);
+                    else fout(`touch: ${r.error}`);
                 }
             },
             echo: (args) => zeg(args.join(" ")),
@@ -325,8 +328,8 @@ export const terminalApp = {
                 if (fs.isDir(abs(p))) return fout(`edit: ${p}: Is a directory`);
                 const doel = fs.exists(abs(p)) ? abs(p) : plekVoor("edit", p);
                 if (!doel) return undefined;
-                if (!fs.exists(doel)) fs.touch(doel, { owner: fs.username, source: "edit" });
-                return ctx.open("buckycode", { pad: doel });
+                const r = fs.exists(doel) ? { ok: true } : fs.touch(doel, { owner: fs.username, source: "edit" });
+                return r.ok ? ctx.open("buckycode", { pad: doel }) : fout(`edit: ${r.error}`);
             },
             browser(args) { ctx.open("browser", { adres: args.join(" ").trim() }); },
 
@@ -493,8 +496,8 @@ export const terminalApp = {
             if (fs.isDir(doel)) return fout(`echo: ${doelen[0].t}: Is a directory`);
             const tekst = `${pijl === ">>" && fs.exists(doel) ? fs.read(doel).content : ""}${args.join(" ")}\n`;
             if (tekst.length > MAX_TEKST) return fout("echo: that file is getting too big");
-            fs.write(doel, tekst, { create: true, owner: fs.username });
-            return undefined;
+            const r = fs.write(doel, tekst, { create: true, owner: fs.username });
+            return r.ok ? undefined : fout(`echo: ${r.error}`);
         }
 
         function tekenPs() {

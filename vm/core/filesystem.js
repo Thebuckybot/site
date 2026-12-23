@@ -38,6 +38,16 @@ const MIME_BY_EXTENSION = {
     bsh: "text/x-bucky-script"
 };
 
+/** Longer than any real path. mkdir makes its missing parents one by one, and each step reads the whole path again. */
+const MAX_PATH = 1024;
+
+/** Files and folders together: many more than a player can save, and few enough to show. A script makes ninety thousand in a few seconds, and a list with those freezes the page for minutes. */
+const MAX_NODES = 1000;
+
+function countNodes(node) {
+    return 1 + (node.type === "dir" ? Object.values(node.children).reduce((sum, child) => sum + countNodes(child), 0) : 0);
+}
+
 function inferMime(name) {
     const extension = String(name).split(".").pop().toLowerCase();
     return MIME_BY_EXTENSION[extension] || "text/plain";
@@ -216,6 +226,7 @@ export function createVirtualFilesystem(username, bus, options = {}) {
     const homePath = `/users/${user}/home`;
     const desktopPath = `${homePath}/Desktop`;
     const tree = buildSeedTree(username, options.seed ? options.seed(user) : null);
+    let nodes = countNodes(tree);
 
     function emit(eventName, payload) {
         if (bus && typeof bus.emit === "function") bus.emit(eventName, payload);
@@ -330,6 +341,7 @@ export function createVirtualFilesystem(username, bus, options = {}) {
         if (!name || name === "." || name === "..") {
             return fail("mkdir", `invalid path '${path}'`);
         }
+        if (target.length > MAX_PATH) return fail("mkdir", "path is too long");
 
         if (!parent) {
             if (options.recursive) {
@@ -349,9 +361,11 @@ export function createVirtualFilesystem(username, bus, options = {}) {
             if (existing.type === "dir") return { ok: true, path: target, node: existing };
             return fail("mkdir", `cannot create directory '${path}': File exists`);
         }
+        if (nodes >= MAX_NODES) return fail("mkdir", "the disk is full");
 
         const node = makeDir(name, options.owner, options.source || "mkdir");
         parent.children[name] = node;
+        nodes += 1;
         parent.modifiedAt = now();
         debugLog("fs mkdir", target);
         emit("fs:node-created", { path: target, parentPath, node });
@@ -365,6 +379,7 @@ export function createVirtualFilesystem(username, bus, options = {}) {
         if (!name || name === "." || name === "..") {
             return fail("touch", `invalid path '${path}'`);
         }
+        if (target.length > MAX_PATH) return fail("touch", "path is too long");
         if (!parent || parent.type !== "dir") {
             return fail("touch", `cannot create '${path}': parent directory does not exist`);
         }
@@ -374,9 +389,11 @@ export function createVirtualFilesystem(username, bus, options = {}) {
             if (existing.type === "file") return { ok: true, path: target, node: existing };
             return fail("touch", `cannot create '${path}': Is a directory`);
         }
+        if (nodes >= MAX_NODES) return fail("touch", "the disk is full");
 
         const node = makeFile(name, "", options.owner, options.source || "touch");
         parent.children[name] = node;
+        nodes += 1;
         parent.modifiedAt = now();
         debugLog("fs touch", target);
         emit("fs:node-created", { path: target, parentPath, node });
@@ -427,6 +444,7 @@ export function createVirtualFilesystem(username, bus, options = {}) {
         }
 
         delete parent.children[name];
+        nodes -= countNodes(node);
         parent.modifiedAt = now();
         debugLog("fs remove", target);
         emit("fs:node-deleted", { path: target, parentPath, node });

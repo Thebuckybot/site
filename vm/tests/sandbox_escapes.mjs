@@ -11,6 +11,7 @@
  *   MEMORY    many small values count as well
  *   FAST      text built to upset the browser's own search still answers at once
  *   FILES     so does a file built to upset the colouring or the reader
+ *   DEEP      deep lists and endless paths end in a clear error, before they take time
  *   LEGIT     ordinary scripts keep working, and waiting for an answer is free
  *   GATEWAY   the fetch wrapper ignores inherited options
  *
@@ -30,6 +31,7 @@ import { gatewayClient } from "../core/gatewayClient.js";
 import { highlight } from "../core/highlight.js";
 import { renderMarkdown } from "../core/markdown.js";
 import { createVirtualFilesystem } from "../core/filesystem.js";
+import { verplaats } from "../shell/bestanden.js";
 
 function FS() {
     const f = new Map();
@@ -44,8 +46,8 @@ function FS() {
     };
 }
 
-function runScript(source, argv = [], limits = {}) {
-    return createRuntime({ filesystem: FS(), snapshot: { online: false } }).run(source, { argv, limits });
+function runScript(source, argv = [], limits = {}, filesystem = FS()) {
+    return createRuntime({ filesystem, snapshot: { online: false } }).run(source, { argv, limits });
 }
 
 // --- cases that get a process of their own ------------------------------------
@@ -105,14 +107,23 @@ const FILES = [
     ["read", "a|b\n" + " ".repeat(LONG) + "x"], ["read", "a|b\n|-" + " ".repeat(LONG) + "x"], ["read", "a|b\n" + full("-", LONG) + "x"],
     ["read", "|".repeat(2000) + "\n" + "|-".repeat(1999) + "|\n" + "|\n".repeat(20000)], ["read", "<br" + " ".repeat(LONG)]
 ];
-const CASES = { TIME, MEMORY, FAST, FILES };
+// Deep instead of big: every level costs again, for every item in it. Indented, this list is two gigabytes.
+const DEEP_LIST = "l = [0] * 400000\nfor i in range(1500):\n    l = [l]\n";
+const ENDLESS = '"/projects/" + "a/" * 200000';
+const DEEP = [
+    DEEP_LIST + "s = json.dumps(l, 2)", DEEP_LIST + 's = json.dumps(l, "          ")', DEEP_LIST + "s = report.json(l)",
+    DEEP_LIST + 'json.save("/projects/data/l.json", l)', 'json.save("/projects/data/l.json", ["x" * 999999, "y" * 999999])',
+    's = "[" * 1500 + "1," * 400000 + "1" + "]" * 1500\nfiles.write("/projects/data/watchlists.json", "{\\"operators\\": " + s + "}")\nwatchlist.add_operator("x")',
+    "files.mkdir(" + ENDLESS + ")", "files.write(" + ENDLESS + ' + "b", "x")', "files.copy(\"/projects/README.md\", " + ENDLESS + ' + "b")', "report.save(" + ENDLESS + ' + "b", "x")'
+];
+const CASES = { TIME, MEMORY, FAST, FILES, DEEP };
 
 if (process.argv[2] === "--case") {
     const [, , , group, index, limit] = process.argv;
     const [source, text] = [].concat(CASES[group][Number(index)]);
     const begin = performance.now();
     const r = group === "FILES" ? { ok: true, output: [source === "read" ? renderMarkdown(text) : highlight(text, source)] }
-        : runScript(source, [], limit ? { milliseconds: Number(limit) } : {});
+        : runScript(source, [], limit ? { milliseconds: Number(limit) } : {}, group === "DEEP" ? createVirtualFilesystem("op") : undefined);
     const ms = Math.round(performance.now() - begin);
     process.stdout.write(JSON.stringify({ ok: r.ok, error: r.error, ms, text: r.output.join("\n").slice(0, 200) }), () => process.exit(0));
 } else if (!isMainThread) {
@@ -286,6 +297,20 @@ async function main() {
     check(named.ok && named.output[0] === "a b False", "FILES such names are ordinary files",
         named.error || named.output.join(" "));
 
+    // Ninety thousand files take a script a few seconds, and the list that shows them minutes.
+    const disk = createVirtualFilesystem("op");
+    const fill = 'for i in range(90000):\n    files.write("/projects/data/d" + str(i % 40) + "/n" + str(i), "x")';
+    const full = createRuntime({ filesystem: disk, snapshot: { online: false } }).run(fill, {});
+    check(!full.ok && /^Line 2: FileError: .*the disk is full/.test(full.error || ""), "FILES a script cannot fill the disk without end", full.error);
+    const count = (dir) => disk.list(dir).reduce((sum, e) => sum + 1 + (e.type === "dir" ? count(e.path) : 0), 0);
+    const before = count("/");
+    check(before < 1000 && !disk.mkdir("/projects/one-more").ok && !disk.touch("/projects/one-more").ok, "FILES full is full, for folders too", String(before));
+    const move = verplaats(disk, "/projects/data", "/projects/moved");
+    check(!move.ok && move.error === "the disk is full" && count("/") === before && !disk.exists("/projects/moved"), "FILES a folder that does not fit stays where it was", move.error);
+    check(!verplaats(disk, "/projects/data/d1", "/projects/data/d2").ok && count("/") === before, "FILES a move never replaces what is already there", String(count("/")));
+    for (const name of ["d1", "d3"]) disk.remove("/projects/data/" + name, { recursive: true });
+    check(disk.touch("/projects/one-more").ok && verplaats(disk, "/projects/data/d2", "/projects/d2").ok && count("/projects/d2") > 10, "FILES deleting makes room again");
+
     // --- LEGIT ---------------------------------------------------------------
     const LEGIT = [
         ['d = {"a": 1, "b": 2}\nd["c"] = 3\nd.d = 4\nprint(len(d), d.a, d["c"], d.get("b"), d.get("z", 0), "a" in d)',
@@ -400,6 +425,9 @@ async function main() {
         !r ? "hung or crashed" : (r.error || r.text) + " after " + r.ms + " ms"));
     await inProcesses(FILES.map((_, i) => ["FILES", i]), (group, i, r) => check(r && r.text && r.ms < 3000, "FILES " + FILES[i][0] + " " + JSON.stringify(FILES[i][1].slice(0, 12)),
         !r ? "hung or crashed" : "took " + r.ms + " ms"));
+
+    await inProcesses(DEEP.map((_, i) => ["DEEP", i]), (group, i, r) => check(r && !r.ok && /^Line \d+: .*(too large|too long)/.test(r.error || "") && r.error.length < 700 && r.ms < 4500, label(group, i),
+        !r ? "hung or crashed" : (r.error || "ran to the end").slice(0, 200) + " after " + r.ms + " ms"));
 
     // Nothing is set by the caller here: this is what a player gets.
     const usual = runPython('s = "ab" * 500000\nwhile True:\n    n = s.count("a")');

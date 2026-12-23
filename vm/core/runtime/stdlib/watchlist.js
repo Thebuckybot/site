@@ -17,7 +17,7 @@
  * Categories: "operators", "organizations", "incidents". The `filesystem`
  * capability is asserted alongside `watchlist` because the store is file-backed.
  */
-import { mod, def, asList, raise } from "./kit.js";
+import { mod, def, asList, raise, jsonText } from "./kit.js";
 import { parseData } from "../../pseudoPython.js";
 
 const STORE = "/projects/data/watchlists.json";
@@ -48,7 +48,7 @@ export function createWatchlistModule(ctx) {
     }
     function save(data) {
         ensureParent(STORE);
-        const w = fs.write(STORE, JSON.stringify(data, null, 2), { owner: ctx.owner || "script", source: "watchlist", create: true });
+        const w = fs.write(STORE, jsonText(data, 2), { owner: ctx.owner || "script", source: "watchlist", create: true });
         if (!w.ok) raise("FileError", `cannot write watchlist: ${w.error}`, STORE);
         return true;
     }

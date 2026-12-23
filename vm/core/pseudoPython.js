@@ -1757,6 +1757,7 @@ class Interpreter {
                 if (!callee.borrows) this.charge(r);
                 return r === undefined ? null : r;
             } catch (e) {
+                if (e instanceof BuckyError && !e.line) e.line = line; // the size checks do not know where they were called
                 if (e instanceof BuckyError || e instanceof ReturnSignal || e === BREAK || e === CONTINUE || (e && e.__exit__)) throw e;
                 throw new BuckyError(e.buckyType || "RuntimeError", e.message || "call failed", line, e.varName || null);
             }
@@ -2294,20 +2295,26 @@ export function createScriptSession(source, options = {}) {
     };
 }
 
+/** An error repeats what the script passed in, and that can be a path or a name of a million characters. */
+function clip(text) {
+    const s = String(text);
+    return s.length > 500 ? `${s.slice(0, 250)} ... ${s.slice(-200)}` : s; // the reason is at the end
+}
+
 function toErrorInfo(error) {
     if (error instanceof BuckyError || error instanceof SyntaxErr) {
         return {
             type: error.buckyType || "Error",
             line: error.line || 0,
-            problem: error.message,
-            name: error.varName || null,
+            problem: clip(error.message),
+            name: error.varName ? clip(error.varName) : null,
             stack: error.stackFrames || null
         };
     }
     return {
         type: "RuntimeError",
         line: 0,
-        problem: (error && error.message) || "unknown runtime fault",
+        problem: clip((error && error.message) || "unknown runtime fault"),
         name: null
     };
 }
