@@ -285,7 +285,8 @@ export function createMailService(options = {}) {
             return item ? {
                 id: Number(messageId), mailbox: "inbox", from: item.from, fromDisplay: item.fromDisplay,
                 to: [], cc: [], bcc: [], subject: item.subject, body: "Loading…",
-                attachments: [], priority: item.priority, source: "", isRead: true, createdAt: item.createdAt
+                attachments: [], priority: item.priority, source: "", isRead: true, createdAt: item.createdAt,
+                pending: true
             } : null;
         }
         const meta = storage.getMessageMeta(messageId);
@@ -419,6 +420,9 @@ export function createMailService(options = {}) {
     }
 
     function listAttachments(messageId) {
+        // Online the ids are the server's. The local store numbers its sample mail from 1 as well, so asking it
+        // would hand back the attachments of a different message.
+        if (online()) return (_remote.bodies.get(Number(messageId)) || { attachments: [] }).attachments;
         return attachmentsSvc.listFor(messageId);
     }
 

@@ -12,12 +12,12 @@
  * today; sending and inbox transport still raise NotImplemented until the Mail
  * Relay lands (Phase 5.2). No data, no transport, no write path here by design.
  */
-import { mod, def, defEx, notImplemented } from "./kit.js";
+import { mod, def, defEx, notImplemented, raise } from "./kit.js";
 
 const MAIL_MSG = "Mail is not available in this run: the MailService was not threaded into the runtime context.";
-const SEARCH_MSG = "mail.search is not part of Phase 5.0 (search/filters arrive in a later phase).";
-const DB_MSG = "Database Viewer (bucky.database) is not built yet. It arrives in a later phase. Interface-only seam.";
-const MISSION_MSG = "Mission Board (bucky.missions) is not built yet. It arrives in a later phase. Interface-only seam.";
+const SEARCH_MSG = "mail.search does not exist yet";
+const DB_MSG = "the database is not built yet, so bucky.database only has names";
+const MISSION_MSG = "missions are not built yet, so bucky.missions only has names";
 
 /** Derive the bucky.net mail handle from the operator's Discord username. */
 function mailHandle(ctx) {
@@ -55,11 +55,18 @@ export function createMailModule(ctx) {
         inbox: def((limit) => requireSvc("mail.inbox").getInbox(typeof limit === "number" ? limit : 10)),
         sent: def((limit) => requireSvc("mail.sent").getSent(typeof limit === "number" ? limit : 10)),
         unread: def(() => requireSvc("mail.unread").getInbox(0).filter((m) => !m.isRead)),
-        read: def((id) => requireSvc("mail.read").openMessage(id)),
+        // A script runs in one go and cannot wait for the server, so it can only read what Mail already fetched.
+        read: def((id) => {
+            const m = requireSvc("mail.read").openMessage(id);
+            if (m && m.pending) raise("NotImplementedError", "open this message in Mail first, then a script can read it");
+            return m;
+        }),
         attachments: def((id) => requireSvc("mail.attachments").listAttachments(id)),
         // send(to, subject, body, cc=..., bcc=...) — positional + kwargs.
         send: defEx((args, kwargs) => {
             const s = requireSvc("mail.send");
+            // Connected, send() only reaches the local store: the script would hear "ok" while nothing left the VM.
+            if (s.online()) raise("NotImplementedError", "a script cannot send mail to other players, use the Mail app for that");
             const kw = kwargs || {};
             const to = args[0] != null ? args[0] : kw.to;
             const subject = args[1] != null ? args[1] : (kw.subject || "(no subject)");

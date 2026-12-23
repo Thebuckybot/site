@@ -117,7 +117,8 @@ class Afhandelaar(http.server.SimpleHTTPRequestHandler):
         deel = urlsplit(self.path)
         self.stand.log.append(("GET", deel.path))
         if deel.path == "/js/config.js":
-            return self._stuur(200, "const API_URL = window.location.origin;\n"
+            # De oude VM in de arcade kijkt naar BUCKY_API_BASE; zo praat ook die met deze server en niet met de echte.
+            return self._stuur(200, "const API_URL = window.location.origin;\nwindow.BUCKY_API_BASE = API_URL;\n"
                                     'const SUPPORT_SERVER_URL = "https://discord.gg/sjESUgXguQ";\n'
                                     "export { API_URL, SUPPORT_SERVER_URL };\n", "text/javascript")
         if deel.path == "/api/site/features":

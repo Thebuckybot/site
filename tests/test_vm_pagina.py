@@ -164,7 +164,7 @@ def test_niets_kan_iets_bewaren_of_vreemde_code_draaien():
     assert _met("localStorage") | _met("sessionStorage") == {"js/sessie.js"}
     gebruikt = {n.strip() for p, js in BOOM.items() for m in re.findall(r"""import\s*\{([^}]*)\}\s*from\s*["'][^"']*sessie\.js["']""", js) for n in m.split(",") if n.strip()}
     assert gebruikt == {"fetchMetDeadline", "loginUrl", "uitloggen"}
-    assert _met("fetch(") == {"js/sessie.js", "js/kaart-ingang.js", "vm/core/gatewayClient.js"}, "een nieuwe plek die met de server praat hoort hier een keuze te zijn"
+    assert _met("fetch(") == {"js/sessie.js", "js/kaart-ingang.js", "vm/core/gatewayClient.js", "vm/shell/haal.js"}, "een nieuwe plek die met de server praat hoort hier een keuze te zijn"
 
 
 def test_geen_lange_streepjes():

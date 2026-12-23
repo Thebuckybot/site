@@ -9,9 +9,12 @@ import { API_URL } from "../../js/config.js";
 import { gatewayClient } from "../core/gatewayClient.js";
 import { setHtmlWriter } from "../core/htmlSink.js";
 import { zetHtml } from "./brug.js";
+import { haalModule } from "./haal.js";
 
 /** Zegt de server tegen een app dat de sessie weg is, dan kijkt de pagina dat na, maar niet vaker dan dit. */
 const NAKIJKEN_MS = 5000;
+
+const kern = (pad, module) => haalModule(new URL(`../core/${pad}`, import.meta.url), module);
 
 window.BUCKY_API_BASE = API_URL;
 setHtmlWriter(zetHtml);
@@ -64,7 +67,7 @@ export function maakDiensten({ user, fs, bus, geweigerd }) {
 
     /** De postbus. Zonder verbinding met een ingelogde speler werkt hij op de voorbeeldmail (mailSeed.js). */
     const mail = eenmaal(async () => {
-        const m = await import("../core/mail/mailService.js");
+        const m = await kern("mail/mailService.js", () => import("../core/mail/mailService.js"));
         return m.setMailService(m.createMailService({ user: speler, bus, filesystem: fs, gateway: gatewayClient }));
     });
     const gevuld = eenmaal(async () => {
@@ -75,7 +78,7 @@ export function maakDiensten({ user, fs, bus, geweigerd }) {
     /** De scriptmotor. Eerst de postbus, want scripts lezen `mail` uit dezelfde. */
     const motor = eenmaal(async () => {
         await mail();
-        geladen = await import("../core/execution.js");
+        geladen = await kern("execution.js", () => import("../core/execution.js"));
         return geladen;
     });
 
@@ -91,7 +94,7 @@ export function maakDiensten({ user, fs, bus, geweigerd }) {
         },
         /** Een bijlage draaien: geen bestanden, geen profiel, geen mail, geen server. Alleen tekst erin en tekst eruit. */
         async losScript(bron) {
-            const [{ createRuntime }, { ATTACHMENT_CAPABILITIES }] = await Promise.all([import("../core/runtime/index.js"), import("../core/runtime/capabilities.js")]);
+            const [{ createRuntime }, { ATTACHMENT_CAPABILITIES }] = await kern("runtime/index.js", () => Promise.all([import("../core/runtime/index.js"), import("../core/runtime/capabilities.js")]));
             return createRuntime({ filesystem: null, granted: ATTACHMENT_CAPABILITIES, user: {}, snapshot: { online: false }, owner: "mail-attachment", processes: null }).run(bron, { argv: [] });
         },
         /** De lijst met processen, of null zolang er op deze pagina nog nooit een script gedraaid heeft. */

@@ -1144,7 +1144,7 @@ function shortStamp(iso) {
         ? tekst : tekst.replace(" ", "T") + "Z";
     const d = new Date(genormaliseerd);
     if (isNaN(d.getTime())) return tekst;
-    return d.toLocaleString([], { month: "short", day: "numeric",
+    return d.toLocaleString("en-GB", { month: "short", day: "numeric",
                                   hour: "2-digit", minute: "2-digit" });
 }
 
@@ -1660,12 +1660,15 @@ export function mountOrgApp(runtime, windowState, element) {
         // typing must not eat the sentence.
         const veld = app.querySelector("[data-org-draft]");
         if (veld) windowState.appState.draft = veld.value;
-        const pos = veld ? veld.selectionStart : null;
+        // Ask BEFORE the write: afterwards the old field is gone and the focus is on
+        // the page, so this used to keep the sentence and still drop the cursor.
+        const typt = Boolean(veld) && document.activeElement === veld;
+        const [van, tot] = typt ? [veld.selectionStart, veld.selectionEnd] : [0, 0];
         writeHtml(app, renderOrgInner(runtime, windowState));
         const nieuw = app.querySelector("[data-org-draft]");
-        if (nieuw && document.activeElement === veld) {
-            nieuw.focus();
-            if (pos !== null) nieuw.setSelectionRange(pos, pos);
+        if (nieuw && typt) {
+            nieuw.focus({ preventScroll: true });
+            nieuw.setSelectionRange(van, tot);
         }
     };
 
@@ -1821,6 +1824,15 @@ function load(runtime, windowState, force) {
                     load(runtime, windowState, true);
                 }
             }
+        });
+    }
+
+    // "In the org: #3 / 14" counts in the member list. Without this it stayed "-" until you had opened Members once.
+    if (tab === "card" && !s.data.members) {
+        gatewayClient.request(ENDPOINT.members).then((r) => {
+            if (!r.ok || !r.data) return;
+            s.data.members = r.data;
+            if (windowState.view.refresh) windowState.view.refresh();
         });
     }
 

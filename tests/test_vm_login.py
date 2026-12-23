@@ -63,7 +63,7 @@ def _later_terug(pg):
 # --------------------------------------------------------------------------- #
 # Inloggen
 # --------------------------------------------------------------------------- #
-@regel("1.1.lock")
+@regel("1.1.2")
 @pytest.mark.parametrize("vorm", list(UITGELOGD))
 def test_elke_vorm_van_uitgelogd_geeft_de_knop_naar_discord(tab, vorm):
     t = tab(ingelogd=False)
@@ -81,7 +81,7 @@ def test_elke_vorm_van_uitgelogd_geeft_de_knop_naar_discord(tab, vorm):
     assert pg.locator(".os-bar, .os-win").count() == 0
 
 
-@regel("1.1.lock")
+@regel("1.1.2")
 def test_inloggen_brengt_je_terug_en_daarna_naar_binnen(tab):
     t = tab(ingelogd=False)
     pg = t.lock()
@@ -99,7 +99,7 @@ def test_inloggen_brengt_je_terug_en_daarna_naar_binnen(tab):
     assert pg.locator(".os-bar").is_visible()
 
 
-@regel("1.1.link")
+@regel("1.1.11")
 def test_een_link_met_een_app_overleeft_de_login(tab):
     t = tab(ingelogd=False)
     t.avatars()

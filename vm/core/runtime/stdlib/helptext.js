@@ -242,7 +242,7 @@ export const HELP = {
         example: "if hackbank.available(): print('ready')"
     },
     mail: {
-        description: "Your Bucky Mail mailbox: read and send, the same one the Mail app shows.",
+        description: "Your Bucky Mail mailbox, the same one the Mail app shows. Scripts read it; sending goes through the Mail app.",
         methods: {
             "identity()": "Your <username>@bucky.net address.",
             "available()": "True when the mailbox is reachable from this run.",
@@ -251,10 +251,10 @@ export const HELP = {
             "inbox([limit])": "Recent inbox messages, newest first.",
             "sent([limit])": "Recent sent messages, newest first.",
             "unread()": "Only the unread inbox messages.",
-            "read(id)": "Open one message (marks it read) and return it.",
+            "read(id)": "One message with its text, once you have opened it in Mail.",
             "attachments(id)": "Attachment metadata for a message, no payload.",
-            "send(to, subject, body, cc=, bcc=)": "Send a message. Attachments via attachments=[...].",
-            "search(query)": "NOT available: search arrives in a later phase (raises)."
+            "send(to, subject, body, cc=, bcc=)": "Works on the practice mail without a connection. Connected it raises: use the Mail app.",
+            "search(query)": "Does not exist yet (raises)."
         },
         example: "print('My address:', mail.identity())\nprint(mail.unread_count(), 'unread')"
     },

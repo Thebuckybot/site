@@ -3,6 +3,7 @@
  * core/filesystem.js), plus een paar dingen die alleen hier horen.
  */
 import { createVirtualFilesystem } from "../core/filesystem.js";
+import { dicht } from "./bestanden.js";
 import { plak } from "./bestanden.js";
 
 const SHORTCUTS = `Alt + ]              next window
@@ -25,5 +26,10 @@ export function maakBestanden(username, bus) {
     zet(plak(fs.desktopPath, "settings.link"), "settings");
     fs.mkdir(documents, { owner: "system" });
     zet(plak(documents, "shortcuts.txt"), SHORTCUTS);
+    // /system is alleen om te lezen, ook voor een script. Files en Terminal zeggen dat al voordat je het probeert.
+    for (const doe of ["write", "mkdir", "touch", "remove", "setFlag"]) {
+        const echt = fs[doe];
+        fs[doe] = (pad, ...rest) => (dicht(fs, pad) ? { ok: false, error: "/system is read only" } : echt(pad, ...rest));
+    }
     return fs;
 }

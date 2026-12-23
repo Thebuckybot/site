@@ -104,9 +104,8 @@ function renderHome() {
     const body = `
         <div class="vm-wiki-body">
             <p class="vm-wiki-intro">
-                The four founding organisations of the Grid. Affiliation is permanent and is the
-                anchor of the Phase 4.3 cyberworld: your rank, reputation and warnings all
-                accrue against your chosen org.
+                The four founding organisations of the Grid. Affiliation is permanent: your rank,
+                reputation and warnings all count for the organisation you chose.
             </p>
             ${renderFeedStatus()}
             <div class="vm-org-grid">${cards}</div>

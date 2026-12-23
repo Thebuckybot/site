@@ -8,6 +8,7 @@
  *   staat      "offline" of "soon": zichtbaar, maar er zit nog niets achter
  */
 import { laadBlad } from "../diensten.js";
+import { haalModule } from "../haal.js";
 import { appsApp } from "./apps.js";
 import { filesApp } from "./files.js";
 import { dichtApp } from "./gesloten.js";
@@ -16,15 +17,15 @@ import { settingsApp } from "./settings.js";
 import { terminalApp } from "./terminal.js";
 
 /** De module, en als hij een eigen stylesheet heeft ook die: pas als beide er zijn staat de app er. */
-const haal = (module, blad) => async () => (await Promise.all([module(), blad && laadBlad(blad)]))[0].maak;
+const haal = (pad, module, blad) => async () => (await Promise.all([haalModule(new URL(pad, import.meta.url), module), blad && laadBlad(blad)]))[0].maak;
 
 export const APPS = [
     filesApp,
     terminalApp,
-    laat({ id: "buckycode", naam: "BuckyCode", icoon: "buckycode", maat: [760, 540], vast: true, perBestand: true, uitleg: "Edit text and code, and run your scripts." }, haal(() => import("./buckycode.js"))),
-    laat({ id: "browser", naam: "Browser", icoon: "browser", maat: [980, 640], vast: true, meer: true, uitleg: "BuckyNet: search, wiki, news, leaks and profiles." }, haal(() => import("./browser.js"), "os-web")),
-    laat({ id: "mail", naam: "Mail", icoon: "mail", maat: [980, 620], vast: true, uitleg: "Send and read mail on the Bucky network." }, haal(() => import("./mail.js"))),
-    laat({ id: "org", naam: "Organization", icoon: "org", maat: [900, 640], vast: true, uitleg: "Your organization: feed, challenges, war and treasury." }, haal(() => import("./org.js"), "os-org")),
+    laat({ id: "buckycode", naam: "BuckyCode", icoon: "buckycode", maat: [760, 540], vast: true, perBestand: true, uitleg: "Edit text and code, and run your scripts." }, haal("./buckycode.js", () => import("./buckycode.js"))),
+    laat({ id: "browser", naam: "Browser", icoon: "browser", maat: [980, 640], vast: true, meer: true, uitleg: "BuckyNet: search, wiki, news, leaks and profiles." }, haal("./browser.js", () => import("./browser.js"), "os-web")),
+    laat({ id: "mail", naam: "Mail", icoon: "mail", maat: [980, 620], vast: true, uitleg: "Send and read mail on the Bucky network." }, haal("./mail.js", () => import("./mail.js"))),
+    laat({ id: "org", naam: "Organization", icoon: "org", maat: [900, 640], vast: true, uitleg: "Your organization: feed, challenges, war and treasury." }, haal("./org.js", () => import("./org.js"), "os-org")),
     settingsApp,
     appsApp,
     dichtApp({

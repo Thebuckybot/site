@@ -252,8 +252,10 @@ export const terminalApp = {
                 return raak.length ? zeg(raak.join("\n")) : stil("(no matches)");
             },
             mkdir(args) {
-                if (!args.length) fout("mkdir: missing directory operand");
-                for (const p of args) {
+                // Mappen erboven maakt hij altijd; wie uit gewoonte -p typt krijgt dus geen map die "-p" heet.
+                const { rest } = vlaggen(args);
+                if (!rest.length) fout("mkdir: missing directory operand");
+                for (const p of rest) {
                     let plek = "/";
                     let mis = dicht(fs, abs(p)) ? "this folder is read only" : fs.exists(abs(p)) ? "already exists" : null;
                     for (const deel of abs(p).split("/").filter(Boolean)) {
