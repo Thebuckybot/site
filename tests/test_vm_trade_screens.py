@@ -7,10 +7,12 @@ RUN:  bash /c/work/bucky-logboek/inbox/zwaar.sh vm-beurs python -m pytest tests/
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
 import pathlib
 import re
 import sys
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -402,3 +404,174 @@ def test_lists_can_be_searched_sorted_and_narrowed_down(trade):
     first = prices()
     e.locator('[data-k="sort:price"]').click()
     assert first == sorted(first, reverse=first[0] > first[-1]) and prices() == first[::-1] and len(first) == 8
+
+# --------------------------------------------------------------------------- #
+# The right figure next to the right name
+# --------------------------------------------------------------------------- #
+ROWS = """(e) => [...e.querySelectorAll('tr, dl > div')].filter((r) => r.checkVisibility())
+    .map((r) => [...r.querySelectorAll('th, td, dt, dd')].map((c) => c.innerText.replace(/\\s+/g, ' ').trim()))"""
+n = "{:,}".format
+
+
+def plus(v):
+    return f"{'+' if v > 0 else sim.MINUS if v < 0 else ''}{abs(v):,}"
+
+
+def moment(iso):
+    d = dt.datetime.fromisoformat(iso)
+    return f"{d.day} {d:%b}, {d:%H:%M} UTC"
+
+
+def rows(w, where):
+    """Every line of a sum, a list of facts or a table: the words in its cells, from left to right."""
+    return w.locator(where).evaluate(ROWS)
+
+
+def card(name):
+    return f'.os-tr-page .os-tr-card:has(> h4:text-is("{name}"))'
+
+
+@pytest.fixture
+def heard(trade):
+    """(window, said): `said("GET shares")` is the newest answer of the server, as the page got it."""
+    def make(app):
+        t, _ = trade()
+        got = {}
+
+        def keep(r):
+            path = urlsplit(r.url).path
+            if path.startswith(f"/api/v1/me/{app.lower()}"):
+                got[f"{r.request.method} {path.split('/', 5)[5] if path.count('/') > 4 else ''}"] = r
+        t.pg.on("response", keep)
+        w = t.app(app)
+        ready(w)
+        return w, lambda what: got[what].json()["data"]
+    return make
+
+
+def press(w, title):
+    """The big button of the question, as soon as it listens; then the next thing the dialog says."""
+    w.locator(".os-tr-ask[data-listens] .os-tr-ask-buttons > :first-child").click()
+    w.locator(".os-tr-ask").get_by_role("heading", name=title).wait_for()
+
+
+def away(w):
+    """Put the question or the receipt away."""
+    w.page.keyboard.press("Escape")
+    w.locator(".os-tr-ask").wait_for(state="hidden")
+
+
+def test_every_figure_of_the_exchange_stands_next_to_its_own_name(heard):
+    """A right figure next to a wrong name is wrong as well, so every line is compared with the fields of the server it is made of."""
+    w, said = heard("Exchange")
+    for side, sign in (("sell", -1), ("buy", 1)):
+        go(w, "company", "GOLDWR")
+        d, s = said("GET companies/GOLDWR"), said("GET companies/GOLDWR/sums")
+        c, me = d["company"], d["mine"]
+        assert me["qty"] and me["worth"] != me["paid"] and s["buy"]["total"] != s["sell"]["total"]
+        assert rows(w, ".os-tr-order") == [["", "Buy", "Sell"], ["Price per share", n(c["buy"]), n(c["sell"])], ["10 \u00d7 price", n(s["buy"]["gross"]), n(s["sell"]["gross"])],
+                                           ["Fee 1%", plus(s["buy"]["fee"]), plus(-s["sell"]["fee"])], ["You pay or get", n(s["buy"]["total"]), n(s["sell"]["total"])]]
+        assert rows(w, card("Your shares")) == [[f"{n(me['qty'])} \u00d7 {n(c['sell'])}", n(me["worth"])], ["You paid, with fees", n(me["paid"])]]
+        w.get_by_text(f"You have {n(me['coins'])} shards, enough for {n(me['enough_for'])} shares.", exact=True).wait_for()
+        big = w.locator(".os-tr-price").inner_text().split()
+        assert big[:3] == [n(c["price"]), "shards", c["range_change"]["text"]] and " ".join(big[3:]) == f"{plus(c['range_change']['shards'])} {c['range_since']}"
+        assert rows(w, ".os-tr-main .os-tr-facts") == [["Lowest and highest today", f"{n(c['low'])} to {n(c['high'])}"], ["Traded today", f"{n(c['traded'])} shares"], ["Next price", "18:15 UTC"]]
+
+        w.locator(f'[data-k="{side}"]').click()
+        w.locator(".os-tr-ask[data-listens]").wait_for()
+        q, get = said("POST quote"), "You pay" if side == "buy" else "You get"
+        ask = w.locator(".os-tr-ask").inner_text()
+        assert rows(w, ".os-tr-ask") == [[f"10 \u00d7 {n(q['each'])}", n(q["gross"])], ["Fee 1%, rounded up", plus(sign * q["fee"])], [get, n(q["total"])]]
+        assert f"{n(q['coins'])} shards now, {n(q['coins_after'])} after this. The price holds until {q['until']}." in ask and q["coins"] != q["coins_after"]
+        assert f"{'Buy' if side == 'buy' else 'Sell'} for {n(q['total'])}" in ask
+        if side == "sell":
+            assert q["profit"] and f"That is {n(abs(q['profit']))} {'more' if q['profit'] > 0 else 'less'} than you paid for them." in ask
+
+        press(w, "Bought 10 GOLDWR" if side == "buy" else "Sold 10 GOLDWR")
+        o = said("POST orders")
+        assert rows(w, ".os-tr-ask") == [[f"10 \u00d7 {n(o['each'])}", n(o["gross"])], ["Fee", plus(sign * o["fee"])], [get, n(o["total"])]]
+        assert f"You now have {n(o['coins'])} shards." in w.locator(".os-tr-ask").inner_text() and o["coins"] == q["coins_after"]
+        away(w)
+
+    go(w, "shares")
+    d = said("GET shares")
+    all_, room = d["change"], d["limits"]
+    assert rows(w, ".os-tr-equation") == [["Worth now", n(d["worth"])], ["You paid", n(d["paid"])], [f"Result {all_['text']}", plus(all_["shards"])]]
+    assert rows(w, card("Your companies"))[1:] == [
+        *([f"{r['ticker']} {r['name']}", f"{n(r['qty'])} \u00d7 {n(r['each'])}", n(r["worth"]), n(r["paid"]), f"{plus(r['change']['shards'])} {r['change']['text']}"] for r in d["shares"]),
+        ["Together", "", n(d["worth"]), n(d["paid"]), f"{plus(all_['shards'])} {all_['text']}"]]
+    assert rows(w, card("Room left")) == [
+        ["Shards to spend", n(d["coins"])], ["You can still buy for", n(room["room"])], ["Buys in 24 hours", f"{room['buys_24h']} of {room['max_buys_24h']}"],
+        ["Bought in 24 hours", f"{n(room['bought_24h'])} of {n(room['max_bought_24h'])}"], ["In shares", f"{n(d['paid'])} of {n(room['shares'])}"]]
+
+    go(w, "orders")
+    did = {"buy": "B Bought", "sell": "S Sold"}
+    assert rows(w, ".os-tr-page .os-tr-table") == [
+        ["Order", "When", "Shares \u00d7 price", "Sum", "Fee", "You paid or got", "Result"],
+        *([f"{did[o['side']]} {o['ticker']}", moment(o["time"]), f"{n(o['qty'])} \u00d7 {n(o['each'])}", n(o["gross"]), plus(o["fee"] if o["side"] == "buy" else -o["fee"]), n(o["total"]),
+           "" if o["profit"] is None else plus(o["profit"])] for o in said("GET orders")["orders"])]
+
+
+def test_every_figure_of_the_market_stands_next_to_its_own_name(heard):
+    w, said = heard("Market")
+    go(w, "item", "116")
+    d = said("GET items/116")
+    me = d["mine"]
+    assert rows(w, ".os-tr-facts.is-boxed") == [["Lowest price", n(d["lowest_sell"])], ["Highest bid", n(d["highest_bid"])], ["Base value", n(d["item"]["base"])], ["Average sale", n(d["average"])],
+                                                ["You own", n(me["owned"])], ["You have", f"{n(me['coins'])} shards"]]
+    assert w.locator(".os-tr-price").inner_text().split()[:3] == [n(d["reference"]["price"]), "Recent", "median,"]
+    for name, part in (("Sell offers", d["selling"]), ("Bids", d["bidding"])):
+        assert [r[:5] for r in rows(w, card(name))[1:]] == [
+            [f"M{o['id']}", n(o["each"]), n(o["qty"]) if o["qty"] == o["qty_total"] else f"{n(o['qty'])} of {n(o['qty_total'])}", o["ends_in"], o["level"]["text"]] for o in part["offers"]]
+
+    for part, side in ((d["bidding"], "sell"), (d["selling"], "buy")):
+        offer = next(o for o in part["offers"] if not o["mine"])
+        go(w, "item", "116")
+        w.locator(f'[data-k="offer:{offer["id"]}"]').click()
+        w.locator(".os-tr-ask[data-listens]").wait_for()
+        q, get = said(f"POST offers/{offer['id']}/quote"), "You pay" if side == "buy" else "You get"
+        tax = [] if side == "buy" else [[f"Tax {q['tax_percent']}%", plus(-q["tax"])]]
+        assert rows(w, ".os-tr-ask") == [[f"1 \u00d7 {n(q['each'])}", n(q["gross"])], *tax, [get, n(q["total"])]] and q["each"] == offer["each"]
+        ask = w.locator(".os-tr-ask").inner_text()
+        assert f"{n(q['coins'])} shards now, {n(q['coins_after'])} after this. You own {n(q['owned'])} now, {n(q['owned_after'])} after this." in ask
+        assert f"{'Buy' if side == 'buy' else 'Sell'} 1 for {n(q['total'])}" in ask and abs(q["owned_after"] - q["owned"]) == 1
+        press(w, "Bought 1x Lucky Chip" if side == "buy" else "Sold 1x Lucky Chip")
+        o = said(f"POST offers/{offer['id']}/take")
+        assert rows(w, ".os-tr-ask") == [[f"1 \u00d7 {n(o['each'])}", n(o["gross"])], *([] if side == "buy" else [["Tax", plus(-o["tax"])]]), [get, n(o["total"])]]
+        assert f"You now have {n(o['coins'])} shards and {n(o['owned'])} of this item." in w.locator(".os-tr-ask").inner_text()
+        away(w)
+
+    go(w, "history")
+    did, trades = {"buy": "B Bought", "sell": "S Sold"}, said("GET history")["trades"]
+    assert rows(w, ".os-tr-page .os-tr-table")[1:] == [
+        [f"{did[o['side']]} {o['item']['name']}", moment(o["time"]), f"{n(o['qty'])} \u00d7 {n(o['each'])}", n(o["gross"]), "no tax" if o["side"] == "buy" else plus(-o["tax"]), n(o["total"])]
+        for o in trades]
+
+    go(w, "mine")
+    mine = said("GET mine")["offers"]
+    assert [r[1:4] for r in rows(w, ".os-tr-page .os-tr-table")[1:]] == [
+        [n(o["each"]), n(o["qty"]) if o["qty"] == o["qty_total"] else f"{n(o['qty'])} of {n(o['qty_total'])}", n(o["total"])] for o in mine]
+    o = next(o for o in mine if o["can_change_price"])
+    w.locator(f'[data-k="price:{o["id"]}"]').click()
+    w.get_by_label("New price each").fill(n(o["each"] - 10_000))
+    w.locator(".os-tr-ask[data-listens]").wait_for()
+    pick(w, "Check this price")
+    w.locator(".os-tr-ask[data-listens]", has_text="Keep current").wait_for()
+    q = said(f"POST offers/{o['id']}/price/quote")
+    assert rows(w, ".os-tr-ask") == [["Now", f"{n(o['each'])} each"], ["New", f"{n(o['each'] - 10_000)} each"], [f"{n(o['qty'])} \u00d7 {n(q['each'])}", n(q["gross"])]]
+    pick(w, "Keep current")
+
+    for kind, end in (("sell", "You receive if all of it sells"), ("bid", None)):
+        go(w, "item", "116")
+        w.locator(f'[data-k="item:{kind}"]').click()
+        w.get_by_label("How many").fill("3")
+        w.get_by_label("Price each, in shards").fill("1,300,000")
+        w.locator('[data-k="review"]').click()
+        w.locator(".os-tr-ask[data-listens]").wait_for()
+        q = said("POST quote")
+        first = [f"3 \u00d7 {n(1_300_000)}", n(q["gross"])]
+        assert rows(w, ".os-tr-ask") == ([first, [f"Tax {q['tax_percent']}%", plus(-q["tax"])], [end, n(q["total"])]] if end else [first])
+        ask = w.locator(".os-tr-ask").inner_text()
+        assert (f"You own {n(q['owned'])} now, {n(q['owned_after'])} after this." if end else f"{n(q['coins'])} shards now, {n(q['coins_after'])} after this.") in ask
+        assert f", {n(q['gross'])}" in ask and q["gross"] == 3_900_000
+        away(w)
