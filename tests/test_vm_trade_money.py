@@ -199,7 +199,7 @@ def test_as_long_as_nobody_knows_nothing_else_can_be_traded(desk, chain):
     net.plan = ["lost", "never", "lost"]
     press(w)
     w.get_by_text("Bucky still cannot say how this ended.").wait_for(timeout=15000)
-    w.get_by_role("button", name="Close", exact=True).click()
+    w.locator(".os-tr-ask").get_by_role("button", name="Close", exact=True).click()
     bar = w.locator(".os-tr-open")
     assert f"Buy 5 GOLDWR for {total:,}" in bar.inner_text() and "It may have gone through." in bar.inner_text()
     chain.do("tick", bp=40)
@@ -234,7 +234,8 @@ def test_a_request_that_never_arrived_is_refused_when_the_price_moved(desk, chai
     chain.do("tick", bp=50)
     heading(w, "Nothing was bought")
     assert chain.do("see", id=me["id"]) == before and "Your shards are untouched." in w.locator(".os-tr-ask").inner_text()
-    w.get_by_role("button", name="Show the new sum").click()
+    assert main(w).inner_text() == "Show the new sum"
+    press(w)
     heading(w, "Buy 5 GOLDWR?")
     w.locator(".os-tr-ask[data-listens]").wait_for()
     new = amount(w)
@@ -284,7 +285,7 @@ def test_stop_checking_shows_what_really_happened(desk, chain):
     net.plan = ["lost", "never"]
     press(w)
     w.get_by_text("Bucky still cannot say how this ended.").wait_for(timeout=15000)
-    w.get_by_role("button", name="Close", exact=True).click()
+    w.locator(".os-tr-ask").get_by_role("button", name="Close", exact=True).click()
     w.get_by_role("button", name="Stop checking").click()
     heading(w, "Your orders")
     row = w.locator(".os-tr-table tbody tr")
@@ -523,9 +524,13 @@ def test_another_price_and_cancelling_after_a_lost_answer(desk, chain):
 FIGURE = re.compile(r"[+\u2212-]?\d[\d,]*(?:\.\d+)?%?")
 
 
+#: `<:lucky_chip:1397215754667163800>`: a picture in Discord, not a figure.
+EMOJI = r"<a?:\w+:\d+>"
+
+
 def figures(text, *leave_out):
     """Every number in a text, as it is written. Times and page numbers are left out by the caller."""
-    for pattern in leave_out:
+    for pattern in (EMOJI, *leave_out):
         text = re.sub(pattern, " ", text)
     return {f.strip(",").replace("-", "\u2212") for f in FIGURE.findall(text) if len(f.strip(",")) > 1}
 

@@ -408,7 +408,7 @@ def _commands(bot, people, connector, sessions):
 
 
 def _server():
-    reason = why_not_without_port()
+    reason = why_not()
     if reason:
         sys.exit(reason)
     bot_folder = BACKEND.parent / "bucky1.0"
@@ -455,12 +455,6 @@ def _server():
             import traceback
             traceback.print_exc()
             say(error=f"{type(e).__name__}: {e}")
-
-
-def why_not_without_port():
-    """The same question for the server itself: by then its MySQL runs, so a taken port is what it needs."""
-    reason = why_not()
-    return None if reason and reason.startswith(f"port {PORT}") else reason or "the throwaway MySQL does not run"
 
 
 if __name__ == "__main__":
