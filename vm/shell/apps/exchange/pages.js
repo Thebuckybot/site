@@ -42,14 +42,17 @@ function heatmap(companies, open) {
         const [wide, tall] = [el.clientWidth, el.clientHeight];
         if (!wide || size === `${wide} ${tall}`) return;
         size = `${wide} ${tall}`;
-        const same = nobody || wide < 440;
+        // A company with few trades still gets a tile somebody can read and press. If that does not work out, they are all as large.
+        const sized = nobody || wide < 440 ? [] : tiles(list.map((c) => ({ size: Math.max(c.traded, list[0].traded * 0.3) })), 0, 0, wide, tall);
+        const same = !sized.length || sized.some((p) => p.wide < 90 || p.tall < 56);
         says.textContent = nobody ? "Nobody has traded today yet." : same ? "Most shares traded today first." : "Larger: more shares traded today.";
-        // A company nobody traded still gets a tile somebody can read and press.
-        const places = same ? grid(wide, tall) : tiles(list.map((c) => ({ size: Math.max(c.traded, list[0].traded * 0.12) })), 0, 0, wide, tall);
+        const places = same ? grid(wide, tall) : sized;
         places.forEach((p, i) => {
             const px = (n) => `${Math.max(0, n).toFixed(1)}px`;
             zetMaten(made[i], { "--x": px(p.x), "--y": px(p.y), "--w": px(p.wide - 4), "--h": px(p.tall - 4) });
             made[i].classList.toggle("is-small", p.wide < 150 || p.tall < 100);
+            made[i].classList.toggle("is-narrow", p.wide < 150);
+            made[i].classList.toggle("is-low", p.tall < 88);
             made[i].classList.toggle("has-line", p.wide > 150 && p.tall > 130);
         });
     });
@@ -88,8 +91,7 @@ export function allPage({ board, frame, ui, left }) {
                 h("div", { class: "os-tr-board" },
                     card("Where the trading is",
                         h("div", { class: "os-tr-scale" }, map.says,
-                            h("span", { class: "os-tr-shades", "aria-hidden": "true" }, [1, 2, 3, 4, 5].map(() => h("i"))),
-                            h("span", { class: "os-stiltekst", text: "\u22125% to +5%" })),
+                            h("span", { class: "os-tr-shades" }, [1, 2, 3, 4, 5].map(() => h("i")), h("span", { class: "os-stiltekst", text: "\u22125% to +5%" }))),
                         map.el),
                     card("Latest news", d.news.length ? newsList(d.news.slice(0, 4), d.as_of.time, go) : quiet("No news yet."),
                         h("div", {}, link("All news", () => frame.go("news"), { key: "all:news" })))),

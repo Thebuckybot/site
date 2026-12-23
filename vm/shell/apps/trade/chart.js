@@ -364,7 +364,10 @@ export function spark(values, bp, wide = 44, high = 28) {
         s("path", { d: line }));
 }
 
-/** Tiles that fill a box, each as large as its `size`: cut in two halves that are about equal, again and again. */
+/**
+ * Tiles that fill a box, each as large as its `size`: cut in two halves that are about equal, again and again. Rather flat than narrow,
+ * because what is in a tile is a line of text.
+ */
 export function tiles(items, x, y, wide, tall) {
     if (items.length < 2) return items.map((item) => ({ item, x, y, wide, tall }));
     const total = (list) => list.reduce((n, i) => n + i.size, 0);
@@ -377,6 +380,6 @@ export function tiles(items, x, y, wide, tall) {
     }
     const [a, b] = [items.slice(0, cut), items.slice(cut)];
     const part = total(a) / all;
-    return wide >= tall * 1.15 ? [...tiles(a, x, y, wide * part, tall), ...tiles(b, x + wide * part, y, wide * (1 - part), tall)]
+    return wide >= tall * 1.6 ? [...tiles(a, x, y, wide * part, tall), ...tiles(b, x + wide * part, y, wide * (1 - part), tall)]
         : [...tiles(a, x, y, wide, tall * part), ...tiles(b, x, y + tall * part, wide, tall * (1 - part))];
 }

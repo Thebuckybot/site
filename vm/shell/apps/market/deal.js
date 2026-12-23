@@ -152,7 +152,7 @@ export function makeDeals({ ask, frame }) {
         }
         const field = numberField({ label: "How many", key: "take", start: q.qty, most: q.left,
             wrong: (most) => `Type a whole number. There ${most === 1 ? "is" : "are"} ${number(most)} left.`,
-            quick: q.most > 1 ? [[1, "1"], [q.most, `All ${number(q.most)}`]] : [], on: typed });
+            quick: q.most > 1 ? [[1, "1"], [q.most, `${q.most === q.left ? "All" : "Max"} ${number(q.most)}`]] : [], on: typed });
         draw();
         frame.dialog.show({ about, title: first.side === "buy" ? `Buy from offer M${offer}` : `Sell into bid M${offer}`, sub: first.item.name,
             body: [first.left > 1 && field.el, wrong, inside], main: main() });
