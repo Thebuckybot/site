@@ -264,6 +264,7 @@ def test_snel_weggelegd_en_teruggehaald_houdt_de_focus(tab):
     assert pg.evaluate("() => !!document.activeElement.closest('.os-win[data-app=terminal]')")
 
 
+@regel("1.1.6")
 def test_1440_heeft_vrije_vensters_met_slepen_en_snappen(tab):
     t = tab(1440, 900)
     pg = t.binnen()
@@ -306,6 +307,8 @@ def test_1440_heeft_vrije_vensters_met_slepen_en_snappen(tab):
     assert win.bounding_box() == k3
     assert _doelen(pg, 24) == []
     _geen_overloop(pg)
+    win.get_by_role("button", name="Close").first.click()
+    assert pg.locator(".os-win[data-app=files]").count() == 0
 
 
 def test_menu_start_en_melding_liggen_altijd_boven_de_vensters(tab):
