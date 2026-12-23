@@ -6,9 +6,9 @@
 import { gatewayClient } from "../../../core/gatewayClient.js";
 import { h } from "../../dom.js";
 import { icoon } from "../../icons.js";
-import { makeAsk } from "../trade/ask.js";
+import { makeAsk, together } from "../trade/ask.js";
 import { number, plural } from "../trade/format.js";
-import { makeFrame, menu, together } from "../trade/frame.js";
+import { makeFrame, menu } from "../trade/frame.js";
 import { keptFor, makeOnce } from "../trade/once.js";
 import { keep, link, loading, picture, quiet, segment, trouble } from "../trade/parts.js";
 import { makeDeals, marketWords } from "./deal.js";

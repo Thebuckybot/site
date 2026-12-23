@@ -48,15 +48,6 @@ export function makePane({ get, draw, waiting = "Loading…" }) {
     };
 }
 
-/** Everybody who asks while a question is on its way gets that same answer. */
-export function together(get) {
-    let on = null;
-    return () => {
-        if (!on) on = get().finally(() => { on = null; });
-        return on;
-    };
-}
-
 /**
  * `left(frame)` makes the left side: { el, load }. `pages` has for every name a function `(arg, title)` that makes the page:
  * { title, sub?, head?, el, load, stop?, changed?(end) }. `title` is the heading that gets the focus; a page with a `head` of its own puts it

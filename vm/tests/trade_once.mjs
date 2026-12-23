@@ -11,7 +11,7 @@
  *   3. as long as a request is open, no other one leaves.
  */
 import assert from "node:assert/strict";
-import { makeAsk, read } from "../shell/apps/trade/ask.js";
+import { makeAsk, read, together } from "../shell/apps/trade/ask.js";
 import { clock, day, moment, near, number, plural, short, signed, typed } from "../shell/apps/trade/format.js";
 import { makeAction, makeOnce, PROOF } from "../shell/apps/trade/once.js";
 
@@ -229,6 +229,14 @@ const buy = makeAction("order", "/orders", { key: "a", total: 5 }, { total: 5 })
     assert.equal(seen[0][1].body, buy.body);
     assert.equal(seen[1][0], "/api/v1/me/exchange/companies/GOLDWR?range=week&user_id=100000000000000001");
     assert.ok(!("body" in seen[1][1]));
+}
+{   // Two that ask at the same moment share one answer. Later there is a new one, even when the old one is still on its way.
+    const waiting = [];
+    const get = together(() => new Promise((done) => waiting.push(done)));
+    const [a, b] = [get(), get()];
+    await Promise.resolve();
+    const c = get();
+    assert.deepEqual([a === b, a === c, waiting.length], [true, false, 2]);
 }
 {   // Nonsense never becomes a yes.
     for (const data of [null, [], "ok", 5, {}, { ok: true }, { ok: true, data: [] }, { ok: false, data: {} }, { ok: "true", data: {} }]) {

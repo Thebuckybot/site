@@ -5,8 +5,8 @@
  */
 import { gatewayClient } from "../../../core/gatewayClient.js";
 import { h } from "../../dom.js";
-import { makeAsk } from "../trade/ask.js";
-import { makeFrame, menu, together } from "../trade/frame.js";
+import { makeAsk, together } from "../trade/ask.js";
+import { makeFrame, menu } from "../trade/frame.js";
 import { keptFor, makeOnce } from "../trade/once.js";
 import { keep, link, loading, quiet, segment, trouble } from "../trade/parts.js";
 import { companyPage, companyRow } from "./company.js";

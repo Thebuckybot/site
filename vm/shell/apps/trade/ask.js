@@ -47,6 +47,21 @@ export function read(r) {
     return { kind: "lost", code, message };
 }
 
+/**
+ * Two parts of the screen that ask for the same thing at the same moment get one answer. Whoever asks later gets a new one: what is on
+ * its way by then may be older than the order that just ended.
+ */
+export function together(get) {
+    let on = null;
+    return () => {
+        if (!on) {
+            on = get();
+            queueMicrotask(() => { on = null; });
+        }
+        return on;
+    };
+}
+
 /** `gateway` is gatewayClient, `base` the address of the exchange or the market, `userId` the player of this window. */
 export function makeAsk(gateway, base, userId) {
     const send = async (method, path, body) => {
