@@ -15,6 +15,7 @@ import { dichtApp } from "./gesloten.js";
 import { laat } from "./laat.js";
 import { settingsApp } from "./settings.js";
 import { terminalApp } from "./terminal.js";
+import { tradeApps } from "./trade/apps.js";
 
 /** De module, en als hij een eigen stylesheet heeft ook die: pas als beide er zijn staat de app er. */
 const haal = (pad, module, blad) => async () => (await Promise.all([haalModule(new URL(pad, import.meta.url), module), blad && laadBlad(blad)]))[0].maak;
@@ -26,6 +27,7 @@ export const APPS = [
     laat({ id: "browser", naam: "Browser", icoon: "browser", maat: [980, 640], vast: true, meer: true, uitleg: "BuckyNet: search, wiki, news, leaks and profiles." }, haal("./browser.js", () => import("./browser.js"), "os-web")),
     laat({ id: "mail", naam: "Mail", icoon: "mail", maat: [980, 620], vast: true, uitleg: "Send and read mail on the Bucky network." }, haal("./mail.js", () => import("./mail.js"))),
     laat({ id: "org", naam: "Organization", icoon: "org", maat: [900, 640], vast: true, uitleg: "Your organization: feed, challenges, war and treasury." }, haal("./org.js", () => import("./org.js"), "os-org")),
+    ...tradeApps,
     settingsApp,
     appsApp,
     dichtApp({

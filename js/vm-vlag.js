@@ -6,11 +6,15 @@
  * js/features.js (bij twijfel tonen).
  *
  * Gebruikt door js/vm-pagina.js (de pagina) en js/vm-ingang.js (de deur in de arcade). Er wordt niets onthouden.
+ *
+ * Hetzelfde antwoord zegt ook welke delen van de VM open zijn, zoals `stocks_vm` en `market_vm`: `deelAan(naam)`. Dat is pas te vragen
+ * als `vmPaginaAan()` klaar is, en de schil wordt pas daarna geladen. Eerder, of bij twijfel, is elk deel dicht.
  */
 import { API_URL } from "./config.js";
 import { fetchMetDeadline } from "./sessie.js";
 
 let belofte = null;
+let delen = null;
 
 export function vmPaginaAan() {
     if (!belofte) {
@@ -19,7 +23,8 @@ export function vmPaginaAan() {
                 const res = await fetchMetDeadline(`${API_URL}/api/site/features`, { credentials: "include" });
                 if (!res.ok) return false;
                 const body = await res.json();
-                return !!body && !!body.features && body.features.vm_pagina === true;
+                delen = (body && body.features) || null;
+                return deelAan("vm_pagina");
             } catch (_e) {
                 return false;
             }
@@ -27,3 +32,5 @@ export function vmPaginaAan() {
     }
     return belofte;
 }
+
+export const deelAan = (naam) => Boolean(delen) && delen[naam] === true;
