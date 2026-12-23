@@ -3,6 +3,8 @@
  *
  * Een rij blijft dezelfde rij zolang zijn pad er staat. Komt er intussen iets van een ander apparaat binnen, dan veranderen alleen de teksten: de
  * focus, een open menu en de plek waar je was blijven. Tab gaat naar een rij tegelijk; de pijltjes lopen langs de rest.
+ *
+ * Een grote map komt in stukken: 850 rijen in een keer neerzetten hield de pagina een of twee seconden vast.
  */
 import { kort, mapVan } from "../bestanden.js";
 import { h } from "../dom.js";
@@ -13,6 +15,11 @@ import { KOLOMMEN, beeld, gewijzigd, soort } from "./soorten.js";
 export const aantal = (n) => `${n} ${n === 1 ? "item" : "items"}`;
 /** Hoe groot een bestand is, of hoeveel er in een map zit. */
 export const omvang = (k) => (k.type === "dir" ? aantal(Object.keys(k.node.children).length) : grootte(k.node.size));
+
+/** Zoveel rijen in een keer: meer dan er op een scherm past. De rest komt er meteen achteraan, en een klik of een toets kan er steeds tussen. */
+const STUK = 40;
+/** Zo ver onder de plek waar hij hoort zoekt hij nog naar een rij. */
+const VOORUIT = 8;
 
 const zet = (el, tekst) => { if (el.textContent !== tekst) el.textContent = tekst; };
 
@@ -30,8 +37,14 @@ export function maakRijen({ fs, lijst, meer, sorteer }) {
     let bak = null;
     let heel = null;
     let koppen = [];
-    let rijen = new Map();
+    /** Wat er in de lijst hoort en in welke volgorde, de rijen die er al zijn, en hoeveel er daarvan op hun plek staan. */
+    let dingen = new Map();
     let volg = [];
+    let rijen = new Map();
+    let klaar = 0;
+    /** Wat er nog neergezet moet worden. */
+    let rest = null;
+    let klok = 0;
     let gekozen = null;
     let houder = null;
 
@@ -74,6 +87,71 @@ export function maakRijen({ fs, lijst, meer, sorteer }) {
         heel = h("table", { class: "os-files-tabel" }, h("thead", {}, h("tr", {}, koppen, h("th", { scope: "col" }, h("span", { class: "os-lezer", text: "More" })))), bak);
     }
 
+    /** De rijen op hun plek zetten, een stuk per keer. Wat al goed staat blijft staan, en wie de focus heeft ook: die raakt een rij kwijt als je hem verplaatst. */
+    function* leg(typ) {
+        const metFocus = () => {
+            const el = document.activeElement.closest("[data-rij], .is-naam");
+            return el && (el === typ?.el || (dingen.has(el.dataset.rij) && el.dataset.rij !== typ?.pad)) ? el : null;
+        };
+        let hier = bak.firstChild;
+        let blijft = metFocus();
+        let nieuw = 0;
+        const ruim = (tot) => {
+            while (hier !== tot) {
+                const weg = hier;
+                hier = hier.nextSibling;
+                weg.remove();
+            }
+        };
+        const zetNeer = (el) => {
+            // Ligt hij hier vlak onder, dan gaan de rijen ertussen eruit: die horen verderop. Anders moet alles wat hierna komt verhuizen.
+            let ver = hier;
+            for (let i = 0; ver && ver !== el && (el === blijft || (ver !== blijft && i < VOORUIT)); i += 1) ver = ver.nextSibling;
+            if (ver === el) {
+                ruim(el);
+                hier = el.nextSibling;
+            } else {
+                bak.insertBefore(el, hier);
+                nieuw += 1;
+            }
+        };
+        if (typ && !typ.pad) zetNeer(typ.el);
+        for (const [pad, k] of dingen) {
+            const r = rijen.get(pad) || maakRij(k);
+            if (!rijen.has(pad)) {
+                rijen.set(pad, r);
+                if (pad === gekozen) merk(pad, true);
+                if (pad === houder) houd(pad);
+            }
+            r.k = k;
+            r.zet();
+            zetNeer(typ && typ.pad === pad ? typ.el : r.el);
+            klaar += 1;
+            if (nieuw < STUK) continue;
+            nieuw = 0;
+            yield;
+            blijft = metFocus();
+        }
+        ruim(null);
+    }
+    function stuk() {
+        if (rest?.next().done) rest = null;
+    }
+    function verder() {
+        stuk();
+        klok = rest ? setTimeout(verder) : 0;
+    }
+    function stop() {
+        clearTimeout(klok);
+        rest = null;
+    }
+    /** Deze rij is nu nodig: staat hij er nog niet, dan komt alles tot en met deze er in een keer bij. */
+    function nu(pad) {
+        const i = volg.indexOf(pad);
+        while (rest && i >= klaar) stuk();
+        return rijen.get(pad);
+    }
+
     /** Op deze rij komt Tab uit. */
     function houd(pad) {
         for (const p of [houder, pad]) {
@@ -105,35 +183,23 @@ export function maakRijen({ fs, lijst, meer, sorteer }) {
          * als er niets is.
          */
         toon({ items, als, volgorde, naam, q, typ, leeg }) {
-            if (als !== vorm || q !== vraag) {
+            const anders = als !== vorm || q !== vraag;
+            if (anders) {
                 vorm = als;
                 vraag = q;
                 bouw();
             }
-            const nieuw = new Map();
-            for (const k of items) {
-                const oud = rijen.get(k.path);
-                const r = oud && oud.k.type === k.type ? oud : maakRij(k);
-                r.k = k;
-                r.zet();
-                nieuw.set(k.path, r);
+            stop();
+            dingen = new Map(items.map((k) => [k.path, k]));
+            volg = [...dingen.keys()];
+            for (const [p, r] of rijen) {
+                if (dingen.get(p)?.type === r.k.type) continue;
+                r.el.remove();
+                rijen.delete(p);
             }
-            for (const [p, r] of rijen) if (nieuw.get(p) !== r) r.el.remove();
-            rijen = nieuw;
-            volg = [...rijen.keys()];
-            const els = volg.map((p) => (typ && typ.pad === p ? typ.el : rijen.get(p).el));
-            if (typ && !typ.pad) els.unshift(typ.el);
-            // Wat al goed staat blijft staan: een verplaatste rij raakt zijn focus kwijt.
-            let hier = bak.firstChild;
-            for (const el of els) {
-                if (el === hier) hier = hier.nextSibling;
-                else bak.insertBefore(el, hier);
-            }
-            while (hier) {
-                const weg = hier;
-                hier = hier.nextSibling;
-                weg.remove();
-            }
+            klaar = 0;
+            rest = leg(typ);
+            verder();
             heel.setAttribute("aria-label", naam);
             if (vorm === "details") {
                 const [op, richting] = volgorde.split("-");
@@ -142,33 +208,39 @@ export function maakRijen({ fs, lijst, meer, sorteer }) {
                     else th.removeAttribute("aria-sort");
                 }
             }
-            const wat = els.length ? heel : leeg();
+            const wat = volg.length || typ ? heel : leeg();
             if (wat !== heel || lijst.firstChild !== heel) lijst.replaceChildren(wat);
             this.kies(gekozen);
+            if (!anders) return;
+            // Een andere weergave begint bovenaan, of bij wat er gekozen is. Treffers altijd bovenaan: daar staan de beste.
+            lijst.scrollTop = 0;
+            if (gekozen && vorm !== "zoek") this.inZicht(gekozen);
         },
         /** Wijs een rij aan, of niets. Geeft het pad terug als die rij er is. */
         kies(pad) {
             merk(gekozen, false);
-            gekozen = rijen.has(pad) ? pad : null;
+            gekozen = dingen.has(pad) ? pad : null;
             merk(gekozen, true);
-            houd(gekozen || (rijen.has(houder) ? houder : volg[0]));
+            houd(gekozen || (dingen.has(houder) ? houder : volg[0]));
             return gekozen;
         },
-        item: (pad) => (rijen.has(pad) ? rijen.get(pad).k : null),
+        stop,
+        item: (pad) => dingen.get(pad) || null,
         bij: (el) => el.closest("[data-rij]")?.dataset.rij,
         /** De knop met de naam: van dit pad, of van de rij waar Tab uitkomt. */
-        knop: (pad = houder) => rijen.get(pad)?.naam || null,
+        knop: (pad = houder) => nu(pad)?.naam || null,
         focus(pad = houder, stil = true) {
-            const r = rijen.get(pad);
+            const r = nu(pad);
             if (r) r.naam.focus({ preventScroll: stil });
             return Boolean(r);
         },
-        inZicht: (pad) => rijen.get(pad)?.el.scrollIntoView({ block: "nearest" }),
+        inZicht: (pad) => nu(pad)?.el.scrollIntoView({ block: "nearest" }),
         /** Waar een pijltje heen gaat, of niets als deze toets geen pijltje is. Tegels staan naast elkaar, de rest onder elkaar. */
         naar(toets, pad) {
             const i = volg.indexOf(pad);
-            const boven = (p) => rijen.get(p).el.offsetTop;
-            const breed = vorm === "tiles" ? Math.max(1, volg.filter((p) => boven(p) === boven(volg[0])).length) : 1;
+            const boven = (n) => rijen.get(volg[n])?.el.offsetTop;
+            let breed = 1;
+            if (vorm === "tiles") while (boven(breed) === boven(0)) breed += 1;
             // Is de onderste rij korter, dan is recht eronder niets: dan het laatste.
             const eind = volg.length - 1;
             const onder = i + breed > eind && Math.floor(i / breed) < Math.floor(eind / breed) ? eind : i + breed;

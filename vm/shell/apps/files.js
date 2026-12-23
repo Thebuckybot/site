@@ -33,7 +33,7 @@ export const filesApp = {
     id: "files",
     naam: "Files",
     icoon: "files",
-    maat: [1040, 640],
+    maat: [1040, 660],
     vast: true,
     uitleg: "Browse, search, preview, rename and delete your files.",
     maak(ctx) {
@@ -622,6 +622,7 @@ export const filesApp = {
                 clearTimeout(klok);
                 klok = 0;
                 stopZoek();
+                rijen.stop();
                 los.forEach((f) => f());
             }
         };

@@ -406,8 +406,8 @@ html[data-thema="licht"] .os:not([data-stand="desk"]) .os-wall { filter: blur(14
 .os-files-kijk > .os-knop { justify-self: start; }
 .os-kijk-inhoud { overflow: auto; margin: 0 -16px; padding: 12px 16px 16px; border-top: 1px solid var(--line); }
 .os-kijk-inhoud:focus-visible { outline-offset: -2px; }
-.os-kijk-inhoud li { display: flex; align-items: center; gap: 10px; min-height: 28px; overflow-wrap: anywhere; }
-.os-kijk-inhoud li .os-ic { width: 18px; height: 18px; color: var(--muted); }
+.os-kijk-inhoud > ul > li { display: flex; align-items: center; gap: 10px; min-height: 28px; overflow-wrap: anywhere; }
+.os-kijk-inhoud > ul .os-ic { width: 18px; height: 18px; color: var(--muted); }
 .os-files-voet { grid-area: voet; display: flex; flex-wrap: wrap; gap: 0 12px; padding: 6px 16px; border-top: 1px solid var(--line); background: var(--side); color: var(--muted); font-size: 13px; }
 .os-files-voet > :empty { display: none; }
 .os-files-keus { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
