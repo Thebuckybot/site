@@ -86,13 +86,16 @@ export function makeDeals({ ask, frame }) {
     async function sumOf(path, body, tell) {
         const mine = turn += 1;
         const again = frame.dialog.open();
-        if (again) frame.dialog.busy("Asking\u2026", true);
+        const wanted = frame.dialog.asking();
         const answer = await ask.send("POST", path, body);
-        if (mine !== turn || (again && !frame.dialog.open())) return null;
+        if (!wanted() || mine !== turn) return null;
         if (answer.kind === "ok") return answer.data;
         const text = answer.kind === "lost" ? `${answer.message} Nothing was moved.` : answer.message;
         if (again || !tell) frame.dialog.show({ about: null, title: "That did not work", body: h("p", { text }), others: [{ text: "Close" }] });
-        else tell(text);
+        else {
+            frame.dialog.close();
+            tell(text);
+        }
         if (answer.kind === "no") frame.refresh();
         return null;
     }
@@ -186,8 +189,11 @@ export function makeDeals({ ask, frame }) {
     }
 
     /* ---------- another price, cancelling, messages ---------- */
-    /** Something that sets a value. No answer is not a problem here: trying again cannot count twice. */
-    async function set(method, path, body, done) {
+    /**
+     * Something that sets a value. No answer is not a problem here: trying again cannot count twice. `unsure` is true when an earlier
+     * try got no answer: then a refusal says nothing about that one.
+     */
+    async function set(method, path, body, done, unsure = false) {
         const about = {};
         frame.dialog.becomes(about);
         frame.dialog.busy("Sending\u2026");
@@ -198,9 +204,10 @@ export function makeDeals({ ask, frame }) {
             frame.ctx.meld(done(answer.data));
         } else {
             const lost = answer.kind === "lost";
-            frame.dialog.show({ about, title: lost ? "No answer yet" : "Nothing was changed",
-                body: h("p", { text: lost ? `${answer.message} It may have gone through. Trying again cannot count twice.` : answer.message }),
-                main: lost ? { text: "Try again", act: () => set(method, path, body, done) } : null, others: [{ text: "Close" }] });
+            frame.dialog.show({ about, title: lost ? "No answer yet" : unsure ? "That did not work" : "Nothing was changed",
+                body: [h("p", { text: lost ? `${answer.message} It may have gone through. Trying again cannot count twice.` : answer.message }),
+                    !lost && unsure && h("p", { text: "An earlier try may have gone through. Look at Your offers to see how it is now." })],
+                main: lost ? { text: "Try again", act: () => set(method, path, body, done, true) } : null, others: [{ text: "Close" }] });
         }
         frame.refresh();
     }

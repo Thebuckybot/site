@@ -9,7 +9,8 @@ import { h, nieuwId } from "../../dom.js";
 
 /** A double click is over by then, and nobody reads a sum faster. */
 const LISTENS_AFTER_MS = 600;
-/** From here on it is worth saying that we are waiting. */
+/** From here on it is worth saying that we are waiting: for a sum, and for something that is on its way. */
+const SLOW_SUM_MS = 500;
 const SLOW_MS = 1500;
 
 /** `root` is the element of the app, `rest` everything in it that has to wait. */
@@ -79,27 +80,48 @@ export function makeDialog(root, rest) {
         setTimeout(() => { if (here && here.box === box && here.listensFrom === until && !off) box.dataset.listens = ""; }, LISTENS_AFTER_MS);
     }
 
+    /** It is on its way: nothing here can be pressed any more. Leaving is only possible when nothing is at stake. */
+    function busy(text, canLeave = false) {
+        if (!here) return;
+        const { buttons, go, head, inside, wait } = here;
+        here.waits = !canLeave;
+        head.focus({ preventScroll: true });
+        inside.inert = true;
+        for (const b of canLeave ? [go] : buttons) if (b) b.disabled = true;
+        if (go) go.textContent = text;
+        here.slow = setTimeout(() => {
+            wait.textContent = "Waiting for Bucky. This can take a moment.";
+            wait.hidden = false;
+        }, SLOW_MS);
+    }
+
+    /**
+     * A sum was asked for. A question that is open says so at once; without one the screen says it when it takes long, and there is a way
+     * back. Gives a function for when the answer is there: it stops the waiting, and says whether the player still wants to know.
+     */
+    function asking() {
+        let mine = here;
+        busy("Asking\u2026", true);
+        const timer = setTimeout(() => {
+            if (here) return;
+            show({ about: null, title: "Asking Bucky", body: h("p", { text: "This can take a moment. Nothing moves yet." }) });
+            mine = here;
+        }, SLOW_SUM_MS);
+        return () => {
+            clearTimeout(timer);
+            return !mine || here === mine;
+        };
+    }
+
     return {
         show,
         close,
+        busy,
+        asking,
         main: setMain,
         is: (about) => Boolean(here) && here.about === about,
         open: () => Boolean(here),
         /** The question that is in sight became this request. */
-        becomes(about) { if (here) here.about = about; },
-        /** It is on its way: nothing here can be pressed any more. Leaving is only possible when nothing is at stake. */
-        busy(text, canLeave = false) {
-            if (!here) return;
-            const { buttons, go, head, inside, wait } = here;
-            here.waits = !canLeave;
-            head.focus({ preventScroll: true });
-            inside.inert = true;
-            for (const b of canLeave ? [go] : buttons) if (b) b.disabled = true;
-            if (go) go.textContent = text;
-            here.slow = setTimeout(() => {
-                wait.textContent = "Waiting for Bucky. This can take a moment.";
-                wait.hidden = false;
-            }, SLOW_MS);
-        }
+        becomes(about) { if (here) here.about = about; }
     };
 }

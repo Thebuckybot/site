@@ -269,6 +269,27 @@ def test_without_an_answer_there_is_a_way_on(trade):
     w.locator(".os-tr-page .os-tr-table").wait_for()
 
 
+@pytest.mark.parametrize("app, page, title", [("Exchange", ("company", "GOLDWR"), "Buy 10 GOLDWR?"), ("Market", ("item", "116"), "Buy from offer M")])
+def test_a_slow_sum_says_so_and_can_be_stopped(trade, app, page, title):
+    t, world = trade()
+    w = t.app(app)
+    ready(w)
+    go(w, *page)
+    buy = w.locator('[data-k="buy"]') if app == "Exchange" else w.locator('[data-k^="offer:"]', has_text="Buy").first
+    path = "/api/v1/me/exchange/quote" if app == "Exchange" else f"/api/v1/me/market/offers/{buy.get_attribute('data-k').split(':')[1]}/quote"
+    t.stand.traag[path] = 1.4
+    buy.click()
+    w.get_by_role("heading", name="Asking Bucky").wait_for()
+    w.locator(".os-tr-ask").get_by_role("button", name="Cancel").click()
+    t.pg.wait_for_timeout(1500)
+    assert w.locator(".os-tr-ask").count() == 0, "somebody who left does not get the question after all"
+    assert buy.evaluate("e => e === document.activeElement")
+    buy.click()
+    w.get_by_role("heading", name="Asking Bucky").wait_for()
+    w.get_by_role("heading", name=title).wait_for()
+    assert world.executed == []
+
+
 def test_the_post_form_says_what_is_wrong_before_anything_leaves(trade):
     t, world = trade()
     w = t.app("Market")
@@ -289,7 +310,7 @@ def test_what_can_be_wrong_on_the_exchange_is_said_next_to_the_button(trade):
     go(w, "company", "QHBR")
     w.get_by_label("Shares", exact=True).fill("900")
     w.locator('[data-k="buy"]').click()
-    w.get_by_text("You only have 1,314,123 shards. Buy fewer.").wait_for()
+    w.get_by_text("You only have 4,314,123 shards. Buy fewer.").wait_for()
     world.paused.add("QHBR")
     w.get_by_role("button", name="Refresh").click()
     w.get_by_text("Paused after a big move. You can trade again when it opens.").wait_for()

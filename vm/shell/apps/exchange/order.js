@@ -52,12 +52,13 @@ export function makeQuote({ ask, frame }) {
     async function quote(ticker, side, qty) {
         const mine = turn += 1;
         const again = frame.dialog.open();
-        if (again) frame.dialog.busy("Asking…", true);
+        const wanted = frame.dialog.asking();
         const answer = await ask.send("POST", "/quote", { ticker, side, qty });
-        // Asked for something else since, gone to another page, or closed the question.
-        if (mine !== turn || (again && !frame.dialog.open())) return null;
+        // Closed the question, asked for something else since, or gone to another page.
+        if (!wanted() || mine !== turn) return null;
         if (answer.kind !== "ok") {
             if (again) frame.dialog.show({ about: null, title: `Nothing was ${VERB[side][2]}`, body: h("p", { text: answer.message }), others: [{ text: "Close" }] });
+            else frame.dialog.close();
             return answer;
         }
         const q = answer.data;

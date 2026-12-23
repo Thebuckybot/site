@@ -333,6 +333,31 @@ def test_an_open_order_survives_its_window(desk, chain):
     assert len({body for _, _, body in net.sent}) == 1
 
 
+def test_a_reload_warns_first_and_nothing_goes_out_again(desk, chain):
+    """A page that was loaded again does not know about the open order. The orders of the player do, and nothing is sent by itself."""
+    me = chain.do("player", name="mara")
+    t, w, net = desk(me)
+    company(w)
+    before = chain.do("see", id=me["id"])
+    question(w)
+    total = amount(w)
+    net.plan = ["lost", "never"]
+    press(w)
+    w.get_by_text("Bucky still cannot say how this ended.").wait_for(timeout=15000)
+    asked = []
+    t.pg.on("dialog", lambda d: (asked.append(d.type), d.accept()))
+    t.binnen()
+    assert asked == ["beforeunload"], "the browser asks first, because something is still open"
+    again = t.app("Exchange")
+    again.locator('.os-tr-nav [data-page="orders"]').click()
+    row = again.locator(".os-tr-table tbody tr")
+    row.wait_for()
+    assert row.count() == 1 and f"{total:,}" in row.inner_text()
+    t.pg.wait_for_timeout(3500)                                                  # longer than the check that goes by itself
+    one_order(chain, me, before, "buy", 5, total)
+    assert len(net.sent) == 2
+
+
 def test_somebody_else_signed_in_meanwhile(desk, chain):
     """In another tab of the same browser. The order of the first player is not carried out for the second one, nor for the first."""
     me, other = chain.do("player", name="mara"), chain.do("player", name="joris")
@@ -516,6 +541,26 @@ def test_another_price_and_cancelling_after_a_lost_answer(desk, chain):
     w.locator(".os-tr-ask").wait_for(state="hidden")
     now = chain.do("see", id=me["id"])
     assert (now["coins"], now["offers"][0][4]) == (9_000_000, "cancelled") and len(net.sent) == 4
+
+
+def test_a_refusal_after_a_lost_answer_does_not_say_that_nothing_changed(desk, chain):
+    """The first try cancelled the bid and nobody heard. The second one comes too fast; that says nothing about the first."""
+    me = chain.do("player", name="mara", coins=9_000_000)
+    bid = chain.do("offer", owner=me["id"], kind="bid", item=CHIP, qty=2, each=1_000_000)
+    _, w, net = desk(me, "Market")
+    w.locator('.os-tr-nav [data-page="mine"]').click()
+    w.locator(f'[data-k="cancel:{bid}"]').click()
+    net.plan = ["lost"]
+    press(w)
+    heading(w, "No answer yet")
+    for _ in range(12):
+        last = ask(chain, me, "DELETE", "/api/v1/me/market/offers/999999")[0]
+    assert last == 429, "the writes of this minute are used up"
+    press(w)
+    heading(w, "That did not work")
+    assert "An earlier try may have gone through." in w.locator(".os-tr-ask").inner_text()
+    now = chain.do("see", id=me["id"])
+    assert (now["coins"], now["offers"][0][4]) == (9_000_000, "cancelled")
 
 
 # --------------------------------------------------------------------------- #

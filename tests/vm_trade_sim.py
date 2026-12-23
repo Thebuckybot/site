@@ -160,7 +160,7 @@ class Trade:
         if user["id"] not in self.people:
             me = self.people[user["id"]] = {"id": user["id"], "coins": 60_000, "shares": {}, "orders": [], "keys": {}, "watching": [], "items": {}, "messages": False}
             if user["username"] == "operator":
-                me["coins"] = 1_314_123
+                me["coins"] = 4_314_123
                 me["watching"] = ["DPBL", "QHBR"]
                 me["items"] = {101: 60, 102: 12, 107: 1, 111: 3, 116: 48, 134: 25, 140: 200, 144: 60}
                 for ticker, days, qty in (("GOLDWR", 26, 25), ("QHBR", 21, 15), ("SLTW", 18, 40), ("GOLDWR", 9, 15), ("SLTW", 6, -10), ("MOSSBY", 3, 30)):
