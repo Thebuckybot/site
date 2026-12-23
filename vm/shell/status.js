@@ -5,18 +5,24 @@ const VERBINDING = { in: "Connected", uit: "Signed out", stil: "No answer from B
 const UUR = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
 const DAG = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short" });
 const JAAR = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric" });
+const VOLUIT = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeStyle: "short" });
+
+export const zelfdeDag = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+/** Een moment met alles erbij: "1 December 2026 at 14:05". */
+export const voluit = (ms) => VOLUIT.format(ms);
 
 /** Een moment, kort: vandaag de tijd, dit jaar de dag, en daarvoor de maand. */
 export function wanneer(ms) {
     const [d, nu] = [new Date(ms), new Date()];
-    return (d.toDateString() === nu.toDateString() ? UUR : d.getFullYear() === nu.getFullYear() ? DAG : JAAR).format(d);
+    return (zelfdeDag(d, nu) ? UUR : d.getFullYear() === nu.getFullYear() ? DAG : JAAR).format(d);
 }
 
 export function grootte(n) {
-    return n < 1024 ? `${n} B` : `${(n / 1024).toFixed(1)} KB`;
+    return n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
-function tel(fs, map = "/") {
+/** Alle bestanden in een map en alles daaronder. */
+export function tel(fs, map = "/") {
     let aantal = 0;
     let tekens = 0;
     for (const k of fs.list(map)) {

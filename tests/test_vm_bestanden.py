@@ -38,6 +38,12 @@ def schrijf(t, pad, *regels):
     t.term(*[f"echo '{r}' {'>' if i == 0 else '>>'} {pad}" for i, r in enumerate(regels)])
 
 
+def weergave(win, naam):
+    """Details, List of Tiles, via het menu View (stap V-1: eerst was dit een knop die heen en weer ging)."""
+    win.get_by_role("button", name="View: ").click()
+    win.page.get_by_role("menuitemradio", name=naam).click()
+
+
 # --------------------------------------------------------------------------- #
 # 1.3 Files
 # --------------------------------------------------------------------------- #
@@ -58,13 +64,17 @@ def test_files_heeft_plekken_een_pad_omhoog_en_tegels(tab):
     assert pad.get_by_role("button").count() == 3
     win.get_by_role("button", name="Next folder").click()
     pad.get_by_role("button", name="Bucky VM").click()
-    assert "system" in win.locator(".os-files-lijst, ul").last.inner_text()
-    win.get_by_role("button", name="Show as tiles").click()
+    assert "system" in win.locator(".os-files-lijst").inner_text()
+    weergave(win, "Tiles")
     vakken = win.locator("ul.is-tegels li")
     a, b = vakken.nth(0).bounding_box(), vakken.nth(1).bounding_box()
     assert a["y"] == b["y"] and a["x"] != b["x"], "tegels staan naast elkaar"
-    win.get_by_role("button", name="Show as list").click()
+    weergave(win, "List")
     assert win.locator("ul.is-tegels").count() == 0
+    vakken = win.locator(".os-files-lijst > ul > li")
+    assert vakken.nth(0).bounding_box()["x"] == vakken.nth(1).bounding_box()["x"], "in een lijst staan ze onder elkaar"
+    weergave(win, "Details")
+    assert win.get_by_role("columnheader").all_inner_texts()[:4] == ["Name", "Modified", "Type", "Size"]
 
 
 @regel("1.3.2")
@@ -75,8 +85,8 @@ def test_files_toont_wat_er_in_een_bestand_staat(tab):
     win.locator(".os-files-naam", has_text="readme.txt").click()
     kijk = win.locator("aside.os-files-kijk")
     tekst = kijk.inner_text()
-    assert "Welcome operator." in tekst
-    assert re.search(r"Owner\s+system", tekst) and re.search(r"Size\s+205 B", tekst) and "Kind" in tekst and "Changed" in tekst
+    assert "Welcome operator." in tekst and "If you save your workstation" in tekst, "de tekst van de oude VM zegt dat alles na deze sessie weg is"
+    assert re.search(r"Owner\s+system", tekst) and re.search(r"Size\s+244 B", tekst) and re.search(r"Type\s+Text", tekst) and "Modified" in tekst
     win.get_by_role("navigation", name="Places").get_by_role("button", name="Desktop").click()
     win.locator(".os-files-naam", has_text="welcome.md").click()
     inhoud = kijk.get_by_role("group", name="Contents")
@@ -167,7 +177,7 @@ def test_wat_van_het_systeem_is_kan_niet_weg(tab):
     t.binnen()
     win = t.app("Files")
     win.get_by_role("navigation", name="Places").get_by_role("button", name="System").click()
-    assert win.get_by_role("button", name="New file").is_disabled()
+    assert win.get_by_role("button", name="New", exact=True).is_disabled()
     t.app("Terminal")
     for r, mis in (("rm /system", "in use by the system"), ("touch /system/x", "read only"), ("mkdir /system/x", "read only"), ("echo x > /system/x", "read only"), ("mv /system ~/s", ""), ("rm ~", "in use by the system")):
         uit = antwoord(t, r)
@@ -188,7 +198,7 @@ def test_rondkijken(tab):
     t.term("touch .hidden")
     assert ".hidden" not in antwoord(t, "ls") and ".hidden" in antwoord(t, "ls -a")
     lang = antwoord(t, "ls -l")
-    assert re.search(r"^--\s+205\s+readme\.txt$", lang, re.M) and re.search(r"^d-\s+-\s+Desktop/$", lang, re.M)
+    assert re.search(r"^--\s+244\s+readme\.txt$", lang, re.M) and re.search(r"^d-\s+-\s+Desktop/$", lang, re.M)
     diep = antwoord(t, "ls -R ~/Desktop")
     assert "~/Desktop/projects:" in diep and "scratch.txt" in diep
     assert "Permission" not in antwoord(t, "ls -alR /projects")
@@ -198,7 +208,7 @@ def test_rondkijken(tab):
     boom = antwoord(t, "tree ~/Desktop")
     assert "└ welcome.md" in boom and "├ projects/" in boom and "└ scratch.txt" in boom
     assert antwoord(t, "find /projects -name menu*") == "/projects/scripts/menu.py"
-    assert "/projects/scripts" in antwoord(t, "du /projects") and re.search(r"205 B\s+~/readme.txt", antwoord(t, "du readme.txt"))
+    assert "/projects/scripts" in antwoord(t, "du /projects") and re.search(r"244 B\s+~/readme.txt", antwoord(t, "du readme.txt"))
 
 
 @regel("1.4.2")

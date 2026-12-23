@@ -13,10 +13,15 @@ const TEGELIJK = 2;
 
 export function maakMeldingen() {
     // Niet atomic: bij twee meldingen leest een schermlezer alleen de nieuwe voor, niet allebei opnieuw.
-    const el = h("div", { class: "os-toasts", role: "status", "aria-atomic": "false" });
+    // `stil` is alleen te horen: iets dat op het scherm al te zien is, zoals hoeveel er gevonden is.
+    const stil = h("p", { class: "os-lezer" });
+    const el = h("div", { class: "os-toasts", role: "status", "aria-atomic": "false" }, stil);
     const geschiedenis = [];
 
-    const sluit = () => el.replaceChildren();
+    const sluit = () => {
+        stil.textContent = "";
+        el.replaceChildren(stil);
+    };
 
     function meld(tekst, actie) {
         geschiedenis.unshift({ tekst, op: new Date() });
@@ -24,7 +29,7 @@ export function maakMeldingen() {
         const toast = h("div", { class: "os-toast" }, h("p", { text: tekst }), h("div", { class: "os-toast-knoppen" },
             actie && h("button", { type: "button", class: "os-knop", text: actie.naam, onclick: () => { toast.remove(); actie.doe(); } }),
             h("button", { type: "button", class: "os-icoonknop", "aria-label": "Dismiss", onclick: () => toast.remove() }, icoon("close"))));
-        while (el.childElementCount >= TEGELIJK) el.firstElementChild.remove();
+        for (const oud of [...el.querySelectorAll(".os-toast")].slice(0, 1 - TEGELIJK)) oud.remove();
         el.append(toast);
         const wacht = () => setTimeout(() => {
             if (!toast.isConnected) return;
@@ -37,6 +42,7 @@ export function maakMeldingen() {
     return {
         el,
         meld,
+        zeg(tekst) { stil.textContent = tekst; },
         sluit,
         geschiedenis: () => geschiedenis,
         wis: () => { sluit(); geschiedenis.length = 0; }

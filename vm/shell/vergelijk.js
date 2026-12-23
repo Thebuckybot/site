@@ -132,10 +132,9 @@ export function maakVergelijker(fs) {
             for (let m = mapVan(pad); m !== "/"; m = mapVan(m)) if (fs.exists(m) && !fs.isDir(m)) ruim(m, houd);
             if (fs.exists(pad) && fs.isDir(pad) !== isMap) ruim(pad, houd);
             if (!fs.mkdir(isMap ? pad : mapVan(pad), { recursive: true }).ok) return false;
-            if (isMap) return true;
-            const r = fs.write(pad, v.content, { create: true });
+            const r = isMap ? { ok: true, node: fs.get(pad) } : fs.write(pad, v.content, { create: true });
             if (!r.ok) return false;
-            if (Boolean(r.node.flags && r.node.flags.executable) !== v.executable) fs.setFlag(pad, "executable", v.executable);
+            if (!isMap && Boolean(r.node.flags && r.node.flags.executable) !== v.executable) fs.setFlag(pad, "executable", v.executable);
             if (v.updated_at) r.node.modifiedAt = Date.parse(v.updated_at);
             return true;
         });

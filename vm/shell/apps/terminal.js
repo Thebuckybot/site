@@ -8,7 +8,7 @@
  * Zoeken is letterlijk, met alleen `*` als joker en zonder reguliere expressie op wat iemand typt: zo kan een vreemd patroon de tab
  * niet laten hangen.
  */
-import { basis, dicht, mapVan, naamFout, plak, vast, verplaats, verwijder } from "../bestanden.js";
+import { basis, dicht, kort as kortPad, mapVan, naamFout, plak, vast, verplaats, verwijder } from "../bestanden.js";
 import { h, zetMaten } from "../dom.js";
 import { icoon } from "../icons.js";
 import { grootte } from "../status.js";
@@ -124,7 +124,7 @@ export const terminalApp = {
         const hulp = h("div", { class: "os-term-hulp", role: "group", "aria-label": "Extra keys" });
         const el = h("div", { class: "os-term" }, scherm, hulp);
 
-        const kort = (p) => (p === fs.homePath ? "~" : p.startsWith(`${fs.homePath}/`) ? `~${p.slice(fs.homePath.length)}` : p);
+        const kort = (p) => kortPad(fs, p);
         const abs = (p) => fs.resolve(map, p);
         const onder = () => { scherm.scrollTop = scherm.scrollHeight; };
         const voeg = (knoop) => {
@@ -569,16 +569,24 @@ export const terminalApp = {
             hulp.append(b);
         }
 
-        /** Een andere app wil hier een script draaien (Run in Terminal in BuckyCode). Draait er al iets, dan blijft dat met rust. */
-        function vraag({ script }) {
-            if (!script || !fs.exists(script)) return;
-            const regel = `run ${citeer(kort(script))}`;
+        /**
+         * Een andere app wil hier iets: een script draaien (Run in Terminal) of naar een map (Open in Terminal). Dat staat er dan alsof je het
+         * zelf typte. Draait er al iets, dan blijft dat met rust.
+         */
+        function vraag({ script, map: naar }) {
+            const doel = script || naar;
+            if (!doel || !fs.exists(doel)) return;
+            const regel = `${script ? "run" : "cd"} ${citeer(kort(doel))}`;
             zeg(`${kort(map)}$ ${regel}`, "is-regel");
             if (loopt) bezet();
             else {
                 oud.push(regel);
                 bij = oud.length;
-                draai(script, [], false);
+                if (script) draai(script, [], false);
+                else {
+                    map = fs.normalize(naar);
+                    tekenPs();
+                }
             }
             onder();
         }

@@ -33,18 +33,65 @@ export function klem(waarde, laagst, hoogst) {
 }
 
 let laatstePointer = "mouse";
+/** Deze aanraking heeft al een menu geopend. Wat er bij het loslaten nog van komt (een klik, het menu van de browser) telt niet meer. */
+let gedaan = false;
 if (typeof window !== "undefined") {
-    window.addEventListener("pointerdown", (e) => { laatstePointer = e.pointerType || "mouse"; }, true);
+    window.addEventListener("pointerdown", (e) => {
+        laatstePointer = e.pointerType || "mouse";
+        gedaan = false;
+    }, true);
+    window.addEventListener("click", (e) => {
+        if (gedaan && e.detail) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        gedaan = false;
+    }, true);
 }
 
+/** Opent deze klik meteen? Ja met een toets of een vinger; met de muis kiest de eerste klik alleen. */
+export const meteen = (e) => e.detail === 0 || laatstePointer !== "mouse";
+
 /**
- * Openen zoals op een bureaublad: met de muis kiest de eerste klik en opent de tweede, snel of langzaam. Met Enter, spatie of een
- * vinger opent het meteen. `gekozen()` zegt of dit ding al gekozen was; `direct()` is waar op een telefoon.
+ * Openen zoals op een bureaublad: met de muis kiest de eerste klik en opent de tweede, snel of langzaam. `gekozen()` zegt of dit ding
+ * al gekozen was; `direct()` is waar op een telefoon.
  */
 export function opentBij(knop, { kies, gekozen, open, direct }) {
     knop.addEventListener("click", (e) => {
-        const toetsen = e.detail === 0;
-        if (toetsen || laatstePointer !== "mouse" || direct() || gekozen()) open();
+        if (meteen(e) || direct() || gekozen()) open();
         else kies();
+    });
+}
+
+const VASTHOUDEN_MS = 500;
+/** Zoveel mag een vinger bewegen voor het schuiven heet in plaats van vasthouden. */
+const SPELING = 10;
+
+/**
+ * Een contextmenu op alles in `el`: rechts klikken, de menutoets of Shift+F10, en vasthouden met een vinger (een iPhone kent daar geen
+ * gebeurtenis voor, dus die tellen we zelf). `doe(e)` krijgt de plek en het element. In een tekstveld blijft het menu van de browser.
+ */
+export function menuBij(el, doe) {
+    let klok = 0;
+    let van = null;
+    const stop = () => { clearTimeout(klok); };
+    el.addEventListener("pointerdown", (e) => {
+        stop();
+        if (e.pointerType === "mouse" || !e.isPrimary || e.target.closest("input, textarea")) return;
+        van = e;
+        klok = setTimeout(() => {
+            gedaan = true;
+            doe(e);
+        }, VASTHOUDEN_MS);
+    });
+    el.addEventListener("pointermove", (e) => { if (van && Math.hypot(e.clientX - van.clientX, e.clientY - van.clientY) > SPELING) stop(); });
+    for (const soort of ["pointerup", "pointercancel"]) el.addEventListener(soort, stop);
+    el.addEventListener("contextmenu", (e) => {
+        if (e.target.closest("input, textarea")) return;
+        e.preventDefault();
+        stop();
+        if (gedaan) return;
+        gedaan = laatstePointer !== "mouse";
+        doe(e);
     });
 }

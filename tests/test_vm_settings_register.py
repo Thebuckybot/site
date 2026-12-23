@@ -51,7 +51,19 @@ def test_de_afgesproken_gevallen(browser_zegt):
     uit = browser_zegt([[g["key"], g["value"]] for g in gevallen])
     anders = [(g, u) for g, u in zip(gevallen, uit["uit"], strict=True) if u != ([g["stored"]] if "stored" in g else [])]
     assert anders == []
-    assert len(uit["sleutels"]) == 24 and uit["zones_onbekend"] == [], "de browser kent een tijdzone uit de lijst niet"
+    assert len(uit["sleutels"]) == 27 and uit["zones_onbekend"] == [], "de browser kent een tijdzone uit de lijst niet"
+
+
+def test_wat_files_onthoudt_staat_precies_zo_in_het_register(server):
+    """Files kent zijn weergaven en volgordes zelf (vm/shell/files/soorten.js). Wat daar bij komt of anders heet, hoort ook hier."""
+    bron = "import('./vm/shell/files/soorten.js').then((s) => console.log(JSON.stringify([s.VORMEN.map(([v]) => v), s.VOLGORDES])))"
+    r = subprocess.run(["node", "-e", bron], cwd=SITE, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    reg = server.register()
+    vormen, volgordes = json.loads(r.stdout)
+    for sleutel, keuzes in (("files.view", vormen), ("files.sort", volgordes)):
+        assert sorted(reg[sleutel]["range"]) == sorted(keuzes) and reg[sleutel]["default"] == keuzes[0] and reg[sleutel]["scope"] == "device", sleutel
+    assert reg["files.preview"]["default"] is True and reg["files.preview"]["scope"] == "device"
 
 
 def test_browser_en_server_zijn_het_over_duizenden_waarden_eens(browser_zegt, server):
@@ -65,9 +77,12 @@ def test_browser_en_server_zijn_het_over_duizenden_waarden_eens(browser_zegt, se
     def kleur():
         return "#" + "".join(rnd.choice(hexen) for _ in range(rnd.choice([6] * 6 + [5, 7])))
 
-    def waarde():
+    def waarde(sleutel):
         k = rnd.randrange(12)
-        if k < 3:
+        eigen = reg[sleutel]["range"]
+        if isinstance(eigen, list) and rnd.random() < .1:     # bij toeval is een goede waarde zeldzaam, en elke sleutel erbij maakt hem zeldzamer
+            w = rnd.choice(eigen)
+        elif k < 3:
             w = rnd.choice(woorden)
         elif k == 3:
             w = f"{rnd.choice(ruw['lists']['adjective'])}-{rnd.choice(ruw['lists']['noun'])}"
@@ -82,7 +97,7 @@ def test_browser_en_server_zijn_het_over_duizenden_waarden_eens(browser_zegt, se
             w = w[:p] + rnd.choice(["", "\n", " ", "\u0000", "\u0661", "\u00e9", "\U0001f600", "K", "-", ",", "#"]) + w[p + rnd.randrange(2):]
         return w
 
-    paren = [[rnd.choice(list(reg)), waarde()] for _ in range(20000)]
+    paren = [[sleutel, waarde(sleutel)] for sleutel in rnd.choices(list(reg), k=20000)]
 
     def server_zegt(k, v):
         try:

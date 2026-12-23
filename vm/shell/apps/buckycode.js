@@ -8,7 +8,7 @@
  */
 import { highlight, languageForName } from "../../core/highlight.js";
 import { isMarkdownName } from "../../core/markdown.js";
-import { basis, dicht, mapVan, naamFout, plak } from "../bestanden.js";
+import { basis, dicht, kort as kortPad, mapVan, naamFout, plak } from "../bestanden.js";
 import { uitHtml } from "../brug.js";
 import { h, nieuwId } from "../dom.js";
 import { icoon } from "../icons.js";
@@ -46,7 +46,7 @@ export function maak(ctx) {
     const voet = h("p", { class: "os-code-voet" });
     const el = h("div", { class: "os-code" }, h("div", { class: "os-code-balk" }, bRun, bSave, bAls, bLees, stand), naamrij, let_op, h("div", { class: "os-code-werk" }, vlak, lees), uitvoer, voet);
 
-    const kort = (p) => (p.startsWith(`${fs.homePath}/`) ? `~${p.slice(fs.homePath.length)}` : p);
+    const kort = (p) => kortPad(fs, p);
     const naam = () => (pad ? basis(pad) : "Untitled");
     const vuil = () => veld.value !== (bewaard ?? "") || (bewaard === null && Boolean(pad));
     const slot = () => Boolean(pad) && dicht(fs, pad);

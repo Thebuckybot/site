@@ -65,6 +65,50 @@ def test_alle_apps_werken_in_webkit(tab, breedte, hoogte):
     # Niets opgeslagen, geen CSP-melding, geen fout in de console: dat kijkt `tab` na elke test na.
 
 
+@pytest.mark.parametrize("breedte,hoogte", [(1440, 900), (390, 844)])
+def test_files_werkt_in_webkit(tab, breedte, hoogte):
+    """De weergaven, zoeken, het menu, het voorbeeld en een naam typen. Safari geeft een knop waar je op klikt geen focus, en een iPhone meldt
+    vasthouden niet als rechts klikken: allebei zit hier in."""
+    telefoon = breedte < 600
+    t = tab(breedte, hoogte, touch=telefoon, **({"is_mobile": True} if telefoon else {}))
+    t.verwacht += ('Viewport argument key "interactive-widget"',)
+    pg = t.binnen()
+    t.app("Terminal")
+    t.term("mkdir ~/Documents/case", "echo 'the needle' > ~/Documents/case/notes.md")
+    win = t.app("Files")
+    for vorm in ("Tiles", "List", "Details"):
+        win.get_by_role("button", name="View: ").click()
+        pg.get_by_role("menuitemradio", name=vorm).click()
+        assert win.locator(".os-files-naam").all_inner_texts() == ["Desktop", "Documents", "mission.txt", "readme.txt"]
+    if telefoon:
+        win.get_by_role("button", name="Search", exact=True).click()
+    win.get_by_role("searchbox").fill("needle")
+    naam = win.get_by_role("button", name="notes.md", exact=True)
+    naam.wait_for()
+    assert "the needle" in win.locator(".os-files-rij").inner_text()
+    if telefoon:
+        r = naam.bounding_box()
+        naam.evaluate("(e, [x, y]) => e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, isPrimary: true, pointerType: 'touch', clientX: x, clientY: y }))", [r["x"] + 30, r["y"] + 10])
+        pg.locator(".os-menu").wait_for()
+        naam.evaluate("(e) => e.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, isPrimary: true, pointerType: 'touch' }))")
+    else:
+        naam.click(button="right")
+    pg.get_by_role("menuitem", name="Show in folder").click()
+    assert win.locator(".os-kruimels").inner_text().split() == ["Home", "Documents", "case"]
+    win.get_by_role("button", name="More for notes.md").click()
+    pg.get_by_role("menuitem", name="Preview").click()
+    assert "the needle" in win.get_by_role("group", name="Contents").inner_text()
+    win.get_by_role("button", name="Close preview").click()
+    win.get_by_role("button", name="More for notes.md").click()
+    pg.get_by_role("menuitem", name="Properties").click()
+    pg.get_by_role("dialog", name="Properties of notes.md").get_by_role("button", name="Close properties").click()
+    win.get_by_role("button", name="New", exact=True).click()
+    pg.get_by_role("menuitem", name="New folder").click()
+    win.get_by_role("textbox", name="Name").fill("evidence")
+    win.get_by_role("button", name="Save").click()
+    assert win.locator(".os-files-naam").all_inner_texts() == ["evidence", "notes.md"]
+
+
 def test_bewaren_werkt_in_webkit(tab):
     """Op een iPhone: kiezen om te bewaren, iets maken, meteen weg uit de tab, en later staat het er weer."""
     t = tab(390, 844, touch=True, is_mobile=True)

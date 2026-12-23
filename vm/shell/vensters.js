@@ -15,10 +15,13 @@ import { icoon } from "./icons.js";
 const MIN_B = 320;
 const MIN_H = 220;
 const STAP = 16;
+/** Zoveel blijft er links vrij voor de iconen op het bureaublad: hoogstens twee rijen, met wat lucht ernaast. */
+const MAX_ICONEN = 220;
+const LUCHT = 24;
 const PLEKKEN = [[0.24, 0.2], [0.92, 0.78], [0.55, 0.42], [0.3, 0.9], [0.8, 0.12], [0.42, 0.6]];
 const RANDEN = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
 
-export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVerandering, leeg }) {
+export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVerandering, leeg, iconen }) {
     let wins = [];
     let actief = null;
     let z = 0;
@@ -41,7 +44,10 @@ export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVeranderi
         const [fx, fy] = PLEKKEN[(w.nr - 1) % PLEKKEN.length];
         w.b = Math.round(Math.min(b, v.b - 32));
         w.h = Math.round(Math.min(ho, v.h - 32));
-        w.x = Math.round((v.b - w.b) * fx);
+        // Rechts van de iconen op het bureaublad, als daar plek voor is.
+        const vrij = v.b - w.b;
+        const begin = Math.min(iconen() + LUCHT, MAX_ICONEN, vrij);
+        w.x = Math.round(begin + (vrij - begin) * fx);
         w.y = Math.round((v.h - w.h) * fy);
     }
 

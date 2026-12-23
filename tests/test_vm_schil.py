@@ -248,8 +248,8 @@ def test_files_blijft_leesbaar_in_een_smal_venster(tab, breedte, hoogte, smal):
     else:
         t.app("Terminal")
         t.app("Files") if breedte < 700 or hoogte < 500 else None
-    maten = win.locator(".os-files-lijst .os-files-naam").evaluate_all("e => e.map(x => [x.textContent, x.clientWidth, x.scrollWidth])")
-    assert maten and all(b >= w and b > 60 for _, b, w in maten), maten
+    maten = win.locator(".os-files-lijst .os-files-naam").evaluate_all("e => e.map(x => [x.textContent, x.clientWidth, x.firstChild.clientWidth, x.firstChild.scrollWidth])")
+    assert maten and all(knop > 60 and past >= heel for _, knop, past, heel in maten), maten
     assert win.locator(".os-files").evaluate("e => e.scrollWidth <= e.clientWidth")
 
 
@@ -618,7 +618,8 @@ def test_terminal_en_files_delen_dezelfde_bestanden(tab):
     _typ(pg, "cat ~/Documents/note.txt")
     assert "two words" in term.inner_text()
     lijst = pg.locator(".os-win[data-app=files] .os-files-lijst")
-    assert "case-7" in lijst.inner_text() and "note.txt" in lijst.inner_text()
+    lijst.get_by_role("button", name="note.txt", exact=True).wait_for()
+    assert "case-7" in lijst.inner_text()
     # Openen in de editor, wijzigen, en de terminal leest de wijziging.
     lijst.get_by_role("button", name="note.txt", exact=True).dblclick()
     ed = pg.locator(".os-win[data-app=buckycode]")
@@ -633,7 +634,7 @@ def test_terminal_en_files_delen_dezelfde_bestanden(tab):
     pg.get_by_role("menuitem", name="Delete").click()
     assert "note.txt" not in lijst.inner_text()
     pg.locator(".os-toast").get_by_role("button", name="Undo").click()
-    assert "note.txt" in lijst.inner_text()
+    lijst.get_by_role("button", name="note.txt", exact=True).wait_for()
     # Na herladen is alles weg: een gast bewaart niets.
     pg.reload()
     pg.wait_for_selector("#os[data-stand=lock]")
@@ -648,7 +649,8 @@ def test_files_maakt_en_hernoemt_met_nette_namen(tab):
     pg = t.binnen()
     win = t.app("Files")
     lijst = win.locator(".os-files-lijst")
-    win.get_by_role("button", name="New folder").click()
+    win.get_by_role("button", name="New", exact=True).click()
+    pg.get_by_role("menuitem", name="New folder").click()
     veld = win.get_by_role("textbox", name="Name")
     for fout in ("", "a/b", "..", "Documents", "x" * 65, "<b>evidence", "caf\u00e9"):
         veld.fill(fout)

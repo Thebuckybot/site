@@ -19,6 +19,11 @@ export function plak(map, naam) {
     return map === "/" ? `/${naam}` : `${map}/${naam}`;
 }
 
+/** Een pad zoals je het in Terminal typt: `~` is je eigen map. */
+export function kort(fs, pad) {
+    return pad === fs.homePath || pad.startsWith(`${fs.homePath}/`) ? `~${pad.slice(fs.homePath.length)}` : pad;
+}
+
 /** Waarom een bestand of map zo niet kan heten, of null. Dezelfde regel als de server (backend/services/vm_storage.py, keur_pad). */
 export function naamRegel(naam) {
     if (naam.length > MAX_NAAM) return `Keep it under ${MAX_NAAM + 1} characters.`;

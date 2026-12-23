@@ -9,13 +9,15 @@ import { icoon } from "./icons.js";
 
 export function maakFly(laag) {
     let open = null;
+    /** Een menuknop sluit zijn menu zelf, met zijn eigen klik. Een rij met een contextmenu is geen knop voor een menu. */
+    const isKnop = (opener) => opener && opener.hasAttribute("aria-expanded");
 
     function sluit(terug = true) {
         if (!open) return;
         const { el, opener } = open;
         open = null;
         el.remove();
-        if (opener) opener.setAttribute("aria-expanded", "false");
+        if (isKnop(opener)) opener.setAttribute("aria-expanded", "false");
         if (terug && opener && opener.isConnected) opener.focus({ preventScroll: true });
     }
 
@@ -28,13 +30,13 @@ export function maakFly(laag) {
         }
         open = { el, opener };
         laag.append(el);
-        if (opener) opener.setAttribute("aria-expanded", "true");
+        if (isKnop(opener)) opener.setAttribute("aria-expanded", "true");
         if (focus) focus();
         return true;
     }
 
     const buiten = (e) => {
-        if (open && !open.el.contains(e.target) && !(open.opener && open.opener.contains(e.target))) sluit(false);
+        if (open && !open.el.contains(e.target) && !(isKnop(open.opener) && open.opener.contains(e.target))) sluit(false);
     };
     const toets = (e) => {
         if (e.key === "Escape" && open) {
@@ -47,8 +49,8 @@ export function maakFly(laag) {
     document.addEventListener("keydown", toets, true);
 
     /**
-     * Een menu. `items`: { naam, icoon, doe, uit } of null voor een scheiding. `bij`: een element (het menu komt eronder of
-     * erboven) of { x, y }.
+     * Een menu. `items`: { naam, icoon, doe, uit } of null voor een scheiding. Met `aan` (waar of niet waar) is het een keuze, en staat
+     * er een vinkje bij wat gekozen is. `bij`: een element (het menu komt eronder of erboven) of { x, y }.
      */
     function menu(items, { bij, opener, label }) {
         const knoppen = [];
@@ -58,11 +60,12 @@ export function maakFly(laag) {
                 el.append(h("div", { class: "os-menu-lijn", role: "separator" }));
                 continue;
             }
-            const knop = h("button", { type: "button", role: "menuitem", tabindex: "-1", "aria-disabled": item.uit ? "true" : null, onclick: () => {
+            const keuze = item.aan !== undefined;
+            const knop = h("button", { type: "button", role: keuze ? "menuitemradio" : "menuitem", tabindex: "-1", "aria-checked": keuze ? String(item.aan) : null, "aria-disabled": item.uit ? "true" : null, onclick: () => {
                 if (item.uit) return;
                 sluit();
                 item.doe();
-            } }, icoon(item.icoon), h("span", { text: item.naam }));
+            } }, icoon(keuze ? "check" : item.icoon), h("span", { text: item.naam }));
             if (!item.uit) knoppen.push(knop);
             el.append(knop);
         }

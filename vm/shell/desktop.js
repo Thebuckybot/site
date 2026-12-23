@@ -59,7 +59,7 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
     const meld = meldingen.meld;
 
     const vensters = maakVensters({
-        werk, snap, fly, meld, schil: () => schil, rustig: uiterlijk.rustig, naVerandering: tekenBalken,
+        werk, snap, fly, meld, schil: () => schil, rustig: uiterlijk.rustig, naVerandering: tekenBalken, iconen: () => icons.offsetWidth,
         leeg(app) {
             if (schil === "pocket") naarScherm("home");
             const doel = schil === "pocket" ? icons.querySelector(`[data-id="${app.id}"]`) : balk.querySelector(`[data-id="${app.id}"]:not([hidden])`);
@@ -75,7 +75,7 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
         const los = app.meer || (app.perBestand && !vraag.pad);
         const sleutel = los ? `${app.id}#${nieuwNr += 1}` : app.perBestand ? `${app.id}:${vraag.pad}` : app.id;
         const { w, nieuw } = vensters.open(app, sleutel, (win) => ({
-            fs, bus, user, avatar, vraag, uiterlijk, fly, meld, vergrendel, uitloggen, openPad, diensten, opslag, kluis,
+            fs, bus, user, avatar, vraag, uiterlijk, fly, meld, zeg: meldingen.zeg, vergrendel, uitloggen, openPad, diensten, opslag, kluis,
             apps: () => APPS,
             open: openApp,
             status: () => statusBlok({ fs, kijk, opslag }),
