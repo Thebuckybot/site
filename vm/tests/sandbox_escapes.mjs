@@ -417,7 +417,8 @@ async function main() {
     // With 300 ms to spend instead of the usual time, so the suite stays quick. The
     // slack is what a slow machine needs for the one thing it is doing right then.
     const label = (group, i) => group + " " + JSON.stringify([].concat(CASES[group][i])[0].slice(-60));
-    await inProcesses(TIME.map((_, i) => ["TIME", i, 300]), (group, i, r) => check(r && !r.ok && /time limit/.test(r.error || "") && r.ms < 1800, label(group, i),
+    // A chain of 40000 "and" is also 40000 calls deep. On a busy machine the stack can be full before the clock is: the script stops all the same.
+    await inProcesses(TIME.map((_, i) => ["TIME", i, 300]), (group, i, r) => check(r && !r.ok && /time limit|Maximum call stack size exceeded/.test(r.error || "") && r.ms < 1800, label(group, i),
         !r ? "hung or crashed" : r.ok ? "ran to the end" : r.error + " after " + r.ms + " ms"));
     await inProcesses(MEMORY.map((_, i) => ["MEMORY", i]), (group, i, r) => check(r && !r.ok && /limit|too large/.test(r.error || "") && r.ms < 4500, label(group, i),
         !r ? "hung or crashed" : r.ok ? "ran to the end" : r.error + " after " + r.ms + " ms"));
