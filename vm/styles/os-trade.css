@@ -221,8 +221,8 @@ html[data-thema="donker"] .os-tr { --up: #51B377; --down: #D93B54; --line-c: #57
 .os-tr-tile:focus-visible { outline-offset: -4px; }
 .os-tr-tile > b { grid-column: 1 / -1; font-size: 18px; font-weight: 600; line-height: 1.2; }
 .os-tr-tile-name { grid-column: 1 / -1; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.os-tr-tile > .os-tr-spark, .os-tr-tile > .os-tr-chip { grid-column: 1 / -1; grid-row: 3; align-self: center; justify-self: start; }
-.os-tr-tile > .os-tr-spark { display: none; width: 100%; }
+.os-tr-tile-name > .os-ic { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; }
+.os-tr-tile > .os-tr-spark { display: none; grid-column: 1 / -1; grid-row: 3; align-self: center; width: 100%; }
 .os-tr-tile.has-line > .os-tr-spark { display: block; }
 .os-tr-tile > .os-tr-spark > path { stroke: var(--ink); opacity: .7; vector-effect: non-scaling-stroke; }
 .os-tr-tile-price { grid-row: 4; font-weight: 600; }
@@ -232,7 +232,6 @@ html[data-thema="donker"] .os-tr { --up: #51B377; --down: #D93B54; --line-c: #57
 .os-tr-tile.is-small > b { font-size: 15px; }
 .os-tr-tile.is-narrow > .os-tr-tile-price { grid-column: 1 / -1; grid-row: 3; align-self: end; }
 .os-tr-tile.is-narrow > .os-tr-ch { grid-column: 1 / -1; }
-.os-tr-tile.is-small > .os-tr-chip { display: none; }
 /* Too low for three lines: the name and the change. The price is in the list and in the table. */
 .os-tr-tile.is-low { padding-block: 6px; }
 .os-tr-tile.is-low.is-narrow > .os-tr-tile-price { display: none; }
@@ -383,7 +382,7 @@ html[data-thema="donker"] .os-tr { --up: #51B377; --down: #D93B54; --line-c: #57
   .os-tr-table .os-tr-ch { min-width: 0; }
   .os-tr-roll .is-extra { display: none; }
   .os-tr-roll :is(th, td) { padding: 8px 6px; }
-  .os-tr-map { height: 420px; }
+  .os-tr-map { height: 460px; }
   .os-tr-tools > .os-tr-seg { flex: 1 1 100%; }
   .os-tr-equation { gap: 4px 12px; }
   .os-tr-equation :is(dd, span[aria-hidden]) { font-size: 20px; }

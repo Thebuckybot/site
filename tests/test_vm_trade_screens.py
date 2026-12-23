@@ -10,6 +10,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import pathlib
+import random
 import re
 import sys
 from urllib.parse import urlsplit
@@ -239,6 +240,56 @@ def test_a_direction_is_never_only_a_colour(trade):
             assert f"is-{way}" in look and (icon or way == "flat"), (name, text, look)
         if name != "guide":
             assert not re.search(r"\b(up|down)\b \d", w.locator(".os-tr-page").inner_text()), name
+
+
+TILES = """async (widths) => {
+    const map = document.querySelector('.os-tr-map');
+    const bad = [];
+    for (const width of widths) {
+        map.style.width = `${width}px`;
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        for (const tile of map.children) {
+            const box = tile.getBoundingClientRect();
+            const words = [...tile.children].filter((e) => e.checkVisibility()).map((e) => {
+                if (e.matches('svg, .os-tr-tile-name')) return [e, e.getBoundingClientRect()];
+                const all = document.createRange();
+                all.selectNodeContents(e);
+                return [e, all.getBoundingClientRect()];
+            });
+            words.forEach(([a, r], i) => {
+                if (r.left < box.left + 4 || r.right > box.right - 4 || r.top < box.top + 2 || r.bottom > box.bottom - 2) bad.push([width, a.textContent, 'sticks out']);
+                for (const [b, q] of words.slice(i + 1))
+                    if (r.left < q.right + 6 && q.left < r.right + 6 && r.top + 3 < q.bottom && q.top + 3 < r.bottom) bad.push([width, a.textContent || 'line', 'touches', b.textContent || 'line']);
+            });
+        }
+    }
+    map.style.width = '';
+    return bad;
+}"""
+
+
+@pytest.mark.parametrize("width, height, widths", [(1440, 900, range(440, 900, 11)), (390, 844, range(250, 600, 11))])
+def test_every_tile_has_room_for_its_words(trade, width, height, widths):
+    """The map of all companies on many widths and on four invented days, with low and high prices and small and large steps."""
+    t, _ = trade(width, height)
+    got, chance = [], random.Random(3)
+    t.pg.on("response", lambda r: got.append(r) if urlsplit(r.url).path == "/api/v1/me/exchange" else None)
+    w = t.app("Exchange")
+    ready(w)
+    go(w, "all")
+    assert t.pg.evaluate(TILES, list(widths)) == []
+    day = got[-1].json()
+    companies = day["data"]["companies"]
+    for _ in range(4):
+        for c in companies:
+            bp = chance.choice((-1, 1)) * chance.choice((4, 87, 940, 2480))
+            c |= {"price": chance.choice((88, 4_210, 23_118, 188_888, 1_204_700)), "traded": chance.choice((0, 3, 60, 900)), "status": "open"}
+            c["change"] |= {"bp": bp, "text": f"{'+' if bp > 0 else sim.MINUS}{abs(bp) / 100:.2f}%"}
+        chance.choice(companies)["status"] = "paused"
+        t.stand.vast["/api/v1/me/exchange"] = (200, json.dumps(day))
+        w.get_by_role("button", name="Refresh").click()
+        w.locator(f'[data-k="tile:{companies[0]["ticker"]}"]', has_text=companies[0]["change"]["text"]).wait_for()
+        assert t.pg.evaluate(TILES, list(widths)) == []
 
 
 def test_a_new_quarter_of_an_hour_comes_by_itself_and_leaves_the_typing_alone(trade):

@@ -23,9 +23,8 @@ function heatmap(companies, open) {
     const nobody = list.every((c) => !c.traded);
     const made = list.map((c) => {
         const b = h("button", { type: "button", class: `os-tr-tile is-${WAY(c.change.bp)}`, "data-k": `tile:${c.ticker}`, onclick: () => open(c.ticker) },
-            h("b", { text: c.ticker }), h("span", { class: "os-tr-tile-name", text: c.name }),
-            c.status === "paused" ? chip("Paused", { icon: "pause" }) : spark(c.line, 0, 120, 40),
-            h("span", { class: "os-tr-tile-price", text: number(c.price) }), change(c.change));
+            h("b", { text: c.ticker }), h("span", { class: "os-tr-tile-name" }, c.status === "paused" ? [icoon("pause"), "Paused"] : c.name),
+            spark(c.line, 0, 120, 40), h("span", { class: "os-tr-tile-price", text: number(c.price) }), change(c.change));
         zetMaten(b, { "--strength": `${Math.round(12 + Math.min(1, Math.abs(c.change.bp) / FULL_BP) * 26)}%` });
         return b;
     });
@@ -37,6 +36,27 @@ function heatmap(companies, open) {
         const [w, t] = [wide / across, tall / Math.ceil(list.length / across)];
         return list.map((_, i) => ({ x: (i % across) * w, y: Math.floor(i / across) * t, wide: w, tall: t }));
     }
+    const tooWide = (e) => e.scrollWidth > e.clientWidth;
+    /**
+     * Every tile in its place. The price and the change stand next to each other when there is room between them, and otherwise under
+     * each other. Tiles of one size all do the same.
+     */
+    function place(places, same) {
+        const px = (n) => `${Math.max(0, n).toFixed(1)}px`;
+        places.forEach((p, i) => {
+            zetMaten(made[i], { "--x": px(p.x), "--y": px(p.y), "--w": px(p.wide - 4), "--h": px(p.tall - 4) });
+            made[i].classList.remove("is-narrow", "is-small");
+        });
+        const tight = made.map((b) => tooWide(b.querySelector(".os-tr-tile-price")));
+        places.forEach((p, i) => {
+            const narrow = same ? tight.includes(true) : tight[i];
+            const look = made[i].classList;
+            look.toggle("is-narrow", narrow);
+            look.toggle("is-small", p.wide < 130 || p.tall < (narrow ? 115 : 100));
+            look.toggle("is-low", p.tall < 88);
+            look.toggle("has-line", !narrow && p.wide > 150 && p.tall > 130);
+        });
+    }
     let size = "";
     const watcher = new ResizeObserver(() => {
         const [wide, tall] = [el.clientWidth, el.clientHeight];
@@ -44,17 +64,13 @@ function heatmap(companies, open) {
         size = `${wide} ${tall}`;
         // A company with few trades still gets a tile somebody can read and press. If that does not work out, they are all as large.
         const sized = nobody || wide < 440 ? [] : tiles(list.map((c) => ({ size: Math.max(c.traded, list[0].traded * 0.3) })), 0, 0, wide, tall);
-        const same = !sized.length || sized.some((p) => p.wide < 90 || p.tall < 56);
+        let same = !sized.length || sized.some((p) => p.wide < 90 || p.tall < 56);
+        if (!same) {
+            place(sized, false);
+            same = made.some((b) => tooWide(b.querySelector(".os-tr-tile-price")) || tooWide(b.lastElementChild));
+        }
+        if (same) place(grid(wide, tall), true);
         says.textContent = nobody ? "Nobody has traded today yet." : same ? "Most shares traded today first." : "Larger: more shares traded today.";
-        const places = same ? grid(wide, tall) : sized;
-        places.forEach((p, i) => {
-            const px = (n) => `${Math.max(0, n).toFixed(1)}px`;
-            zetMaten(made[i], { "--x": px(p.x), "--y": px(p.y), "--w": px(p.wide - 4), "--h": px(p.tall - 4) });
-            made[i].classList.toggle("is-small", p.wide < 150 || p.tall < 100);
-            made[i].classList.toggle("is-narrow", p.wide < 150);
-            made[i].classList.toggle("is-low", p.tall < 88);
-            made[i].classList.toggle("has-line", p.wide > 150 && p.tall > 130);
-        });
     });
     watcher.observe(el);
     return { el, says, stop: () => watcher.disconnect() };
