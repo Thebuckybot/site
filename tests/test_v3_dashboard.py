@@ -340,8 +340,12 @@ def test_controls_are_44px_and_nothing_scrolls_sideways(opened, width, height):
 @pytest.mark.parametrize("width", [320, 390, 768, 1024, 1440, 1920])
 def test_the_art_covers_no_text(opened, width):
     pg, _ = opened(width, 900, n=3)
-    hit = pg.evaluate("""(() => { const art = [...document.querySelectorAll('.dash-art img, .dash-gem')]
-        .map((e) => e.getBoundingClientRect());
+    # the file of the crystal is taller than what is left of it: its foot has dissolved where the box of the art ends
+    # (test_the_art_has_dissolved_at_its_bottom_edge measures that)
+    hit = pg.evaluate("""(() => { const end = document.querySelector('.dash-art').getBoundingClientRect().bottom;
+      const art = [...document.querySelectorAll('.dash-art img, .dash-gem')]
+        .map((e) => e.getBoundingClientRect())
+        .map((r) => ({ left: r.left, right: r.right, top: r.top, bottom: Math.min(r.bottom, end) }));
       const range = document.createRange(), out = [];
       for (const el of document.querySelectorAll('header .brand, header button, .dash-hero-copy > *')) {
         range.selectNodeContents(el);
@@ -610,7 +614,7 @@ def test_the_lead_never_ends_on_a_lone_word(opened, width):
 def test_the_crystal_has_no_hard_edge_at_the_bottom(opened, theme):
     pg, _ = opened(1440, 900, theme=theme)
     pg.wait_for_function("[...document.querySelectorAll('.dash-art img')].every((i) => i.complete && i.naturalWidth)")
-    slab = pg.locator(".dash-slab").bounding_box()
+    slab = pg.locator(".dash-slab").first.bounding_box()
     shot = _shot(pg)
     x0, x1 = int(slab["x"]), int(slab["x"] + slab["width"])
     y0, y1 = int(slab["y"] + slab["height"] * .6), int(slab["y"] + slab["height"]) + 3
@@ -618,6 +622,49 @@ def test_the_crystal_has_no_hard_edge_at_the_bottom(opened, theme):
     lum = shot[y0:y1, x0:x1] @ np.array([.299, .587, .114])
     step = np.abs(lum[2:] - lum[:-2])
     assert float(np.percentile(step.max(axis=0), 50)) < 28, float(np.percentile(step.max(axis=0), 50))
+
+
+ART = [(320, 700), (390, 844), (768, 1024), (820, 1180), (1180, 820), (1440, 900), (1920, 1080)]
+
+
+def _art(opened, width, height, theme):
+    pg, _ = opened(width, height, theme=theme)
+    pg.wait_for_function("[...document.querySelectorAll('.dash-art img')].every((i) => i.complete && i.naturalWidth)")
+    pg.wait_for_timeout(150)
+    return pg
+
+
+@pytest.mark.parametrize("theme", ["licht", "donker"])
+@pytest.mark.parametrize("width,height", ART, ids=[str(w) for w, _ in ART])
+def test_bucky_sits_in_the_crystal(opened, width, height, theme):
+    """He lay on top of the crystal like a sticker. Its front ridge covers the lower right of the body, on every width."""
+    pg = _art(opened, width, height, theme)
+    b = pg.locator(".dash-bucky").bounding_box()
+    # on the body and under the ridge; and on the face, which stays free
+    under, face = (b["x"] + b["width"] * .72, b["y"] + b["height"] * .86), (b["x"] + b["width"] * .5, b["y"] + b["height"] * .5)
+    clip = {"x": int(b["x"]), "y": int(b["y"]), "width": int(b["width"]), "height": int(b["height"])}
+    with_body = _shot(pg, clip)
+    pg.evaluate("document.querySelectorAll('.dash-bucky, .dash-shade').forEach((e) => { e.style.visibility = 'hidden'; })")
+    without = _shot(pg, clip)
+
+    def change(p):
+        x, y = int(p[0]) - clip["x"], int(p[1]) - clip["y"]
+        return float(np.abs(with_body[y - 1:y + 2, x - 1:x + 2] - without[y - 1:y + 2, x - 1:x + 2]).mean())
+
+    assert change(face) > 40, "Bucky is not there"
+    assert change(under) < 12, "the ridge does not cover the belly"
+
+
+@pytest.mark.parametrize("theme", ["licht", "donker"])
+@pytest.mark.parametrize("width,height", ART, ids=[str(w) for w, _ in ART])
+def test_the_art_has_dissolved_at_its_bottom_edge(opened, width, height, theme):
+    """No cut: over the whole width the last rows of the art look like the page right below it."""
+    pg = _art(opened, width, height, theme)
+    a = pg.locator(".dash-art").bounding_box()
+    pg.evaluate("document.querySelectorAll('.dash-hero-copy, .dash-grid').forEach((e) => { e.style.visibility = 'hidden'; })")
+    y = int(a["y"] + a["height"])
+    shot = _shot(pg, {"x": 0, "y": y - 2, "width": width, "height": 6})
+    assert float(np.abs(shot[0] - shot[-1]).max()) < 9, float(np.abs(shot[0] - shot[-1]).max())
 
 
 def test_on_a_phone_the_first_server_stands_high_enough(opened, server):

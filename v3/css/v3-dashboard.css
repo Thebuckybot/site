@@ -14,27 +14,48 @@
 .v3 .nav-app .user-chevron { width: 16px; height: 16px; }
 
 /* ---- hero ------------------------------------------------------------------ */
-.v3 .dash-hero { position: relative; padding: var(--space-6) 0 var(--space-5); }
-/* the waves fade out at the bottom, so there is no hard edge above the columns */
-.v3 .dash-hero-wave { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; pointer-events: none; -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent); mask-image: linear-gradient(to bottom, #000 55%, transparent); }
-.v3 .dash-hero-wave .a { fill: var(--wave-soft-2); opacity: .55; }
-.v3 .dash-hero-wave .b { fill: var(--wave-soft-2); }
-.v3 .dash-hero-wave .c { fill: var(--wave-soft-3); opacity: .7; }
-.v3 .dash-hero-grid { position: relative; display: grid; gap: var(--space-4); align-items: center; }
+.v3 .dash-hero { position: relative; overflow: hidden; padding: var(--space-5) 0 0; }
+.v3 .dash-hero-grid { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) min(46%, 22rem); gap: 0 var(--space-3); align-items: center; }
+.v3 .dash-hero-copy { position: relative; z-index: 1; }
 .v3 .dash-hero .ui-display { font-size: clamp(2.25rem, 1rem + 3.9vw, 5rem); }
+.v3 .dash-hero .ui-display em { color: var(--accent-big); }
 /* one line where it fits, else two of about the same length */
 .v3 .dash-hero .ui-lead { max-width: none; font-size: clamp(1rem, .8rem + .5vw, 1.375rem); text-wrap: balance; }
 
-/* Bucky sits on a crystal; one shard floats beside them. Sizes hang on the width of this box. */
-.v3 .dash-art { position: relative; justify-self: center; width: min(100%, 15rem); aspect-ratio: 560 / 360; container-type: inline-size; }
-.v3 .dash-art picture { display: block; }
+/* Bucky sits IN the crystal, as in the mockup: the crystal, Bucky, and the front of the same crystal once more over the
+   belly. The box is 500 x 272, the px of the mockup; everything in it is a percentage of that. */
+.v3 .dash-art { position: relative; width: 100%; aspect-ratio: 500 / 272;
+  --mask-foot: linear-gradient(#000 36%, rgba(0, 0, 0, .78) 45%, rgba(0, 0, 0, .42) 54%, rgba(0, 0, 0, .16) 63%, rgba(0, 0, 0, .04) 71%, transparent 77%); }
 .v3 .dash-art img { display: block; width: 100%; height: auto; }
-/* the render has a straight cut at the bottom and on the right: there it dissolves into the waves */
-.v3 .dash-slab { position: absolute; left: 12%; bottom: 0; width: 84%;
-  -webkit-mask-image: linear-gradient(to bottom, #000 34%, transparent 86%), linear-gradient(to right, #000 74%, transparent 96%); -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(to bottom, #000 34%, transparent 86%), linear-gradient(to right, #000 74%, transparent 96%); mask-composite: intersect; }
-.v3 .dash-bucky { position: absolute; left: 24%; bottom: 27%; width: 56%; }
-.v3 .dash-gem { position: absolute; left: 7%; top: 10%; width: 9%; height: auto; aspect-ratio: 60 / 100; }
+.v3 .dash-wave { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.v3 .dw-1 { stop-color: var(--wave-soft-1); } .v3 .dw-2 { stop-color: var(--wave-soft-2); }
+.v3 .dw-3 { stop-color: var(--wave-soft-3); } .v3 .dw-4 { stop-color: var(--wave-soft-4); }
+.v3 .dw-r { stop-color: var(--wave-rim); }    .v3 .dw-0 { stop-opacity: 0; }
+/* the foot of the crystal and its lower left corner dissolve into the hills: no cut edge of the render is left in view */
+.v3 .dash-slab { position: absolute; left: 9.8%; top: 45.2%; width: 68.6%; clip-path: polygon(0 0, 80.6% 0, 80.6% 100%, 0 100%);
+  -webkit-mask-image: var(--mask-foot), linear-gradient(to top right, transparent 16%, #000 35%); -webkit-mask-composite: source-in;
+  mask-image: var(--mask-foot), linear-gradient(to top right, transparent 16%, #000 35%); mask-composite: intersect; }
+/* the deepest facets of the render are nearly black; half dissolved on a light page that turns into brown smudges. Nothing in
+   the crystal gets darker than this red (the token is almost black in the dark theme, where the render is fine as it is) */
+.v3 .dash-slab::after { content: ""; position: absolute; inset: 0; background: var(--art-lift); mix-blend-mode: lighten; -webkit-mask: url(../img/renders/slab-560.webp) 0 0 / 100% 100%; mask: url(../img/renders/slab-560.webp) 0 0 / 100% 100%; }
+/* everything below the bright ridge that runs over the belly */
+.v3 .dash-lip { clip-path: polygon(0 100%, 0 44.5%, 11.9% 44.5%, 33.2% 37.9%, 58.4% 20.9%, 80.6% 4.4%, 80.6% 100%); }
+/* the far side of the ridge, in the shade: the same render, mirrored at the peak */
+.v3 .dash-lip-r { left: 51.8%; transform: scaleX(-1); clip-path: polygon(33.2% 100%, 33.2% 38.4%, 58.4% 21.6%, 80.6% 5%, 80.85% 5.2%, 80.85% 100%);
+  -webkit-mask-image: var(--mask-foot), linear-gradient(to left, #000 24%, rgba(0, 0, 0, .6) 36%, rgba(0, 0, 0, .22) 50%, transparent 65%);
+  mask-image: var(--mask-foot), linear-gradient(to left, #000 24%, rgba(0, 0, 0, .6) 36%, rgba(0, 0, 0, .22) 50%, transparent 65%); }
+/* one shadow over both halves right of the facet that runs down from the peak: a lit side and a dark side, as in the mockup */
+.v3 .dash-dark { position: absolute; left: 49%; top: 45.2%; width: 48.4%; height: 68.75%; background: var(--accent-deep); opacity: .4; mix-blend-mode: multiply; clip-path: polygon(33.2% 5.3%, 22.2% 25.2%, 11.8% 51.2%, 0 80.6%, 0 100%, 100% 100%, 100% 38.3%, 64.4% 21.3%);
+  -webkit-mask-image: var(--mask-foot), linear-gradient(to right, #000 48%, transparent 88%); -webkit-mask-composite: source-in;
+  mask-image: var(--mask-foot), linear-gradient(to right, #000 48%, transparent 88%); mask-composite: intersect; }
+.v3 .dash-bucky, .v3 .dash-shade { position: absolute; left: 21%; top: 4.8%; width: 48%; aspect-ratio: 900 / 752;
+  /* what lies well under the ridge is gone: it would shine through where the crystal gets thin */
+  clip-path: polygon(0 0, 100% 0, 100% 70%, 91.8% 65%, 60.4% 80%, 24.4% 96%, 18% 100%, 0 100%); }
+/* the belly darkens towards the ridge; cut out with the render itself, so it never leaves the body */
+.v3 .dash-shade { background: linear-gradient(158deg, transparent 48%, var(--art-shade) 92%); opacity: .8; -webkit-mask: url(../img/renders/bucky-480.webp) 0 0 / 100% 100%; mask: url(../img/renders/bucky-480.webp) 0 0 / 100% 100%; }
+/* and the crystal behind the body catches the shadow: also cut out with its render, so none of it falls on the hills */
+.v3 .dash-contact { position: absolute; left: 9.8%; top: 45.2%; width: 68.6%; aspect-ratio: 1092 / 595; background: radial-gradient(31% 34% at 41% 32%, var(--accent-deep) 30%, transparent); opacity: .9; mix-blend-mode: multiply; -webkit-mask: url(../img/renders/slab-560.webp) 0 0 / 100% 100%; mask: url(../img/renders/slab-560.webp) 0 0 / 100% 100%; }
+.v3 .dash-gem { position: absolute; left: 7.2%; top: 18.5%; width: 9%; height: auto; aspect-ratio: 60 / 100; }
 
 /* With few servers the footer still starts at the bottom of the window, with its waves in view as in the mockup.
    So it does not jump up when the list turns out shorter than the skeleton. 4.5rem is about the header. */
@@ -89,11 +110,13 @@
   .v3 .nav-app .brand { font-size: 20px; }
   /* Bucky stands beside the title, so the first servers fit on the screen */
   .v3 .dash-hero { padding: var(--space-3) 0 var(--space-2); }
-  .v3 .dash-hero-grid { grid-template-columns: minmax(0, 1fr) min(42%, 10rem); gap: 0 var(--space-2); }
+  /* the first column is as wide as "Choose a" */
+  .v3 .dash-hero-grid { grid-template-columns: calc(4.3 * clamp(2.25rem, 1rem + 3.9vw, 5rem)) minmax(0, 1fr); gap: 0; }
   .v3 .dash-hero-copy { display: contents; }
   .v3 .dash-hero .ui-eyebrow { align-self: end; }
+  .v3 .dash-hero .ui-display { position: relative; z-index: 1; }
   .v3 .dash-hero .ui-lead { grid-column: 1 / -1; }
-  .v3 .dash-art { grid-area: 1 / 2 / 3; align-self: end; width: 100%; }
+  .v3 .dash-art { grid-area: 1 / 2 / 3; align-self: end; justify-self: end; width: calc(100% + var(--gutter)); max-width: 18rem; margin-right: calc(-1 * var(--gutter)); }
   .v3 .dash-profile { padding: var(--space-4); }
   .v3 .dash-toolbar .ui-search { flex-basis: 100%; }
 }
@@ -106,15 +129,16 @@
   .v3 .dash-list a.ui-card { padding: var(--space-4) var(--space-3); }
 }
 @media (min-width: 861px) {
-  .v3 .nav-app .nav-bar { height: calc(72 * var(--u)); min-height: 64px; }
-  .v3 .dash-hero { padding: calc(20 * var(--u)) 0 0; min-height: calc(200 * var(--u)); }
-  .v3 .dash-hero-grid { grid-template-columns: 3fr 2fr; }
-  .v3 .dash-art { justify-self: end; width: min(100%, 31rem); }
+  .v3 .nav-app .nav-bar { height: calc(53 * var(--u)); min-height: 64px; }
+  .v3 .nav-app .brand { font-size: max(1.25rem, calc(16.5 * var(--u))); }
+  .v3 .nav-app .brand-mark { width: max(24px, calc(21 * var(--u))); height: max(31px, calc(27.5 * var(--u))); }
+  .v3 .dash-hero { padding: calc(8 * var(--u)) 0 0; }
+  .v3 .dash-hero-grid { grid-template-columns: minmax(0, 1fr) clamp(20rem, calc(306 * var(--u)), 31.5rem); }
   .v3 .dash-grid { grid-template-columns: minmax(19rem, 25%) minmax(0, 1fr); gap: var(--space-6); }
   .v3 .dash-toolbar .ui-search { flex: 1 1 14rem; }
 }
 @media (min-width: 981px) {
-  .v3 .nav-app .nav-bar { grid-template-columns: minmax(auto, calc(245 * var(--u))) 1fr auto; }
+  .v3 .nav-app .nav-bar { grid-template-columns: minmax(auto, calc(145 * var(--u))) 1fr auto; }
   .v3 .nav-app .nav-links { gap: var(--space-2); }
   .v3 .nav-app .nav-links li:nth-child(n) { width: auto; }
   .v3 .nav-app .nav-right { gap: var(--space-3); }

@@ -175,6 +175,10 @@ html.v3 {
   --wave-soft-1: #FBE3DF;
   --wave-soft-2: #F7D2CE;
   --wave-soft-3: #F9B4B3;
+  --wave-soft-4: #F58D93;
+  --wave-rim: #FFE9E6;         /* the thin light on top of a hill */
+  --art-shade: #3A0008;        /* the shadow under Bucky */
+  --art-lift: #C01A30;         /* the darkest a facet of the crystal gets */
 }
 
 html.v3[data-thema="donker"] {
@@ -244,6 +248,10 @@ html.v3[data-thema="donker"] {
   --wave-soft-1: #1E0A0E;
   --wave-soft-2: #2A0D13;
   --wave-soft-3: #4A111C;
+  --wave-soft-4: #6B1624;
+  --wave-rim: #A2404F;
+  --art-shade: #1C0004;
+  --art-lift: #2A0006;
 }
 
 /* ---- B. Basis ------------------------------------------------------------ */

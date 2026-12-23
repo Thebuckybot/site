@@ -111,12 +111,6 @@
 
   <main id="main">
     <section class="dash-hero" aria-labelledby="page-title">
-      <!-- Decoration: static waves, Bucky on a crystal and one shard. No animation on this page. -->
-      <svg class="dash-hero-wave" viewBox="0 0 1024 220" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-        <path class="a" d="M0 190C110 190 170 150 290 150S470 196 560 150 690 74 786 98 900 120 1024 60V220H0Z"/>
-        <path class="b" d="M0 214C150 204 250 176 380 186S560 214 660 168 800 112 880 142 970 154 1024 126V220H0Z"/>
-        <path class="c" d="M400 220C500 214 560 172 640 166S780 190 850 178 960 138 1024 142V220Z"/>
-      </svg>
       <div class="wrap dash-hero-grid">
         <div class="dash-hero-copy">
           <p class="ui-eyebrow">Dashboard</p>
@@ -124,9 +118,35 @@
           <p class="ui-lead">Manage your servers, open the Server Center or configure security.</p>
         </div>
         <div class="dash-art" aria-hidden="true">
+          <!-- Decoration, back to front: hills, the crystal, Bucky, the front of the same crystal over Bucky's belly, the front
+               hill. All in one box of 500 x 272 (the px of the mockup), so nothing can shift apart. No animation. -->
+          <svg class="dash-wave" viewBox="0 0 500 272" focusable="false">
+            <defs>
+              <linearGradient id="dwA" gradientUnits="userSpaceOnUse" x1="0" y1="20" x2="0" y2="215"><stop offset="0" class="dw-1"/><stop offset="1" class="dw-1 dw-0"/></linearGradient>
+              <linearGradient id="dwB" gradientUnits="userSpaceOnUse" x1="0" y1="128" x2="0" y2="262"><stop offset="0" class="dw-4"/><stop offset="1" class="dw-3 dw-0"/></linearGradient>
+              <linearGradient id="dwC" gradientUnits="userSpaceOnUse" x1="0" y1="130" x2="0" y2="235"><stop offset="0" class="dw-2"/><stop offset="1" class="dw-2 dw-0"/></linearGradient>
+              <linearGradient id="dwD" gradientUnits="userSpaceOnUse" x1="0" y1="160" x2="0" y2="262"><stop offset="0" class="dw-4"/><stop offset="1" class="dw-3 dw-0"/></linearGradient>
+              <linearGradient id="dwF" gradientUnits="userSpaceOnUse" x1="0" y1="190" x2="0" y2="270"><stop offset="0" class="dw-3"/><stop offset="1" class="dw-3 dw-0"/></linearGradient>
+              <linearGradient id="dwG" gradientUnits="userSpaceOnUse" x1="0" y1="214" x2="0" y2="268"><stop offset="0" class="dw-3"/><stop offset="1" class="dw-2 dw-0"/></linearGradient>
+              <linearGradient id="dwR" gradientUnits="userSpaceOnUse" x1="0" y1="120" x2="0" y2="225"><stop offset="0" class="dw-r"/><stop offset="1" class="dw-r dw-0"/></linearGradient>
+            </defs>
+            <path fill="url(#dwA)" d="M300 272C370 215 400 145 470 108S620 22 760 24 1000 74 1200 42 1500 64 1700 30V272Z"/>
+            <path fill="url(#dwC)" d="M-520 268C-400 252-280 222-190 180S-90 135-40 136 60 168 110 182 200 236 260 272Z"/>
+            <path fill="url(#dwB)" stroke="url(#dwR)" d="M150 272C230 200 280 128 370 128S520 188 600 200 760 150 900 150 1200 210 1700 160V272Z"/>
+            <path fill="url(#dwD)" stroke="url(#dwR)" d="M-340 270C-220 250-160 215-100 190S0 160 35 160 100 172 165 200 260 250 300 272Z"/>
+          </svg>
           <svg class="dash-gem" viewBox="0 0 60 100" focusable="false"><use href="#gem"/></svg>
-          <picture class="dash-slab"><source type="image/avif" srcset="img/renders/slab-560.avif" /><source type="image/webp" srcset="img/renders/slab-560.webp" /><img src="img/renders/slab.png" alt="" width="560" height="305" decoding="async" /></picture>
-          <picture class="dash-bucky"><source type="image/avif" srcset="img/renders/bucky-480.avif" /><source type="image/webp" srcset="img/renders/bucky-480.webp" /><img src="img/renders/bucky.png" alt="" width="480" height="401" decoding="async" /></picture>
+          <picture class="dash-slab"><source type="image/avif" srcset="img/renders/slab-560.avif 560w, img/renders/slab.avif 1092w" sizes="(max-width: 860px) 230px, min(21vw, 345px)" /><source type="image/webp" srcset="img/renders/slab-560.webp 560w, img/renders/slab.webp 1092w" sizes="(max-width: 860px) 230px, min(21vw, 345px)" /><img src="img/renders/slab.png" alt="" width="1092" height="595" decoding="async" /></picture>
+          <span class="dash-contact"></span>
+          <picture class="dash-bucky"><source type="image/avif" srcset="img/renders/bucky-480.avif 480w, img/renders/bucky.avif 900w" sizes="(max-width: 860px) 160px, min(15vw, 241px)" /><source type="image/webp" srcset="img/renders/bucky-480.webp 480w, img/renders/bucky.webp 900w" sizes="(max-width: 860px) 160px, min(15vw, 241px)" /><img src="img/renders/bucky.png" alt="" width="900" height="752" decoding="async" /></picture>
+          <span class="dash-shade"></span>
+          <picture class="dash-slab dash-lip dash-lip-r"><source type="image/avif" srcset="img/renders/slab-560.avif 560w, img/renders/slab.avif 1092w" sizes="(max-width: 860px) 230px, min(21vw, 345px)" /><source type="image/webp" srcset="img/renders/slab-560.webp 560w, img/renders/slab.webp 1092w" sizes="(max-width: 860px) 230px, min(21vw, 345px)" /><img src="img/renders/slab.png" alt="" width="1092" height="595" decoding="async" /></picture>
+          <picture class="dash-slab dash-lip"><source type="image/avif" srcset="img/renders/slab-560.avif 560w, img/renders/slab.avif 1092w" sizes="(max-width: 860px) 230px, min(21vw, 345px)" /><source type="image/webp" srcset="img/renders/slab-560.webp 560w, img/renders/slab.webp 1092w" sizes="(max-width: 860px) 230px, min(21vw, 345px)" /><img src="img/renders/slab.png" alt="" width="1092" height="595" decoding="async" /></picture>
+          <span class="dash-dark"></span>
+          <svg class="dash-wave" viewBox="0 0 500 272" focusable="false">
+            <path fill="url(#dwG)" stroke="url(#dwR)" d="M-260 272C-160 262-80 236 0 220S100 216 150 228 240 252 330 272Z"/>
+            <path fill="url(#dwF)" stroke="url(#dwR)" d="M110 272C210 264 280 238 345 224S480 202 562 178 700 140 820 160 1000 210 1200 190 1500 150 1700 190V272Z"/>
+          </svg>
         </div>
       </div>
     </section>
