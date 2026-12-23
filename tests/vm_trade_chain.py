@@ -32,7 +32,8 @@ import time
 
 PORT = 33095
 HERE = pathlib.Path(__file__).resolve().parent
-BACKEND = pathlib.Path(os.environ.get("BUCKY_BACKEND") or HERE.parent.parent / "bucky-vm-beurs" / "backend")
+# The checkout of the main repo that belongs to this one: site-vm goes with bucky-vm next to it, site-vm-beurs with bucky-vm-beurs.
+BACKEND = pathlib.Path(os.environ.get("BUCKY_BACKEND") or HERE.parent.parent / HERE.parent.name.replace("site", "bucky", 1) / "backend")
 MYSQLD = os.environ.get("MYSQLD") or shutil.which("mysqld") or "C:/Program Files/MySQL/MySQL Server 8.0/bin/mysqld.exe"
 SCHEMA = "vm_trade_chain"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
