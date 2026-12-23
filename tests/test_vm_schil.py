@@ -284,7 +284,8 @@ def test_1440_heeft_vrije_vensters_met_slepen_en_snappen(tab):
     win.get_by_role("button", name="Restore").click()
     assert win.bounding_box() == n
     k = kop.bounding_box()
-    pg.mouse.move(k["x"] + 200, k["y"] + 14); pg.mouse.down(); pg.mouse.move(300, 300, steps=4); pg.mouse.move(2, 300, steps=4)
+    # Hoog genoeg loslaten: lager ligt de hoek van dit venster straks onder de balk, en dan valt hij niet te pakken.
+    pg.mouse.move(k["x"] + 200, k["y"] + 14); pg.mouse.down(); pg.mouse.move(300, 150, steps=4); pg.mouse.move(2, 150, steps=4)
     assert pg.locator(".os-snap").is_visible()
     pg.mouse.up()
     s = win.bounding_box()

@@ -285,6 +285,22 @@ def test_het_menu_noemt_alleen_wat_hier_iets_doet(tab):
     assert "New folder" not in pg.locator(".os-menu").inner_text(), "in System kan niets nieuws"
 
 
+def test_wat_van_het_systeem_is_heeft_geen_hernoemen_en_verwijderen(tab):
+    """In het menu staan ze er niet, en met de toetsen hoor je waarom er niets gebeurt."""
+    t = tab()
+    pg = t.binnen()
+    win = t.app("Files")
+    assert menu(win, "Desktop") == ["Open", "Open in new tab", "Open in Terminal", "Copy path", "Properties"]
+    assert pg.locator(".os-menu [role=separator]").count() == 1, "geen twee lijnen achter elkaar"
+    pg.keyboard.press("Escape")
+    for toets in ("F2", "Delete"):
+        pg.keyboard.press(toets)
+        pg.locator(".os-toast", has_text="Desktop belongs to the system.").wait_for(timeout=2000)
+        pg.get_by_role("button", name="Dismiss").click()
+        win.get_by_role("button", name="Desktop", exact=True).last.focus()
+    assert namen(win) == ["Desktop", "Documents", "mission.txt", "readme.txt"] and win.get_by_role("textbox", name="Name").count() == 0
+
+
 def test_het_menu_met_de_menutoets_hoort_bij_de_naam(tab):
     """Bij de menutoets of Shift+F10 geeft een browser geen bruikbare plek mee."""
     t = tab()
@@ -297,6 +313,21 @@ def test_het_menu_met_de_menutoets_hoort_bij_de_naam(tab):
     assert abs(m["x"] - n["x"]) < 4 and 0 <= m["y"] - (n["y"] + n["height"]) < 12
     pg.keyboard.press("Escape")
     assert pg.evaluate(ACTIEF) == "mission.txt"
+
+
+def test_de_menutoets_werkt_na_een_aanraking_elke_keer(tab):
+    """Een tablet met een toetsenbord eraan: na een tik opende de menutoets het menu maar een keer, tot je weer tikte."""
+    t = tab(1024, 768, touch=True)
+    pg = t.binnen()
+    win = t.app("Files")
+    win.get_by_role("button", name="Preview pane").tap()
+    win.get_by_role("button", name="mission.txt", exact=True).focus()
+    for keer in range(3):
+        pg.keyboard.press("Shift+F10")
+        pg.wait_for_timeout(100)
+        assert pg.locator(".os-menu").count() == 1, f"keer {keer + 1}"
+        pg.keyboard.press("Escape")
+        assert pg.locator(".os-menu").count() == 0
 
 
 def test_open_in_terminal_run_in_terminal_en_het_pad_kopieren(tab):
@@ -517,7 +548,7 @@ def test_een_heel_lang_bestand_toont_alleen_het_begin(tab):
     win = t.app("Files")
     begin = time.monotonic()
     win.get_by_role("button", name="lang.txt", exact=True).click()
-    win.get_by_text("This file is long. Here is the first 200 thousand characters.").wait_for()
+    win.get_by_text("This file is long. Here are the first 200 thousand characters.").wait_for()
     assert time.monotonic() - begin < 5
     assert pg.evaluate("() => document.querySelector('.os-kijk-inhoud pre').textContent.length") == 200000
 

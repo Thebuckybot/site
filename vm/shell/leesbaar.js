@@ -47,7 +47,7 @@ export function leesbaar(naam, tekst, opAdres) {
     }
     const netjes = /\.json$/i.test(naam) && tekst.length <= MAX_OPMAAK ? springIn(tekst) : tekst.slice(0, MAX_TEKST);
     const vlak = h("pre", { class: "os-lees is-tekst", text: netjes || "(empty file)" });
-    return tekst.length <= MAX_TEKST ? vlak : h("div", {}, h("p", { class: "os-stiltekst", text: `This file is long. Here is the first ${MAX_TEKST / 1000} thousand characters.` }), vlak);
+    return tekst.length <= MAX_TEKST ? vlak : h("div", {}, h("p", { class: "os-stiltekst", text: `This file is long. Here are the first ${MAX_TEKST / 1000} thousand characters.` }), vlak);
 }
 
 /** Een klik of Enter op alles met `data-bucky-link` in `el`. Een echte knop of link doet Enter zelf al. */

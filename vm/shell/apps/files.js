@@ -342,13 +342,19 @@ export const filesApp = {
                 h("button", { type: "button", class: "os-knop", onclick: klaar, text: "Save" }), h("button", { type: "button", class: "os-knop", onclick: stop, text: "Cancel" }));
             return { veld, el: vorm === "details" ? h("tr", { class: "is-naam" }, h("td", {}, vak)) : h("li", { class: "is-naam" }, vak) };
         }
+        /** Wat bij de VM hoort blijft zoals het is. Met een toets kun je het toch proberen: dan staat er waarom er niets gebeurt. */
+        function vanSysteem(k) {
+            const is = vast(fs, k.path);
+            if (is) meld(`${k.name} belongs to the system.`);
+            return is;
+        }
         function weg(k) {
             const buur = rijen.buur(k.path);
-            const herstel = verwijder(fs, k.path);
-            if (!herstel) return meld(`${k.name} belongs to the system.`);
+            const herstel = !vanSysteem(k) && verwijder(fs, k.path);
+            if (!herstel) return;
             meld(`Deleted ${k.name}.`, { naam: "Undo", doe: () => { if (!herstel()) meld("That folder is gone, so there was nowhere to put it."); } });
             teken();
-            return naarRij(buur);
+            naarRij(buur);
         }
 
         /* ---------- het voorbeeld ---------- */
@@ -393,7 +399,6 @@ export const filesApp = {
         /** Alles wat met dit bestand of deze map kan. Wat hier niets doet, staat er niet tussen. */
         function menuRij(p, bij, opener) {
             const k = rijen.item(p);
-            const opSlot = vast(fs, p);
             const map = k.type === "dir";
             fly.menu([
                 { naam: "Open", icoon: beeld(k), doe: () => open(k) },
@@ -402,9 +407,7 @@ export const filesApp = {
                 /\.py$/i.test(k.name) && { naam: "Run in Terminal", icoon: "play", doe: () => ctx.open("terminal", { script: p }) },
                 !map && { naam: "Preview", icoon: "preview", doe: () => toonGroot(k) },
                 Boolean(zoekt) && { naam: "Show in folder", icoon: "folder", doe: () => { ga(mapVan(p)); wijsAan(p); } },
-                null,
-                { naam: "Rename", icoon: "rename", uit: opSlot, doe: () => begin({ pad: p }) },
-                { naam: "Delete", icoon: "trash", uit: opSlot, doe: () => weg(k) },
+                ...(vast(fs, p) ? [] : [null, { naam: "Rename", icoon: "rename", doe: () => begin({ pad: p }) }, { naam: "Delete", icoon: "trash", doe: () => weg(k) }]),
                 null,
                 { naam: "Copy path", icoon: "copy", doe: () => kopieerPad(p) },
                 { naam: "Properties", icoon: "info", doe: () => eigenschappen(ctx, k, rijen.knop(p)) }
@@ -488,7 +491,7 @@ export const filesApp = {
                 ...(zoekt && { Escape: wisZoek }),
                 ...(k && {
                     " ": () => { losser = true; toonGroot(k); },
-                    F2: () => { if (!vast(fs, p)) begin({ pad: p }); },
+                    F2: () => { if (!vanSysteem(k)) begin({ pad: p }); },
                     Delete: () => weg(k)
                 })
             }[e.key];

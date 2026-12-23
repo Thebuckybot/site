@@ -33,13 +33,15 @@ export function klem(waarde, laagst, hoogst) {
 }
 
 let laatstePointer = "mouse";
-/** Deze aanraking heeft al een menu geopend. Wat er bij het loslaten nog van komt (een klik, het menu van de browser) telt niet meer. */
+/** Deze aanraking heeft al een menu geopend. Wat er bij het loslaten nog van komt (een klik, het menu van de browser) telt niet meer. Een
+ * volgende aanraking of een toets begint opnieuw. */
 let gedaan = false;
 if (typeof window !== "undefined") {
     window.addEventListener("pointerdown", (e) => {
         laatstePointer = e.pointerType || "mouse";
         gedaan = false;
     }, true);
+    window.addEventListener("keydown", () => { gedaan = false; }, true);
     window.addEventListener("click", (e) => {
         if (gedaan && e.detail) {
             e.preventDefault();
