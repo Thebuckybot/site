@@ -48,7 +48,7 @@ export function maak(ctx) {
             if (answer.kind === "ok") draw();
             else if (!all) list.replaceChildren(trouble(answer, load));
         }
-        const figure = (i) => (i.lowest_sell !== null ? [number(i.lowest_sell), plural(i.sell_offers, "offer")] : i.highest_bid !== null ? [number(i.highest_bid),
+        const figure = (i) => (i.lowest_sell !== null ? [number(i.lowest_sell), plural(i.sell_offers, "sell offer")] : i.highest_bid !== null ? [number(i.highest_bid),
             "highest bid"] : null);
         function row(i) {
             const offered = figure(i);

@@ -39,6 +39,7 @@ export function startPage({ frame, start, ui }) {
                             d.popular.map((p) => [itemCell(p.item, ui, open, `popular:${p.item.no}`), number(p.offers),
                         p.lowest_sell === null ? NONE : number(p.lowest_sell), p.highest_bid === null ? NONE : number(p.highest_bid), level(p.level) || ""]),
                         { label: "Most offered", narrow: "list" }),
+                        quiet("Offers counts sell offers and bids together."),
                         d.state.can_buy && quiet("The price check compares the lowest price with what the item usually costs. A guide, not a guarantee."))
                         : empty("No offers yet", "Be the first.", button("Post an offer", () => frame.go("post"), { key: "start:post" }))];
             }
