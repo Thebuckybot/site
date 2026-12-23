@@ -300,6 +300,18 @@ async function tweeApparaten(grens) {
     assert.deepEqual([staat(), a.fs.exists(`${a.fs.homePath}/a.txt`), a.opslag.regel()], ["~/a.txt", true, "Saved."]);
 }
 {
+    // Een telefoon die een tab wegzet, zet ook de klok ervan stil. Wat er nog lag, moet dus op dat moment weg.
+    const { a, rust, zet: maak, staat } = await tweeApparaten({});
+    maak(a, "a.txt"); await rust();
+    maak(a, "b.txt");
+    assert.equal(agenda.some((x) => x.heen), false, "de tweede wacht nog op de klok");
+    a.zicht(false);
+    await new Promise((klaar) => { setImmediate(klaar); });          // wat al begonnen was, maakt de browser nog af
+    agenda = agenda.filter((x) => x.heen);
+    while (agenda.length) await tik();
+    assert.equal(staat(), "~/a.txt,~/b.txt");
+}
+{
     // Snel wisselen: de laatste keuze wint, ook als het eerste verzoek langer onderweg is.
     const { a, rust } = await tweeApparaten({});
     const heen = [400, 20, 20];
