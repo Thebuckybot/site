@@ -129,14 +129,16 @@ export const picture = (item) => h("span",
 
 /**
  * A table; `columns` is [[text, look]]. On a narrow window every row becomes a small receipt in which every figure says what it is.
- * `narrow: "list"` puts those figures next to each other (rows to choose from), `narrow: "table"` leaves it a table.
+ * `narrow: "list"` puts those figures next to each other (rows to choose from), `narrow: "table"` leaves it a table. The roles are
+ * written out because some browsers forget that something is a table when its rows get another layout.
  */
 const NARROW = { receipt: " is-receipt", list: " is-receipt is-list", table: "" };
 export function table(columns, rows, { label, foot, narrow = "receipt" } = {}) {
-    const head = columns.map(([text, look]) => h("th", { scope: "col", class: look }, text));
-    const cells = (row) => row.map((cell, i) => h(i ? "td" : "th",
-        { scope: i ? null : "row", class: columns[i][1], "data-name": i && typeof columns[i][0] === "string" ? columns[i][0] : null },
-        h("div", { class: "os-tr-cell" }, cell)));
-    return h("table", { class: `os-tr-table${NARROW[narrow]}`, "aria-label": label }, h("thead", {}, h("tr", {}, head)),
-        h("tbody", {}, rows.map((row) => h("tr", {}, cells(row)))), foot && h("tfoot", {}, h("tr", {}, cells(foot))));
+    const head = columns.map(([text, look]) => h("th", { scope: "col", role: "columnheader", class: look }, text));
+    const cells = (row) => row.map((cell, i) => h(i ? "td" : "th", {
+        scope: i ? null : "row", role: i ? "cell" : "rowheader", class: columns[i][1], "data-name": i && typeof columns[i][0] === "string" ? columns[i][0] : null
+    }, h("div", { class: "os-tr-cell" }, cell)));
+    const line = (what) => h("tr", { role: "row" }, what);
+    return h("table", { class: `os-tr-table${NARROW[narrow]}`, role: "table", "aria-label": label }, h("thead", { role: "rowgroup" }, line(head)),
+        h("tbody", { role: "rowgroup" }, rows.map((row) => line(cells(row)))), foot && h("tfoot", { role: "rowgroup" }, line(cells(foot))));
 }

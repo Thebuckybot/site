@@ -142,10 +142,10 @@ export function sharesPage({ ask, frame, orders }) {
                     h("span", { "aria-hidden": "true", text: "=" }),
                     h("div", { class: `is-${WAY(c.bp)}` }, h("dt", {}, "Result ", change(c)), h("dd", { text: signed(c.shards) }))),
                 quiet(`Worth is what they sell for right now, before the ${d.fee_percent}% fee.`),
-                h("section", { class: "os-tr-card os-tr-plot", "aria-label": "Your shares over time" }, h("h4", { text: "The last 30 days" }),
+                h("section", { class: "os-tr-card", "aria-label": "Your shares over time" }, h("h4", { text: "The last 30 days" }),
                     h("ul", { class: "os-tr-legend" }, h("li", { class: "is-worth", text: "Worth" }), h("li", { class: "is-paid", text: "Paid" }),
                         h("li", { class: "is-result", text: "Worth minus paid" }),
-                        h("li", { class: "is-own" }, h("b", { text: "B" }), h("b", { text: "S" }), "You bought or sold")),
+                        h("li", {}, h("b", { text: "B" }), h("b", { text: "S" }), "You bought or sold")),
                     chart.el),
                 h("div", { class: "os-tr-with-side" },
                     card("Your companies", table([["Company"], ["Shares \u00d7 sell price"], ["Worth"], ["You paid"], ["Result"]], d.shares.map((r) => [
@@ -181,7 +181,7 @@ export function ordersPage({ ask, frame }) {
                     moment(o.time), [`${number(o.qty)} \u00d7 ${number(o.each)}`, o.after_split && h("span", { class: "os-stiltekst", text: "after a split" })],
                     number(o.gross),
                     o.fee ? signed(o.side === "buy" ? o.fee : -o.fee) : "no fee", h("strong", { text: number(o.total) }),
-                    o.profit === null ? "" : h("span", { class: `os-tr-ch is-${WAY(o.profit)}`, text: signed(o.profit) })]),
+                    o.profit === null ? "" : change({ bp: o.profit }, signed(o.profit))]),
                     { label: "Your orders of the last 30 days" }))];
             }
         });

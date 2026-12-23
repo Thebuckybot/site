@@ -41,7 +41,7 @@ export function makeDialog(root, rest) {
     function show({ about, title, sub, body, main, others = [{ text: "Cancel" }] }) {
         const [t, d] = [nieuwId("ask"), nieuwId("ask")];
         const head = h("h3", { id: t, tabindex: "-1", text: title });
-        const wait = h("p", { class: "os-stiltekst os-tr-wait", hidden: true });
+        const wait = h("p", { class: "os-stiltekst", hidden: true });
         const go = main && h("button", { type: "button", class: "os-knop", onclick: () => { if (performance.now() >= here.listensFrom) here.act(); } });
         const buttons = [go, ...others.map(({ text, act }) => h("button", { type: "button", class: "os-knop", text, onclick: act || close }))].filter(Boolean);
         const inside = h("div", { id: d, class: "os-tr-ask-body" }, body);

@@ -58,7 +58,7 @@ export function makeFrame({ ctx, once, words, label, home, left, pages, start, d
     const moment = h("p", { class: "os-stiltekst os-tr-moment" });
     const again = button("Refresh", () => refresh(), { icon: "reload", look: "os-stil", key: "refresh" });
     const back = button(home, () => toList(), { icon: "back", look: "os-stil os-tr-back", key: "back" });
-    const place = h("div", { class: "os-tr-place" });
+    const place = h("div");
     const page = h("div", { class: "os-tr-page" }, h("div", { class: "os-tr-top" }, back, moment, again), place);
     const rest = h("div", { class: "os-tr-rest" });
     const el = h("div", { class: "os-tr", tabindex: "-1", "data-pane": "list" }, rest);

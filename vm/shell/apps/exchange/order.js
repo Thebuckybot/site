@@ -140,7 +140,7 @@ export function makeOrder({ ask, frame, quote, ticker }) {
         const s = sums && sums.tick === company.tick ? sums : null;
         const at = (side, name) => (s ? s[side][name] : null);
         const show = (v, f = number) => (v === null ? "\u2026" : f(v));
-        body.replaceChildren(h("table", { class: "os-tr-sum is-two" },
+        body.replaceChildren(h("table", { class: "os-tr-sum" },
             h("thead", {}, h("tr", {}, h("td", {}), h("th", { scope: "col", text: "Buy" }), h("th", { scope: "col", text: "Sell" }))), h("tbody", {}, [
             ["Price per share", number(company.buy), number(company.sell)],
             [`${s ? number(s.qty) : "\u2026"} \u00d7 price`, show(at("buy", "gross")), show(at("sell", "gross"))],

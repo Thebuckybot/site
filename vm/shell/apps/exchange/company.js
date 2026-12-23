@@ -59,7 +59,6 @@ export function companyPage({ ask, frame, quote, orders, ui, board }) {
         const [note, price, plot, tail, news, own] = Array.from({ length: 6 }, () => h("div", { class: "os-tr-slot" }));
         const order = makeOrder({ ask, frame, quote: quote.quote, ticker });
         let chart = null;
-        let drawn = "";
 
         const pane = makePane({
             waiting: `Looking up ${ticker}\u2026`,
@@ -96,7 +95,7 @@ export function companyPage({ ask, frame, quote, orders, ui, board }) {
             order.set(data);
             frame.moment(`${c.as_of.text}`);
             return pane.el.contains(plot) ? null : h("div", { class: "os-tr-company" }, note,
-                h("div", { class: "os-tr-main" }, price, h("section", { class: "os-tr-card os-tr-plot", "aria-label": "Price and trades" }, plot, tail)), order.el, own,
+                h("div", { class: "os-tr-main" }, price, h("section", { class: "os-tr-card", "aria-label": "Price and trades" }, plot, tail)), order.el, own,
                 news, h("p", { class: "os-stiltekst os-tr-maker", text: MAKER }));
         }
 
@@ -120,10 +119,6 @@ export function companyPage({ ask, frame, quote, orders, ui, board }) {
                 : (chart = priceChart({ label: `Chart of ${what}. Use the arrow keys to read it.`, tall: () => (narrow() ? 280 : 356), points: c.points,
                     size: SIZE[c.range], begin: c.begin, now: c.price, candles: look === "candles",
                     when, marks: marksOf(c.points, c.range), news: c.news, trades: mine })).el;
-            // New figures for the same view: nothing slides in again.
-            const view = `${c.range} ${look}`;
-            plot.classList.toggle("is-new", drawn !== view);
-            drawn = view;
             plot.replaceChildren(tools, quiet(hint), body);
         }
 

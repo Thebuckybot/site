@@ -242,11 +242,12 @@ export function priceChart({ label, tall, points, size, begin, now, candles, whe
         ];
         const lit = (i) => { for (const e of layers.flat(3)) if (e && e.dataset && e.dataset.i !== undefined) e.classList.toggle("is-lit", Number(e.dataset.i) === i); };
         const traded = (p) => (p.traded ? `${number(p.traded)} ${p.traded === 1 ? "share" : "shares"} traded` : "No trades");
+        const whole = (p) => `Open ${number(p.open)}, high ${number(p.high)}, low ${number(p.low)}`;
         return { layers, n, x, lit, y: (i) => y(points[i].close), time: (i) => when(points[i]), value: (i) => number(points[i].close),
-            say: (i) => [`${when(points[i])}: ${number(points[i].close)} shards`, traded(points[i]),
-                ...(newsAt.get(i) || []).map((q) => `News: ${q.headline}`)].join(". "),
+            say: (i) => [`${when(points[i])}: ${number(points[i].close)} shards`, (candles || size > 1) && whole(points[i]), traded(points[i]),
+                ...(newsAt.get(i) || []).map((q) => `News: ${q.headline}`)].filter(Boolean).join(". "),
             tip: (i) => [h("strong", { text: `${number(points[i].close)} shards` }),
-                (candles || size > 1) && word(`Open ${number(points[i].open)}, high ${number(points[i].high)}, low ${number(points[i].low)}`), word(traded(points[i])),
+                (candles || size > 1) && word(whole(points[i])), word(traded(points[i])),
                 ...(tradesAt.get(i) || []).map((t) => word(`You ${t.side === "buy" ? "bought" : t.origin === "order" ? "sold" : "were paid out"} ${number(t.qty)}${t.after_split ? ", before a split" : ` at ${number(t.each)}`}`)),
                 ...(newsAt.get(i) || []).map((q) => word(q.headline, "is-news"))] };
     } });

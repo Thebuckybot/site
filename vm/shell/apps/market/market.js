@@ -53,7 +53,7 @@ export function maak(ctx) {
         function row(i) {
             const offered = figure(i);
             return h("button",
-                { type: "button", class: "os-tr-choice is-item", "data-k": `item:${i.no}`, "data-page": "item", "data-arg": String(i.no),
+                { type: "button", class: "os-tr-choice", "data-k": `item:${i.no}`, "data-page": "item", "data-arg": String(i.no),
                     onclick: () => frame.go("item", i.no) },
                 picture(i),
                 h("span", { class: "os-tr-who" }, h("b", { text: i.name }),

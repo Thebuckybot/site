@@ -128,7 +128,7 @@ export function itemPage({ ask, frame, deals, ui, nameOf }) {
                 h("p", { class: "os-tr-price" }, h("strong", { text: ref ? number(ref.price) : "No price yet" }),
                     ref && h("span", { class: "os-stiltekst", text: ref.basis === "sales" ? "Recent median, shards each" : "Base value, shards each" })),
                 trend,
-                chart && h("section", { class: "os-tr-card os-tr-plot", "aria-label": "The last 14 days" }, h("h4", { text: "Last 14 days" }),
+                chart && h("section", { class: "os-tr-card", "aria-label": "The last 14 days" }, h("h4", { text: "Last 14 days" }),
                     h("ul", { class: "os-tr-legend" }, h("li", { class: "is-median", text: "Median of the day" }),
                         h("li", { class: "is-range", text: "Lowest to highest" }), h("li", { text: `${plural(d.sales, "sale")}, ${number(d.items_sold)} sold` })),
                     chart.el, dayTable(d.days)),
