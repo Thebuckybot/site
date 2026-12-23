@@ -33,3 +33,9 @@ export function leesStart(search) {
     if (!gekozen && !maximize) return null;
     return { app: gekozen, maximize };
 }
+
+/** De losse VM-pagina, met wat `leesStart` herkende. De ruwe adresbalk gaat nooit mee. */
+export function startPagina(start) {
+    const delen = start ? [start.app && `app=${start.app}`, start.maximize && "maximize=1"].filter(Boolean) : [];
+    return delen.length ? `vm.html?${delen.join("&")}` : "vm.html";
+}

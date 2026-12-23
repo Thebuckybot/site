@@ -40,6 +40,7 @@
  */
 import { escapeHtml, link, chip, sitePage, crossRefs } from "./kit.js";
 import { gatewayClient } from "../../../core/gatewayClient.js";
+import { writeHtml } from "../../../core/htmlSink.js";
 
 const SITE = "warroom";
 const DOMAIN = "War Room";
@@ -47,7 +48,7 @@ const TTL = gatewayClient.softRefreshTtl || 60000;
 
 const DISCLAIMER =
     "Every row is a partial snapshot taken at the moment of the attack. It is " +
-    "not refreshed and it is not marked stale - an operator who has rotated " +
+    "not refreshed and it is not marked stale: an operator who has rotated " +
     "their code since looks exactly like one who has not.";
 
 const SORTS = [
@@ -159,7 +160,7 @@ function renderTable() {
         return `<p class="vm-site-note">Reading the archive…</p>`;
     }
     if (cache.status === "offline") {
-        return `<p class="vm-site-note">The archive is unreachable right now. Nothing has been lost - try again in a moment.</p>`;
+        return `<p class="vm-site-note">The archive is unreachable right now. Nothing has been lost. Try again in a moment.</p>`;
     }
     const data = cache.data;
     if (!data) {
@@ -177,7 +178,7 @@ function renderTable() {
         return `<p class="vm-site-note">Nothing here yet. Leaks appear while an attack rolls out, and they are kept for ${escapeHtml(String(data.retention_days || 10))} days.</p>`;
     }
     return `
-        <table class="vm-leak-table">
+        <div class="vm-leak-tablewrap" role="region" tabindex="0" aria-label="Leaked codes"><table class="vm-leak-table">
             <thead>
                 <tr>
                     <th>Code</th><th>Left</th><th>Operator</th>
@@ -185,7 +186,7 @@ function renderTable() {
                 </tr>
             </thead>
             <tbody>${items.map(renderRow).join("")}</tbody>
-        </table>
+        </table></div>
     `;
 }
 
@@ -271,7 +272,8 @@ const controller = {
         // hoort te gebeuren.
         viewState.code = String(value || "").replace(/[^0-9xX?]/g, "").slice(0, 4);
         viewState.stack = [null];
-        repaint(host);
+        // The controls stay as they are: rebuilding them would take the field away from whoever is typing in it.
+        repaint(host, { controls: false });
     },
     onAction(act, val, host) {
         if (act === "sort") {
@@ -295,9 +297,9 @@ const controller = {
     },
 };
 
-function repaint(host) {
+function repaint(host, { controls = true } = {}) {
     maybeRefresh();
-    setHtml(host, '[data-warroom="controls"]', renderControls());
+    if (controls) setHtml(host, '[data-warroom="controls"]', renderControls());
     setHtml(host, '[data-warroom="summary"]', renderSummary());
     setHtml(host, '[data-warroom="table"]', renderTable());
     setHtml(host, '[data-warroom="pager"]', renderPager());
@@ -307,7 +309,7 @@ function setHtml(host, selector, html) {
     const scope = host || (typeof document !== "undefined" && document.querySelector(`[data-inpage="${SITE}"]`));
     if (!scope) return;
     const el = scope.querySelector(selector);
-    if (el) el.innerHTML = html;
+    if (el) writeHtml(el, html);
 }
 
 function registerController() {
@@ -328,7 +330,7 @@ export function registerWarRoomSite(registry) {
         type: "home",
         keywords: ["warroom", "war", "leaks", "org", "organisation", "attack",
                    "bank code", "archive", "intel", "haul"],
-        description: "Your organisation's private leak archive - what its attacks have taken.",
+        description: "Your organisation's private leak archive: what its attacks have taken.",
         tags: ["warroom", "site", "osint", "org"],
         render: () => renderHome(),
     });

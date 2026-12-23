@@ -112,10 +112,38 @@ function hasAuthToken() {
 }
 
 /**
+ * vm.html wants to know at once when the server no longer accepts the session (23-12-2026), so it can check and lock. The listener
+ * only hears about a 401 on a call that carried the session. The arcade does not listen, so nothing changes there.
+ */
+let _onRefused = null;
+function onSessionRefused(listener) {
+    _onRefused = typeof listener === "function" ? listener : null;
+}
+
+/** The JSON body of a refusal, or null when it is not JSON. */
+async function readRefusal(response) {
+    try {
+        const body = await response.json();
+        return body && typeof body === "object" ? body : null;
+    } catch (_noJson) {
+        return null;
+    }
+}
+
+/** The reason in words. A bare code like "not_found" is not a sentence, and stays out of the screen. */
+function refusalText(reply) {
+    const text = own(reply, "error");
+    return typeof text === "string" && text.includes(" ") ? text.slice(0, 300) : "";
+}
+
+/**
  * Perform one backend request.
  *
  * Always resolves (never rejects) to:
- *   { ok:boolean, status:number, error:string|null, data:object|null }
+ *   { ok:boolean, status:number, error:string|null, data:object|null, reply?:object|null }
+ *
+ * A refusal carries the reason: `error` is the sentence the backend sent ("too many recipients (21); ..."), and `reply` is
+ * its whole JSON body. `data` stays null, so nobody mistakes a refusal for an answer.
  *
  * @param {string} path     path beginning with "/", e.g. "/api/devposts"
  * @param {object} [options]
@@ -156,24 +184,27 @@ async function request(path, options = {}) {
         }
     }
 
+    // Ingelogd: de sessiecookie gaat mee. Een expliciete `omit` (een publieke lezing) wint nog steeds.
+    const credentials = own(options, "credentials") || (_signedIn ? "include" : "omit");
+
     try {
         const response = await fetch(url, Object.assign(Object.create(null), {
             method: own(options, "method") || "GET",
             headers,
-            // Ingelogd: de sessiecookie gaat mee. Een expliciete `omit` (een
-            // publieke lezing) wint nog steeds.
-            credentials: own(options, "credentials")
-                || (_signedIn ? "include" : "omit"),
+            credentials,
             body: bodyPayload,
             signal: controller ? controller.signal : undefined,
         }));
 
         if (!response.ok) {
+            const reply = await readRefusal(response);
+            if (response.status === 401 && _signedIn && _onRefused && credentials === "include") _onRefused();
             return {
                 ok: false,
                 status: response.status,
-                error: `backend responded ${response.status}`,
+                error: refusalText(reply) || `backend responded ${response.status}`,
                 data: null,
+                reply,
             };
         }
 
@@ -469,6 +500,7 @@ export const gatewayClient = {
     setAuthToken,
     clearAuthToken,
     hasAuthToken,
+    onSessionRefused,
     softRefreshTtl: SOFT_REFRESH_TTL,
     // Phase 4.1 - dev posts
     fetchDevPosts,

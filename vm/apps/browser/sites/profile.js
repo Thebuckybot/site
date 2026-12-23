@@ -231,7 +231,7 @@ function renderOrgBlock(org) {
             <p class="vm-profile-note">
                 ${(org.season_contribution || 0) > 0
                     ? "You count as an active member this term."
-                    : "You have not contributed this term yet, so you do not count as active - and active members are what the quarterly payout, the interest bands and the ballot are all measured on."}
+                    : "You have not contributed this term yet, so you do not count as active, and active members are what the quarterly payout, the interest bands and the ballot are all measured on."}
             </p>
             <div class="vm-leak-more">${link("bucky://organizations/" + (org.id || ""), "Open organisation page")}</div>
         </section>
@@ -319,7 +319,7 @@ function renderCompromisedBanner(view) {
         <section class="vm-profile-compromised" role="alert">
             <div class="vm-profile-compromised-head">
                 <span class="vm-profile-compromised-badge">SECURITY STATUS: COMPROMISED</span>
-                <span class="vm-profile-compromised-sub">Active incident - credentials exposed on BuckyNet</span>
+                <span class="vm-profile-compromised-sub">Active incident: credentials exposed on BuckyNet</span>
             </div>
             <div class="vm-profile-grid vm-profile-compromised-grid">
                 ${statTile("Breached at", escapeHtml(when))}
@@ -330,14 +330,14 @@ function renderCompromisedBanner(view) {
             <p class="vm-profile-compromised-cta">
                 Your account is flagged as compromised. Rotate your bank code in Discord with
                 <code>+setbankcode</code> to clear this alert and return to <strong>SECURE</strong>.
-                Historical exposures below remain immutable - recovery never erases them.
+                Historical exposures below remain immutable: recovery never erases them.
             </p>
         </section>
     `;
 }
 
 function renderSecurityBlock(sec) {
-    const codeState = sec.bank_code_set ? "rotated" : "default - rotate!";
+    const codeState = sec.bank_code_set ? "rotated" : "default, rotate it!";
     const breach = sec.breached ? "COMPROMISED" : "secure";
     return `
         <section class="vm-wiki-section vm-profile-block">
@@ -659,6 +659,7 @@ async function refreshSelf() {
             return;
         }
         c.status = "offline";
+        notifyHydrated();
         return;
     }
     const data = res.data || {};

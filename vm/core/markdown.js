@@ -38,8 +38,10 @@ function formatInline(escaped) {
     out = out.replace(/&lt;br\s*\/?&gt;/gi, "<br>");
 
     // Links - [label](url). The url is already escaped; sanitize the scheme.
-    out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_match, label, url) =>
-        `<a class="vm-md-link" href="${sanitizeUrl(url)}" rel="noopener">${label}</a>`);
+    // A bucky:// address is a page inside the VM: the browser and the previews follow data-bucky-link, a real link would not work.
+    out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_match, label, url) => (/^bucky:\/\//i.test(url)
+        ? `<a class="vm-md-link" data-bucky-link="${url}">${label}</a>`
+        : `<a class="vm-md-link" href="${sanitizeUrl(url)}" rel="noopener">${label}</a>`));
 
     // Bold before italic so the double markers are consumed first.
     out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");

@@ -23,7 +23,7 @@
  * not change this service's surface.
  */
 import { createMailStorage } from "./mailStorage.js";
-import { createMailAttachmentService } from "./mailAttachmentService.js";
+import { createMailAttachmentService, safeFilename } from "./mailAttachmentService.js";
 import { buildSeed } from "./mailSeed.js";
 import * as MailAddress from "./mailAddress.js";
 
@@ -450,7 +450,12 @@ export function createMailService(options = {}) {
             _remote.hydrated = true;
             recomputeRemoteCounts();
             emit("mail:updated", {});
-            return { ok: true, available: Boolean(inboxRes && inboxRes.data && inboxRes.data.available) };
+            const reached = Boolean(inboxRes && inboxRes.ok && sentRes && sentRes.ok);
+            return {
+                ok: reached,
+                status: (inboxRes && !inboxRes.ok && inboxRes.status) || (sentRes && sentRes.status) || 0,
+                available: Boolean(inboxRes && inboxRes.data && inboxRes.data.available)
+            };
         } catch (_e) {
             return { ok: false, error: "hydrate failed" };
         }
@@ -502,9 +507,10 @@ export function createMailService(options = {}) {
                 await hydrate();
                 return { ok: true, messageId: res.data.message_id, error: null };
             }
-            return { ok: false, messageId: null, error: (res && res.error) || (res && res.data && res.data.error) || "send failed" };
+            // `status` 0 means no answer at all: then nobody knows whether it went out.
+            return { ok: false, status: res ? res.status : 0, messageId: null, error: (res && res.error) || (res && res.data && res.data.error) || "send failed" };
         } catch (_e) {
-            return { ok: false, messageId: null, error: "send failed" };
+            return { ok: false, status: 0, messageId: null, error: "send failed" };
         }
     }
 
@@ -512,7 +518,8 @@ export function createMailService(options = {}) {
     async function markUnreadRemote(messageId) {
         if (!online()) return markUnread(messageId);
         try {
-            await gateway.markMailRead(messageId, false, operator.address);
+            const res = await gateway.markMailRead(messageId, false, operator.address);
+            if (!res || !res.ok) return false;
             const item = _remote.inbox.find((m) => Number(m.messageId) === Number(messageId));
             if (item) { item.isRead = false; recomputeRemoteCounts(); }
             const cached = _remote.bodies.get(Number(messageId));
@@ -546,8 +553,8 @@ export function createMailService(options = {}) {
             const made = filesystem.mkdir(dir, { recursive: true, owner: "mail", source: "mail" });
             if (made && made.ok === false) return { ok: false, error: made.error };
         }
-        const safe = String(att.filename || ("attachment_" + attachmentId + ".txt")).replace(/[\\/]+/g, "_");
-        const path = `${dir}/${safe}`;
+        // The same cleaning as the offline path: the name comes from whoever sent it.
+        const path = `${dir}/${safeFilename(att.filename, attachmentId)}`;
         const result = filesystem.write(path, att.content, { create: true, owner: "mail", source: "mail:attachment" });
         if (result && result.ok === false) return { ok: false, error: result.error };
         return { ok: true, path };

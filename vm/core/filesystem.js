@@ -119,7 +119,7 @@ function buildSeedTree(username, seed) {
                         `Welcome ${username || "operator"}.\n` +
                         "This is the Bucky VM virtual filesystem.\n" +
                         "Files and directories you create live for this session only.\n" +
-                        "Try: mkdir ~/Desktop/intel and touch ~/Desktop/notes.txt - they appear on the desktop.",
+                        "Try: mkdir ~/Desktop/intel and touch ~/Desktop/notes.txt. They appear on the desktop.",
                     "mission.txt":
                         "Objective: keep the arcade node warm.\n" +
                         "Inspect /logs, organise /downloads, and document findings.",
@@ -138,7 +138,7 @@ function buildSeedTree(username, seed) {
                         "org.link": "org",
                         "welcome.md":
                             "# Bucky VM\n\n" +
-                            "Welcome to the **Bucky VM** - a fictional cybersecurity workstation.\n\n" +
+                            "Welcome to the **Bucky VM**, a fictional cybersecurity workstation.\n\n" +
                             "## Getting started\n\n" +
                             "- Open the *Terminal* and type `help`\n" +
                             "- Create files with `touch ~/Desktop/notes.txt`\n" +
@@ -185,12 +185,12 @@ function buildSeedTree(username, seed) {
             "README.md":
                 "# /projects\n\n" +
                 "Your BuckyCode workspace.\n\n" +
-                "- **examples/** - commented demos. Try: `run examples/profile_demo.py`\n" +
-                "- **scripts/** — runnable tools. Try: `run scripts/leak_reporter.py`\n" +
-                "- **data/** — JSON state (watchlists, trackers) your scripts keep\n" +
-                "- **reports/** — generated reports (report.to_reports / report.save)\n" +
-                "- **exports/** — exported artifacts (report.to_exports)\n" +
-                "- **archives/** — archived snapshots (report.to_archives)\n\n" +
+                "- **examples/**: commented demos. Try: `run examples/profile_demo.py`\n" +
+                "- **scripts/**: runnable tools. Try: `run scripts/leak_reporter.py`\n" +
+                "- **data/**: JSON state (watchlists, trackers) your scripts keep\n" +
+                "- **reports/**: generated reports (report.to_reports / report.save)\n" +
+                "- **exports/**: exported artifacts (report.to_exports)\n" +
+                "- **archives/**: archived snapshots (report.to_archives)\n\n" +
                 "Phase 4.4 examples: leak_reporter, incident_scanner, profile_audit,\n" +
                 "org_lookup, watchlist_monitor, exposure_tracker, menu (interactive).\n" +
                 "Phase 4.5 examples: process_demo, watchlist_demo, inventory_demo,\n" +

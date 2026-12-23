@@ -286,8 +286,9 @@ def main():
         laag = tekst.lower()
         check("needs the vm" in laag, "een VM-challenge draagt zijn label")
         check("open now" in laag, "een definitie die open staat is zo gelabeld")
-        check("2–4 shifts" in tekst and "22–45 shifts" in tekst, "doelen als bereik per tijdschaal")
-        check("150,000–300,000 shards" in tekst, "beloningen als bereik")
+        # Sinds 23-12-2026 "2 to 4": geen lange streepjes meer in tekst die een speler leest.
+        check("2 to 4 shifts" in tekst and "22 to 45 shifts" in tekst, "doelen als bereik per tijdschaal")
+        check("150,000 to 300,000 shards" in tekst, "beloningen als bereik")
 
         print("code-opgave")
         check("Sum of the even numbers" in tekst, "de opgave staat er")
