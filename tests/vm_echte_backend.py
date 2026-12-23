@@ -83,6 +83,10 @@ class Backend:
         """Een mail zoals het Control Center hem plant (beheer/vm_acties.py, uitvoerder_mail)."""
         return self._doe(doe="systeemmail", aan=aan, onderwerp=onderwerp, tekst=tekst)
 
+    def discord(self, antwoordt):
+        """Laat Discord even niet antwoorden: `/api/me` krijgt dan geen speler terug, terwijl de sessie gewoon goed is."""
+        return self._doe(doe="discord", antwoordt=antwoordt)
+
     def stop(self):
         self._p.stdin.close()
         self._p.wait(20)
@@ -156,8 +160,8 @@ def _server():
     from providers import db_pool
     from services import mail_service, sessions
     app = create_app()
-    mensen = {}
-    auth.get_cached_user_and_guilds = lambda uid, token, force_refresh=False: (mensen.get(int(uid)), [])
+    mensen, discord = {}, {"antwoordt": True}
+    auth.get_cached_user_and_guilds = lambda uid, token, force_refresh=False: (mensen.get(int(uid)) if discord["antwoordt"] else None, [])
 
     from werkzeug.serving import make_server
     srv = make_server("127.0.0.1", 0, app, threaded=True)
@@ -182,6 +186,9 @@ def _server():
             elif o["doe"] == "rijen":
                 assert o["vraag"].lstrip().upper().startswith("SELECT")
                 zeg(rijen=db_pool.query_all(o["vraag"], tuple(o["waarden"])))
+            elif o["doe"] == "discord":
+                discord["antwoordt"] = bool(o["antwoordt"])
+                zeg(**discord)
             elif o["doe"] == "systeemmail":
                 zeg(**mail_service.send_mail(sender_email="security@bucky.net", sender_display="security", subject=o["onderwerp"], body=o["tekst"], to=[o["aan"]],
                                              source="beheer_systeem", priority="normal", metadata={"beheer_actie": 1}))

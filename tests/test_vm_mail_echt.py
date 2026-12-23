@@ -246,3 +246,24 @@ def test_ergens_anders_uitgelogd_zet_ook_deze_vm_op_slot(als, backend):
     ververs(t)
     t.pg.wait_for_selector("#os[data-stand=lock]")
     assert t.pg.get_by_role("button", name="Enter workstation").count() == 0
+
+
+def test_een_hapering_bij_discord_kost_je_concept_niet(als, backend):
+    """Review 1a, M1, nu met het antwoord van de echte route: `/api/me` geeft dan 401, terwijl je sessie nog goed is."""
+    mara = backend.account("mara.hiccup")
+    t = als(mara)
+    pg = t.pg
+    vul(t, onderwerp="Half written", tekst="Do not lose this")
+    backend.discord(False)
+    try:
+        status, antwoord = rechtstreeks(backend, mara, "/api/me")
+        assert status == 401 and antwoord["logged_in"] is False and antwoord["error"], "zo ziet de hapering er in het echt uit"
+        t.app("Settings").get_by_role("button", name="Lock").click()
+        pg.get_by_role("button", name="Unlock").click()
+        pg.get_by_role("button", name="Try again").wait_for()
+        assert "Bucky is not answering" in pg.locator(".os-lock").inner_text() and pg.get_by_role("link", name="Sign in with Discord").count() == 0
+    finally:
+        backend.discord(True)
+    pg.get_by_role("button", name="Try again").click()
+    pg.wait_for_selector("#os[data-stand=desk]")
+    assert t.win("mail").get_by_role("textbox", name="Message", exact=True).input_value() == "Do not lose this"
