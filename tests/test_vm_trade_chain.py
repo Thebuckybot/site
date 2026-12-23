@@ -104,10 +104,10 @@ def test_the_made_up_bot_has_the_shapes_of_the_real_one(chain):
     _, sell = quote(chain, me, "sell", 4)
     chain.do("fresh")
 
-    def both(method, path, body=None, sim_path=None, sim_body=None):
-        real = ask(chain, me, method, path, body)
+    def both(method, path, body=None, sim_path=None, sim_body=None, who=me, user=data.OPERATOR):
+        real = ask(chain, who, method, path, body)
         address, _, query = (sim_path or path).partition("?")
-        made = world.answer(method, address, dict(p.split("=") for p in query.split("&")) if query else {}, sim_body if sim_body is not None else body or {}, data.OPERATOR)
+        made = world.answer(method, address, dict(p.split("=") for p in query.split("&")) if query else {}, sim_body if sim_body is not None else body or {}, user)
         assert real[0] == made[0], (path, real, made)
         return [f"{method} {path} {d}" for d in differences(shape(made[1]), shape(real[1]))]
 
@@ -115,7 +115,7 @@ def test_the_made_up_bot_has_the_shapes_of_the_real_one(chain):
     world.who(data.OPERATOR)["coins"] = 9_000_000
     cheap = next(n for n, o in world.offers.items() if o["kind"] == "sell" and o["item"] == NO and o["owner"] == "x" and o["each"] < 2_000_000)
     ware = {"kind": "sell", "item": NO, "qty": 2, "each": 1_700_000, "hours": 24}
-    found = []
+    found = both("GET", EXCHANGE, who={"token": ""}, user=None) + both("GET", f"{MARKET}?user_id=1")
     for path in ("", "/companies/GOLDWR", "/companies/GOLDWR?range=week", "/companies/SLTW?range=month", "/companies/GOLDWR/sums?qty=3", "/shares", "/orders", "/news", "/news?ticker=GOLDWR", "/guide"):
         found += both("GET", EXCHANGE + path)
     found += both("GET", f"{EXCHANGE}/companies/NOPE") + both("POST", f"{EXCHANGE}/quote", {"ticker": "GOLDWR", "side": "sell", "qty": 5}) + both("POST", f"{EXCHANGE}/quote", {"ticker": "GOLDWR", "side": "buy", "qty": 0})
@@ -363,7 +363,7 @@ def test_the_wrong_player_and_a_closed_switch_reach_nothing(chain):
     assert (status, said["error"]["code"]) == (400, "bad_request")
     for token, code in (("", "not_signed_in"), ("not-a-session", "session_invalid")):
         status, said = ask(chain, {"token": token}, "POST", f"{EXCHANGE}/orders?user_id={me['id']}", order)
-        assert (status, said["code"]) == (401, code)
+        assert (status, said["error"]["code"]) == (401, code)
     assert chain.do("see", id=me["id"])["orders"] == chain.do("see", id=other["id"])["orders"] == []
     assert good(ask(chain, me, "GET", f"{EXCHANGE}/shares?user_id={me['id']}"))["shares"] == []
     chain.do("flags", stocks_vm=False)

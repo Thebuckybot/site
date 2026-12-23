@@ -650,11 +650,11 @@ class Trade:
         found = re.match(r"^/api/v1/me/(exchange|market)(?:/(.*))?$", path)
         if not found:
             return None
+        # The policy layer (scope="self"): nobody, or a request that names somebody else, does nothing.
         if not user:
-            return 401, {"error": "Unauthorized", "code": "not_signed_in"}
-        # The policy layer (scope="self"): a request that names somebody else does nothing.
+            return 401, {"ok": False, "error": {"code": "not_signed_in", "message": "Unauthorized"}}
         if query.get("user_id") not in (None, user["id"]):
-            return 400, {"ok": False, "error": {"code": "bad_request", "message": "This works on your own account; 'user_id' can only point to you."}, "detail": None}
+            return 400, {"ok": False, "error": {"code": "bad_request", "message": "This works on your own account; 'user_id' can only point to you."}}
         with self.lock:
             self.grow()
             me = self.who(user)
