@@ -186,7 +186,7 @@ def test_de_grenzen_van_de_server_komen_als_zin_op_het_scherm(mail):
         t.pg.wait_for_function("(n) => document.querySelectorAll('.os-mail-rij').length >= Math.min(10, n)", arg=i + 2)
         vul(t, "nova@bucky.net", onderwerp=f"Nr {i}", tekst="Keep this text")
     t.m.get_by_role("button", name="Send", exact=True).click()
-    t.pg.wait_for_function("() => document.querySelector('.os-mail-schrijf .os-fout').innerText.includes('slow down')")
+    t.pg.wait_for_function("() => document.querySelector('.os-mail-schrijf .os-fout').innerText.includes('Wait a minute, then send it again.')")
     assert t.m.get_by_role("textbox", name="Message", exact=True).input_value() == "Keep this text"
 
 

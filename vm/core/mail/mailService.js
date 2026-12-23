@@ -509,7 +509,8 @@ export function createMailService(options = {}) {
             if (res && res.ok && res.data && res.data.ok) {
                 emit("mail:sent", { messageId: res.data.message_id });
                 await hydrate();
-                return { ok: true, messageId: res.data.message_id, error: null };
+                // `recipients`: how many addresses the server really wrote. "ok" alone only says the message was stored.
+                return { ok: true, messageId: res.data.message_id, recipients: res.data.recipients, error: null };
             }
             // `status` 0 means no answer at all: then nobody knows whether it went out.
             return { ok: false, status: res ? res.status : 0, messageId: null, error: (res && res.error) || (res && res.data && res.data.error) || "send failed" };

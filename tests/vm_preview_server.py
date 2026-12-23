@@ -17,6 +17,7 @@ tussen die twee komt aan, tot je de server stopt. Alleen bereikbaar op 127.0.0.1
 from __future__ import annotations
 
 import argparse
+import http.client
 import http.server
 import json
 import pathlib
@@ -43,6 +44,7 @@ class Stand:
     `traag`    pad -> seconden wachten voor het antwoord begint.
     `half`     paden waarvan de koppen meteen komen en de tekst nooit: een verbinding die halverwege blijft hangen.
     `kies`     /login laat je een account kiezen in plaats van meteen "operator" te zijn.
+    `echt`     adres van een echte backend (tests/vm_echte_backend.py): alles behalve de vlag en config.js gaat daarheen.
     """
 
     def __init__(self, vlag=True, altijd_ingelogd=False, kies=False):
@@ -55,6 +57,7 @@ class Stand:
         self.vast: dict[str, tuple[int, str]] = {}
         self.traag: dict[str, float] = {}
         self.half: set[str] = set()
+        self.echt: str | None = None
         self.klaar = threading.Event()
         self.wereld = data.Wereld()
         self.log: list[tuple[str, str]] = []
@@ -101,6 +104,24 @@ class Afhandelaar(http.server.SimpleHTTPRequestHandler):
             return self.stand.gebruiker
         return data.ACCOUNTS.get(koek[1]) if koek else None
 
+    def _door(self, lading=b""):
+        """Naar de echte backend en terug, zoals de site dat doet: een POST komt daar binnen met de herkomst https://buckybot.app."""
+        hier = f"http://{self.headers.get('Host')}"
+        koppen = {k: self.headers[k] for k in ("Cookie", "Content-Type", "Accept", "User-Agent") if self.headers.get(k)}
+        if self.headers.get("Origin"):
+            koppen["Origin"] = "https://buckybot.app" if self.headers["Origin"] == hier else self.headers["Origin"]
+        verbinding = http.client.HTTPConnection(urlsplit(self.stand.echt).netloc, timeout=30)
+        try:
+            verbinding.request(self.command, self.path, body=lading or None, headers=koppen)
+            r = verbinding.getresponse()
+            self._stuur(r.status, r.read().decode("utf-8"), (r.getheader("Content-Type") or "application/json").split(";")[0],
+                        [(k, v) for k, v in r.getheaders() if k.lower() in ("set-cookie", "retry-after")])
+        finally:
+            verbinding.close()
+
+    def _naar_echt(self, deel):
+        return self.stand.echt and (deel.path == "/logout" or deel.path.startswith("/api/")) and deel.path != "/api/site/features" and deel.path not in self.stand.vast
+
     def _api(self, methode, deel, lichaam=None):
         """De routes van de apps. Geeft False als het pad er geen is."""
         if deel.path in self.stand.vast:
@@ -123,6 +144,8 @@ class Afhandelaar(http.server.SimpleHTTPRequestHandler):
                                     "export { API_URL, SUPPORT_SERVER_URL };\n", "text/javascript")
         if deel.path == "/api/site/features":
             return self._stuur(*self.stand.features)
+        if self._naar_echt(deel):
+            return self._door()
         if deel.path == "/api/me":
             if self.stand.me:
                 return self._stuur(*self.stand.me)
@@ -152,6 +175,8 @@ class Afhandelaar(http.server.SimpleHTTPRequestHandler):
         deel = urlsplit(self.path)
         self.stand.log.append(("POST", deel.path))
         lengte = int(self.headers.get("Content-Length") or 0)
+        if self._naar_echt(deel):
+            return self._door(self.rfile.read(lengte))
         try:
             lichaam = json.loads(self.rfile.read(lengte)) if lengte else {}
         except ValueError:

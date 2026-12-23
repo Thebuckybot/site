@@ -396,6 +396,8 @@ export function maak(ctx) {
             const delen = v.el.value.split(/[,;]/).map((d) => d.trim()).filter(Boolean);
             const mis = delen.find((d) => !bare(d));
             if (mis) return zeg(`"${mis.slice(0, 80)}" is not a mail address. It should look like name@bucky.net.`, v.el);
+            const lang = delen.find((d) => bare(d).length > 190);
+            if (lang) return zeg(`"${lang.slice(0, 40)}…" is too long for a mail address.`, v.el);
             naar[veld] = delen.map(bare);
             aantal += delen.length;
         }
@@ -410,9 +412,13 @@ export function maak(ctx) {
         if (weg) return undefined;
         if (!r.ok) {
             // Zonder antwoord is het niet te zeggen: het kan net wel verstuurd zijn. Twee keer sturen is erger dan even kijken.
-            return zeg(r.status === 0 ? "Bucky did not answer. It may have gone out after all, so check Sent before you send it again." : `Not sent. ${r.error.charAt(0).toUpperCase()}${r.error.slice(1).replace(/\.?$/, ".")}`);
+            // Bij een 5xx staat er in het antwoord iets voor een programmeur; alleen de 503 van een uitgezet onderdeel is een zin voor mensen.
+            return zeg(r.status === 0 ? "Bucky did not answer. It may have gone out after all, so check Sent before you send it again."
+                : r.status === 429 ? "Not sent. That is a lot of mail in a short time. Wait a minute, then send it again."
+                    : r.status >= 500 && r.status !== 503 ? "Not sent. Bucky could not store your message. Try again in a moment."
+                        : `Not sent. ${r.error.charAt(0).toUpperCase()}${r.error.slice(1).replace(/\.?$/, ".")}`);
         }
-        meld(`Sent to ${Object.values(naar).flat().join(", ")}.`);
+        meld(Number.isInteger(r.recipients) && r.recipients < aantal ? `Only ${r.recipients} of ${aantal} addresses got it.` : `Sent to ${Object.values(naar).flat().join(", ")}.`);
         zetConcept();
         if (post !== via) return undefined;
         bak = "sent";
