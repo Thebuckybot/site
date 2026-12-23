@@ -80,7 +80,7 @@ def test_niets_van_buiten():
             tekst = _zonder_commentaar(tekst)
         for url in re.findall(r"(?:https?:)?//[A-Za-z0-9.-]+\.[a-z]{2,}(?:/2000/svg|/1999/xhtml)?", tekst):
             assert url in toegestaan, f"{pad.name}: {url}"
-    assert len(STIJLEN) == 3
+    assert len(STIJLEN) == 4
     for css in STIJLEN:
         assert "@import" not in _lees(css)
         for doel in re.findall(r"url\(([^)]+)\)", _lees(css)):
