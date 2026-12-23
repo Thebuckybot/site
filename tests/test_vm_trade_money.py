@@ -411,6 +411,42 @@ def test_somebody_else_signed_in_meanwhile(desk, chain):
     assert (chain.do("see", id=me["id"]), chain.do("see", id=other["id"])) == before and len(net.sent) == 1
 
 
+def test_signed_out_in_another_tab(desk, chain):
+    """The page goes back to signing in, and nothing is bought. An order of just before that, without an answer, is there afterwards."""
+    me = chain.do("player", name="mara")
+    t, w, net = desk(me)
+    ended = t.pg.get_by_role("heading", name="Your session ended")
+
+    def again(page=None):
+        sign_in(t, me)
+        t.binnen()
+        w = t.app("Exchange")
+        w.locator(f'.os-tr-nav [data-page="{page}"]').click() if page else company(w)
+        return w
+
+    company(w)
+    question(w)
+    before, total = chain.do("see", id=me["id"]), amount(w)
+    t.ctx.clear_cookies()
+    press(w)
+    ended.wait_for(timeout=15000)
+    assert chain.do("see", id=me["id"]) == before and len(net.sent) == 1
+
+    w = again()
+    question(w)
+    net.plan = ["lost", "never"]
+    press(w)
+    w.get_by_text("Bucky still cannot say how this ended.").wait_for(timeout=15000)
+    t.ctx.clear_cookies()
+    press(w)                                                                     # check again, as nobody
+    ended.wait_for(timeout=15000)
+    row = again("orders").locator(".os-tr-table tbody tr")
+    row.wait_for()
+    assert row.count() == 1 and f"{total:,}" in row.inner_text()
+    one_order(chain, me, before, "buy", 5, total)
+    assert len(net.sent) == 4
+
+
 def test_the_new_figures_come_even_when_a_refresh_was_on_its_way(desk, chain):
     """A refresh that was asked before the order was done has the old balance. Then it is asked once more."""
     me = chain.do("player", name="mara")

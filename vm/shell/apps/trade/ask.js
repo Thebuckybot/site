@@ -14,6 +14,7 @@ const WRITE_MS = 20000;
 const SILENT = "Bucky did not answer. Check your connection and try again.";
 const UNCLEAR = "Bucky sent something this page cannot read. Try again in a minute.";
 const OTHER = "Somebody else is signed in to this browser now. Reload the page to go on as that player.";
+const NOBODY = "You are signed out in this browser. Reload the page to sign in again.";
 /** How the policy layer of the backend refuses a request that names another player than the one of the session. */
 const NOT_YOU = "can only point to you";
 
@@ -25,7 +26,7 @@ const sentence = (v, or) => (typeof v === "string" && v.trim() ? v.slice(0, 400)
  *   { kind: "ok", data }
  *   { kind: "no", code, message, detail }    refused, and this request did nothing
  *   { kind: "off", message }                 switched off for everybody
- *   { kind: "other", message }               another player is signed in now, and this request did nothing
+ *   { kind: "other", message }               another player is signed in now, or nobody, and this request did nothing
  *   { kind: "lost", code, message }          nobody can say whether it did something
  */
 export function read(r) {
@@ -41,6 +42,7 @@ export function read(r) {
     const code = sentence(error.code, "unknown");
     const message = sentence(error.message, UNCLEAR);
     if (r.status >= 400 && r.status < 500) {
+        if (r.status === 401) return { kind: "other", message: NOBODY };
         if (r.status === 400 && message.includes(NOT_YOU)) return { kind: "other", message: OTHER };
         return { kind: "no", code, message, detail: Number.isSafeInteger(reply.detail) ? reply.detail : null };
     }

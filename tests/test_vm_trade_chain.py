@@ -361,6 +361,9 @@ def test_the_wrong_player_and_a_closed_switch_reach_nothing(chain):
     _, order = quote(chain, me)
     status, said = ask(chain, other, "POST", f"{EXCHANGE}/orders?user_id={me['id']}", order)
     assert (status, said["error"]["code"]) == (400, "bad_request")
+    for token, code in (("", "not_signed_in"), ("not-a-session", "session_invalid")):
+        status, said = ask(chain, {"token": token}, "POST", f"{EXCHANGE}/orders?user_id={me['id']}", order)
+        assert (status, said["code"]) == (401, code)
     assert chain.do("see", id=me["id"])["orders"] == chain.do("see", id=other["id"])["orders"] == []
     assert good(ask(chain, me, "GET", f"{EXCHANGE}/shares?user_id={me['id']}"))["shares"] == []
     chain.do("flags", stocks_vm=False)

@@ -324,6 +324,23 @@ def test_without_an_answer_there_is_a_way_on(trade):
     w.locator(".os-tr-page .os-tr-table").wait_for()
 
 
+def test_signed_out_is_said_in_words(trade):
+    """The desktop goes back to signing in by itself. When it gets no answer about that, this page has to say it."""
+    t, _ = trade()
+    w = t.app("Exchange")
+    go(w, "company", "GOLDWR")
+    w.locator('[data-k="buy"]').click()
+    w.locator(".os-tr-ask[data-listens]").wait_for()
+    t.stand.altijd_ingelogd, t.stand.me = False, (502, "<html>bad gateway</html>")
+    w.locator(".os-tr-ask-buttons > :first-child").click()
+    w.get_by_role("heading", name="Nothing was bought").wait_for()
+    said = "You are signed out in this browser. Reload the page to sign in again."
+    assert w.locator(".os-tr-ask").get_by_text(said).is_visible()
+    w.locator(".os-tr-ask").get_by_role("button", name="Close", exact=True).click()
+    go(w, "news")
+    assert w.get_by_text(said).is_visible() and w.get_by_role("button", name="Reload the page").is_visible()
+
+
 @pytest.mark.parametrize("app, page, title", [("Exchange", ("company", "GOLDWR"), "Buy 10 GOLDWR?"), ("Market", ("item", "116"), "Buy from offer M")])
 def test_a_slow_sum_says_so_and_can_be_stopped(trade, app, page, title):
     t, world = trade()
