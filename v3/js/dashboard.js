@@ -265,6 +265,13 @@ async function isLoggedOut(res) {
     return !(body && body.logged_in === false && body.error);
 }
 
+/* What went wrong depends on what is on screen: nothing yet, an empty list, or servers from before. */
+function failure() {
+    if (shown === null) return "Could not load your servers.";
+    if (!guildTotal) return "Could not check for new servers.";
+    return "Could not update the list. The servers below are from before.";
+}
+
 /* true = a fresh list is on screen, false = it failed (and the page says so), null = off to the login. */
 async function load(force) {
     let data;
@@ -275,7 +282,7 @@ async function load(force) {
         data = await res.json();
     } catch (err) {
         console.error("Could not load the server list:", err && err.message ? err.message : err);
-        showError(shown === null ? "Could not load your servers." : "Could not update the list. The servers below are from before.");
+        showError(failure());
         return false;
     }
     if (!data.logged_in || !data.user) { toLogin(); return null; }

@@ -9,7 +9,8 @@ Pinned here:
   * 44 px, no sideways scrolling, text contrast, no CSP violation, nothing from outside;
   * the version switch: dashboard.html goes on to v3 under v3 only, and v3/dashboard.html goes back under v2;
   * after the visual review: three columns with whole names, the focus after Retry and Refresh, the error is spoken,
-    little layout shift while loading, and a hiccup at Discord is not a logout.
+    little layout shift while loading, and a hiccup at Discord is not a logout;
+  * after the final check: no seam in the crystal, the right text for an empty list, the waves of the mockup at the bottom.
 
 RUN:  python -m pytest tests/test_v3_dashboard.py
 """
@@ -543,7 +544,8 @@ new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecen
 
 
 @pytest.mark.parametrize("width,height,n", [(390, 844, 0), (390, 844, 1), (390, 844, 6), (390, 844, 9), (390, 844, "error"),
-                                            (820, 1180, 1), (1180, 820, 1), (1440, 900, 6), (1440, 900, 1)])
+                                            (820, 1180, 1), (1180, 820, 1), (1440, 900, 6), (1440, 900, 1),
+                                            (820, 1180, 40), (1180, 820, 18), (1440, 900, 24), (1440, 900, 40)])
 def test_the_page_hardly_moves_while_loading(browser, server, width, height, n):
     fake = Slow(server, 6 if n == "error" else n)
     fake.org = (200, {"available": True, "viewer": {"rank": "recruit"}, "org": {"name": "Null Division"}})
@@ -716,6 +718,180 @@ def test_no_pale_line_across_the_footer(opened, url, width, theme):
     lum = np.median(lum[:, : width // 16], axis=1)      # the left margin: no text there
     line = lum[2:-2] - np.maximum(lum[:-4], lum[4:])
     assert line.max() < 3, (round(float(line.max()), 1), int(line.argmax()))
+
+
+# ---- second repair round: the seam in the crystal, the empty list, the waves of the mockup ---
+@pytest.mark.parametrize("theme", ["licht", "donker"])
+@pytest.mark.parametrize("width,height", [(390, 844), (820, 1180), (1180, 820), (1440, 900), (1672, 941), (1920, 1080)],
+                         ids=["390", "820", "1180", "1440", "1672", "1920"])
+def test_no_seam_under_the_peak_of_the_crystal(opened, width, height, theme):
+    """The two halves of the ridge meet in a vertical line under the peak. Left of it two half transparent layers lay on top
+    of each other and right of it one, so the left half dissolved more slowly: a hard line from the peak to the foot."""
+    pg = _art(opened, width, height, theme)
+    a = pg.locator(".dash-art").bounding_box()
+    # the line runs down from the peak, at the right edge of the lip: 9.8% + 80.6% of 68.6% of the box of the art
+    x = a["x"] + a["width"] * (.098 + .806 * .686)
+    y0, y1 = a["y"] + a["height"] * .56, a["y"] + a["height"] * .98
+    shot = _shot(pg, {"x": int(x) - 10, "y": int(y0), "width": 21, "height": int(y1 - y0)})
+    left, right = shot[:, 7:9].mean(axis=1), shot[:, 12:14].mean(axis=1)
+    step = np.abs(left - right).max(axis=1)
+    # a gap between the halves: the three pixels on the line against what stands on both sides of it
+    sides = (shot[:, 6:8].mean(axis=1) + shot[:, 13:15].mean(axis=1)) / 2
+    line = np.abs(shot[:, 9:12] - sides[:, None]).max(axis=(1, 2))
+    assert float(step.mean()) < 5 and float(np.median(line)) < 5, (round(float(step.mean()), 1), round(float(np.median(line)), 1))
+
+
+def test_a_failed_refresh_of_an_empty_list_does_not_speak_of_servers_below(opened):
+    pg, fake = opened(n=0)
+    fake.me = (500, {})
+    pg.click("[data-empty-refresh]")
+    pg.wait_for_selector("[data-error]:visible")
+    text = pg.inner_text("[data-error-text]")
+    assert "servers below" not in text and "Could not check for new servers." in text, text
+    assert pg.is_visible("[data-empty]") and "Couldn't update" in pg.inner_text("[data-alerts]")
+    # the same after another failure, and gone when it works
+    pg.click("[data-retry]")
+    _until(pg, lambda: len(fake.paths("/api/me")) == 3, "no new request")
+    pg.wait_for_selector("[data-error]:has-text('Could not check for new servers.')")
+    fake.me = _me(guilds(2))
+    pg.click("[data-retry]")
+    _until(pg, lambda: pg.locator("[data-list] li").count() == 2, "retry did not fill the list")
+    assert pg.is_hidden("[data-error]") and pg.is_hidden("[data-empty]")
+
+
+def test_an_empty_list_from_this_tab_that_cannot_be_refreshed(opened, server):
+    """The same text when the empty list comes from the storage of the tab and the first request fails."""
+    fake = Fake(server, 0)
+    pg, _ = opened(fake=fake)
+    fake.me = "network"
+    pg.reload()
+    pg.wait_for_selector("[data-error]:visible")
+    assert "Could not check for new servers." in pg.inner_text("[data-error-text]")
+
+
+HILLS = ".dash-hills"
+#: The top of the red wave in the mockup (1672 x 941): x, y.
+RED_TOP = [(100, 811), (240, 837), (400, 895), (520, 927), (840, 918), (1040, 882), (1200, 910), (1340, 932), (1480, 912), (1640, 857)]
+#: Hills behind it in the mockup: a spot in the hill and a spot just above that hill.
+HILL_SPOTS = [((60, 770), (60, 705)), ((400, 862), (400, 825)), ((740, 890), (740, 850)), ((1326, 900), (1326, 860)), ((1600, 830), (1600, 780))]
+
+
+def _is_red(rgb):
+    """The wave in front, light and dark. The hills behind it are pinker, the footer below it is darker."""
+    return (rgb[..., 0] > 120) & (rgb[..., 1] < .22 * rgb[..., 0])
+
+
+def _quiet(pg):
+    """Only the page and its waves: the cards and the texts would stand in the way of a measurement."""
+    pg.evaluate("document.querySelectorAll('.dash-grid, .foot .wrap').forEach((e) => { e.style.visibility = 'hidden'; })")
+
+
+@pytest.mark.parametrize("theme", ["licht", "donker"])
+def test_the_waves_at_the_bottom_are_those_of_the_mockup(opened, server, theme):
+    """Higher, bright red in front, pale hills behind. They were the low, dark ones of the homepage."""
+    fake = Fake(server)
+    fake.me = _me(_named(MOCKUP))
+    pg, _ = opened(1672, 941, fake=fake, theme=theme)
+    _quiet(pg)
+    shot = _shot(pg, {"x": 0, "y": 0, "width": 1672, "height": 941})
+    red = _is_red(shot)
+    off = {}
+    for x, y in RED_TOP:
+        rows = np.flatnonzero(red[700:, x])
+        top = 700 + int(rows[0]) if len(rows) else None
+        if top is None or abs(top - y) > 8:
+            off[x] = (top, y)
+    assert not off, off
+    # bright: the crest in the middle of the page is not the bordeaux of the footer
+    crest = shot[890:900, 1030:1050].mean(axis=(0, 1))
+    assert crest[0] > 170 and crest[1] < 60, crest
+    for hill, above in HILL_SPOTS:
+        h, a = shot[hill[1] - 2:hill[1] + 3, hill[0] - 2:hill[0] + 3].mean(axis=(0, 1)), shot[above[1], above[0]]
+        assert float(np.abs(h - a).max()) > (7 if theme == "licht" else 14), (hill, h, a)
+        assert not _is_red(h), (hill, h)
+
+
+@pytest.mark.parametrize("theme", ["licht", "donker"])
+@pytest.mark.parametrize("width,height", [(320, 700), (390, 844)], ids=["320", "390"])
+def test_the_waves_are_calm_on_a_phone(opened, width, height, theme):
+    """Part of the drawing at a readable size, and not five small hills side by side."""
+    pg, _ = opened(width, height, n=1, theme=theme)
+    _quiet(pg)
+    # the 200 px above the footer: that is where the window ends, unless the page is longer
+    foot = int(pg.evaluate("document.querySelector('.foot').getBoundingClientRect().top + scrollY"))
+    shot = _shot(pg)[foot - 200:foot]
+    red = _is_red(shot)
+    top = np.array([np.flatnonzero(red[:, x])[0] if red[:, x].any() else 200 for x in range(0, width, 5)], float)
+    assert 40 <= 200 - top.min() <= 80, 200 - top.min()
+    turns = np.diff(np.sign(np.diff(top)[np.abs(np.diff(top)) > 0]))
+    assert np.count_nonzero(turns) <= 2, top.tolist()
+
+
+@pytest.mark.parametrize("n", [0, 1, 6, 9])
+def test_the_red_wave_keeps_off_the_cards(opened, n):
+    pg, _ = opened(n=n)
+    hit = {}
+    for width, height in ((320, 700), (390, 844), (768, 1024), (861, 500), (1180, 820), (1366, 600), (1440, 900), (1672, 941), (2560, 1440)):
+        pg.set_viewport_size({"width": width, "height": height})
+        found = pg.evaluate("""(() => { const wave = document.querySelector('%s [data-front]'), m = wave.getScreenCTM().inverse(), out = [];
+          for (const card of document.querySelectorAll('.dash-profile, [data-list] li, [data-empty]')) {
+            const r = card.getBoundingClientRect();
+            if (!r.height) continue;
+            for (let x = r.left; x <= r.right; x += 8) for (const down of [0, 16])
+              if (wave.isPointInFill(new DOMPoint(x, r.bottom + down).matrixTransform(m))) out.push([card.className || card.textContent, Math.round(x), down]);
+          }
+          return out; })()""" % HILLS)
+        if found:
+            hit[width] = found[0]
+    assert hit == {}
+
+
+@pytest.mark.parametrize("theme", ["licht", "donker"])
+@pytest.mark.parametrize("width,height", [(390, 844), (820, 1180), (1440, 900), (1920, 1080)], ids=["390", "820", "1440", "1920"])
+def test_the_red_wave_runs_into_the_footer_without_a_line(opened, width, height, theme):
+    pg, _ = opened(width, height, n=1, theme=theme)
+    _quiet(pg)
+    pg.evaluate("document.querySelector('.foot').scrollIntoView({ block: 'end' })")
+    pg.wait_for_timeout(200)
+    foot, tall = pg.evaluate("[document.querySelector('.foot').getBoundingClientRect().top, document.querySelector('.foot').offsetHeight]")
+    y0 = int(max(0, foot - .2 * tall))
+    shot = _shot(pg, {"x": 0, "y": y0, "width": width, "height": height - y0})
+    for part in (.02, .15, .64, .97):
+        col = shot[:, int(width * part)]
+        inside = np.flatnonzero(_is_red(col))
+        assert len(inside), (part, "no red wave")
+        below = col[inside[0] + 4:]
+        assert float(np.abs(below[2:] - below[:-2]).max()) <= 9, (part, float(np.abs(below[2:] - below[:-2]).max()))
+
+
+@pytest.mark.parametrize("theme", ["licht", "donker"])
+@pytest.mark.parametrize("width,height", [(390, 844), (1440, 900)], ids=["390", "1440"])
+def test_the_footer_stays_readable_under_the_red_wave(opened, theme, width, height):
+    pg, _ = opened(width, height, n=1, theme=theme, bypass_csp=True)
+    pg.evaluate("document.fonts.ready")
+    texts = pg.evaluate(_TEXTS.replace("querySelector('main')", "querySelector('.foot')"))
+    assert len(texts) > 10, len(texts)
+    pg.add_style_tag(content=_HIDE_TEXT)
+    shot = _shot(pg)
+    low = []
+    for t in texts:
+        fg = _lum([float(x) for x in re.findall(r"[\d.]+", t["colour"])[:3]])
+        bg = _lum(shot[int(t["y"]):int(t["y"] + t["h"]) + 1, int(t["x"]):int(t["x"] + t["w"]) + 1].reshape(-1, 3))
+        worst = float(np.percentile((np.maximum(fg, bg) + .05) / (np.minimum(fg, bg) + .05), 5))
+        if worst < (3.0 if t["large"] else 4.5):
+            low.append((t["what"], round(worst, 2)))
+    assert not low, low
+
+
+def test_the_waves_are_there_without_javascript(opened):
+    pg, _ = opened(java_script_enabled=False, ready=False)
+    assert pg.locator(HILLS).is_visible()
+
+
+def test_the_homepage_keeps_its_own_waves():
+    home = (SITE / "v3" / "index.html").read_text(encoding="utf-8")
+    assert "dash-hills" not in home and 'data-wave="foot"' in home
+    assert "dash-hills" not in (SITE / "v3" / "css" / "v3-basis.css").read_text(encoding="utf-8")
 
 
 # ---- the version switch ----------------------------------------------------------------

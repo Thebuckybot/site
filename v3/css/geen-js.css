@@ -3,6 +3,7 @@
 .v3 .thema-knop, .v3 .nav-toggle { display: none; }
 /* the dashboard needs JavaScript; its <noscript> block says so */
 .v3 .dash-js { display: none; }
+.v3 .dash-hills { opacity: 1 !important; visibility: visible !important; }
 .v3 .nav-app .ui-usermenu { display: none; }
 @media (max-width: 980px) {
   .v3 .nav-bar { flex-wrap: wrap; height: auto; gap: 4px 24px; padding-top: 8px; padding-bottom: 8px; }

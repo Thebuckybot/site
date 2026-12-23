@@ -110,6 +110,26 @@
   </header>
 
   <main id="main">
+    <!-- The waves at the bottom of the window, drawn over the dashboard mockup (its px: 1672 wide, the window ends at y 941).
+         Decoration, no animation. The red one runs on under the footer, which fades in over it. The homepage has its own waves. -->
+    <svg class="dash-hills" viewBox="0 700 1672 371" preserveAspectRatio="xMinYMax slice" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="dhA" gradientUnits="userSpaceOnUse" x1="0" y1="720" x2="0" y2="930"><stop offset="0" class="dh-1"/><stop offset="1" class="dh-1 dh-0"/></linearGradient>
+        <linearGradient id="dhB" gradientUnits="userSpaceOnUse" x1="280" y1="0" x2="620" y2="0"><stop offset="0" class="dh-2"/><stop offset="1" class="dh-2 dh-half"/></linearGradient>
+        <linearGradient id="dhC" gradientUnits="userSpaceOnUse" x1="560" y1="0" x2="930" y2="0"><stop offset="0" class="dh-2"/><stop offset="1" class="dh-1 dh-half"/></linearGradient>
+        <linearGradient id="dhD" gradientUnits="userSpaceOnUse" x1="1180" y1="0" x2="1500" y2="0"><stop offset="0" class="dh-1"/><stop offset="1" class="dh-2"/></linearGradient>
+        <linearGradient id="dhE" gradientUnits="userSpaceOnUse" x1="0" y1="799" x2="0" y2="960"><stop offset="0" class="dh-1"/><stop offset="1" class="dh-1 dh-half"/></linearGradient>
+        <linearGradient id="dhF" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1672" y2="0"><stop offset="0" class="dh-lit" stop-opacity="1"/><stop offset=".066" class="dh-lit" stop-opacity=".85"/><stop offset=".132" class="dh-lit" stop-opacity=".5"/><stop offset=".197" class="dh-lit" stop-opacity=".15"/><stop offset=".263" class="dh-lit" stop-opacity="0"/><stop offset=".371" class="dh-red" stop-opacity="0"/><stop offset=".401" class="dh-red" stop-opacity=".15"/><stop offset=".431" class="dh-red" stop-opacity=".5"/><stop offset=".461" class="dh-red" stop-opacity=".85"/><stop offset=".49" class="dh-red" stop-opacity="1"/><stop offset=".598" class="dh-red" stop-opacity="1"/><stop offset=".647" class="dh-red" stop-opacity=".85"/><stop offset=".697" class="dh-red" stop-opacity=".5"/><stop offset=".746" class="dh-red" stop-opacity=".15"/><stop offset=".795" class="dh-red" stop-opacity="0"/><stop offset=".804" class="dh-lit" stop-opacity="0"/><stop offset=".853" class="dh-lit" stop-opacity=".15"/><stop offset=".902" class="dh-lit" stop-opacity=".5"/><stop offset=".951" class="dh-lit" stop-opacity=".85"/><stop offset="1" class="dh-lit" stop-opacity="1"/></linearGradient>
+      </defs>
+      <path fill="url(#dhA)" d="M-120 745C-81 733 -29 720 10 720.5C203 720 264 912 560 912V1080H-120Z"/>
+      <path fill="url(#dhE)" d="M1150 945C1334 945 1482 799 1624 799C1714 799 1729 825 1780 825V1080H1150Z"/>
+      <path fill="url(#dhC)" d="M430 930C545 930 669 868 772 868C932 868 1002 950 1100 950V1080H430Z"/>
+      <path fill="url(#dhB)" d="M200 866C231 860 253 843 378 843 520 843 549 929 757 929 933 929 964 960 1000 960V1080H200Z"/>
+      <path fill="url(#dhD)" d="M1040 925C1127 925 1192 877 1330 877C1467 877 1569 935 1672 935L1780 940V1080H1040Z"/>
+      <!-- the red wave twice: its dark side, and the light over it (in even steps, or you would see upright bands) -->
+      <path data-front class="dh-front" d="M-80 866C-48 850 24 812 100 811.5 262 812 410 944 690 944 778 944 928 882 1042 882 1154 882 1230 933 1342 933 1503 933 1597 847 1720 847L1780 852V1080H-80Z"/>
+      <path fill="url(#dhF)" d="M-80 866C-48 850 24 812 100 811.5 262 812 410 944 690 944 778 944 928 882 1042 882 1154 882 1230 933 1342 933 1503 933 1597 847 1720 847L1780 852V1080H-80Z"/>
+    </svg>
     <section class="dash-hero" aria-labelledby="page-title">
       <div class="wrap dash-hero-grid">
         <div class="dash-hero-copy">
@@ -140,8 +160,10 @@
           <span class="dash-contact"></span>
           <picture class="dash-bucky"><source type="image/avif" srcset="img/renders/bucky-480.avif 480w, img/renders/bucky.avif 900w" sizes="(max-width: 860px) 160px, min(15vw, 241px)" /><source type="image/webp" srcset="img/renders/bucky-480.webp 480w, img/renders/bucky.webp 900w" sizes="(max-width: 860px) 160px, min(15vw, 241px)" /><img src="img/renders/bucky.png" alt="" width="900" height="752" decoding="async" /></picture>
           <span class="dash-shade"></span>
-          <picture class="dash-slab dash-lip dash-lip-r"><source type="image/avif" srcset="img/renders/slab-560.avif 560w, img/renders/slab.avif 1092w" sizes="(max-width: 860px) 230px, min(21vw, 345px)" /><source type="image/webp" srcset="img/renders/slab-560.webp 560w, img/renders/slab.webp 1092w" sizes="(max-width: 860px) 230px, min(21vw, 345px)" /><img src="img/renders/slab.png" alt="" width="1092" height="595" decoding="async" /></picture>
-          <picture class="dash-slab dash-lip"><source type="image/avif" srcset="img/renders/slab-560.avif 560w, img/renders/slab.avif 1092w" sizes="(max-width: 860px) 230px, min(21vw, 345px)" /><source type="image/webp" srcset="img/renders/slab-560.webp 560w, img/renders/slab.webp 1092w" sizes="(max-width: 860px) 230px, min(21vw, 345px)" /><img src="img/renders/slab.png" alt="" width="1092" height="595" decoding="async" /></picture>
+          <div class="dash-ridge">
+            <picture class="dash-slab dash-lip dash-lip-r"><source type="image/avif" srcset="img/renders/slab-560.avif 560w, img/renders/slab.avif 1092w" sizes="(max-width: 860px) 230px, min(21vw, 345px)" /><source type="image/webp" srcset="img/renders/slab-560.webp 560w, img/renders/slab.webp 1092w" sizes="(max-width: 860px) 230px, min(21vw, 345px)" /><img src="img/renders/slab.png" alt="" width="1092" height="595" decoding="async" /></picture>
+            <picture class="dash-slab dash-lip"><source type="image/avif" srcset="img/renders/slab-560.avif 560w, img/renders/slab.avif 1092w" sizes="(max-width: 860px) 230px, min(21vw, 345px)" /><source type="image/webp" srcset="img/renders/slab-560.webp 560w, img/renders/slab.webp 1092w" sizes="(max-width: 860px) 230px, min(21vw, 345px)" /><img src="img/renders/slab.png" alt="" width="1092" height="595" decoding="async" /></picture>
+          </div>
           <span class="dash-dark"></span>
           <svg class="dash-wave" viewBox="0 0 500 272" focusable="false">
             <path fill="url(#dwG)" stroke="url(#dwR)" d="M-260 272C-160 262-80 236 0 220S100 216 150 228 240 252 330 272Z"/>

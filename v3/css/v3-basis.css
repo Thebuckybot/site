@@ -177,6 +177,13 @@ html.v3 {
   --wave-soft-3: #F9B4B3;
   --wave-soft-4: #F58D93;
   --wave-rim: #FFE9E6;         /* the thin light on top of a hill */
+  /* the waves at the bottom of the dashboard, also from that mockup: pale hills, and the red one in front (its crest, its
+     dark side and the lit ends) */
+  --wave-low-1: #F9D5D1;
+  --wave-low-2: #F8B4B3;
+  --wave-red: #D90B29;
+  --wave-red-deep: #A1061B;
+  --wave-red-lit: #D02138;
   --art-shade: #3A0008;        /* the shadow under Bucky */
   --art-lift: #C01A30;         /* the darkest a facet of the crystal gets */
 }
@@ -250,6 +257,11 @@ html.v3[data-thema="donker"] {
   --wave-soft-3: #4A111C;
   --wave-soft-4: #6B1624;
   --wave-rim: #A2404F;
+  --wave-low-1: #4D1420;
+  --wave-low-2: #94303F;
+  --wave-red: #CB0D28;
+  --wave-red-deep: #8A0518;
+  --wave-red-lit: #C21F34;
   --art-shade: #1C0004;
   --art-lift: #2A0006;
 }
