@@ -273,7 +273,7 @@ class Wereld:
     # ----- opslag -----
     def kluis(self, wie):
         """Wat er van een speler bewaard is. `leeftijd` is wat zijn account zegt: True, False of None (nog nooit gevraagd)."""
-        return self.kluizen.setdefault(wie["id"], {"sinds": None, "leeftijd": None, "hier": False, "rev": 1000, "rijen": {}, "s": {}, "laatst": ("", 0), "begin": 1000})
+        return self.kluizen.setdefault(wie["id"], {"sinds": None, "leeftijd": None, "hier": False, "rev": 1000, "rijen": {}, "s": {}, "paginas": {}, "begin": 1000})
 
     def _opslag(self, methode, pad, vraag, lichaam, wie):
         if vraag.get("user_id", wie["id"]) != wie["id"]:
@@ -296,7 +296,7 @@ class Wereld:
                     return 403, {"error": "Confirm that you are 16 or older to save your workstation.", "code": "age_16_required"}
                 k["hier"], k["sinds"], mag = k["leeftijd"] is None, k["sinds"] or f"{_nu():%Y-%m-%dT%H:%M:%SZ}", True
             elif methode == "DELETE":
-                k.update(sinds=None, hier=False, rijen={}, s={}, rev=k["rev"] + 1000, begin=k["rev"] + 1000, laatst=("", 0))
+                k.update(sinds=None, hier=False, rijen={}, s={}, rev=k["rev"] + 1000, begin=k["rev"] + 1000, paginas={})
                 return 200, {"saving": False}
             return 200, {"saving": bool(k["sinds"]), "can_save": mag, "age_answered": k["leeftijd"] is not None, "text_version": TEKSTVERSIE, "since": k["sinds"], "limits": GRENZEN, "used": tel(k["rijen"])}
         if pad == "storage/export":
@@ -317,7 +317,7 @@ class Wereld:
             return None
         if not lichaam.get("tab") or type(lichaam.get("nr")) is not int or type(lichaam.get("rev")) is not int:
             return 400, {"error": "This request has no number.", "code": "bad_request"}
-        if (lichaam["tab"] == k["laatst"][0] and lichaam["nr"] <= k["laatst"][1]) or lichaam["rev"] < k["begin"]:
+        if lichaam["nr"] <= k["paginas"].get(lichaam["tab"], 0) or lichaam["rev"] < k["begin"]:
             return 409, {"error": "This request came too late.", "code": "late"}
         stapel = {w["path"]: w for w in lichaam["changes"]}
         for p, w in stapel.items():
@@ -334,7 +334,8 @@ class Wereld:
         for soort in wordt:
             if wordt[soort] > GRENZEN[soort] and wordt[soort] > was[soort]:
                 return 413, {"error": TE_VEEL[soort], "code": "storage_full", "limit": soort}
-        k.update(rijen=straks, rev=rev, laatst=(lichaam["tab"], lichaam["nr"]))
+        k["paginas"].pop(lichaam["tab"], None)              # de nieuwste achteraan; de server onthoudt de laatste tien
+        k.update(rijen=straks, rev=rev, paginas=dict([*k["paginas"].items(), (lichaam["tab"], lichaam["nr"])][-10:]))
         return 200, {"rev": rev, "used": wordt}
 
     # ----- mail -----

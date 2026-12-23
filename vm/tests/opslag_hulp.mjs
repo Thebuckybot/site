@@ -24,7 +24,8 @@ export function maakServer(grens) {
     const rijen = new Map();
     let rev = 1000;
     let begin = rev;
-    let laatste = {};
+    /** Hoe ver elke geopende pagina was: de laatste tien die iets bewaarden, de nieuwste achteraan. */
+    const paginas = new Map();
     return {
         grens,
         rev: () => rev,
@@ -33,10 +34,10 @@ export function maakServer(grens) {
         wis() {
             rijen.clear();
             begin = rev += 1000;
-            laatste = {};
+            paginas.clear();
         },
         bewaar(mee, tab, nr = 0, gezien = rev) {
-            if ((tab && tab === laatste.tab && nr <= laatste.nr) || gezien < begin) return { status: 409 };    // een verzoek dat te laat aankomt
+            if ((tab && nr <= (paginas.get(tab) ?? 0)) || gezien < begin) return { status: 409 };    // een verzoek dat te laat aankomt
             assert.equal(new Set(mee.map((w) => w.path)).size, mee.length, "een pad staat er twee keer in");
             for (const w of mee) assert.equal(padFout(w.path), null, w.path);
             if (mee.some((w) => (rijen.get(w.path)?.rev || 0) !== w.rev && !(w.kind === null && !rijen.has(w.path)))) return { status: 409 };
@@ -52,7 +53,9 @@ export function maakServer(grens) {
                 if (wordt > hoogst && wordt > was) return { status: 413 };
             }
             rev += 1;
-            laatste = { tab, nr };
+            paginas.delete(tab);
+            if (tab) paginas.set(tab, nr);
+            if (paginas.size > 10) paginas.delete(paginas.keys().next().value);
             for (const w of mee) w.kind ? rijen.set(w.path, { path: w.path, kind: w.kind, content: w.content, executable: w.executable, rev }) : rijen.delete(w.path);
             return { status: 200, rev };
         }

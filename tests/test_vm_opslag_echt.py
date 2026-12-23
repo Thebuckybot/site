@@ -86,6 +86,9 @@ STAPPEN = [
     ("POST", "files", {"nr": 1, "changes": [_tekst("~/te laat.txt")]}, 409), ("POST", "files", {"nr": None, "changes": [_tekst("~/zonder nummer.txt")]}, 400),
     ("POST", "files", {"rev": 1, "changes": [_tekst("~/van voor de keuze.txt")]}, 409), ("POST", "files", {"rev": None, "changes": [_tekst("~/zonder stand.txt")]}, 400),
     ("POST", "files", {"changes": [{"path": "~/weg.txt", "kind": None, "rev": 7}]}, 200),
+    # Een ander apparaat bewaart ertussendoor: ook dan is een oud verzoek van deze pagina te laat.
+    ("POST", "files", {"tab": "telefoon1", "nr": 1, "changes": [{"path": "~/weg.txt", "kind": None, "rev": 7}]}, 200),
+    ("POST", "files", {"nr": 2, "changes": [_tekst("~/te laat.txt")]}, 409),
     ("POST", "files", {"changes": [_tekst("~/s.txt", "-----BEGIN PRIVATE KEY-----")]}, 400),
     ("POST", "files", {"changes": [_tekst(f"~/m/{i}.txt") for i in range(100)]}, 413),
     ("POST", "files", {"changes": [{"path": f"~/m{i}", "kind": "dir", "content": "", "executable": False, "rev": 0} for i in range(40)]}, 413),
