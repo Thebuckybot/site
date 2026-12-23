@@ -14,7 +14,7 @@ import { makeQuote, orderWords } from "./order.js";
 import { allPage, guidePage, newsPage, ordersPage, sharesPage } from "./pages.js";
 
 const MENU = [["all", "All companies", "exchange"], ["shares", "Your shares", "wallet"], ["orders", "Your orders", "receipt"], ["news", "News", "news"],
-    ["guide", "How it works", "info"]];
+    ["guide", "How it works", "about"]];
 /** The prices of a quarter of an hour are there within a few seconds. The spread keeps everybody from asking in the same one. */
 const AFTER_MS = 5000 + Math.random() * 10000;
 /** Not there yet, or no answer: once more after this. */

@@ -22,7 +22,7 @@ export function stateNote({ can_buy, can_sell, closing }, still) {
     const text = [closing ? "The exchange is closing. Every share is paid out by itself, without a fee."
         : !can_buy && !can_sell ? "Buying and selling are closed right now. You can look around."
             : !can_buy ? "Buying is paused right now. Selling still works." : "", still ? "The prices stand still right now." : ""].filter(Boolean).join(" ");
-    return text && h("p", { class: "os-tr-says" }, icoon("info"), h("span", { text }));
+    return text && h("p", { class: "os-tr-says" }, icoon("about"), h("span", { text }));
 }
 
 /** Where today's price is between the lowest and the highest of today. The numbers say the same. */

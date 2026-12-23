@@ -260,6 +260,7 @@ html[data-thema="donker"] .os-tr { --up: #51B377; --down: #D93B54; --line-c: #57
 .os-tr-roll.is-short { height: 280px; }
 .os-tr-roll thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
 .os-tr-days { display: grid; gap: 8px; justify-items: start; }
+.os-tr-days > .os-stil { margin-left: -14px; }
 .os-tr-days > .os-tr-roll { width: 100%; }
 
 /* ---- your shares ---- */
@@ -322,6 +323,7 @@ html[data-thema="donker"] .os-tr { --up: #51B377; --down: #D93B54; --line-c: #57
   .os-tr-company > :nth-child(5) { grid-area: news; }
   .os-tr-company > .os-tr-maker { grid-area: maker; }
   .os-tr-board { grid-template-columns: minmax(0, 1fr) 320px; }
+  .os-tr-board .os-tr-kind { display: none; }
   .os-tr-with-side { grid-template-columns: minmax(0, 1fr) 260px; }
 }
 @container os-trpage (min-width: 1000px) { .os-tr-both { grid-template-columns: 1fr 1fr; } }
@@ -353,8 +355,9 @@ html[data-thema="donker"] .os-tr { --up: #51B377; --down: #D93B54; --line-c: #57
   .os-tr-table.is-receipt .is-act::before { content: none; }
   /* rows to choose from: the button next to the name, the figures under it */
   .os-tr-table.is-list tbody > tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
-  .os-tr-table.is-list tbody > tr > th { flex: 1 1 60%; }
-  .os-tr-table.is-list tbody > tr > td { order: 1; display: grid; gap: 0; justify-items: start; text-align: left; }
+  .os-tr-table.is-list tbody > tr > th { flex: 1 0 100%; }
+  .os-tr-table.is-list tbody > tr:has(> .is-act > .os-tr-cell > :not(.os-acties)) > th { flex: 1 1 60%; }
+  .os-tr-table.is-list tbody > tr > td { order: 1; display: grid; gap: 0; justify-content: stretch; justify-items: start; text-align: left; }
   .os-tr-table.is-list tbody > tr > td::before { font-size: 13px; }
   .os-tr-table.is-list tbody > tr > .is-act { order: 0; min-width: 96px; justify-items: stretch; }
   .os-tr-table.is-list tbody > tr > .is-act > .os-tr-cell { justify-content: flex-end; }

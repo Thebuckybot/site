@@ -15,42 +15,46 @@ const FULL_BP = 500;
 const WAY = (bp) => (bp > 0 ? "up" : bp < 0 ? "down" : "flat");
 
 /* ---------- all companies ---------- */
-/** Where the trading is: a tile per company, larger when more of its shares changed hands today. */
+/** Where the trading is: a tile per company, the most traded one first, and larger when there is room for that. */
 function heatmap(companies, open) {
     const el = h("div", { class: "os-tr-map" });
+    const says = quiet("");
     const list = [...companies].sort((a, b) => b.traded - a.traded || b.change.bp - a.change.bp);
+    const nobody = list.every((c) => !c.traded);
     const made = list.map((c) => {
         const b = h("button", { type: "button", class: `os-tr-tile is-${WAY(c.change.bp)}`, "data-k": `tile:${c.ticker}`, onclick: () => open(c.ticker) },
             h("b", { text: c.ticker }), h("span", { class: "os-tr-tile-name", text: c.name }),
-            c.status === "paused" ? chip("Paused", { icon: "pause" }) : spark(c.line, 0, 120, 40), h("span", { class: "os-tr-tile-price", text: number(c.price) }),
-            change(c.change));
+            c.status === "paused" ? chip("Paused", { icon: "pause" }) : spark(c.line, 0, 120, 40),
+            h("span", { class: "os-tr-tile-price", text: number(c.price) }), change(c.change));
         zetMaten(b, { "--strength": `${Math.round(12 + Math.min(1, Math.abs(c.change.bp) / FULL_BP) * 26)}%` });
         return b;
     });
     el.append(...made);
+
+    /** On a phone, and on a day without a trade, every tile is as large as the others. The order still says who comes first. */
+    function grid(wide, tall) {
+        const across = wide < 440 ? 2 : 4;
+        const [w, t] = [wide / across, tall / Math.ceil(list.length / across)];
+        return list.map((_, i) => ({ x: (i % across) * w, y: Math.floor(i / across) * t, wide: w, tall: t }));
+    }
     let size = "";
     const watcher = new ResizeObserver(() => {
         const [wide, tall] = [el.clientWidth, el.clientHeight];
         if (!wide || size === `${wide} ${tall}`) return;
         size = `${wide} ${tall}`;
-        const quietDay = list.every((c) => !c.traded);
-        // On a phone, and on a day without a trade, every tile is as large as the others. The order still says who comes first.
-        const across = wide < 520 ? 2 : 4;
-        const rows = Math.ceil(list.length / across);
-        const places = wide < 520 || quietDay ? list.map((_,
-            i) => ({ x: ((i % across) * wide) / across, y: (Math.floor(i / across) * tall) / rows, wide: wide / across, tall: tall / rows }))
-            // A company nobody traded still gets a tile somebody can read and press.
-            : tiles(list.map((c) => ({ size: Math.max(c.traded, list[0].traded * 0.12) })), 0, 0, wide, tall);
+        const same = nobody || wide < 440;
+        says.textContent = nobody ? "Nobody has traded today yet." : same ? "Most shares traded today first." : "Larger: more shares traded today.";
+        // A company nobody traded still gets a tile somebody can read and press.
+        const places = same ? grid(wide, tall) : tiles(list.map((c) => ({ size: Math.max(c.traded, list[0].traded * 0.12) })), 0, 0, wide, tall);
         places.forEach((p, i) => {
-            zetMaten(made[i],
-                { "--x": `${p.x.toFixed(1)}px`, "--y": `${p.y.toFixed(1)}px`, "--w": `${Math.max(0, p.wide - 4).toFixed(1)}px`,
-                    "--h": `${Math.max(0, p.tall - 4).toFixed(1)}px` });
+            const px = (n) => `${Math.max(0, n).toFixed(1)}px`;
+            zetMaten(made[i], { "--x": px(p.x), "--y": px(p.y), "--w": px(p.wide - 4), "--h": px(p.tall - 4) });
             made[i].classList.toggle("is-small", p.wide < 150 || p.tall < 100);
             made[i].classList.toggle("has-line", p.wide > 150 && p.tall > 130);
         });
     });
     watcher.observe(el);
-    return { el, stop: () => watcher.disconnect() };
+    return { el, says, stop: () => watcher.disconnect() };
 }
 
 const SORTS = [["ticker", "Company"], ["price", "Price"], ["bp", "Today"], [null, "Lowest and highest today", "is-extra"], ["traded", "Shares traded"]];
@@ -83,11 +87,11 @@ export function allPage({ board, frame, ui, left }) {
                 h("p", { class: "os-stiltekst", text: `${d.higher} of ${d.companies.length} are higher than at 00:00, ${d.lower} are lower.` }),
                 h("div", { class: "os-tr-board" },
                     card("Where the trading is",
-                        h("div", { class: "os-tr-scale" }, quiet("Larger: more shares traded today."),
+                        h("div", { class: "os-tr-scale" }, map.says,
                             h("span", { class: "os-tr-shades", "aria-hidden": "true" }, [1, 2, 3, 4, 5].map(() => h("i"))),
                             h("span", { class: "os-stiltekst", text: "\u22125% to +5%" })),
                         map.el),
-                    card("Latest news", d.news.length ? newsList(d.news, d.as_of.time, go) : quiet("No news yet."),
+                    card("Latest news", d.news.length ? newsList(d.news.slice(0, 4), d.as_of.time, go) : quiet("No news yet."),
                         h("div", {}, link("All news", () => frame.go("news"), { key: "all:news" })))),
                 card("Prices", all)];
         }
@@ -145,10 +149,10 @@ export function sharesPage({ ask, frame, orders }) {
                     chart.el),
                 h("div", { class: "os-tr-with-side" },
                     card("Your companies", table([["Company"], ["Shares \u00d7 sell price"], ["Worth"], ["You paid"], ["Result"]], d.shares.map((r) => [
-                    [link(r.ticker, () => go(r.ticker), { key: `share:${r.ticker}` }), h("span", { class: "os-stiltekst", text: r.name }),
-                        state[r.status] && chip(state[r.status], { icon: "pause", look: "is-warn" })],
-                    `${number(r.qty)} \u00d7 ${number(r.each)}`, number(r.worth), number(r.paid),
-                    h("span", { class: "os-tr-result" }, h("span", { text: signed(r.change.shards) }), change(r.change))]),
+                        [h("span", { class: "os-tr-who" }, link(r.ticker, () => go(r.ticker), { key: `share:${r.ticker}` }), h("span", { text: r.name })),
+                            state[r.status] && chip(state[r.status], { icon: "pause", look: "is-warn" })],
+                        `${number(r.qty)} \u00d7 ${number(r.each)}`, number(r.worth), number(r.paid),
+                        h("span", { class: "os-tr-result" }, h("span", { text: signed(r.change.shards) }), change(r.change))]),
                 { label: "Your shares",
                     foot: ["Together", "", number(d.worth), number(d.paid), h("span", { class: "os-tr-result" }, h("span", { text: signed(c.shards) }), change(c))] })),
                 room)];

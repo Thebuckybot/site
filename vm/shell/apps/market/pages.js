@@ -17,7 +17,7 @@ const KINDS = [["sell", "Sell offer"], ["bid", "Bid"]];
 export const about = (item, ui) => [ui.numbers && `#${item.no}`, item.rarity].filter(Boolean).join(", ");
 /** What the price check says about a price. The word says it, the colour repeats it. */
 const level = (l) => l && h("span", { class: `os-tr-level is-${l.code}`, text: l.text });
-const says = (text, icon = "info") => text && h("p", { class: "os-tr-says" }, icoon(icon), h("span", { text }));
+const says = (text, icon = "about") => text && h("p", { class: "os-tr-says" }, icoon(icon), h("span", { text }));
 const closed = (state) => says(!state.can_buy && "Buying is not open yet. You can look around, post offers and cancel them.");
 const itemCell = (item, ui, open, key) => [picture(item),
     h("span", { class: "os-tr-who" }, link(item.name, () => open(item.no), { key }), h("span", { text: about(item, ui) }))];
