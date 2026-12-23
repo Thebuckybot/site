@@ -7,9 +7,20 @@
  */
 import { vmPaginaAan } from "./vm-vlag.js";
 
+/** Duurt het langer dan dit, dan staat er dat er geladen wordt. Korter zou alleen een flits zijn. */
+const TRAAG_NA_MS = 500;
+
 const poort = document.getElementById("vm-gate");
+const wacht = document.getElementById("vm-wait");
+const traag = setTimeout(() => { wacht.hidden = false; }, TRAAG_NA_MS);
+
+function klaarMetWachten() {
+    clearTimeout(traag);
+    wacht.remove();
+}
 
 function toonDicht() {
+    klaarMetWachten();
     poort.hidden = false;
 }
 
@@ -28,6 +39,7 @@ function laadStijl() {
     if (!(await vmPaginaAan())) return toonDicht();
     try {
         const [schil] = await Promise.all([import("../vm/shell/main.js"), laadStijl()]);
+        klaarMetWachten();
         poort.remove();
         schil.start(document.body);
     } catch (fout) {

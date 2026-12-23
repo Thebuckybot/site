@@ -1,24 +1,23 @@
 /**
- * Het bureaublad achter het lockscherm: pictogrammen, onderbalk, startmenu en de drie schillen (ontwerp-vm.md, sectie 10).
+ * Het bureaublad achter het lockscherm: pictogrammen, onderbalk, panelen en de drie schillen (ontwerp-vm.md, sectie 10).
  *
  * De schil hangt van de breedte af, niet van het apparaat: tot 600 px Pocket, tot 1024 px Tablet, daarboven Desktop. Een telefoon
  * die op zijn kant ligt is laag en krijgt ook Pocket.
  */
 import { createEventBus } from "../core/eventBus.js";
-import { createVirtualFilesystem } from "../core/filesystem.js";
-import { filesApp } from "./apps/files.js";
-import { settingsApp } from "./apps/settings.js";
-import { terminalApp } from "./apps/terminal.js";
-import { textEditorApp } from "./apps/texteditor.js";
-import { basis, mapVan, naamFout, plak } from "./bestanden.js";
+import { fromUsername } from "../core/mail/mailAddress.js";
+import { APPS, appMet } from "./apps/index.js";
+import { naamFout, plak, snelkoppeling } from "./bestanden.js";
+import { maakDiensten } from "./diensten.js";
 import { h, opentBij } from "./dom.js";
 import { maakFly } from "./fly.js";
 import { icoon } from "./icons.js";
-import { seed } from "./seed.js";
+import { maakBestanden } from "./seed.js";
+import { maakStart } from "./start.js";
+import { statusBlok } from "./status.js";
 import { maakUiterlijk } from "./uiterlijk.js";
 import { maakVensters } from "./vensters.js";
 
-const APPS = [filesApp, terminalApp, textEditorApp, settingsApp];
 const FS_SOORTEN = ["fs:node-created", "fs:node-updated", "fs:node-deleted"];
 
 /** `kant` is de korte kant van het scherm zelf: het venster wordt ook laag als er een toetsenbord openklapt. */
@@ -28,13 +27,17 @@ export function schilVoor(b, kant) {
 }
 
 const schilNu = () => schilVoor(window.innerWidth, Math.min(window.screen.width, window.screen.height));
+const typt = (doel) => Boolean(doel && doel.closest && doel.closest("input, textarea, [contenteditable]"));
 
-export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, uitloggen }) {
+export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, uitloggen, kijk }) {
     const bus = createEventBus();
-    const fs = createVirtualFilesystem(user.username, bus, { seed });
+    const fs = maakBestanden(user.username, bus);
+    const diensten = maakDiensten({ user, fs, bus, geweigerd: () => kijk(true) });
     const uiterlijk = maakUiterlijk(os);
     let schil = schilNu();
     let scherm = "home";
+    let gekozen = null;
+    let nieuwNr = 0;
     const recent = [];
 
     const icons = h("ul", { class: "os-icons", "aria-label": "Desktop" });
@@ -52,8 +55,8 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
         werk, snap, fly, meld, schil: () => schil, rustig: uiterlijk.rustig, naVerandering: tekenBalken,
         leeg(app) {
             if (schil === "pocket") naarScherm("home");
-            const doel = schil === "pocket" ? icons.querySelector(`[data-id="${app.id}"]`) : balk.querySelector(`[data-id="${app.id}"]`);
-            (doel || tabs.querySelector("button")).focus({ preventScroll: true });
+            const doel = schil === "pocket" ? icons.querySelector(`[data-id="${app.id}"]`) : balk.querySelector(`[data-id="${app.id}"]:not([hidden])`);
+            (doel || (schil === "pocket" ? tabs.querySelector("button") : start)).focus({ preventScroll: true });
         }
     });
 
@@ -61,33 +64,64 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
     function open(app, vraag = {}) {
         fly.sluit(false);
         scherm = "app";
-        const sleutel = app.perBestand ? `${app.id}:${vraag.pad || ""}` : app.id;
+        // Een venster per bestand. Zonder bestand is het een nieuw, leeg document, en daar mogen er meer van zijn.
+        const los = app.meer || (app.perBestand && !vraag.pad);
+        const sleutel = los ? `${app.id}#${nieuwNr += 1}` : app.perBestand ? `${app.id}:${vraag.pad}` : app.id;
         const { w, nieuw } = vensters.open(app, sleutel, (win) => ({
-            fs, bus, user, avatar, vraag, uiterlijk, fly, meld, vergrendel, uitloggen, openPad,
+            fs, bus, user, avatar, vraag, uiterlijk, fly, meld, vergrendel, uitloggen, openPad, diensten,
+            apps: () => APPS,
+            open: openApp,
+            status: () => statusBlok({ fs, kijk }),
             schil: () => schil,
+            voor: () => vensters.actief() === win && !el.hidden,
             titel: (t, sub) => vensters.titel(win, t, sub),
+            /** Het bestand in dit venster heet nu anders: zo blijft het er een venster per bestand. */
+            bestand: (pad) => { win.sleutel = `${app.id}:${pad}`; },
             sluit: () => vensters.sluit(win)
         }));
         if (!nieuw && w.inhoud.vraag) w.inhoud.vraag(vraag);
         tekenPagina();
+        return w;
     }
 
-    /** Een map in Files, een bestand in de editor. */
+    const openApp = (id, vraag) => open(appMet(id), vraag);
+
+    /** Een map in Files, een snelkoppeling in zijn app, en elk ander bestand in BuckyCode. */
     function openPad(pad) {
-        if (fs.isDir(pad)) open(filesApp, { pad });
-        else if (fs.exists(pad)) open(textEditorApp, { pad });
+        const app = appMet(snelkoppeling(fs, pad));
+        if (app) open(app);
+        else if (fs.isDir(pad)) openApp("files", { pad });
+        else if (fs.exists(pad)) openApp("buckycode", { pad: fs.normalize(pad) });
     }
 
-    /* ---------- pictogrammen: de apps, en wat er in ~/Desktop staat ---------- */
+    /* ---------- pictogrammen: wat er in ~/Desktop staat. Op een telefoon altijd alle apps. ---------- */
     function tekenIcons() {
+        const had = icons.contains(document.activeElement) && document.activeElement.dataset.id;
         const maak = (id, naam, ic, doe) => {
             const knop = h("button", { type: "button", class: "os-icon", "data-id": id }, h("span", { class: "os-tegel" }, icoon(ic)), h("span", { class: "os-op-beeld", text: naam }));
-            opentBij(knop, { kies: () => knop.focus({ preventScroll: true }), open: doe, direct: () => schil !== "desktop" });
+            opentBij(knop, {
+                kies: () => { kiesIcoon(id); knop.focus({ preventScroll: true }); },
+                gekozen: () => gekozen === id,
+                open: () => { kiesIcoon(null); doe(); },
+                direct: () => schil === "pocket"
+            });
             return h("li", {}, knop);
         };
+        const inhoud = fs.list(fs.desktopPath);
+        const links = inhoud.map((k) => appMet(snelkoppeling(fs, k.path)));
         icons.replaceChildren(
-            ...APPS.map((a) => maak(a.id, a.naam, a.icoon, () => open(a))),
-            ...fs.list(fs.desktopPath).map((k) => maak(k.path, k.name, k.type === "dir" ? "folder" : "file", () => openPad(k.path))));
+            ...APPS.filter((a) => schil === "pocket" || links.includes(a)).map((a) => maak(a.id, a.naam, a.icoon, () => open(a))),
+            ...inhoud.filter((_k, i) => !links[i]).map((k) => maak(k.path, k.name, k.type === "dir" ? "folder" : "file", () => openPad(k.path))));
+        kiesIcoon(gekozen);
+        if (had) focusIcoon(had);
+    }
+    function kiesIcoon(id) {
+        gekozen = id;
+        for (const k of icons.querySelectorAll("[data-id]")) k.classList.toggle("is-gekozen", k.dataset.id === id);
+    }
+    function focusIcoon(id) {
+        const knop = [...icons.querySelectorAll("[data-id]")].find((k) => k.dataset.id === id);
+        if (knop) knop.focus({ preventScroll: true });
     }
 
     function nieuwOpBureau(soort) {
@@ -96,10 +130,10 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
         const pad = plak(fs.desktopPath, naam);
         if (soort === "map") fs.mkdir(pad);
         else fs.touch(pad);
-        const knop = [...icons.querySelectorAll("[data-id]")].find((k) => k.dataset.id === pad);
-        if (knop) knop.focus({ preventScroll: true });
+        focusIcoon(pad);
     }
 
+    werk.addEventListener("pointerdown", (e) => { if (!e.target.closest(".os-icon")) kiesIcoon(null); });
     werk.addEventListener("contextmenu", (e) => {
         if (e.target !== werk && e.target !== icons) return;
         e.preventDefault();
@@ -107,29 +141,31 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
             { naam: "New folder", icoon: "folderplus", doe: () => nieuwOpBureau("map") },
             { naam: "New text file", icoon: "fileplus", doe: () => nieuwOpBureau("bestand") },
             null,
-            { naam: "Open in Files", icoon: "files", doe: () => open(filesApp, { pad: fs.desktopPath }) },
-            { naam: "Settings", icoon: "settings", doe: () => open(settingsApp) }
+            { naam: "Open in Files", icoon: "files", doe: () => openPad(fs.desktopPath) },
+            { naam: "Settings", icoon: "settings", doe: () => openApp("settings") }
         ], { bij: { x: e.clientX, y: e.clientY }, label: "Desktop" });
     });
 
     /* ---------- onderbalk (tablet en desktop) ---------- */
-    const start = h("button", { type: "button", class: "os-taak os-startknop", "aria-label": "Start", title: "Start", "aria-haspopup": "dialog", "aria-expanded": "false", onclick: toonStart }, icoon("start"));
+    const balkKnop = (props, ...inhoud) => h("button", { type: "button", "aria-haspopup": "dialog", "aria-expanded": "false", ...props, class: `os-taak ${props.class || ""}` }, ...inhoud);
+    const start = balkKnop({ class: "os-startknop", "aria-label": "Start", title: "Start", onclick: toonStart }, icoon("start"));
     const appKnoppen = APPS.map((a) => {
-        const knop = h("button", { type: "button", class: "os-taak", "data-id": a.id, onclick: () => taak(a) }, icoon(a.icoon));
+        const knop = h("button", { type: "button", class: "os-taak", "data-id": a.id, title: a.naam, onclick: () => taak(a) }, icoon(a.icoon));
         knop.addEventListener("contextmenu", (e) => {
             e.preventDefault();
             const eigen = vensters.lijst().filter((w) => w.app === a);
             fly.menu([
-                { naam: `Open ${a.naam}`, icoon: a.icoon, doe: () => open(a) },
+                { naam: a.meer || a.perBestand ? "New window" : `Open ${a.naam}`, icoon: a.icoon, doe: () => open(a) },
                 { naam: eigen.length > 1 ? "Close all windows" : "Close window", icoon: "close", uit: !eigen.length, doe: () => eigen.forEach((w) => vensters.sluit(w)) }
             ], { bij: knop, opener: null, label: a.naam });
         });
         return knop;
     });
-    const lijstKnop = h("button", { type: "button", class: "os-taak", "aria-haspopup": "dialog", "aria-expanded": "false", onclick: toonLijst }, icoon("windows"));
-    const regelKnop = h("button", { type: "button", class: "os-taak", "aria-label": "Quick controls", title: "Quick controls", "aria-haspopup": "dialog", "aria-expanded": "false", onclick: toonRegels }, icoon("controls"));
-    const klokKnop = h("button", { type: "button", class: "os-taak os-klokknop", "aria-haspopup": "dialog", "aria-expanded": "false", onclick: toonMeldingen }, klok.tijd(), klok.kort());
-    balk.append(start, h("div", { class: "os-taken" }, appKnoppen), h("span", { class: "os-rek" }), lijstKnop, regelKnop, klokKnop);
+    const lijstKnop = balkKnop({ title: "Windows", onclick: toonLijst }, icoon("windows"));
+    const regelKnop = balkKnop({ "aria-label": "Quick controls", title: "Quick controls", onclick: toonRegels }, icoon("controls"));
+    const wieKnop = balkKnop({ class: "os-wieknop", "aria-label": `Account, ${user.username}`, title: user.username, onclick: toonWie }, avatar(user), h("span", { text: user.username }));
+    const klokKnop = balkKnop({ class: "os-klokknop", onclick: toonMeldingen }, klok.tijd(), klok.kort());
+    balk.append(start, h("div", { class: "os-taken" }, appKnoppen), h("span", { class: "os-rek" }), lijstKnop, regelKnop, wieKnop, klokKnop);
 
     const zegTijd = () => klokKnop.setAttribute("aria-label", `Notifications. ${klok.tekst()}`);
     const stopKlok = klok.bij(zegTijd);
@@ -147,7 +183,7 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
 
     /* ---------- onderbalk (pocket) ---------- */
     const tab = (id, naam, ic, doe) => h("button", { type: "button", "data-tab": id, onclick: doe }, icoon(ic), h("span", { text: naam }));
-    tabs.append(tab("home", "Home", "home", () => naarScherm("home")), tab("apps", "Apps", "windows", () => naarScherm("apps")), tab("profile", "Profile", "person", () => naarScherm("profile")));
+    tabs.append(tab("home", "Home", "home", () => naarScherm("home")), tab("apps", "Open", "windows", () => naarScherm("apps")), tab("profile", "Profile", "person", () => naarScherm("profile")));
 
     function naarScherm(naam) {
         scherm = naam;
@@ -158,17 +194,16 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
     function tekenBalken() {
         const alle = vensters.lijst();
         const voor = vensters.actief();
-        for (const knop of appKnoppen) {
-            const a = APPS.find((x) => x.id === knop.dataset.id);
+        APPS.forEach((a, i) => {
+            const knop = appKnoppen[i];
             const eigen = alle.filter((w) => w.app === a);
-            const hier = Boolean(voor && voor.app === a);
+            // Een tablet heeft alleen plek voor de vaste apps; de rest staat daar in de lijst met vensters.
+            knop.hidden = !a.vast && (!eigen.length || schil !== "desktop");
             knop.classList.toggle("is-open", eigen.length > 0);
-            knop.classList.toggle("is-actief", hier);
+            knop.classList.toggle("is-actief", Boolean(voor && voor.app === a));
             knop.setAttribute("aria-label", eigen.length ? `${a.naam}, ${eigen.length > 1 ? `${eigen.length} open` : "open"}` : a.naam);
-            knop.title = a.naam;
-        }
+        });
         lijstKnop.setAttribute("aria-label", `Windows, ${alle.length} open`);
-        lijstKnop.title = "Windows";
         lijstKnop.dataset.aantal = alle.length || "";
         zegTijd();
         const nu = voor ? "app" : scherm;
@@ -210,7 +245,18 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
         fly.toon(p, { opener: lijstKnop, focus: () => (p.querySelector(".os-rij") || lijstKnop).focus({ preventScroll: true }) });
     }
 
-    /* ---------- pocket: Apps en Profile ---------- */
+    /* ---------- wie je bent ---------- */
+    const wie = (groot) => h("div", { class: "os-wieis" }, avatar(user, groot), h("div", {}, h("strong", { text: user.username }), h("p", { class: "os-stiltekst", text: fromUsername(user.username) }), h("p", { class: "os-stiltekst", text: "Signed in with Discord" })));
+    const laatste = (blok) => h("div", { class: blok ? "os-acties is-blok" : "os-acties" },
+        h("button", { type: "button", class: "os-knop", onclick: () => { fly.sluit(false); vergrendel(); } }, icoon("lock"), h("span", { text: "Lock" })),
+        h("button", { type: "button", class: "os-knop", onclick: (e) => uitloggen(e.currentTarget) }, icoon("signout"), h("span", { text: "Sign out" })));
+
+    function toonWie() {
+        const kop = h("h2", { tabindex: "-1", text: "Account" });
+        fly.toon(paneel("os-p-rechts", "Account", kop, wie(true), laatste(true)), { opener: wieKnop, focus: () => kop.focus({ preventScroll: true }) });
+    }
+
+    /* ---------- pocket: open apps en Profile ---------- */
     function tekenPagina() {
         tekenBalken();
         if (pagina.hidden) {
@@ -220,80 +266,24 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
         const kop = h("h2", { tabindex: "-1", text: scherm === "apps" ? "Open apps" : "Profile" });
         if (scherm === "apps") pagina.replaceChildren(kop, vensterLijst());
         else {
-            pagina.replaceChildren(kop, h("div", { class: "os-profile" },
-                h("div", { class: "os-wieis" }, avatar(user, true), h("div", {}, h("strong", { text: user.username }), h("p", { class: "os-stiltekst", text: "Signed in with Discord" }))),
-                uiterlijk.keuzes(), laatste(true),
-                h("p", { class: "os-stiltekst", text: "Nothing is saved yet. Files and windows last as long as this tab." })));
+            pagina.replaceChildren(kop, h("div", { class: "os-profile" }, wie(true), uiterlijk.keuzes(), statusBlok({ fs, kijk }), laatste(true),
+                h("p", { class: "os-stiltekst", text: "Files and windows are not saved yet. They last as long as this tab. Mail is." })));
         }
         kop.focus({ preventScroll: true });
     }
 
-    const laatste = (blok) => h("div", { class: blok ? "os-acties is-blok" : "os-acties" },
-        h("button", { type: "button", class: "os-knop", onclick: () => { fly.sluit(false); vergrendel(); } }, icoon("lock"), h("span", { text: "Lock" })),
-        h("button", { type: "button", class: "os-knop", onclick: (e) => uitloggen(e.currentTarget) }, icoon("signout"), h("span", { text: "Sign out" })));
-
-    /* ---------- start ---------- */
-    function vind(vraag) {
-        const v = vraag.trim().toLowerCase();
-        const treffers = APPS.filter((a) => a.naam.toLowerCase().includes(v)).map((a) => ({ naam: a.naam, sub: "App", icoon: a.icoon, doe: () => open(a) }));
-        const loop = (map) => {
-            for (const k of fs.list(map)) {
-                if (treffers.length >= 9) return;
-                if (k.name.toLowerCase().includes(v)) treffers.push({ naam: k.name, sub: kort(mapVan(k.path)), icoon: k.type === "dir" ? "folder" : "file", doe: () => openPad(k.path) });
-                if (k.type === "dir") loop(k.path);
-            }
-        };
-        loop(fs.homePath);
-        return treffers;
-    }
-    const kort = (pad) => (pad === fs.homePath ? "Home" : pad.startsWith(`${fs.homePath}/`) ? pad.slice(fs.homePath.length + 1) : pad);
-
+    /* ---------- panelen in de balk ---------- */
     function toonStart() {
-        const veld = h("input", { type: "search", "aria-label": "Search apps and files", placeholder: "Search apps and files", autocomplete: "off", spellcheck: "false", enterkeyhint: "go" });
-        const vak = h("div", { class: "os-start-vak" });
-        const rij = (t) => h("button", { type: "button", class: "os-rij", onclick: t.doe }, icoon(t.icoon), h("span", { class: "os-rij-naam", text: t.naam }), h("span", { class: "os-stiltekst", text: t.sub }));
-        const teken = () => {
-            if (veld.value.trim()) {
-                const treffers = vind(veld.value);
-                vak.replaceChildren(treffers.length ? h("div", { class: "os-lijst" }, treffers.map(rij)) : h("p", { class: "os-leeg", text: "Nothing by that name." }));
-                return;
-            }
-            const paden = recent.filter((p) => fs.exists(p)).slice(0, 4);
-            vak.replaceChildren(
-                h("h3", { text: "Apps" }),
-                h("div", { class: "os-start-apps" }, APPS.map((a) => h("button", { type: "button", class: "os-start-app", onclick: () => open(a) }, h("span", { class: "os-tegel" }, icoon(a.icoon)), h("span", { text: a.naam })))),
-                h("h3", { text: "Recent files" }),
-                paden.length ? h("div", { class: "os-lijst" }, paden.map((p) => rij({ naam: basis(p), sub: kort(mapVan(p)), icoon: "file", doe: () => openPad(p) })))
-                    : h("p", { class: "os-leeg", text: "Files you change show up here." }));
-        };
-        veld.addEventListener("input", teken);
-        const p = paneel("os-start", "Start", h("div", { class: "os-zoek" }, icoon("search"), veld), vak,
-            h("footer", {}, h("div", { class: "os-wieis" }, avatar(user), h("strong", { text: user.username })), laatste()));
-        p.addEventListener("keydown", (e) => {
-            const knoppen = [...vak.querySelectorAll("button")];
-            const i = knoppen.indexOf(document.activeElement);
-            if (e.key === "Enter" && e.target === veld && veld.value.trim() && knoppen[0]) {
-                e.preventDefault();
-                knoppen[0].click();
-            } else if (e.key === "ArrowDown" && knoppen.length) {
-                e.preventDefault();
-                knoppen[Math.min(i + 1, knoppen.length - 1)].focus();
-            } else if (e.key === "ArrowUp" && i >= 0) {
-                e.preventDefault();
-                (knoppen[i - 1] || veld).focus();
-            }
-        });
-        teken();
-        fly.toon(p, { opener: start, focus: () => veld.focus({ preventScroll: true }) });
+        const s = maakStart({ fs, apps: APPS, recent, open: openApp, openPad, voet: [h("div", { class: "os-wieis" }, avatar(user), h("strong", { text: user.username })), laatste()] });
+        fly.toon(s.el, { opener: start, focus: s.focus });
     }
 
-    /* ---------- rechts in de balk ---------- */
     function toonRegels() {
         const vol = document.fullscreenEnabled && h("button", { type: "button", class: "os-knop", onclick: () => {
             if (document.fullscreenElement) document.exitFullscreen();
             else document.documentElement.requestFullscreen().catch(() => meld("Your browser did not allow full screen."));
         } }, icoon("fullscreen"), h("span", { text: document.fullscreenElement ? "Leave full screen" : "Full screen" }));
-        const p = paneel("os-p-rechts", "Quick controls", h("h2", { text: "Quick controls" }), uiterlijk.keuzes(), vol);
+        const p = paneel("os-p-rechts", "Quick controls", h("h2", { text: "Quick controls" }), uiterlijk.keuzes(), statusBlok({ fs, kijk }), vol);
         fly.toon(p, { opener: regelKnop, focus: () => p.querySelector("input:checked").focus({ preventScroll: true }) });
     }
 
@@ -310,7 +300,7 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
     /* ---------- luisteren ---------- */
     const opFs = (e) => {
         if (e.parentPath === fs.desktopPath) tekenIcons();
-        if (!e.node || e.node.type !== "file" || !e.path.startsWith(`${fs.homePath}/`)) return;
+        if (!e.node || e.node.type !== "file" || e.path.endsWith(".link")) return;
         const i = recent.indexOf(e.path);
         if (i >= 0) recent.splice(i, 1);
         recent.unshift(e.path);
@@ -329,15 +319,20 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
             os.dataset.schil = schil;
             fly.sluit(false);
             scherm = vensters.actief() ? "app" : "home";
+            tekenIcons();
             vensters.herstel();
             tekenPagina();
         } else vensters.teken();
     };
     const toets = (e) => {
-        if (el.hidden || !e.altKey || e.ctrlKey || e.metaKey || (e.code !== "BracketRight" && e.code !== "BracketLeft")) return;
-        e.preventDefault();
-        fly.sluit(false);
-        vensters.draai(e.code === "BracketRight" ? 1 : -1);
+        if (el.hidden || e.ctrlKey) return;
+        if (e.metaKey && !e.altKey && e.key.startsWith("Arrow") && !typt(e.target)) {
+            if (vensters.metWindowsToets(e.key)) e.preventDefault();
+        } else if (e.altKey && !e.metaKey && (e.code === "BracketRight" || e.code === "BracketLeft")) {
+            e.preventDefault();
+            fly.sluit(false);
+            vensters.draai(e.code === "BracketRight" ? 1 : -1);
+        }
     };
     window.addEventListener("resize", meet);
     if (window.visualViewport) window.visualViewport.addEventListener("resize", meet);
@@ -348,19 +343,24 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
 
     return {
         el,
-        /** Het bureaublad komt in beeld: de eerste keer, of na het slot. */
-        binnen(eerste) {
+        /** Het bureaublad komt in beeld: de eerste keer, of na het slot. `begin` is wat een link vroeg te openen. */
+        binnen(eerste, begin) {
             meet();
             tekenPagina();
             const w = vensters.actief();
             if (w) vensters.kies(w);
             else (schil === "pocket" ? icons.querySelector("button") : start).focus({ preventScroll: true });
+            if (eerste && begin && appMet(begin.app)) {
+                const venster = openApp(begin.app);
+                if (begin.maximize && schil !== "pocket") vensters.maximaliseer(venster);
+            }
             if (eerste && uiterlijk.rustig() === false) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
         },
         stop() {
             fly.stop();
             stopKlok();
             vensters.stop();
+            diensten.stop();
             bus.clear();
             window.removeEventListener("resize", meet);
             if (window.visualViewport) window.visualViewport.removeEventListener("resize", meet);

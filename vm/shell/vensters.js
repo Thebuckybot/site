@@ -8,6 +8,7 @@
  * Wisselen van schil verandert de staat niet, alleen de tekening. Daarom staat een venster na een draai van de tablet weer precies
  * waar het stond. Een venster is een `section` met zijn titel als naam: geen verzonnen rol en niet modaal.
  */
+import { foutVlak } from "./apps/laat.js";
 import { h, klem, nieuwId, zetMaten } from "./dom.js";
 import { icoon } from "./icons.js";
 
@@ -115,14 +116,27 @@ export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVeranderi
         volg += 1;
         const w = { nr: volg, app, sleutel, min: false, vol: false, snap: null, z: 0 };
         bouw(w);
-        w.inhoud = app.maak(ctx(w));
-        w.lijf.append(w.inhoud.el);
         wins.push(w);
         werk.append(w.el);
+        vul(w, ctx(w));
         kies(w, false);
         animeer(w.el, { opacity: 0, transform: "scale(.97)" }, { opacity: 1, transform: "none" }, 170);
         naarBinnen(w);
         return { w, nieuw: true };
+    }
+
+    /** De app in zijn venster zetten. Gaat dat mis, dan staat er in dat ene venster wat er is, en verder draait alles door. */
+    function vul(w, ctx) {
+        try {
+            w.inhoud = w.app.maak(ctx);
+        } catch (e) {
+            console.error(`${w.app.naam} did not start`, e);
+            w.inhoud = foutVlak(w.app, () => {
+                vul(w, ctx);
+                naarBinnen(w);
+            });
+        }
+        w.lijf.replaceChildren(w.inhoud.el);
     }
 
     function volgende(w) {
@@ -143,7 +157,7 @@ export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVeranderi
             if (sluiten) w.el.remove();
             else if (w.min) w.el.hidden = true;
         });
-        if (sluiten && w.inhoud.stop) w.inhoud.stop();
+        if (sluiten && w.inhoud.stop) w.inhoud.stop("dicht");
         teken();
         if (binnen) {
             if (actief) naarBinnen(actief);
@@ -171,6 +185,18 @@ export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVeranderi
         else zet(w, true, null);
     }
 
+    /** Windows-toets met een pijl: links en rechts een helft, omhoog groot, omlaag terug en daarna weg. */
+    function metWindowsToets(pijl) {
+        const w = actief;
+        if (!w || schil() !== "desktop") return false;
+        if (pijl === "ArrowLeft") zet(w, false, "links");
+        else if (pijl === "ArrowRight") zet(w, false, "rechts");
+        else if (pijl === "ArrowUp") zet(w, true, null);
+        else if (w.vol || w.snap) zet(w, false, null);
+        else weg(w, false);
+        return true;
+    }
+
     function menu(w, bij, opener) {
         const vrij = schil() === "desktop";
         const los = vrij && !w.vol && !w.snap;
@@ -187,7 +213,7 @@ export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVeranderi
         ], { bij, opener, label: `${w.titel} window` });
     }
 
-    /** Slepen zonder muis: pijltjes bewegen, Enter houdt het, Escape zet het terug. */
+    /** Slepen zonder muis: pijltjes bewegen, Enter houdt het, Escape zet het terug. Gaat de focus ergens anders heen, dan is het klaar. */
     function metPijlen(w, soort) {
         const oud = { x: w.x, y: w.y, b: w.b, h: w.h };
         meld(`Arrow keys ${soort === "move" ? "move" : "resize"} the window. Enter keeps it, Escape puts it back.`);
@@ -197,6 +223,7 @@ export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVeranderi
             w.el.classList.remove("is-toets");
             document.removeEventListener("keydown", toets, true);
             document.removeEventListener("pointerdown", klaar, true);
+            w.kop.removeEventListener("blur", klaar);
         };
         function toets(e) {
             if (!wins.includes(w)) return klaar();
@@ -220,6 +247,7 @@ export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVeranderi
         }
         document.addEventListener("keydown", toets, true);
         document.addEventListener("pointerdown", klaar, true);
+        w.kop.addEventListener("blur", klaar);
     }
 
     /* ---------- muis en vinger ---------- */
@@ -338,6 +366,8 @@ export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVeranderi
         zichtbaar,
         sluit: (w) => weg(w, true),
         minimaliseer: (w) => weg(w, false),
+        maximaliseer: (w) => { if (!w.vol) zet(w, true, null); },
+        metWindowsToets,
         /** Alleen pocket: terug naar een van de schermen zonder app. */
         naarHuis() { actief = null; teken(); },
         titel(w, titel, sub) {
@@ -360,6 +390,6 @@ export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVeranderi
             if (!actief && schil() !== "pocket") actief = opHoogte()[0] || null;
             teken();
         },
-        stop() { for (const w of wins) if (w.inhoud.stop) w.inhoud.stop(); wins = []; }
+        stop() { for (const w of wins) if (w.inhoud.stop) w.inhoud.stop("uit"); wins = []; }
     };
 }

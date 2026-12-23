@@ -1,24 +1,37 @@
 /**
- * Terminal: gewone bestandsopdrachten op het bestandssysteem in het geheugen.
+ * Terminal: gewone bestandsopdrachten, en scripts draaien.
  *
- * SCRIPTS STAAN UIT (besluit A6-2, ontwerp-vm.md 23.9). Deze module importeert de interpreter niet, dus er is niets om te omzeilen:
- * `run`, `python` en een direct aangeroepen pad geven allemaal dezelfde melding. Zoeken is letterlijk, zonder reguliere expressie,
- * zodat een vreemd patroon de tab niet kan laten hangen.
+ * Een script op de voorgrond houdt de terminal bezet, ook als het op `input()` wacht. ps, jobs, top, status, kill en killall werken
+ * dan gewoon door, een opdracht voor bestanden krijgt "Terminal busy", en elke andere regel is het antwoord voor het script. Met `&`
+ * erachter draait het op de achtergrond. De interpreter komt pas binnen bij het eerste script (diensten.js).
+ *
+ * Zoeken is letterlijk, met alleen `*` als joker en zonder reguliere expressie op wat iemand typt: zo kan een vreemd patroon de tab
+ * niet laten hangen.
  */
-import { basis, mapVan, naamFout, plak, vast, verplaats, verwijder } from "../bestanden.js";
+import { basis, dicht, mapVan, naamFout, plak, vast, verplaats, verwijder } from "../bestanden.js";
 import { h } from "../dom.js";
 import { icoon } from "../icons.js";
+import { grootte } from "../status.js";
 
-const SCRIPT = new Set(["run", "python", "python3", "py", "node", "sh", "bash", "zsh", "pwsh", "powershell", "ruby", "perl", "exec", "source", "."]);
 const MAX_REGELS = 1500;
 const MAX_TEKST = 200000;
+/** Werkt ook terwijl een script wacht: hiermee beheer je het. */
+const BEHEER = new Set(["ps", "jobs", "top", "status", "kill", "killall"]);
+/** Deze woorden zijn nooit een antwoord aan een script. Je denkt dan dat je in de terminal zit, en dat zeggen we. */
+const NIET_NU = new Set(["ls", "cd", "pwd", "cat", "mkdir", "touch", "edit", "open", "files", "browser", "chmod", "python", "python3", "run", "find", "tree", "du", "head", "tail", "grep"]);
+const EIND = new Set(["terminated", "completed", "failed"]);
 
 const HULP = [
-    ["ls [folder]", "list a folder"], ["cd [folder]", "go to a folder"], ["pwd", "show where you are"], ["tree [folder]", "show a folder as a tree"],
-    ["cat <file>", "print a file"], ["head, tail <file>", "first or last ten lines"], ["grep <text> <file>", "lines that contain a text"], ["find <text>", "names that contain a text"],
-    ["mkdir <folder>", "make a folder"], ["touch <file>", "make an empty file"], ["echo <text> > <file>", "write a text to a file"],
-    ["mv <from> <to>", "move or rename"], ["rm <name>", "delete, with Undo"], ["open <name>", "open in Files or Text Editor"],
-    ["history, clear, date, whoami, exit", "the usual"]
+    ["Files and folders", [
+        ["ls [-alR] [folder]", "list a folder: -a hidden, -l details, -R everything below"], ["cd [folder]", "go to a folder, cd alone goes home"], ["pwd", "show where you are"],
+        ["tree [folder]", "show a folder as a tree"], ["du [folder]", "show what takes up space"], ["find [folder] -name <text>", "names that match, * stands for anything"],
+        ["cat <file>", "print a file"], ["head, tail [-n N] <file>", "first or last lines, ten unless you say so"], ["grep [-i] <text> <file>", "lines with a text, -i ignores capitals"],
+        ["mkdir <folder>", "make a folder, and the ones above it"], ["touch <file>", "make an empty file"], ["echo <text> > <file>", "write a text to a file, >> adds to it"],
+        ["mv <from> <to>", "move or rename"], ["rm <name>", "delete, with Undo"], ["chmod +x <file>", "mark a script so ./ can run it"]]],
+    ["Apps", [["open <name>", "open in Files or BuckyCode"], ["edit <file>", "open in BuckyCode, made if it is new"], ["files", "open Files"], ["browser [address]", "open the Browser, at an address if you like"]]],
+    ["Scripts", [["run <file.py> [words]", "run a script, python does the same"], ["./<file.py>", "run it by its path, after chmod +x"], ["run <file.py> &", "run it in the background"],
+        ["ps, jobs, top", "everything, or only what is running"], ["status [pid]", "one process in detail"], ["kill <pid>, killall <name>", "stop a process"], ["fg", "show what holds this terminal"]]],
+    ["Also", [["history, clear, date, whoami, exit", "the usual"], ["Tab", "complete a name"], ["Up and Down", "earlier commands"], ["Ctrl + C", "stop the running script"]]]
 ];
 
 /** Woorden met aanhalingstekens bij elkaar; `>` en `>>` zijn losse tekens. */
@@ -50,60 +63,120 @@ export function ontleed(regel) {
     return uit;
 }
 
+/** Past een naam bij een patroon? `*` staat voor willekeurig wat; zonder `*` is het "komt erin voor". Hoofdletters tellen niet. */
+export function past(naam, patroon) {
+    const n = naam.toLowerCase();
+    const delen = patroon.toLowerCase().split("*");
+    if (delen.length === 1) return n.includes(delen[0]);
+    const eind = delen.pop();
+    const begin = delen.shift();
+    if (!n.startsWith(begin)) return false;
+    let bij = begin.length;
+    for (const d of delen) {
+        const i = n.indexOf(d, bij);
+        if (i < 0) return false;
+        bij = i + d.length;
+    }
+    return n.length - eind.length >= bij && n.endsWith(eind);
+}
+
+/** Vlaggen (`-al`) los van de rest. `met` zijn vlaggen die het volgende woord opeten, zoals `-n 5`. */
+function vlaggen(args, ...met) {
+    const uit = { vlag: new Set(), waarde: {}, rest: [] };
+    for (let i = 0; i < args.length; i += 1) {
+        const a = args[i];
+        if (met.includes(a)) {
+            i += 1;
+            uit.waarde[a] = args[i];
+        } else if (a.length > 1 && a.startsWith("-")) for (const c of a.slice(1)) uit.vlag.add(c);
+        else uit.rest.push(a);
+    }
+    return uit;
+}
+
+/** Een pad zoals je het zou typen: met aanhalingstekens als dat nodig is. */
+const citeer = (pad) => (!/[\s"'>&]/.test(pad) ? pad : pad.includes('"') ? `'${pad}'` : `"${pad}"`);
+const isPad = (woord) => /^(\.{1,2}|~)?\//.test(woord);
+
 export const terminalApp = {
     id: "terminal",
     naam: "Terminal",
     icoon: "terminal",
-    maat: [720, 460],
+    maat: [760, 480],
+    vast: true,
+    uitleg: "Commands for your files, and a place to run scripts.",
     maak(ctx) {
-        const { fs } = ctx;
+        const { fs, diensten } = ctx;
         let map = fs.homePath;
+        /** Het script dat de terminal bezet houdt: { naam, pid, vraag, stap }. `vraag` is null zolang het niet op een antwoord wacht. */
+        let loopt = null;
+        let motor = null;
+        let weg = false;
         const oud = [];
         let bij = 0;
         const uitvoer = h("div", { class: "os-term-uit", role: "log", "aria-label": "Terminal output" });
-        const wie = h("span", { class: "os-term-wie", text: `${fs.username}@buckyvm` });
         const waar = h("span", { class: "os-term-waar" });
+        const ps = h("span", { class: "os-term-ps", "aria-hidden": "true" });
         const veld = h("input", { type: "text", "aria-label": "Command", autocomplete: "off", autocapitalize: "off", autocorrect: "off", spellcheck: "false", enterkeyhint: "go" });
-        const scherm = h("div", { class: "os-term-scherm" }, uitvoer, h("div", { class: "os-term-rij" }, h("span", { class: "os-term-ps", "aria-hidden": "true" }, wie, ":", waar, "$"), veld));
+        /** Ctrl+C als knop: op een telefoon is er geen Ctrl, en wie het niet kent zit anders vast in een menu. */
+        const bStop = h("button", { type: "button", class: "os-term-stop", hidden: true, text: "Stop", onclick: () => { stopNu(); veld.focus({ preventScroll: true }); } });
+        const scherm = h("div", { class: "os-term-scherm" }, uitvoer, h("div", { class: "os-term-rij" }, ps, veld, bStop));
         const hulp = h("div", { class: "os-term-hulp", role: "group", "aria-label": "Extra keys" });
         const el = h("div", { class: "os-term" }, scherm, hulp);
 
         const kort = (p) => (p === fs.homePath ? "~" : p.startsWith(`${fs.homePath}/`) ? `~${p.slice(fs.homePath.length)}` : p);
         const abs = (p) => fs.resolve(map, p);
-        const zeg = (tekst, klasse) => {
-            uitvoer.append(h("div", { class: klasse, text: tekst }));
+        const onder = () => { scherm.scrollTop = scherm.scrollHeight; };
+        const voeg = (knoop) => {
+            uitvoer.append(knoop);
             while (uitvoer.childElementCount > MAX_REGELS) uitvoer.firstElementChild.remove();
         };
+        const zeg = (tekst, klasse) => voeg(h("div", { class: klasse, text: tekst }));
         const fout = (tekst) => zeg(tekst, "is-fout");
-        const naamVan = (k) => (k.type === "dir" ? `${k.name}/` : k.name);
+        const stil = (tekst) => zeg(tekst, "is-stil");
+        const goed = (tekst) => zeg(tekst, "is-goed");
+        /** Rijen van twee: naast elkaar als het past, anders onder elkaar. */
+        const paren = (rijen) => voeg(h("div", { class: "os-term-paren" }, rijen.map(([a, b]) => h("p", {}, h("span", { text: a }), " ", h("span", { text: b })))));
+        const naamVan = (k) => `${k.name}${k.type === "dir" ? "/" : k.node && k.node.flags.executable ? "*" : ""}`;
+        const zichtbaar = (p, alles) => fs.list(p).filter((k) => alles || !k.name.startsWith("."));
 
         function lees(cmd, p) {
-            if (!p) return fout(`${cmd}: which file?`);
-            const doel = abs(p);
-            if (!fs.exists(doel)) return fout(`${cmd}: ${p}: no such file`);
-            if (fs.isDir(doel)) return fout(`${cmd}: ${p}: is a folder`);
-            return fs.read(doel).content;
+            if (!p) return fout(`${cmd}: missing file operand`);
+            const r = fs.read(abs(p));
+            if (r.ok) return r.content;
+            return fout(`${cmd}: ${p}: ${fs.isDir(abs(p)) ? "Is a directory" : "No such file or directory"}`);
         }
-        /** Mag hier een bestand of map met deze naam komen? */
-        function plekVoor(cmd, p) {
+        const mapVoor = (cmd, p) => {
+            const doel = p ? abs(p) : map;
+            return fs.isDir(doel) ? doel : fout(`${cmd}: ${p}: ${fs.exists(doel) ? "Not a directory" : "No such file or directory"}`);
+        };
+        /** Mag hier een bestand of map met deze naam komen? Geeft het hele pad, of niets na een melding. */
+        function plekVoor(cmd, p, bestaatMag) {
             if (!p) return fout(`${cmd}: missing name`);
             const doel = abs(p);
-            if (!doel.startsWith(`${fs.homePath}/`)) return fout(`${cmd}: ${p}: you can only write in your home folder`);
-            if (!fs.isDir(mapVan(doel))) return fout(`${cmd}: ${p}: no such folder`);
-            return doel;
-        }
-        function nieuw(cmd, p) {
-            const doel = plekVoor(cmd, p);
-            if (!doel) return undefined;
-            const mis = naamFout(fs, mapVan(doel), basis(doel));
+            if (dicht(fs, doel)) return fout(`${cmd}: ${p}: this folder is read only`);
+            if (!fs.isDir(mapVan(doel))) return fout(`${cmd}: ${p}: no such folder to put it in`);
+            const mis = bestaatMag && fs.exists(doel) ? null : naamFout(fs, mapVan(doel), basis(doel));
             return mis ? fout(`${cmd}: ${p}: ${mis}`) : doel;
         }
 
+        /* ---------- processen ---------- */
+        const lijst = (soort) => (diensten.processen() ? diensten.processen()[soort]() : []);
+        function tabel(titel, rijen) {
+            stil(titel);
+            if (!rijen.length) return stil("(no processes)");
+            return voeg(h("table", { class: "os-term-tabel" }, h("thead", {}, h("tr", {}, ["PID", "STATE", "PROG", "OWNER", "NAME"].map((t) => h("th", { scope: "col", text: t })))),
+                h("tbody", {}, rijen.map((p) => h("tr", { "data-staat": p.state }, [p.pid, p.state, p.progress != null ? `${p.progress}%` : "-", p.owner || "", `${p.name}${p.background ? " &" : ""}`].map((t) => h("td", { text: String(t) })))))));
+        }
+        const proces = (pid) => (diensten.processen() ? diensten.processen().get(parseInt(pid, 10)) : null);
+
         const OPDRACHT = {
             help() {
-                const breed = Math.max(...HULP.map(([a]) => a.length));
-                zeg(HULP.map(([a, b]) => `${a.padEnd(breed + 2)}${b}`).join("\n"));
-                zeg("Scripts are off here for now.", "is-stil");
+                for (const [kop, rijen] of HULP) {
+                    zeg(kop, "is-kop");
+                    paren(rijen);
+                }
+                stil("What you make here shows up right away in Files and BuckyCode.");
             },
             pwd: () => zeg(map),
             whoami: () => zeg(fs.username),
@@ -111,130 +184,334 @@ export const terminalApp = {
             clear: () => uitvoer.replaceChildren(),
             history: () => zeg(oud.map((r, i) => `${String(i + 1).padStart(4)}  ${r}`).join("\n")),
             exit: () => ctx.sluit(),
-            ls([p]) {
-                const doel = p && !p.startsWith("-") ? abs(p) : map;
-                if (!fs.exists(doel)) return fout(`ls: ${p}: no such file or folder`);
-                const lijst = fs.isDir(doel) ? fs.list(doel) : [{ name: basis(doel), type: "file" }];
-                return zeg(lijst.length ? lijst.map(naamVan).join("\n") : "(empty)", lijst.length ? "is-lijst" : "is-stil");
+            ls(args) {
+                const { vlag, rest: [p] } = vlaggen(args);
+                const doel = abs(p || ".");
+                const knoop = fs.get(doel);
+                if (!knoop) return fout(`ls: cannot access '${p}': No such file or directory`);
+                const lang = (k) => `${k.type === "dir" ? "d" : "-"}${k.node.flags.executable ? "x" : "-"}  ${(k.type === "dir" ? "-" : String(k.node.size)).padStart(7)}  ${naamVan(k)}`;
+                const toon = (rijen) => (rijen.length ? zeg(rijen.map(vlag.has("l") ? lang : naamVan).join("\n"), vlag.has("l") ? "" : "is-lijst") : stil("(empty)"));
+                if (knoop.type !== "dir") return toon([{ name: knoop.name, type: "file", node: knoop }]);
+                const loop = (q) => {
+                    zeg(`${kort(q)}:`, "is-kop");
+                    const rijen = zichtbaar(q, vlag.has("a"));
+                    toon(rijen);
+                    for (const k of rijen) if (k.type === "dir") loop(k.path);
+                };
+                return vlag.has("R") ? loop(doel) : toon(zichtbaar(doel, vlag.has("a")));
             },
             cd([p]) {
                 const doel = p ? abs(p) : fs.homePath;
-                if (!fs.isDir(doel)) return fout(`cd: ${p}: ${fs.exists(doel) ? "not a folder" : "no such folder"}`);
+                if (!fs.isDir(doel)) return fout(`cd: no such directory: ${p}`);
                 map = doel;
                 return undefined;
             },
             tree([p]) {
-                const doel = p ? abs(p) : map;
-                if (!fs.isDir(doel)) return fout(`tree: ${p}: no such folder`);
+                const doel = mapVoor("tree", p);
+                if (!doel) return;
                 const regels = [kort(doel)];
                 const loop = (m, voor) => fs.list(m).forEach((k, i, alle) => {
-                    if (regels.length > 400) return;
                     const eind = i === alle.length - 1;
                     regels.push(`${voor}${eind ? "└ " : "├ "}${naamVan(k)}`);
                     if (k.type === "dir") loop(k.path, `${voor}${eind ? "  " : "│ "}`);
                 });
                 loop(doel, "");
-                return zeg(regels.join("\n"));
+                zeg(regels.join("\n"));
             },
-            cat(a) { for (const p of a.length ? a : [""]) { const t = lees("cat", p); if (t !== undefined) zeg(t); } },
-            head([p]) { const t = lees("head", p); if (t !== undefined) zeg(t.split("\n").slice(0, 10).join("\n")); },
-            tail([p]) { const t = lees("tail", p); if (t !== undefined) zeg(t.replace(/\n$/, "").split("\n").slice(-10).join("\n")); },
-            grep([wat, p]) {
-                if (!wat || !p) return fout("grep: use grep <text> <file>");
+            du([p]) {
+                const doel = abs(p || ".");
+                if (!fs.exists(doel)) return fout(`du: '${p}': No such file or directory`);
+                const som = (q) => (fs.isDir(q) ? fs.list(q).reduce((s, k) => s + som(k.path), 0) : fs.get(q).size);
+                const onderdelen = fs.isDir(doel) ? fs.list(doel).filter((k) => k.type === "dir").map((k) => k.path) : [];
+                return zeg([...onderdelen, doel].map((q) => `${grootte(som(q)).padStart(9)}  ${kort(q)}`).join("\n"));
+            },
+            find(args) {
+                const { waarde, rest: [een] } = vlaggen(args, "-name");
+                // `find <map>`, `find <map> -name <tekst>`, en korter: `find <tekst>` zoekt vanaf hier.
+                const isPlek = een !== undefined && fs.exists(abs(een));
+                if (een !== undefined && !isPlek && waarde["-name"] !== undefined) return fout(`find: '${een}': No such file or directory`);
+                const patroon = waarde["-name"] ?? (isPlek ? "" : een ?? "");
+                const raak = [];
+                const loop = (q) => {
+                    if (past(basis(q), patroon)) raak.push(kort(q));
+                    if (fs.isDir(q)) for (const k of fs.list(q)) loop(k.path);
+                };
+                loop(isPlek ? abs(een) : map);
+                return raak.length ? zeg(raak.join("\n")) : stil("(no matches)");
+            },
+            cat(args) { for (const p of args.length ? args : [""]) { const t = lees("cat", p); if (t !== undefined) (t ? zeg : stil)(t || "(empty file)"); } },
+            head: (args) => stuk("head", args),
+            tail: (args) => stuk("tail", args),
+            grep(args) {
+                const { vlag, rest: [wat, p] } = vlaggen(args);
+                if (!wat || !p) return fout("grep: usage: grep [-i] <text> <file>");
                 const t = lees("grep", p);
                 if (t === undefined) return undefined;
-                const raak = t.split("\n").filter((r) => r.toLowerCase().includes(wat.toLowerCase()));
-                return raak.length ? zeg(raak.join("\n")) : zeg("grep: no match", "is-stil");
+                const klein = (s) => (vlag.has("i") ? s.toLowerCase() : s);
+                const raak = t.split("\n").filter((r) => klein(r).includes(klein(wat)));
+                return raak.length ? zeg(raak.join("\n")) : stil("(no matches)");
             },
-            find([wat]) {
-                const v = (wat || "").replaceAll("*", "").toLowerCase();
-                const raak = [];
-                const loop = (m) => fs.list(m).forEach((k) => {
-                    if (raak.length < 200 && k.name.toLowerCase().includes(v)) raak.push(kort(k.path));
-                    if (k.type === "dir") loop(k.path);
-                });
-                loop(map);
-                return raak.length ? zeg(raak.join("\n")) : zeg("find: no match", "is-stil");
+            mkdir(args) {
+                if (!args.length) fout("mkdir: missing directory operand");
+                for (const p of args) {
+                    let plek = "/";
+                    let mis = dicht(fs, abs(p)) ? "this folder is read only" : fs.exists(abs(p)) ? "already exists" : null;
+                    for (const deel of abs(p).split("/").filter(Boolean)) {
+                        const nieuw = plak(plek, deel);
+                        if (!fs.exists(nieuw)) mis ??= naamFout(fs, plek, deel);
+                        else if (!fs.isDir(nieuw)) mis ??= `${kort(nieuw)} is a file`;
+                        plek = nieuw;
+                    }
+                    const r = mis ? { error: `${p}: ${mis}` } : fs.mkdir(plek, { recursive: true, owner: fs.username, source: "mkdir" });
+                    if (r.ok) goed(`created directory ${kort(plek)}`);
+                    else fout(`mkdir: ${r.error}`);
+                }
             },
-            mkdir([p]) { const doel = nieuw("mkdir", p); if (doel) fs.mkdir(doel); },
-            touch([p]) {
-                if (p && fs.exists(abs(p))) return;
-                const doel = nieuw("touch", p);
-                if (doel) fs.touch(doel);
+            touch(args) {
+                if (!args.length) fout("touch: missing file operand");
+                for (const p of args) {
+                    const doel = plekVoor("touch", p, true);
+                    if (doel && fs.touch(doel, { owner: fs.username, source: "touch" }).ok) goed(`touched ${kort(doel)}`);
+                }
             },
-            echo: (a) => zeg(a.join(" ")),
+            echo: (args) => zeg(args.join(" ")),
             mv([van, naar]) {
-                if (!van || !naar) return fout("mv: use mv <from> <to>");
+                if (!van || !naar) return fout("mv: usage: mv <from> <to>");
                 const bron = abs(van);
-                if (!fs.exists(bron)) return fout(`mv: ${van}: no such file or folder`);
-                const doel = nieuw("mv", fs.isDir(abs(naar)) ? plak(abs(naar), basis(bron)) : naar);
+                if (!fs.exists(bron)) return fout(`mv: ${van}: No such file or directory`);
+                const doel = plekVoor("mv", fs.isDir(abs(naar)) ? plak(abs(naar), basis(bron)) : naar);
                 if (!doel) return undefined;
-                const r = verplaats(fs, bron, doel);
+                const r = verplaats(fs, bron, doel, ctx.bus);
                 return r.ok ? undefined : fout(`mv: ${r.error}`);
             },
-            rm(a) {
-                const p = a.filter((x) => !x.startsWith("-"))[0];
+            rm(args) {
+                const { rest: [p] } = vlaggen(args);
                 if (!p) return fout("rm: missing name");
                 const doel = abs(p);
-                if (!fs.exists(doel)) return fout(`rm: ${p}: no such file or folder`);
+                if (!fs.exists(doel)) return fout(`rm: ${p}: No such file or directory`);
                 if (vast(fs, doel) || map === doel || map.startsWith(`${doel}/`)) return fout(`rm: ${p}: in use by the system`);
                 const herstel = verwijder(fs, doel);
                 return ctx.meld(`Deleted ${basis(doel)}.`, { naam: "Undo", doe: herstel });
             },
+            chmod([hoe, p]) {
+                if (!hoe || !p) return fout("chmod: usage: chmod +x <file>");
+                if (hoe !== "+x" && hoe !== "-x") return fout(`chmod: unsupported mode '${hoe}' (use +x or -x)`);
+                const doel = abs(p);
+                if (!fs.exists(doel)) return fout(`chmod: cannot access '${p}': No such file or directory`);
+                if (fs.isDir(doel)) return fout(`chmod: '${p}': Is a directory`);
+                fs.setFlag(doel, "executable", hoe === "+x");
+                return goed(`${hoe === "+x" ? "marked executable" : "cleared executable bit"}: ${kort(doel)}`);
+            },
             open([p]) {
+                if (p === "files" && !fs.exists(abs(p))) return OPDRACHT.files();
                 const doel = abs(p || ".");
-                return fs.exists(doel) ? ctx.openPad(doel) : fout(`open: ${p}: no such file or folder`);
-            }
+                if (!fs.exists(doel)) return fout(`open: ${p}: No such file or directory`);
+                return ctx.openPad(doel);
+            },
+            files() { ctx.open("files"); },
+            edit([p]) {
+                if (!p) return fout("edit: missing file operand");
+                if (fs.isDir(abs(p))) return fout(`edit: ${p}: Is a directory`);
+                const doel = fs.exists(abs(p)) ? abs(p) : plekVoor("edit", p);
+                if (!doel) return undefined;
+                if (!fs.exists(doel)) fs.touch(doel, { owner: fs.username, source: "edit" });
+                return ctx.open("buckycode", { pad: doel });
+            },
+            browser(args) { ctx.open("browser", { adres: args.join(" ").trim() }); },
+
+            run: (args, achter) => script("run", args, achter),
+            python: (args, achter) => script("python", args, achter),
+            python3: (args, achter) => script("python", args, achter),
+            ps: () => tabel("PROCESSES", lijst("list")),
+            jobs: () => tabel("JOBS (active)", lijst("active")),
+            top() {
+                const s = diensten.processen() ? diensten.processen().stats() : { total: 0 };
+                stil(`tasks ${s.total}, running ${s.running || 0}, waiting ${s.waiting || 0}, sleeping ${s.sleeping || 0}, done ${(s.completed || 0) + (s.failed || 0) + (s.terminated || 0)}`);
+                tabel("ACTIVE", lijst("active"));
+            },
+            status([pid]) {
+                const p = pid ? proces(pid) : diensten.processen() && diensten.processen().foreground();
+                if (!p) return stil(pid ? `status: no such process: ${pid}` : "status: no active foreground process");
+                stil(`PID ${p.pid}`);
+                return paren([["NAME", p.name], ["STATE", p.state], ["OWNER", p.owner], p.progress != null && ["PROGRESS", `${p.progress}%`], ["ELAPSED", `${Math.max(0, Math.round(p.elapsedMs || 0))} ms`], p.exitCode != null && ["EXIT", String(p.exitCode)]].filter(Boolean));
+            },
+            kill([pid]) {
+                if (!pid) return fout("kill: usage: kill <pid>");
+                const p = proces(pid);
+                if (!p) return fout(`kill: no such process: ${pid}`);
+                return diensten.processen().kill(p.pid) ? goed(`terminated PID ${p.pid} (${p.name})`) : fout(`kill: PID ${p.pid} is already ${p.state}`);
+            },
+            killall([naam]) {
+                if (!naam) return fout("killall: usage: killall <name>");
+                const n = diensten.processen() ? diensten.processen().killall(naam) : 0;
+                return n ? goed(`terminated ${n} process(es) named ${naam}`) : stil(`killall: no active process named ${naam}`);
+            },
+            fg() {
+                const p = diensten.processen() && diensten.processen().foreground();
+                stil(p ? `foreground: ${p.name} (PID ${p.pid}), ${p.state}` : "fg: no current job");
+            },
+            bg: () => stil("bg: put & after a command to run it in the background, for example: run scanner.py &")
         };
+
+        function stuk(cmd, args) {
+            const kortweg = args.find((a) => /^-\d+$/.test(a));
+            const { waarde, rest: [p] } = vlaggen(args.filter((a) => a !== kortweg), "-n");
+            const t = lees(cmd, p);
+            if (t === undefined) return;
+            const n = Math.max(1, parseInt(waarde["-n"] ?? (kortweg || "").slice(1), 10) || 10);
+            const regels = t.replace(/\n$/, "").split("\n");
+            zeg((cmd === "head" ? regels.slice(0, n) : regels.slice(-n)).join("\n"));
+        }
+
+        /* ---------- scripts ---------- */
+        function script(cmd, [p, ...argv], achter) {
+            if (!p) return fout(`${cmd}: usage: ${cmd} <file.py> [words]`);
+            const doel = abs(p);
+            if (!fs.exists(doel)) return fout(`${cmd}: can't open file '${p}': No such file or directory`);
+            if (fs.isDir(doel)) return fout(`${cmd}: '${p}': Is a directory`);
+            if (!/\.py$/i.test(doel)) return fout(`${cmd}: '${p}': not a runnable (.py) file`);
+            return draai(doel, argv, achter);
+        }
+        /** Een pad als opdracht (`./tool.py`), zoals in een echte shell: dan moet het bestand uitvoerbaar gemaakt zijn. */
+        function direct(p, argv, achter) {
+            const k = fs.get(abs(p));
+            if (!k) return fout(`${p}: No such file or directory`);
+            if (k.type === "dir") return fout(`${p}: Is a directory`);
+            if (!k.flags.executable) return fout(`${p}: Permission denied. Run this first: chmod +x ${p}`);
+            if (!/\.py$/i.test(k.name)) return fout(`${p}: nothing in the VM can run this kind of file`);
+            return draai(abs(p), argv, achter);
+        }
+
+        async function draai(pad, argv, achter) {
+            const naam = basis(pad);
+            const opties = { argv, user: diensten.speler, owner: "terminal", stdout: (r) => { zeg(r); onder(); }, notify: (kop, tekst) => ctx.meld(tekst ? `${kop}: ${tekst}` : String(kop)) };
+            if (!achter) loopt = { naam, pid: null, vraag: null, stap: null };
+            tekenPs();
+            try {
+                motor = await diensten.scripts(pad);
+                if (weg) return;
+                if (achter) await draaiAchter(pad, naam, opties);
+                else {
+                    motor.runBanner(naam).forEach(stil);
+                    const s = await motor.startSession(fs, pad, { ...opties, exclusive: true });
+                    if (!s.ok) throw new Error(s.error);
+                    if (weg) return void diensten.processen().kill(s.pid);
+                    Object.assign(loopt, { pid: s.pid, stap: s.step });
+                    stil(`PID ${s.pid} Started.`);
+                    verder(s.step());
+                }
+            } catch (e) {
+                fout(motor ? `run: ${e.message}` : "run: the script engine did not load. Check your connection and try again.");
+                if (!achter) loopt = null;
+            }
+            tekenPs();
+            onder();
+        }
+        async function draaiAchter(pad, naam, opties) {
+            stil(`[bg] ${naam} launched`);
+            const r = await motor.executeFile(fs, pad, { ...opties, background: true });
+            if (r.ok) return goed(`[bg] PID ${r.pid} (${naam}) completed`);
+            fout(`[bg] PID ${r.pid} (${naam}) failed`);
+            return r.errorInfo ? motor.errorBlock(naam, r.errorInfo).forEach(fout) : fout(r.error || "failed");
+        }
+        /** Een stap van het script: het wacht op een antwoord, of het is klaar. */
+        function verder(stap) {
+            if (stap.status === "input") loopt.vraag = stap.prompt ? `${stap.prompt} ` : "> ";
+            else {
+                const r = stap.result || {};
+                if (r.ok) motor.completeBanner(r.durationMs).forEach(stil);
+                else if (r.errorInfo) motor.errorBlock(loopt.naam, r.errorInfo).forEach(fout);
+                else fout(r.error || "run failed");
+                loopt = null;
+            }
+            tekenPs();
+        }
+        /** Na kill of killall: hield dit proces de terminal bezet, dan is hij nu vrij. */
+        function nogBezig() {
+            const p = loopt && loopt.pid !== null && proces(loopt.pid);
+            if (!p || !EIND.has(p.state)) return;
+            stil(`[killed] ${loopt.naam} (PID ${loopt.pid}) ended.`);
+            loopt = null;
+        }
+
+        const bezet = () => fout(loopt.pid === null ? `Terminal busy. ${loopt.naam} is starting.` : `Terminal busy. Active process: ${loopt.naam} (PID ${loopt.pid}). Use ps / kill ${loopt.pid}.`);
+
+        function stopNu() {
+            if (!loopt || loopt.pid === null) return;
+            diensten.processen().kill(loopt.pid);
+            nogBezig();
+            tekenPs();
+            onder();
+        }
+
+        /** Een regel terwijl een script de terminal bezet houdt. */
+        function antwoord(regel) {
+            const [woord = ""] = regel.trim().split(/\s+/);
+            const vraag = loopt.vraag || "";
+            if (BEHEER.has(woord.toLowerCase())) {
+                voerUit(regel);
+                nogBezig();
+            } else if (loopt.vraag === null || NIET_NU.has(woord.toLowerCase()) || isPad(woord)) {
+                zeg(`${vraag}${regel}`, "is-regel");
+                bezet();
+            } else {
+                zeg(`${vraag}${regel}`, "is-regel");
+                loopt.vraag = null;
+                verder(loopt.stap(regel));
+            }
+        }
 
         function voerUit(regel) {
             zeg(`${kort(map)}$ ${regel}`, "is-regel");
-            const delen = ontleed(regel);
+            const kaal = regel.trimEnd();
+            const achter = kaal.endsWith("&");
+            const delen = ontleed(achter ? kaal.slice(0, -1) : regel);
             if (!delen) return fout("A quote is still open.");
             if (!delen.length) return undefined;
             const pijl = delen.findIndex((d) => d.pijl);
             const [cmd = "", ...args] = (pijl < 0 ? delen : delen.slice(0, pijl)).map((d) => d.t);
             const naam = cmd.toLowerCase();
-            if (SCRIPT.has(naam) || /^(\.{1,2}|~)?\//.test(cmd)) return zeg("Scripts are off here for now. Everything else in this terminal works.", "is-let-op");
-            if (pijl >= 0) {
-                const doelen = delen.slice(pijl + 1);
-                if (naam !== "echo" || doelen.length !== 1 || !doelen[0].t) return fout("Only echo <text> > <file> can write to a file.");
-                const doel = plekVoor("echo", doelen[0].t);
-                if (!doel) return undefined;
-                if (fs.isDir(doel)) return fout(`echo: ${doelen[0].t}: is a folder`);
-                const voor = delen[pijl].pijl === ">>" && fs.exists(doel) ? fs.read(doel).content : "";
-                const tekst = `${voor}${args.join(" ")}\n`;
-                if (tekst.length > MAX_TEKST) return fout("echo: that file is getting too big");
-                if (!fs.exists(doel)) {
-                    const mis = naamFout(fs, mapVan(doel), basis(doel));
-                    if (mis) return fout(`echo: ${mis}`);
-                }
-                fs.write(doel, tekst, { create: true });
-                return undefined;
-            }
-            if (Object.hasOwn(OPDRACHT, naam)) return OPDRACHT[naam](args);
-            return fout(`${cmd}: command not found`);
+            if (pijl >= 0) return schrijf(naam, args, delen[pijl].pijl, delen.slice(pijl + 1));
+            if (Object.hasOwn(OPDRACHT, naam)) return OPDRACHT[naam](args, achter);
+            return isPad(cmd) ? direct(cmd, args, achter) : fout(`${cmd}: command not found`);
+        }
+        function schrijf(naam, args, pijl, doelen) {
+            if (naam !== "echo" || doelen.length !== 1 || !doelen[0].t) return fout("Only echo <text> > <file> can write to a file.");
+            const doel = plekVoor("echo", doelen[0].t, true);
+            if (!doel) return undefined;
+            if (fs.isDir(doel)) return fout(`echo: ${doelen[0].t}: Is a directory`);
+            const tekst = `${pijl === ">>" && fs.exists(doel) ? fs.read(doel).content : ""}${args.join(" ")}\n`;
+            if (tekst.length > MAX_TEKST) return fout("echo: that file is getting too big");
+            fs.write(doel, tekst, { create: true, owner: fs.username });
+            return undefined;
         }
 
         function tekenPs() {
             waar.textContent = kort(map);
-            ctx.titel("Terminal", kort(map));
+            const vraag = loopt && loopt.vraag;
+            ps.replaceChildren(...(loopt ? [h("span", { text: vraag || "" })] : [h("span", { class: "os-term-wie", text: `${fs.username}@buckyvm` }), ":", waar, "$"]));
+            veld.setAttribute("aria-label", vraag && vraag.trim() !== ">" ? vraag.trim() : loopt ? "Answer" : "Command");
+            bStop.hidden = !loopt || loopt.pid === null;
+            ctx.titel("Terminal", loopt ? loopt.naam : kort(map));
         }
         function vulAan() {
+            if (loopt) return false;
             const m = veld.value.match(/(\S*)$/)[1];
             const streep = m.lastIndexOf("/");
             const voor = m.slice(0, streep + 1);
             const deel = m.slice(streep + 1).toLowerCase();
-            const plek = abs(voor || ".");
-            const bestanden = fs.list(plek).filter((k) => k.name.toLowerCase().startsWith(deel)).map((k) => voor + naamVan(k));
-            const keuzes = /^\s*\S*$/.test(veld.value) && !voor ? Object.keys(OPDRACHT).filter((c) => c.startsWith(deel)).map((c) => `${c} `) : bestanden;
-            if (keuzes.length === 1) veld.value = veld.value.slice(0, veld.value.length - m.length) + keuzes[0];
-            else if (keuzes.length > 1) zeg(keuzes.map((k) => k.trim()).join("  "), "is-stil");
+            const bestanden = fs.list(abs(voor || ".")).filter((k) => k.name.toLowerCase().startsWith(deel)).map((k) => `${voor}${k.name}${k.type === "dir" ? "/" : ""}`);
+            const eerste = /^\s*\S*$/.test(veld.value) && !voor;
+            const keuzes = eerste ? Object.keys(OPDRACHT).filter((c) => c.startsWith(deel)).map((c) => `${c} `) : bestanden;
+            if (keuzes.length === 1) {
+                const heel = !eerste && /\s/.test(keuzes[0]) ? `"${keuzes[0]}"` : keuzes[0];
+                veld.value = veld.value.slice(0, veld.value.length - m.length) + heel;
+            } else if (keuzes.length > 1) stil(keuzes.map((k) => k.trim()).join("  "));
             onder();
             return keuzes.length > 0;
         }
-        const onder = () => { scherm.scrollTop = scherm.scrollHeight; };
         function uitOud(stap) {
+            if (loopt) return;
             bij = Math.max(0, Math.min(oud.length, bij + stap));
             veld.value = oud[bij] || "";
             veld.setSelectionRange(veld.value.length, veld.value.length);
@@ -246,9 +523,12 @@ export const terminalApp = {
                 e.preventDefault();
                 const regel = veld.value;
                 veld.value = "";
-                if (regel.trim() && oud[oud.length - 1] !== regel) oud.push(regel);
-                bij = oud.length;
-                voerUit(regel);
+                if (loopt) antwoord(regel);
+                else {
+                    if (regel.trim() && oud[oud.length - 1] !== regel) oud.push(regel);
+                    bij = oud.length;
+                    voerUit(regel);
+                }
                 tekenPs();
                 onder();
             } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
@@ -257,6 +537,9 @@ export const terminalApp = {
             } else if (e.key === "Tab" && !e.shiftKey && veld.value.trim()) {
                 // Alleen als er iets aan te vullen is: met een leeg veld gaat Tab gewoon verder, anders zit je hier vast.
                 if (vulAan()) e.preventDefault();
+            } else if (e.key.toLowerCase() === "c" && e.ctrlKey && loopt && loopt.pid !== null && !String(window.getSelection()) && veld.selectionStart === veld.selectionEnd) {
+                e.preventDefault();
+                stopNu();
             }
         });
         scherm.addEventListener("click", () => {
@@ -272,8 +555,31 @@ export const terminalApp = {
             hulp.append(b);
         }
 
-        zeg("Bucky VM terminal. Type help for the commands.", "is-stil");
+        /** Een andere app wil hier een script draaien (Run in Terminal in BuckyCode). Draait er al iets, dan blijft dat met rust. */
+        function vraag({ script }) {
+            if (!script || !fs.exists(script)) return;
+            const regel = `run ${citeer(kort(script))}`;
+            zeg(`${kort(map)}$ ${regel}`, "is-regel");
+            if (loopt) bezet();
+            else {
+                oud.push(regel);
+                bij = oud.length;
+                draai(script, [], false);
+            }
+            onder();
+        }
+
+        stil("Bucky VM terminal, on the same files as Files and BuckyCode.\nType help for the commands.");
         tekenPs();
-        return { el, focus: () => veld.focus({ preventScroll: true }) };
+        vraag(ctx.vraag);
+        return {
+            el,
+            vraag,
+            focus: () => veld.focus({ preventScroll: true }),
+            stop() {
+                weg = true;
+                if (loopt && loopt.pid !== null) diensten.processen().kill(loopt.pid);
+            }
+        };
     }
 };

@@ -7,18 +7,28 @@
  */
 import { API_URL } from "../../js/config.js";
 import { fetchMetDeadline, loginUrl, uitloggen } from "../../js/sessie.js";
+import { startPagina } from "../core/launch.js";
 
-/** Zonder schuine streep: de terugkeerlijst van de backend (safe_return_path) kent alleen een los .html-bestand. */
-export const LOGIN = loginUrl("vm.html");
+/** De loginlink. Zonder schuine streep: de terugkeerlijst van de backend (safe_return_path) kent alleen een los .html-bestand. */
+export const loginLink = (start) => loginUrl(startPagina(start));
+
+/**
+ * Een 401 is niet altijd "uitgelogd". De backend geeft hem ook als alleen Discord even niet antwoordt (backend/api/auth.py):
+ * dan staat er een `error` bij, is de sessie gewoon nog goed, en mag je werk niet weg. Uitgelogd is alleen wat hier staat.
+ */
+function isUitgelogd(body) {
+    if (!body || typeof body !== "object") return false;
+    if (body.code === "not_signed_in" || body.code === "session_invalid") return true;
+    return body.logged_in === false && !body.error;
+}
 
 export async function leesSessie() {
     try {
         const res = await fetchMetDeadline(`${API_URL}/api/me`, { credentials: "include" });
-        if (res.status === 401) return { stand: "uit" };
-        if (!res.ok) return { stand: "stil" };
+        if (!res.ok && res.status !== 401) return { stand: "stil" };
         const body = await res.json();
-        if (body && body.logged_in === false) return { stand: "uit" };
-        const u = body && body.logged_in === true && body.user;
+        if (isUitgelogd(body)) return { stand: "uit" };
+        const u = res.ok && body && body.logged_in === true && body.user;
         if (!u || !u.id || typeof u.username !== "string" || !u.username) return { stand: "stil" };
         return { stand: "in", user: { id: String(u.id), username: u.username, avatar: avatarUrl(u) } };
     } catch (_e) {
@@ -34,11 +44,11 @@ function avatarUrl(u) {
     return `https://cdn.discordapp.com/avatars/${id}/${hash}.webp?size=128`;
 }
 
-/** `true` als de server het uitloggen bevestigde. */
+/** "uit" als de server het bevestigde, "nee" als hij weigerde, "stil" als er geen antwoord kwam (dan weten we het niet). */
 export async function logUit() {
     try {
-        return await uitloggen();
+        return (await uitloggen()) ? "uit" : "nee";
     } catch (_e) {
-        return false;
+        return "stil";
     }
 }

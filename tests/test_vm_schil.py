@@ -1,9 +1,7 @@
-"""vm.html, fase 1a: de vlag, het lockscherm, de login en de schil in de browser (22-12-2026).
+"""vm.html, fase 1a: de vlag, het lockscherm en de schil in de browser (22-12-2026).
 
-Alles tegen tests/vm_preview_server.py: een nagebootste /api/me, /login en /logout op
-127.0.0.1. Elk ander adres wordt geweigerd en is een fout. Elke test sluit af met
-dezelfde drie eisen: geen fout in de console, geen CSP-overtreding, en niets
-opgeslagen in de browser.
+De login zelf staat strenger in test_vm_login.py, de apps in test_vm_bestanden.py,
+test_vm_mail.py, test_vm_net.py en test_vm_org.py. Gereedschap: vm_hulp.py.
 
 DRAAIEN:  python -m pytest tests/test_vm_schil.py
 """
@@ -11,6 +9,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import re
 import sys
 from urllib.parse import urlsplit
 
@@ -19,109 +18,7 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import contrast_meting as cm  # noqa: E402
 import vm_preview_server as vps  # noqa: E402
-
-playwright_api = pytest.importorskip("playwright.sync_api")
-
-#: Draait vóór elk script van de pagina: schrijft elke poging tot opslag op, en elke CSP-overtreding.
-LUISTER = """
-window.__opslag = []; window.__csp = [];
-for (const [naam, doel] of [["setItem", Storage.prototype]]) {
-  const echt = doel[naam];
-  doel[naam] = function (k, v) { window.__opslag.push(["storage", String(k)]); return echt.call(this, k, v); };
-}
-const koek = Object.getOwnPropertyDescriptor(Document.prototype, "cookie");
-Object.defineProperty(document, "cookie", { get() { return koek.get.call(document); },
-  set(v) { window.__opslag.push(["cookie", String(v)]); koek.set.call(document, v); } });
-const open = IDBFactory.prototype.open;
-IDBFactory.prototype.open = function (...a) { window.__opslag.push(["idb", String(a[0])]); return open.apply(this, a); };
-document.addEventListener("securitypolicyviolation", (e) => window.__csp.push(e.violatedDirective + " " + e.blockedURI));
-"""
-
-
-@pytest.fixture(scope="module")
-def browser():
-    with playwright_api.sync_playwright() as p:
-        b = p.chromium.launch(args=["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"])
-        yield b
-        b.close()
-
-
-class Tab:
-    def __init__(self, ctx, adres, stand):
-        self.ctx, self.adres, self.stand = ctx, adres, stand
-        self.fouten, self.buiten, self.verwacht = [], [], ()
-        ctx.add_init_script(LUISTER)
-        self.pg = ctx.new_page()
-        self.pg.on("console", lambda m: self.fouten.append(m.text) if m.type == "error" else None)
-        self.pg.on("pageerror", lambda e: self.fouten.append(f"pageerror: {e}"))
-        # De browser kan alleen 127.0.0.1 vinden (zie `browser`); elke poging naar buiten schrijven we op.
-        self.pg.on("request", lambda r: self.buiten.append(r.url) if urlsplit(r.url).hostname != "127.0.0.1" else None)
-
-    def open(self, pad="/vm.html"):
-        self.pg.goto(self.adres + pad, wait_until="load")
-        return self.pg
-
-    def lock(self):
-        self.open()
-        self.pg.wait_for_selector("#os[data-stand=lock]", timeout=8000)
-        return self.pg
-
-    def binnen(self):
-        self.lock()
-        self.pg.get_by_role("button", name="Enter workstation").click()
-        self.pg.wait_for_selector("#os[data-stand=desk]", timeout=8000)
-        self.rust()
-        return self.pg
-
-    def rust(self):
-        self.pg.wait_for_function("() => document.getAnimations().every(a => a.playState !== 'running' || a.effect.getTiming().iterations === Infinity)", timeout=5000)
-
-    def app(self, naam):
-        """Open een app zoals een gebruiker dat doet, in elke schil."""
-        pg = self.pg
-        if pg.locator("#os").get_attribute("data-schil") == "pocket":
-            pg.locator(".os-tabs").get_by_role("button", name="Home").click()
-            pg.locator(".os-icons").get_by_role("button", name=naam, exact=True).click()
-        else:
-            pg.locator(".os-bar").get_by_role("button", name=naam).click()
-        self.rust()
-        return pg.locator(f".os-win[data-app={naam.lower().replace(' ', '')}]:not([hidden])")
-
-    def controle(self):
-        if "vm.html" in self.pg.url:
-            assert self.pg.evaluate("() => window.__opslag") == [], "er is iets opgeslagen"
-            assert self.pg.evaluate("() => [localStorage.length, sessionStorage.length, document.cookie]") == [0, 0, ""]
-            assert self.pg.evaluate("() => window.__csp") == []
-        over = [f for f in self.fouten if not any(v in f for v in self.verwacht)]
-        assert over == [], over
-        assert self.buiten == [], self.buiten
-
-
-@pytest.fixture
-def tab(browser):
-    open_, servers = [], []
-
-    def maak(breedte=1440, hoogte=900, *, vlag=True, ingelogd=True, rustig=True, thema="dark", touch=False):
-        srv, stand, adres = vps.start(vlag=vlag, altijd_ingelogd=ingelogd)
-        servers.append(srv)
-        ctx = browser.new_context(viewport={"width": breedte, "height": hoogte}, color_scheme=thema, has_touch=touch,
-                                  reduced_motion="reduce" if rustig else "no-preference")
-        t = Tab(ctx, adres, stand)
-        # Chrome meldt een 401/500 van /api/me zelf in de console; dat is geen fout van de pagina.
-        t.verwacht = ("Failed to load resource",)
-        open_.append(t)
-        return t
-
-    yield maak
-    try:
-        for t in open_:
-            t.controle()
-    finally:
-        for t in open_:
-            t.ctx.close()
-        for s in servers:
-            s.shutdown()
-            s.server_close()
+from vm_hulp import browser, doelen_te_klein as _doelen, geen_overloop as _geen_overloop, regel, tab  # noqa: E402,F401
 
 
 # --------------------------------------------------------------------------- #
@@ -165,73 +62,8 @@ def test_een_onbereikbare_server_telt_als_uit(tab):
 
 
 # --------------------------------------------------------------------------- #
-# Het lockscherm en de login
+# Het slot
 # --------------------------------------------------------------------------- #
-def test_uitgelogd_toont_het_lockscherm_met_een_knop_naar_discord(tab):
-    t = tab(ingelogd=False)
-    pg = t.lock()
-    assert pg.title() == "Bucky VM"
-    slot = pg.locator(".os-lock")
-    knop = slot.get_by_role("link", name="Sign in with Discord")
-    assert knop.get_attribute("href") == f"{t.adres}/login?redirect=vm.html"
-    assert "Bucky never sees your Discord password." in slot.inner_text()
-    assert pg.locator("input, textarea, select, form").count() == 0, "geen enkel invoerveld op het lockscherm"
-    assert slot.locator(".os-primary").count() == 1
-    assert pg.locator(".os-clock").inner_text().count(":") == 1
-    # Achter het slot is niets: geen bureaublad in de boom, dus ook niet met Tab bereikbaar.
-    assert pg.locator(".os-bar, .os-win").count() == 0
-
-
-def test_inloggen_brengt_je_terug_en_daarna_naar_binnen(tab):
-    t = tab(ingelogd=False)
-    pg = t.lock()
-    pg.get_by_role("link", name="Sign in with Discord").click()
-    knop = pg.get_by_role("button", name="Enter workstation")
-    knop.wait_for(timeout=8000)
-    assert urlsplit(pg.url).path == "/vm.html"
-    tekst = pg.locator(".os-lock").inner_text()
-    assert "Welcome back" in tekst and "operator" in tekst
-    assert "Nothing you make here is saved" in tekst
-    assert pg.evaluate("() => document.activeElement.textContent.trim()") == "Enter workstation"
-    pg.keyboard.press("Enter")
-    pg.wait_for_selector("#os[data-stand=desk]", timeout=8000)
-    assert pg.locator(".os-lock").count() == 0
-    assert pg.locator(".os-bar").is_visible()
-
-
-@pytest.mark.parametrize("antwoord", [(500, json.dumps({"logged_in": False})), (429, "{}"), (200, "geen json"),
-                                      (200, json.dumps({"logged_in": True})), (503, "<html>")])
-def test_een_server_die_niet_antwoordt_is_niet_hetzelfde_als_uitgelogd(tab, antwoord):
-    t = tab()
-    t.stand.me = antwoord
-    pg = t.lock()
-    slot = pg.locator(".os-lock")
-    assert "Bucky is not answering" in slot.inner_text()
-    assert slot.get_by_role("link", name="Sign in with Discord").count() == 0
-    t.stand.me = None
-    slot.get_by_role("button", name="Try again").click()
-    pg.get_by_role("button", name="Enter workstation").wait_for(timeout=8000)
-
-
-def test_een_naam_is_tekst_en_een_vreemde_avatar_wordt_genegeerd(tab):
-    t = tab()
-    t.stand.gebruiker = {"id": "1/../../x", "username": "<img src=x onerror=alert(1)>", "avatar": "../../evil"}
-    pg = t.lock()
-    assert "<img src=x onerror=alert(1)>" in pg.locator(".os-lock").inner_text()
-    assert pg.locator(".os-lock img[src*='cdn.discordapp']").count() == 0
-    assert pg.locator("img[src=x]").count() == 0
-
-
-def test_een_echte_avatar_komt_van_discord_en_valt_terug_op_een_letter(tab):
-    t = tab()
-    t.stand.gebruiker = {"id": "100000000000000001", "username": "Operator", "avatar": "a" * 32}
-    pg = t.lock()
-    pg.wait_for_function("() => document.querySelector('.os-lock .os-avatar').textContent.trim() === 'O'")
-    assert [urlsplit(u).hostname for u in t.buiten] == ["cdn.discordapp.com"]
-    assert "/avatars/100000000000000001/" + "a" * 32 in t.buiten[0]
-    t.buiten.clear()
-
-
 def test_vergrendelen_verbergt_het_bureaublad_en_logt_niet_uit(tab):
     t = tab()
     pg = t.binnen()
@@ -252,20 +84,6 @@ def test_vergrendelen_verbergt_het_bureaublad_en_logt_niet_uit(tab):
     assert pg.locator(".os-win[data-app=files]").is_visible(), "wat open stond, staat er nog"
 
 
-@pytest.mark.parametrize("breedte,hoogte", [(390, 844), (1440, 900)])
-def test_een_knop_met_tekst_heet_ook_zo(tab, breedte, hoogte):
-    """Wie met zijn stem bedient, zegt wat er staat. Een aria-label moet het zichtbare woord dus bevatten (WCAG 2.5.3)."""
-    t = tab(breedte, hoogte, touch=breedte < 600)
-    pg = t.binnen()
-    for app in ("Terminal", "Files", "Settings"):
-        t.app(app)
-        mis = pg.evaluate("""() => [...document.querySelectorAll('#os button[aria-label], #os a[aria-label]')].filter((b) => {
-            const woorden = (b.innerText || '').toLowerCase().match(/[a-z]{2,}/g) || [];
-            return b.offsetParent && woorden.some((w) => !b.getAttribute('aria-label').toLowerCase().includes(w));
-        }).map((b) => [b.innerText, b.getAttribute('aria-label')])""")
-        assert mis == [], (app, mis)
-
-
 def test_een_melding_blijft_niet_staan_op_het_lockscherm(tab):
     """Een melding noemt bestandsnamen en heeft een Undo-knop: dat hoort achter het slot, niet ervoor."""
     t = tab()
@@ -282,80 +100,16 @@ def test_een_melding_blijft_niet_staan_op_het_lockscherm(tab):
     assert "shortcuts.txt" not in pg.locator("#os").inner_text()
 
 
-def test_een_verlopen_sessie_valt_terug_op_het_lockscherm(tab):
-    t = tab()
-    pg = t.binnen()
-    pg.locator(".os-bar").get_by_role("button", name="Start").click()
-    pg.get_by_role("button", name="Lock").click()
-    t.stand.altijd_ingelogd = False
-    pg.get_by_role("button", name="Unlock").click()
-    pg.get_by_role("link", name="Sign in with Discord").wait_for(timeout=8000)
-    assert "Your session ended" in pg.locator(".os-lock").inner_text()
-    assert pg.locator(".os-desk").count() == 0, "de werkplek van de vorige sessie is weg"
-
-
-def test_een_andere_gebruiker_krijgt_een_lege_werkplek(tab):
-    t = tab()
-    pg = t.binnen()
-    term = t.app("Terminal")
-    term.get_by_role("textbox").fill("touch ~/Documents/geheim.txt")
-    pg.keyboard.press("Enter")
-    pg.locator(".os-bar").get_by_role("button", name="Start").click()
-    pg.get_by_role("button", name="Lock").click()
-    t.stand.gebruiker = {"id": "100000000000000002", "username": "second", "avatar": None}
-    pg.get_by_role("button", name="Unlock").click()
-    pg.get_by_role("button", name="Enter workstation").wait_for(timeout=8000)
-    assert "second" in pg.locator(".os-lock").inner_text()
-    pg.get_by_role("button", name="Enter workstation").click()
-    pg.wait_for_selector("#os[data-stand=desk]")
-    assert pg.locator(".os-win").count() == 0
-    term = t.app("Terminal")
-    term.get_by_role("textbox").fill("ls ~/Documents")
-    pg.keyboard.press("Enter")
-    assert "geheim" not in term.inner_text()
-
-
-def test_uitloggen_is_een_eigen_actie(tab):
-    t = tab()
-    pg = t.binnen()
-    pg.locator(".os-bar").get_by_role("button", name="Start").click()
-    pg.get_by_role("button", name="Sign out").click()
-    pg.get_by_role("link", name="Sign in with Discord").wait_for(timeout=8000)
-    assert ("POST", "/logout") in t.stand.log
-    assert pg.locator(".os-desk").count() == 0
-
-
-def test_mislukt_uitloggen_doet_niet_alsof(tab):
-    t = tab()
-    t.stand.logout = 500
-    pg = t.binnen()
-    pg.locator(".os-bar").get_by_role("button", name="Start").click()
-    pg.get_by_role("button", name="Sign out").click()
-    pg.locator(".os-toast").wait_for(timeout=8000)
-    assert "still signed in" in pg.locator(".os-toast").inner_text()
-    assert pg.locator("#os").get_attribute("data-stand") == "desk"
-
-
 # --------------------------------------------------------------------------- #
 # De drie schillen
 # --------------------------------------------------------------------------- #
-def _doelen(pg, minimaal):
-    return pg.evaluate("""(m) => [...document.querySelectorAll('#os button, #os a[href], #os input, #os [role=radio]')]
-      .filter(e => e.checkVisibility() && !e.closest('[inert]'))
-      .map(e => [e.getAttribute('aria-label') || e.textContent.trim().slice(0, 30), e.getBoundingClientRect()])
-      .filter(([, r]) => r.width && (r.width < m - .5 || r.height < m - .5)).map(([n, r]) => [n, Math.round(r.width), Math.round(r.height)])""", minimaal)
-
-
-def _geen_overloop(pg):
-    assert pg.evaluate("() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight]") == [0, 0]
-
-
 def test_390_is_pocket_met_een_app_per_scherm(tab):
     t = tab(390, 844, touch=True)
     pg = t.binnen()
     assert pg.locator("#os").get_attribute("data-schil") == "pocket"
     balk = pg.locator(".os-tabs")
-    assert [b.strip() for b in balk.get_by_role("button").all_inner_texts()] == ["Home", "Apps", "Profile"]
+    # Tot 1a2 heette de middelste "Apps". Sinds er een app Apps is, zegt hij wat hij laat zien: wat er open staat.
+    assert [b.strip() for b in balk.get_by_role("button").all_inner_texts()] == ["Home", "Open", "Profile"]
     _geen_overloop(pg)
     assert _doelen(pg, 44) == []
     files = t.app("Files")
@@ -370,7 +124,7 @@ def test_390_is_pocket_met_een_app_per_scherm(tab):
     veld = pg.locator(".os-win[data-app=terminal] input")
     assert float(veld.evaluate("e => parseFloat(getComputedStyle(e).fontSize)")) >= 16, "iOS zoomt in onder 16 px"
     # De wisselaar is een lijst met een sluitknop per app.
-    balk.get_by_role("button", name="Apps").click()
+    balk.get_by_role("button", name="Open").click()
     lijst = pg.locator(".os-switch")
     assert lijst.locator("li").count() == 2
     assert _doelen(pg, 44) == []
@@ -413,6 +167,48 @@ def test_768_splitst_in_hoogstens_twee(tab):
     assert pg.locator(".os-win[data-app=files]").is_hidden()
     assert _doelen(pg, 44) == []
     _geen_overloop(pg)
+
+
+@pytest.mark.parametrize("breedte,hoogte,naast", [(390, 844, False), (768, 1024, False), (1440, 900, True)])
+def test_help_in_de_terminal_leest_als_een_lijst(tab, breedte, hoogte, naast):
+    """Review 1a, K3: op 390 en in een half tabletscherm liep de uitleg onder de opdrachten door."""
+    t = tab(breedte, hoogte, touch=not naast)
+    pg = t.binnen()
+    t.app("Files")
+    t.app("Terminal")
+    t.term("help")
+    rijen = pg.evaluate("""() => [...document.querySelectorAll('.os-term-paren p')].map((p) => {
+      const [a, b] = [...p.children].map((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); });
+      return [p.textContent, Math.round(a.top), Math.round(a.bottom), Math.round(b.top), Math.round(b.left - a.left)]; })""")
+    assert len(rijen) >= 20
+    if naast:
+        assert [r for r in rijen if abs(r[1] - r[3]) > 2] == []
+        assert len({r[4] for r in rijen}) == 1, "een kolom"
+    else:
+        assert [r for r in rijen if r[3] < r[2] - 1 or r[4] <= 0] == [], "de uitleg staat eronder, ingesprongen"
+    _geen_overloop(pg)
+
+
+def test_de_hulptoetsen_passen_ook_op_het_kleinste_scherm(tab):
+    """Review 1a, K4: op 320 breed viel de laatste toets half buiten beeld."""
+    t = tab(320, 568, touch=True)
+    pg = t.binnen()
+    t.app("Terminal")
+    vakken = pg.locator(".os-term-hulp button").evaluate_all("e => e.map(x => { const r = x.getBoundingClientRect(); return [x.textContent, r.left, r.right, r.height]; })")
+    assert len(vakken) == 7
+    assert [v for v in vakken if v[1] < 0 or v[2] > 320 or v[2] - v[1] < 44 or v[3] < 44] == []
+    _geen_overloop(pg)
+
+
+def test_een_tweede_leeg_document_kan_gewoon(tab):
+    """Review 1a, K5: de editor nog eens openen bracht je terug naar het eerste, ook als daar al tekst in stond."""
+    t = tab()
+    pg = t.binnen()
+    t.app("BuckyCode").locator("textarea").fill("first draft")
+    pg.locator(".os-bar").get_by_role("button", name="Start").click()
+    pg.locator(".os-start").get_by_role("button", name="BuckyCode").first.click()
+    pg.wait_for_function("() => document.querySelectorAll('.os-win[data-app=buckycode]').length === 2")
+    assert sorted(pg.locator(".os-win[data-app=buckycode] textarea").evaluate_all("e => e.map(x => x.value)")) == ["", "first draft"]
 
 
 @pytest.mark.parametrize("breedte,hoogte,smal", [(768, 1024, False), (1440, 900, True), (390, 844, False), (844, 390, False)])
@@ -486,6 +282,25 @@ def test_1440_heeft_vrije_vensters_met_slepen_en_snappen(tab):
     assert win.bounding_box() == k3
     assert _doelen(pg, 24) == []
     _geen_overloop(pg)
+
+
+def test_menu_start_en_melding_liggen_altijd_boven_de_vensters(tab):
+    """Elke wissel geeft een venster een hoger volgnummer. Na een handvol wissels verdwenen Start en de menu's erachter."""
+    t = tab(1440, 900)
+    pg = t.binnen()
+    for _ in range(6):
+        t.app("Files")
+        t.app("Terminal")
+    win = t.app("Files")
+    win.get_by_role("button", name="Maximise").click()
+    bovenop = "(s) => { const e = document.querySelector(s), r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }"
+    win.get_by_role("button", name="More for readme.txt").click()
+    assert pg.evaluate(bovenop, "[role=menu]")
+    pg.get_by_role("menuitem", name="Delete").click()
+    pg.locator(".os-toast").wait_for()
+    assert pg.evaluate(bovenop, ".os-toast")
+    pg.locator(".os-bar").get_by_role("button", name="Start").click()
+    assert pg.evaluate(bovenop, ".os-start")
 
 
 def test_van_breed_naar_smal_en_terug_blijft_alles_open(tab):
@@ -572,22 +387,49 @@ def test_alles_kan_met_het_toetsenbord(tab):
     assert pg.evaluate("() => !!document.activeElement.closest('.os-bar')")
 
 
-def test_vensters_hebben_een_naam_en_geen_verzonnen_rol(tab):
-    t = tab()
+#: Elke app van de VM. Wat hier staat, haalt in elke schil en in beide thema's dezelfde eisen.
+APPS = ("Files", "Terminal", "BuckyCode", "Browser", "Mail", "Organization", "Settings", "Apps", "Mission Hub", "Database", "OSINT")
+EISEN = """() => { const zicht = (e) => e.checkVisibility() && !e.closest('[inert]'); return {
+  mains: document.querySelectorAll('main').length,
+  vreemd: [...document.querySelectorAll('.os-win')].map(w => [w.tagName, w.getAttribute('role'), w.getAttribute('aria-modal'), !!document.getElementById(w.getAttribute('aria-labelledby'))?.textContent.trim()]).filter(([t, r, m, n]) => t !== 'SECTION' || r || m || !n),
+  naamloos: [...document.querySelectorAll('#os button, #os a, #os input, #os textarea, #os select')].filter(e => zicht(e) &&
+    !(e.getAttribute('aria-label') || e.textContent.trim() || e.labels?.length)).map(e => e.outerHTML.slice(0, 100)),
+  anders: [...document.querySelectorAll('#os button[aria-label], #os a[aria-label]')].filter((b) => {
+    const woorden = (b.innerText || '').toLowerCase().match(/[a-z]{2,}/g) || [];
+    return zicht(b) && woorden.some((w) => !b.getAttribute('aria-label').toLowerCase().includes(w)); }).map((b) => [b.innerText, b.getAttribute('aria-label')]),
+  dubbel: [...document.querySelectorAll('[id]')].map(e => e.id).filter((id, i, a) => a.indexOf(id) !== i),
+  status: document.querySelectorAll('[role=status]').length,
+  breder: [...document.querySelectorAll('.os-win:not([hidden]) .os-win-lijf')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => [e.scrollWidth, e.clientWidth]) }; }"""
+
+
+@pytest.mark.parametrize("thema", ["light", "dark"])
+@pytest.mark.parametrize("breedte,hoogte,raak", [(390, 844, 44), (768, 1024, 44), (1440, 900, 24)])
+def test_elke_app_haalt_de_vaste_eisen(tab, breedte, hoogte, raak, thema):
+    """Namen, rollen, raakvlakken, contrast en breedte. Wie met zijn stem bedient, zegt wat er staat: een aria-label bevat
+    dus het zichtbare woord (WCAG 2.5.3). Er is een `main` en een `role=status`; een app die er zelf een zet, praat eroverheen."""
+    t = tab(breedte, hoogte, touch=raak == 44, thema=thema)
+    t.avatars()
     pg = t.binnen()
-    t.app("Files")
-    t.app("Settings")
-    stand = pg.evaluate("""() => ({
-      mains: document.querySelectorAll('main').length,
-      vensters: [...document.querySelectorAll('.os-win')].map(w => [w.tagName, w.getAttribute('role'), w.getAttribute('aria-modal'),
-        document.getElementById(w.getAttribute('aria-labelledby'))?.textContent]),
-      naamloos: [...document.querySelectorAll('#os button, #os a, #os input, #os textarea')].filter(e =>
-        !(e.getAttribute('aria-label') || e.textContent.trim() || e.labels?.length)).map(e => e.outerHTML.slice(0, 80)),
-      dubbel: [...document.querySelectorAll('[id]')].map(e => e.id).filter((id, i, a) => a.indexOf(id) !== i),
-      status: document.querySelectorAll('[role=status]').length })""")
-    assert stand["mains"] == 1
-    assert stand["vensters"] == [["SECTION", None, None, "Files"], ["SECTION", None, None, "Settings"]]
-    assert stand["naamloos"] == [] and stand["dubbel"] == [] and stand["status"] == 1
+    mis = {}
+    for naam in APPS:
+        win = t.app(naam)
+        win.wait_for()
+        pg.wait_for_timeout(120)
+        r = pg.evaluate(EISEN)
+        fout = {k: v for k, v in r.items() if v and k not in ("mains", "status")}
+        if (r["mains"], r["status"]) != (1, 1):
+            fout["mains/status"] = (r["mains"], r["status"])
+        # Een link midden in een zin mag de hoogte van de regel hebben (WCAG 2.5.8); knoppen en velden niet.
+        klein = [d for d in _doelen(pg, raak)]
+        if klein:
+            fout["raakvlak"] = klein
+        contrast = cm.meet(pg, wortel="#os")
+        if contrast:
+            fout["contrast"] = contrast
+        if fout:
+            mis[naam] = fout
+    _geen_overloop(pg)
+    assert mis == {}
 
 
 def test_focus_is_altijd_zichtbaar(tab):
@@ -602,6 +444,37 @@ def test_focus_is_altijd_zichtbaar(tab):
         if r and (r[1] == "none" or r[2] < 2):
             kaal.add(r[0])
     assert kaal == set()
+
+
+@pytest.mark.parametrize("hoe", ["muis", "tab"])
+@pytest.mark.parametrize("wat", ["Move", "Resize"])
+def test_verplaatsen_laat_de_pijltjes_los_zodra_je_ergens_anders_typt(tab, wat, hoe):
+    """Review 1a, K6: zonder Enter of Escape schoof het venster door in plaats van de cursor in je tekst."""
+    t = tab()
+    pg = t.binnen()
+    win = t.app("BuckyCode")
+    veld = win.locator("textarea")
+    veld.fill("abc")
+    voor = win.bounding_box()
+    win.get_by_role("button", name=re.compile("window menu")).focus()
+    pg.keyboard.press("Enter")
+    pg.get_by_role("menuitem", name=wat).click()
+    pg.keyboard.press("ArrowRight")
+    plek = win.bounding_box()
+    assert plek != voor, "eerst luistert hij wel"
+    if hoe == "muis":
+        veld.click()
+    else:
+        for _ in range(12):
+            pg.keyboard.press("Tab")
+            if pg.evaluate("() => document.activeElement.tagName") == "TEXTAREA":
+                break
+    pg.keyboard.press("End")
+    pg.keyboard.press("ArrowLeft")
+    pg.keyboard.press("ArrowLeft")
+    pg.keyboard.type("X")
+    assert win.bounding_box() == plek
+    assert veld.input_value() == "aXbc"
 
 
 # --------------------------------------------------------------------------- #
@@ -718,8 +591,9 @@ def test_terminal_en_files_delen_dezelfde_bestanden(tab):
     assert "case-7" in lijst.inner_text() and "note.txt" in lijst.inner_text()
     # Openen in de editor, wijzigen, en de terminal leest de wijziging.
     lijst.get_by_role("button", name="note.txt", exact=True).dblclick()
-    ed = pg.locator(".os-win[data-app=texteditor]")
+    ed = pg.locator(".os-win[data-app=buckycode]")
     ed.locator("textarea").fill("changed in the editor")
+    pg.keyboard.press("Control+s")     # BuckyCode bewaart als jij het zegt
     pg.locator(".os-bar").get_by_role("button", name="Terminal").click()
     _typ(pg, "cat ~/Documents/note.txt")
     assert "changed in the editor" in term.inner_text()
@@ -758,18 +632,6 @@ def test_files_maakt_en_hernoemt_met_nette_namen(tab):
     win.get_by_role("textbox", name="Name").fill("<b>evidence")
     pg.keyboard.press("Enter")
     assert "<b>evidence" in lijst.inner_text() and "__proto__" not in lijst.inner_text()
-
-
-@pytest.mark.parametrize("regel", ["run x.py", "python x.py", "'run' x.py", '"python3" x.py', "./x.py", "RUN x.py",
-                                   "~/x.py", "/x.py", "node x.js", "sh x.sh"])
-def test_scripts_staan_uit_en_de_terminal_zegt_dat(tab, regel):
-    t = tab()
-    pg = t.binnen()
-    term = t.app("Terminal")
-    _typ(pg, "touch x.py")
-    _typ(pg, regel)
-    assert "Scripts are off here for now." in term.inner_text()
-    assert [p for p in t.stand.paden() if "execution" in p or "interpreter" in p] == []
 
 
 def test_terminal_zoekt_letterlijk_en_loopt_niet_vast(tab):

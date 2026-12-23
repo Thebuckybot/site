@@ -11,11 +11,16 @@ import { API_URL } from "./config.js";
 
 const FETCH_DEADLINE_MS = 8000;
 
+/**
+ * `fetch` met een tijdslimiet voor het HELE antwoord. Tot 23-12-2026 stopte de klok
+ * zodra de kop binnen was; viel de server daarna stil, dan wachtte `res.json()` voor
+ * altijd en bleef de pagina leeg. Afbreken nadat alles gelezen is doet niets.
+ */
 function fetchMetDeadline(url, opts = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_DEADLINE_MS);
   return fetch(url, { ...opts, signal: controller.signal })
-    .finally(() => clearTimeout(timer));
+    .catch((err) => { clearTimeout(timer); throw err; });
 }
 
 function clearUserData() {
@@ -72,9 +77,10 @@ function loginUrl(terug) {
   return terug ? `${API_URL}/login?redirect=${encodeURIComponent(terug)}` : `${API_URL}/login`;
 }
 
-/** Uitloggen bij de server en de cache wissen. `true` als de server het bevestigde. */
+/** Uitloggen bij de server en de cache wissen. `true` als de server het bevestigde.
+ *  Gooit als er geen antwoord komt, ook na de tijdslimiet. */
 async function uitloggen() {
-  const res = await fetch(`${API_URL}/logout`, {
+  const res = await fetchMetDeadline(`${API_URL}/logout`, {
     method: "POST",
     credentials: "include",
     headers: {

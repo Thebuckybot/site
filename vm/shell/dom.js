@@ -1,6 +1,6 @@
 /**
- * Bouwstenen voor de schil van vm.html. Alles gaat via DOM-knopen en tekst: er is met opzet geen weg om een HTML-tekst in de
- * pagina te zetten, dus een bestandsnaam of een gebruikersnaam kan nooit opmaak worden.
+ * Bouwstenen voor de schil van vm.html. Alles gaat via DOM-knopen en tekst, dus een bestandsnaam of een gebruikersnaam kan nooit
+ * opmaak worden. HTML-tekst van de oudere modules gaat langs brug.js, en nergens anders.
  */
 
 /** Maak een element. `on...` wordt een luisteraar, `text` de tekst; null en false vallen weg. */
@@ -38,16 +38,13 @@ if (typeof window !== "undefined") {
 }
 
 /**
- * Openen zoals op een bureaublad: met de muis kiest een klik en opent een dubbelklik; met Enter, spatie of een vinger opent het
- * meteen. `direct()` is waar op een telefoon.
+ * Openen zoals op een bureaublad: met de muis kiest de eerste klik en opent de tweede, snel of langzaam. Met Enter, spatie of een
+ * vinger opent het meteen. `gekozen()` zegt of dit ding al gekozen was; `direct()` is waar op een telefoon.
  */
-export function opentBij(knop, { kies, open, direct }) {
+export function opentBij(knop, { kies, gekozen, open, direct }) {
     knop.addEventListener("click", (e) => {
         const toetsen = e.detail === 0;
-        if (toetsen || laatstePointer !== "mouse" || direct()) open();
-        else if (kies) kies();
-    });
-    knop.addEventListener("dblclick", () => {
-        if (laatstePointer === "mouse" && !direct()) open();
+        if (toetsen || laatstePointer !== "mouse" || direct() || gekozen()) open();
+        else kies();
     });
 }

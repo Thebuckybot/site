@@ -1,17 +1,18 @@
-"""Een lokale server om vm.html te bekijken en te testen (fase 1a, 22-12-2026).
+"""Een lokale server om vm.html te bekijken en te testen (fase 1a en 1a2, december 2026).
 
-Dit is GEEN backend. Hij dient de site uit deze map en bootst precies vier routes
-na die de pagina gebruikt: /api/site/features, /api/me, /login en /logout. Er gaat
-niets naar api.buckybot.app: js/config.js krijgt hier het adres van deze server
-zelf, en dat past binnen de CSP van de pagina ('self').
+Dit is GEEN backend. Hij dient de site uit deze map en bootst de routes na die de
+VM gebruikt: login en sessie hier, de gegevens van de apps in vm_preview_data.py.
+Er gaat niets naar api.buckybot.app: js/config.js krijgt hier het adres van deze
+server zelf, en dat past binnen de CSP van de pagina ('self').
 
   python tests/vm_preview_server.py                 vlag aan, je begint uitgelogd
   python tests/vm_preview_server.py --signed-in     vlag aan, je bent al ingelogd
   python tests/vm_preview_server.py --flag off      zoals de echte site nu: vlag uit
   python tests/vm_preview_server.py --port 9000     een andere poort (standaard 8971)
 
-De nagebootste login vraagt niets: wie op "Sign in with Discord" klikt, komt meteen
-terug als de verzonnen gebruiker "operator". Alleen bereikbaar op 127.0.0.1.
+De nagebootste login vraagt geen wachtwoord: je kiest een van twee verzonnen
+accounts. "operator" zit in een organisatie en heeft post, "nova" nog niet. Mail
+tussen die twee komt aan, tot je de server stopt. Alleen bereikbaar op 127.0.0.1.
 """
 from __future__ import annotations
 
@@ -20,8 +21,13 @@ import http.server
 import json
 import pathlib
 import re
+import sys
 import threading
-from urllib.parse import parse_qs, urlsplit
+import time
+from urllib.parse import parse_qs, quote, urlsplit
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import vm_preview_data as data                                          # noqa: E402
 
 SITE = pathlib.Path(__file__).resolve().parent.parent
 KOEK = "vm_preview_session"
@@ -31,14 +37,26 @@ _TERUG = re.compile(r"^(v2/)?[A-Za-z0-9_-]+\.html(\?[A-Za-z0-9_=&%.-]*)?(#[A-Za-
 
 
 class Stand:
-    """Wat de nagebootste routes antwoorden. De tests zetten hier waarden in."""
+    """Wat de nagebootste routes antwoorden. De tests zetten hier waarden in.
 
-    def __init__(self, vlag=True, altijd_ingelogd=False):
+    `vast`     pad -> (status, tekst): dit antwoord in plaats van het gewone.
+    `traag`    pad -> seconden wachten voor het antwoord begint.
+    `half`     paden waarvan de koppen meteen komen en de tekst nooit: een verbinding die halverwege blijft hangen.
+    `kies`     /login laat je een account kiezen in plaats van meteen "operator" te zijn.
+    """
+
+    def __init__(self, vlag=True, altijd_ingelogd=False, kies=False):
         self.features = (200, json.dumps({"features": {"vm_pagina": vlag}, "site": {"version": "v2"}}))
         self.altijd_ingelogd = altijd_ingelogd
         self.me = None            # (status, tekst) om /api/me te overschrijven
         self.logout = 200
-        self.gebruiker = {"id": "100000000000000001", "username": "operator", "discriminator": "0", "avatar": None}
+        self.gebruiker = dict(data.OPERATOR)
+        self.kies = kies
+        self.vast: dict[str, tuple[int, str]] = {}
+        self.traag: dict[str, float] = {}
+        self.half: set[str] = set()
+        self.klaar = threading.Event()
+        self.wereld = data.Wereld()
         self.log: list[tuple[str, str]] = []
 
     def paden(self):
@@ -47,6 +65,8 @@ class Stand:
 
 class Afhandelaar(http.server.SimpleHTTPRequestHandler):
     stand: Stand
+    #: Verbindingen blijven open: een pagina van vijftig losse bestanden laadt dan drie keer zo snel.
+    protocol_version = "HTTP/1.1"
 
     def log_message(self, *a):
         pass
@@ -56,17 +76,42 @@ class Afhandelaar(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
     def _stuur(self, status, tekst, soort="application/json", koppen=()):
-        data = tekst.encode("utf-8")
+        pad = urlsplit(self.path).path
+        if self.stand.traag.get(pad):
+            time.sleep(self.stand.traag[pad])
+        lading = tekst.encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", f"{soort}; charset=utf-8")
-        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Content-Length", str(len(lading)))
         for naam, waarde in koppen:
             self.send_header(naam, waarde)
         self.end_headers()
-        self.wfile.write(data)
+        if pad in self.stand.half:
+            self.wfile.write(lading[:5])
+            self.wfile.flush()
+            self.stand.klaar.wait(60)
+            self.close_connection = True
+            return
+        self.wfile.write(lading)
 
-    def _ingelogd(self):
-        return self.stand.altijd_ingelogd or f"{KOEK}=1" in (self.headers.get("Cookie") or "")
+    def _wie(self):
+        """De ingelogde gebruiker, of None. De koek draagt de naam van het gekozen account."""
+        koek = re.search(rf"{KOEK}=(\w+)", self.headers.get("Cookie") or "")
+        if self.stand.altijd_ingelogd or (koek and koek[1] == "1"):
+            return self.stand.gebruiker
+        return data.ACCOUNTS.get(koek[1]) if koek else None
+
+    def _api(self, methode, deel, lichaam=None):
+        """De routes van de apps. Geeft False als het pad er geen is."""
+        if deel.path in self.stand.vast:
+            self._stuur(*self.stand.vast[deel.path])
+            return True
+        if not deel.path.startswith("/api/"):
+            return False
+        vraag = {k: v[0] for k, v in parse_qs(deel.query).items()}
+        uit = self.stand.wereld.antwoord(methode, deel.path, vraag, lichaam or {}, self._wie())
+        self._stuur(*((uit[0], json.dumps(uit[1])) if uit else (404, json.dumps({"error": "not in this preview"}))))
+        return True
 
     def do_GET(self):
         deel = urlsplit(self.path)
@@ -80,28 +125,42 @@ class Afhandelaar(http.server.SimpleHTTPRequestHandler):
         if deel.path == "/api/me":
             if self.stand.me:
                 return self._stuur(*self.stand.me)
-            if not self._ingelogd():
-                return self._stuur(401, json.dumps({"logged_in": False}))
-            return self._stuur(200, json.dumps({"logged_in": True, "user": self.stand.gebruiker, "guilds": []}))
+            if not self._wie():
+                return self._stuur(401, json.dumps({"error": "Unauthorized", "code": "not_signed_in"}))
+            return self._stuur(200, json.dumps({"logged_in": True, "user": self._wie(), "guilds": []}))
         if deel.path == "/login":
-            doel = (parse_qs(deel.query).get("redirect") or [""])[0]
+            vraag = parse_qs(deel.query)
+            doel = (vraag.get("redirect") or [""])[0]
             doel = doel if _TERUG.match(doel) else "dashboard.html"
+            als = (vraag.get("als") or [""])[0]
+            if self.stand.kies and als not in data.ACCOUNTS:
+                knoppen = "".join(f'<p><a href="/login?als={n}&amp;redirect={quote(doel)}">Sign in as {n}</a></p>' for n in data.ACCOUNTS)
+                return self._stuur(200, "<!doctype html><html lang=en><meta name=viewport content='width=device-width'><title>Preview sign-in</title>"
+                                        "<body style='font:18px/1.6 system-ui;max-width:32rem;margin:12vh auto;padding:0 20px'><h1>Pick an account</h1>"
+                                        f"<p>This is the local preview. Both accounts are made up.</p>{knoppen}", "text/html")
             return self._stuur(302, "", koppen=[("Location", f"/{doel}"),
-                                                ("Set-Cookie", f"{KOEK}=1; Path=/; HttpOnly; SameSite=Lax")])
-        return super().do_GET()
+                                                ("Set-Cookie", f"{KOEK}={als or 1}; Path=/; HttpOnly; SameSite=Lax")])
+        return self._api("GET", deel) or super().do_GET()
+
+    def do_DELETE(self):
+        deel = urlsplit(self.path)
+        self.stand.log.append(("DELETE", deel.path))
+        return self._api("DELETE", deel) or self._stuur(404, json.dumps({"error": "not in this preview"}))
 
     def do_POST(self):
         deel = urlsplit(self.path)
         self.stand.log.append(("POST", deel.path))
         lengte = int(self.headers.get("Content-Length") or 0)
-        if lengte:
-            self.rfile.read(min(lengte, 65536))
+        try:
+            lichaam = json.loads(self.rfile.read(lengte)) if lengte else {}
+        except ValueError:
+            lichaam = {}
         if deel.path != "/logout":
-            return self._stuur(404, json.dumps({"error": "not in this preview"}))
+            return self._api("POST", deel, lichaam) or self._stuur(404, json.dumps({"error": "not in this preview"}))
         if self.stand.logout != 200:
             return self._stuur(self.stand.logout, json.dumps({"error": "preview"}))
         self.stand.altijd_ingelogd = False
-        self._stuur(200, json.dumps({"ok": True}),
+        self._stuur(200, json.dumps({"success": True, "message": "Logged out successfully"}),
                     koppen=[("Set-Cookie", f"{KOEK}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax")])
 
 
@@ -132,7 +191,7 @@ def main():
     p.add_argument("--flag", choices=("on", "off"), default="on")
     p.add_argument("--signed-in", action="store_true")
     a = p.parse_args()
-    srv, _, adres = maak(a.port, vlag=a.flag == "on", altijd_ingelogd=a.signed_in)
+    srv, _, adres = maak(a.port, vlag=a.flag == "on", altijd_ingelogd=a.signed_in, kies=True)
     print(f"Open {adres}/vm.html   (Ctrl+C stops the server)", flush=True)
     try:
         srv.serve_forever()

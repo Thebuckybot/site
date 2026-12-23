@@ -1,0 +1,233 @@
+/* Organization in vm.html (stap 1a2). De schermen komen uit vm/apps/OrgApp.js en houden hun klassen (og-...).
+   Dit is de enige app met een eigen gezicht: donker, in de kleur en met de textuur van je organisatie. orgTheme.js zet die als
+   --org-... op .vm-orgapp; hier worden ze de tokens van de schil, zodat knoppen, randen en focus gewoon meedoen.
+   --org is voor vlakken en randen. Tekst in de orgkleur gebruikt --org-glow: die is bij alle vier licht genoeg om te lezen. */
+
+.os-org { height: 100%; }
+.vm-orgapp {
+  --org: #52fff3; --org-glow: #b8fff9; --org-bg: #05070a; --org-surface: #0b0f13; --org-raise: #11161c; --org-line: #1e262e; --org-line-soft: #161c22;
+  --org-ink: #e8eef2; --org-ink-dim: #b3bfc7; --org-ink-faint: #7d8890; --org-a12: rgba(82, 255, 243, .12); --org-a24: rgba(82, 255, 243, .24); --org-a40: rgba(82, 255, 243, .4);
+  --bad: #FF8093; --ok: #7EE08A;
+  --surface: var(--org-surface); --raised: var(--org-raise); --side: var(--org-bg); --line: var(--org-line); --ctl: var(--org-ink-faint);
+  --ink: var(--org-ink); --text: var(--org-ink-dim); --muted: var(--org-ink-dim); --focus: #FFFFFF; --hover: var(--org-a12); --press: var(--org-a24);
+  height: 100%; background: var(--org-bg); color: var(--text); color-scheme: dark; overflow-wrap: anywhere;
+}
+.og-shell { position: relative; display: grid; grid-template: "lijf" minmax(0, 1fr) "tabs" auto / minmax(0, 1fr); height: 100%; isolation: isolate; }
+/* De naam van je org staat in de titelbalk van het venster, en "LIVE" stond er ook als er niets binnenkwam. */
+.og-head { display: none; }
+
+/* ---- textuur, achter alles ---- */
+.og-texture { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.og-texture > i { position: absolute; inset: 0; }
+.og-grid { opacity: var(--org-grid, .5); background: linear-gradient(var(--org-line-soft) 1px, transparent 1px) 0 0 / 44px 44px, linear-gradient(90deg, var(--org-line-soft) 1px, transparent 1px) 0 0 / 44px 44px; -webkit-mask-image: radial-gradient(120% 90% at 50% 0%, #000 30%, transparent 78%); mask-image: radial-gradient(120% 90% at 50% 0%, #000 30%, transparent 78%); }
+.og-scan { opacity: var(--org-scan, .6); background: repeating-linear-gradient(180deg, rgba(255, 255, 255, .028) 0 1px, transparent 1px 3px); }
+.og-vignette { opacity: var(--org-void, .85); background: radial-gradient(130% 100% at 50% 38%, transparent 42%, rgba(0, 0, 0, .62) 100%); }
+.og-noise { display: none; }
+/* Null Division: kaders die niet af zijn en een beeld dat hapert. Bij de andere drie staan deze twee op nul. */
+.og-panel::after { content: ""; position: absolute; inset: -1px; pointer-events: none; opacity: var(--org-edge-erase, 0);
+  background: repeating-linear-gradient(90deg, var(--org-bg) 0 18px, transparent 18px 74px) 0 0 / 100% 1px no-repeat, repeating-linear-gradient(90deg, transparent 0 46px, var(--org-bg) 46px 82px) 0 100% / 100% 1px no-repeat,
+    repeating-linear-gradient(180deg, var(--org-bg) 0 14px, transparent 14px 96px) 0 0 / 1px 100% no-repeat, repeating-linear-gradient(180deg, transparent 0 62px, var(--org-bg) 62px 88px) 100% 0 / 1px 100% no-repeat; }
+.og-corrupt { position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: var(--org-glitch, 0); }
+.og-corrupt i { position: absolute; left: 0; width: 100%; height: 1px; background: var(--org-glow); opacity: 0; animation: og-slice 7.5s steps(1, end) infinite; }
+.og-corrupt i + i { animation-duration: 11.5s; animation-delay: -3.5s; }
+@keyframes og-slice { 0%, 5%, 31%, 36%, 72%, 77%, 100% { opacity: 0; } 2% { top: 12%; opacity: .6; } 33% { top: 64%; opacity: .5; } 74% { top: 39%; opacity: .45; } }
+
+/* ---- tabs: onderaan op smal, opzij zodra er plek is ---- */
+.og-tabs { grid-area: tabs; position: relative; display: flex; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--line); background: var(--surface); }
+.og-tab { flex: 1 0 auto; display: grid; justify-items: center; align-content: center; gap: 1px; min-width: 68px; min-height: 52px; padding: 4px 10px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.og-tab-glyph { font: 15px/1.2 var(--mono); }
+.og-tab.is-active { color: var(--org-glow); font-weight: 600; box-shadow: inset 0 3px 0 var(--org); }
+.og-tab:focus-visible, .og-body:focus-visible { outline-offset: -2px; }
+@media (hover: hover) { .og-tab:hover { color: var(--ink); background: var(--hover); } }
+@container os-app (min-width: 700px) {
+  .og-shell { grid-template: "tabs lijf" minmax(0, 1fr) / 164px minmax(0, 1fr); }
+  .og-tabs { flex-direction: column; gap: 2px; padding: 8px; overflow: hidden auto; border: 0; border-right: 1px solid var(--line); }
+  .og-tab { flex: none; grid-template-columns: 20px 1fr; justify-items: start; align-items: center; gap: 10px; min-height: var(--ctl-h); padding: 0 10px; border-radius: 6px; font-size: 14px; }
+  .og-tab.is-active { background: var(--org-a12); box-shadow: inset 3px 0 0 var(--org); }
+}
+
+/* ---- een scherm: het verhaal links, de cijfers rechts ---- */
+.og-body { grid-area: lijf; overflow: auto; overscroll-behavior: contain; padding: 16px; container: os-orglijf / inline-size; }
+.og-body > * + * { margin-top: 16px; }
+.og-split, .og-col { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.og-panel { position: relative; display: grid; gap: 10px; align-content: start; min-width: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r2); background: var(--surface); }
+.og-eyebrow { color: var(--ink); font-weight: 600; }
+.og-panel > .og-eyebrow:not(:first-child, .og-corrupt + *) { margin-top: 6px; }
+.og-faint { color: var(--muted); font-size: 13px; }
+.og-mono { font-family: var(--mono); font-weight: 500; font-variant-numeric: tabular-nums; font-size: 13px; }
+.og-panel code { padding: 1px 5px; border-radius: var(--r1); background: var(--org-a12); color: var(--org-glow); font: 500 .93em var(--mono); white-space: nowrap; }
+.og-badge, .og-tag, .og-closed { justify-self: start; padding: 1px 8px; border: 1px solid var(--org-a40); border-radius: 999px; color: var(--org-glow); font: 12px/1.5 var(--font); white-space: nowrap; }
+.og-tag { background: var(--org-a12); }
+.og-flag { padding: 8px 12px; border: 1px solid var(--org); border-radius: 6px; background: var(--org-a12); color: var(--org-glow); font-size: 13px; }
+.vm-orgapp-empty { display: grid; gap: 4px; padding: 32px 20px; border: 1px dashed var(--org-ink-faint); border-radius: var(--r2); text-align: center; background: var(--org-bg); }
+.vm-orgapp-empty-title { color: var(--ink); font-size: 16px; font-weight: 600; }
+.vm-orgapp-empty-body { max-width: 46ch; margin: 0 auto; }
+.vm-orgapp-note { padding: 0 4px; font-size: 13px; }
+.og-boot { display: flex; align-items: center; justify-content: center; gap: 10px; height: 100%; }
+.og-boot-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--org); }
+@container os-orglijf (min-width: 640px) { .og-split { grid-template-columns: minmax(0, 1.15fr) minmax(260px, .85fr); gap: 16px; } .og-col { gap: 16px; } }
+
+/* Een balk zegt hetzelfde als het getal ernaast. */
+.og-meter, .og-rank-bar, .og-donor-bar, .og-cand-bar, .og-war-bar, .og-termstrip-bar { display: block; height: 6px; border-radius: 3px; overflow: hidden; background: var(--org-line); }
+:is(.og-meter, .og-rank-bar, .og-donor-bar, .og-cand-bar, .og-termstrip-bar) > i { display: block; height: 100%; width: var(--fill); background: var(--org); }
+.og-rank-bar > i { background: var(--row); }
+.og-meter.is-full > i { background: var(--org-glow); }
+.og-war-fill { display: block; height: 100%; background: var(--org); }
+
+/* ---- wie je bent ---- */
+.og-ident { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r2); background: var(--surface); }
+.og-banner { position: relative; height: clamp(84px, 18cqi, 132px); background: var(--shot) center 38% / cover; filter: saturate(var(--org-img-sat, 1)); }
+.og-banner.is-blank { background: repeating-linear-gradient(135deg, var(--org-a12) 0 12px, transparent 12px 24px); }
+.og-banner-fade { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 20%, var(--org-surface) 100%); }
+.og-ident-row { position: relative; display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: end; gap: 6px 14px; margin-top: -36px; padding: 0 16px 14px; }
+.og-avatar-tile { display: grid; place-items: center; width: 72px; height: 72px; border: 2px solid var(--org); border-radius: var(--r2); background: var(--org-surface) var(--shot) center / cover; filter: saturate(var(--org-img-sat, 1)); color: var(--org); font-size: 30px; }
+.og-ident-name h1 { font-size: 22px; line-height: 1.2; }
+.og-slug { display: none; }
+.og-motto { font-size: 13px; }
+.og-ident-rep { display: grid; justify-items: end; }
+.og-ident-rep dt { font-size: 13px; }
+.og-ident-rep dd { color: var(--ink); font: 500 22px/1.2 var(--mono); }
+.og-ident-facts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-top: 1px solid var(--line); }
+.og-fact { display: grid; gap: 1px; padding: 10px 16px; min-width: 0; }
+.og-fact + .og-fact { border-left: 1px solid var(--line); }
+.og-fact-label { font-size: 13px; }
+.og-fact-value { color: var(--ink); font: 500 15px/1.4 var(--mono); }
+.og-termstrip { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 13px; }
+.og-termstrip .og-eyebrow { font-weight: 400; color: var(--muted); }
+@container os-orglijf (max-width: 459.98px) {
+  .og-ident-row { grid-template-columns: 72px minmax(0, 1fr); }
+  .og-ident-rep { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; }
+  .og-fact { padding: 10px 12px; }
+}
+
+/* ---- overzicht en kas ---- */
+.og-term-head, .og-term-foot, .og-ballot-head, .og-group-head, .og-bank-row, .og-cipher, .og-challenge-head, .og-challenge-foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.og-term-name { color: var(--ink); }
+:is(.og-term-left, .og-term-pct, .og-group-count) { margin-left: auto; color: var(--org-glow); }
+.og-term-left { font: 500 13px/1.4 var(--mono); }
+/* De kolommen horen bij de lijst, niet bij de regel: zo beginnen alle balken op dezelfde plek, hoe lang een naam ook is. */
+.og-rank-list { display: grid; grid-template-columns: 1.4ch 20px minmax(0, max-content) minmax(28px, 1fr) auto; column-gap: 10px; margin: 0 -8px; }
+.og-rank-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 36px; padding: 0 8px; border-radius: 6px; }
+.og-rank-row.is-you { background: var(--org-a12); box-shadow: inset 0 0 0 1px var(--org-a40); }
+.og-rank-mark { color: var(--row); text-align: center; }
+.og-rank-name { color: var(--ink); overflow-wrap: normal; }
+.og-rank-score { color: var(--ink); }
+.og-ann-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.og-ann-body, .og-post-body { color: var(--ink); white-space: pre-wrap; }
+.og-treas-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.og-treas-figure { display: grid; }
+.og-treas-amount { color: var(--ink); font-size: 26px; line-height: 1.2; }
+.og-treas-goal, .og-upgrade-cost, .og-leader-result { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.og-donut { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: radial-gradient(closest-side, var(--org-surface) 78%, transparent 80%), conic-gradient(var(--org) calc(var(--fill) * 1%), var(--org-line) 0); color: var(--ink); }
+.og-donors, .og-cands { display: grid; grid-template-columns: 1.4ch 28px auto minmax(36px, 1fr) auto; column-gap: 10px; }
+.og-donor, .og-cand { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 40px; }
+.og-donor-amount, .og-cand-pct, .og-ledger-amount, .og-bank-amount, .og-credit-value, .og-cipher-value, .og-objective-count { color: var(--ink); }
+.og-ledger-row { display: grid; grid-template-columns: 1ch minmax(0, 1fr) auto; gap: 10px; padding: 7px 0; }
+.og-ledger-row + .og-ledger-row, .og-rate-row + .og-rate-row { border-top: 1px solid var(--line); }
+.is-in > .og-ledger-sign { color: var(--ok); }
+.is-out > .og-ledger-sign { color: var(--bad); }
+.og-bank-amount, .og-cipher-value { font-size: 20px; }
+.og-credits { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.og-credit { display: grid; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
+.og-credit.is-main { border-color: var(--org-a40); background: var(--org-a12); }
+.og-credit-value { font-size: 18px; }
+.og-credit-label { font-size: 13px; }
+.og-rate-row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; }
+.og-rate-row.is-total { color: var(--ink); font-weight: 600; }
+
+/* ---- praten ---- */
+.og-user { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.og-avatar { width: 28px; height: 28px; border-radius: 6px; object-fit: cover; background: var(--org-raise); }
+.og-user-id { color: var(--ink); }
+.og-feed { display: grid; gap: 12px; }
+.og-post { padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--r2); background: var(--surface); }
+.og-post.is-mine { border-color: var(--org-a40); }
+.og-post-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.og-post-time { margin-left: auto; }
+.og-post-body { margin-top: 8px; line-height: 1.5; }
+.og-post-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 6px -8px -4px; }
+.og-post-tools button, .og-replying button { min-height: max(28px, calc(var(--ctl-h) - 8px)); padding: 0 8px; border-radius: 6px; color: var(--muted); font-size: 13px; }
+.os:not([data-schil="desktop"]) :is(.og-post-tools, .og-replying) button { min-height: 44px; padding: 0 12px; }
+.og-reported { padding: 0 8px; }
+.og-chip { display: inline-flex; gap: 5px; padding: 0 8px; }
+.og-post-tools .og-chip { margin-left: auto; }
+.og-chip + .og-chip { margin-left: 0; }
+.og-chip i { font-style: normal; }
+.og-chip.is-warn { color: var(--org-glow); }
+.og-replies { display: grid; gap: 4px; margin: 8px 0 0 13px; padding-left: 14px; border-left: 2px solid var(--line); }
+.og-post.is-reply { padding: 8px 0 0; border: 0; background: none; }
+.og-composer-row { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; }
+.og-composer textarea { display: block; width: 100%; min-height: 72px; padding: 9px 12px; border: 1px solid var(--ctl); border-radius: 6px; background: var(--org-bg); color: var(--ink); line-height: 1.5; resize: vertical; }
+.og-composer textarea::placeholder { color: var(--muted); opacity: 1; }
+.og-composer-foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+.og-count.is-near { color: var(--org-glow); }
+.og-count.is-over, .og-error { color: var(--bad); }
+.og-composer button[type="submit"], .og-join { min-height: var(--ctl-h); padding: 0 18px; border: 1px solid var(--org); border-radius: 6px; background: var(--org-a24); color: var(--ink); font-weight: 600; }
+.og-composer button:disabled, .og-post-tools button:disabled { opacity: .55; }
+.og-replying { display: flex; align-items: center; justify-content: space-between; }
+.og-off { display: flex; align-items: baseline; gap: 8px; color: var(--ink); }
+.og-off-mark { color: var(--org); font-size: 10px; }
+.og-thread strong { font-weight: 600; }
+.og-thread-mark { color: var(--org); }
+.og-rules { display: grid; gap: 6px; padding-left: 18px; list-style: disc; font-size: 13px; }
+.og-rules ::marker { color: var(--org); }
+@media (hover: hover) { .og-post-tools button:hover, .og-replying button:hover { background: var(--hover); color: var(--ink); } :is(.og-composer button[type="submit"], .og-join):hover { background: var(--org-a40); } }
+
+/* ---- opdrachten, onderzoek en oorlog ---- */
+.og-challenge { display: grid; gap: 10px; }
+.og-challenge + .og-challenge { padding-top: 14px; border-top: 1px solid var(--line); }
+.og-challenge-head .og-badge { align-self: center; }
+.og-objectives { display: grid; gap: 10px; }
+.og-objective { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+.og-objective > .og-meter { grid-column: 1 / -1; }
+.og-objective.is-done > .og-objective-name { color: var(--ink); }
+.og-objective.is-done > .og-objective-name::before { content: "\2713  "; color: var(--org-glow); }
+.og-challenge > .og-meter { display: none; }
+.og-challenge-foot { justify-content: space-between; }
+.og-challenge-foot .og-mono { color: var(--ink); }
+.og-history { display: grid; gap: 10px; }
+.og-history li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; }
+.og-history-title { color: var(--ink); }
+.og-cats { display: flex; flex-wrap: wrap; gap: 6px; }
+.og-cat { display: inline-flex; align-items: center; gap: 6px; min-height: var(--ctl-h); padding: 0 14px; border: 1px solid var(--ctl); border-radius: 999px; background: var(--surface); color: var(--ink); }
+.og-cat.is-active { border-color: var(--org-glow); background: var(--org-glow); color: var(--org-bg); font-weight: 600; }
+.og-cat.is-locked { border-style: dashed; color: var(--muted); }
+.og-lock { font-size: 9px; }
+.og-upgrades { display: grid; gap: 12px; }
+.og-upgrade { position: relative; display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r2); background: var(--surface); }
+.og-upgrade.is-ready { border-color: var(--org); }
+.og-upgrade-head { display: flex; align-items: baseline; gap: 9px; }
+.og-upgrade-icon, .og-crown, .og-cipher-mark { color: var(--org); }
+.og-upgrade-name { color: var(--ink); font-size: 15px; font-weight: 600; }
+.og-upgrade-level { margin-left: auto; white-space: nowrap; }
+.og-upgrade-effect { display: flex; gap: 8px; }
+.og-pips, .og-ladder { display: flex; gap: 4px; }
+.og-pips i, .og-rung { flex: 1; height: 8px; border-radius: 2px; background: var(--org-line); }
+.og-pips .is-on, .og-rung.is-on { background: var(--org); }
+.og-war-title { font-size: 17px; }
+.og-war-count { color: var(--ink); }
+.og-war.is-incoming { border-color: var(--bad); }
+.is-incoming .og-war-fill { background: var(--bad); }
+.is-incoming > .og-eyebrow { color: var(--bad); }
+.og-war-log { display: grid; gap: 6px; }
+.og-war-log li { color: var(--ink); }
+
+/* ---- verkiezing, leden en jij ---- */
+.og-leader-row, .og-you { display: flex; align-items: center; gap: 14px; }
+.og-leader-avatar { flex: none; width: 64px; height: 64px; border: 2px solid var(--org); border-radius: var(--r2); object-fit: cover; background: var(--org-raise); }
+.og-leader-name { display: grid; gap: 4px; }
+.og-leader-name strong { font-size: 18px; }
+.og-leader-pct { color: var(--org-glow); font-size: 17px; }
+.og-cand-who { display: grid; }
+.og-cand-who > :first-child { color: var(--ink); }
+.og-member { display: grid; grid-template-columns: 28px auto minmax(0, 1fr) auto 8px; align-items: center; gap: 10px; min-height: 40px; }
+.og-member-id { color: var(--ink); }
+.og-member-contrib { grid-column: 4; }
+.og-dot { grid-column: 5; width: 8px; height: 8px; border: 1px solid var(--org-ink-faint); border-radius: 50%; }
+.og-dot.is-on { border-color: var(--org); background: var(--org); }
+.og-you-facts { margin: 4px -16px; border-bottom: 1px solid var(--line); }
+.og-locked { justify-items: center; padding: 28px 20px; text-align: center; }
+.og-locked h2 { font-size: 20px; }
+.og-locked p { max-width: 46ch; }
+.og-locked-mark { display: none; }
+.og-join { display: inline-flex; align-items: center; gap: 10px; }
