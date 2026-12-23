@@ -40,7 +40,7 @@
 .og-tab:focus-visible, .og-body:focus-visible { outline-offset: -2px; }
 @media (hover: hover) { .og-tab:hover { color: var(--ink); background: var(--hover); } }
 @container os-app (min-width: 700px) {
-  .og-shell { grid-template: "tabs lijf" minmax(0, 1fr) / 164px minmax(0, 1fr); }
+  .og-shell:has(> .og-tabs) { grid-template: "tabs lijf" minmax(0, 1fr) / 164px minmax(0, 1fr); }
   .og-tabs { flex-direction: column; gap: 2px; padding: 8px; overflow: hidden auto; border: 0; border-right: 1px solid var(--line); }
   .og-tab { flex: none; grid-template-columns: 20px 1fr; justify-items: start; align-items: center; gap: 10px; min-height: var(--ctl-h); padding: 0 10px; border-radius: 6px; font-size: 14px; }
   .og-tab.is-active { background: var(--org-a12); box-shadow: inset 3px 0 0 var(--org); }
@@ -77,6 +77,8 @@
 /* ---- wie je bent ---- */
 .og-ident { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r2); background: var(--surface); }
 .og-banner { position: relative; height: clamp(84px, 18cqi, 132px); background: var(--shot) center 38% / cover; filter: saturate(var(--org-img-sat, 1)); }
+/* De plaat van CyTek heeft bovenaan een zwarte rand met een los geel blokje (57 van de 332 px). Die valt hier buiten beeld. */
+.og-banner[style*="cytek_banner"] { background-position: bottom; background-size: max(100%, 5.1 * clamp(84px, 18cqi, 132px)) auto; }
 .og-banner.is-blank { background: repeating-linear-gradient(135deg, var(--org-a12) 0 12px, transparent 12px 24px); }
 .og-banner-fade { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 20%, var(--org-surface) 100%); }
 .og-ident-row { position: relative; display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: end; gap: 6px 14px; margin-top: -36px; padding: 0 16px 14px; }

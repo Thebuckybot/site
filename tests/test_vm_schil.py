@@ -189,6 +189,30 @@ def test_help_in_de_terminal_leest_als_een_lijst(tab, breedte, hoogte, naast):
     _geen_overloop(pg)
 
 
+@pytest.mark.parametrize("breedte,hoogte,kolommen", [(1440, 900, 3), (390, 844, 1), (320, 640, 1)])
+def test_ls_breekt_een_naam_niet_doormidden(tab, breedte, hoogte, kolommen):
+    """De kolommen hadden een vaste breedte: op een telefoon stond de laatste letter van organizations_demo.py op de volgende regel."""
+    t = tab(breedte, hoogte, touch=breedte < 600)
+    t.binnen(); t.app("Terminal")
+    t.term("ls /projects/examples")
+    namen = t.win("terminal").locator(".is-lijst").evaluate("""(el) => {
+        const knoop = el.firstChild, uit = [];
+        for (const m of knoop.data.matchAll(/[^\\n]+/g)) {
+            const r = document.createRange();
+            r.setStart(knoop, m.index); r.setEnd(knoop, m.index + m[0].length);
+            const vakken = [...r.getClientRects()];
+            uit.push({ naam: m[0], regels: new Set(vakken.map((v) => Math.round(v.top))).size, links: Math.round(vakken[0].left) });
+        }
+        return uit;
+    }""")
+    assert len(namen) == 7 and [n["naam"] for n in namen if n["regels"] != 1] == []
+    assert len({n["links"] for n in namen}) >= kolommen
+    # Een naam die langer is dan het scherm mag wel afbreken, maar duwt niets opzij.
+    t.term("touch /home/user/" + "a" * 90 + ".txt", "ls /home/user")
+    assert t.pg.evaluate("() => { const s = document.querySelector('.os-term-scherm'); return s.scrollWidth - s.clientWidth; }") <= 0
+    t.controle()
+
+
 def test_de_hulptoetsen_passen_ook_op_het_kleinste_scherm(tab):
     """Review 1a, K4: op 320 breed viel de laatste toets half buiten beeld."""
     t = tab(320, 568, touch=True)

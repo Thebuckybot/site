@@ -115,6 +115,8 @@ span.vm-dev-note { margin: 0; padding: 0; background: none; color: var(--muted);
 .vm-pulse-tag { color: var(--muted); }
 .vm-pulse-form { --hoog: calc(var(--ctl-h) + 12px); position: relative; width: 100%; }
 .vm-pulse-form-glyph { position: absolute; left: 16px; top: 0; line-height: var(--hoog); color: var(--muted); pointer-events: none; }
+/* Het teken staat rechtop; schuin is het een vergrootglas. */
+:is(.vm-pulse-form-glyph, .vm-osint-searchglyph) { font-size: 20px; transform: rotate(-45deg); }
 .vm-pulse-input { display: block; width: 100%; height: var(--hoog); padding: 0 104px 0 42px; border: 1px solid var(--ctl); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 16px; }
 .vm-pulse-input::placeholder, .vm-osint-search::placeholder { color: var(--muted); opacity: 1; }
 .vm-pulse-submit { position: absolute; right: 6px; top: 6px; min-height: var(--ctl-h); padding: 0 18px; border-radius: 999px; background: var(--raised); color: var(--ink); font-weight: 600; }

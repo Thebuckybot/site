@@ -471,7 +471,7 @@ ol.vm-md-list { list-style: decimal; }
 html[data-thema="donker"] .os-term { background: #0F0B0D; }
 .os-term-scherm { overflow: auto; padding: 14px 16px; overscroll-behavior: contain; }
 .os-term-uit > div { white-space: pre-wrap; overflow-wrap: anywhere; }
-.os-term-uit .is-lijst { columns: 160px; }
+.os-term-uit .is-lijst { column-gap: 2ch; }
 .os-term-uit :is(.is-regel, .is-kop) { color: var(--ink); margin-top: 6px; }
 .os-term-uit .is-fout { color: var(--red-text); }
 .os-term-uit .is-goed { color: var(--good); }

@@ -9,7 +9,7 @@
  * niet laten hangen.
  */
 import { basis, dicht, mapVan, naamFout, plak, vast, verplaats, verwijder } from "../bestanden.js";
-import { h } from "../dom.js";
+import { h, zetMaten } from "../dom.js";
 import { icoon } from "../icons.js";
 import { grootte } from "../status.js";
 
@@ -137,6 +137,12 @@ export const terminalApp = {
         const goed = (tekst) => zeg(tekst, "is-goed");
         /** Rijen van twee: naast elkaar als het past, anders onder elkaar. */
         const paren = (rijen) => voeg(h("div", { class: "os-term-paren" }, rijen.map(([a, b]) => h("p", {}, h("span", { text: a }), " ", h("span", { text: b })))));
+        /** Namen in kolommen die net zo breed zijn als de langste naam, zoals ls dat doet. */
+        const namenlijst = (namen) => {
+            const el = h("div", { class: "is-lijst", text: namen.join("\n") });
+            zetMaten(el, { "column-width": `${Math.max(...namen.map((n) => n.length))}ch` });
+            voeg(el);
+        };
         const naamVan = (k) => `${k.name}${k.type === "dir" ? "/" : k.node && k.node.flags.executable ? "*" : ""}`;
         const zichtbaar = (p, alles) => fs.list(p).filter((k) => alles || !k.name.startsWith("."));
 
@@ -190,7 +196,10 @@ export const terminalApp = {
                 const knoop = fs.get(doel);
                 if (!knoop) return fout(`ls: cannot access '${p}': No such file or directory`);
                 const lang = (k) => `${k.type === "dir" ? "d" : "-"}${k.node.flags.executable ? "x" : "-"}  ${(k.type === "dir" ? "-" : String(k.node.size)).padStart(7)}  ${naamVan(k)}`;
-                const toon = (rijen) => (rijen.length ? zeg(rijen.map(vlag.has("l") ? lang : naamVan).join("\n"), vlag.has("l") ? "" : "is-lijst") : stil("(empty)"));
+                const toon = (rijen) => {
+                    if (!rijen.length) return stil("(empty)");
+                    return vlag.has("l") ? zeg(rijen.map(lang).join("\n"), "") : namenlijst(rijen.map(naamVan));
+                };
                 if (knoop.type !== "dir") return toon([{ name: knoop.name, type: "file", node: knoop }]);
                 const loop = (q) => {
                     zeg(`${kort(q)}:`, "is-kop");

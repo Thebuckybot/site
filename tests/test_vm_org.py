@@ -186,6 +186,9 @@ def test_you(org):
 def test_wie_geen_org_heeft_ziet_de_ranglijst_en_hoe_je_meedoet(org, breedte):
     t = org(wie=vd.NOVA, breedte=breedte, touch=breedte < 600, permissions=["clipboard-read", "clipboard-write"])
     t.o.get_by_text("Members only").wait_for()
+    # Zonder menu ook geen lege kolom op de plek van het menu.
+    schil, lijf = (t.o.locator(k).bounding_box() for k in (".og-shell", ".og-body"))
+    assert (lijf["x"], lijf["width"]) == (schil["x"], schil["width"])
     uit = t.o.inner_text()
     for naam in ("CyTek Industries", "Null Division", "Aether Systems", "Vanta Collective"):
         assert naam in uit
