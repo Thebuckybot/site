@@ -91,7 +91,8 @@ function taalBlok(taal) {
                 <tbody>${uitgesteld}</tbody></table></div>
             <h3 class="vm-docs-h3">Budgets</h3>
             <p class="vm-docs-note">A script cannot hang the VM. Cross one of
-            these and the run stops with a RuntimeError.</p>
+            these and the run stops with an error that says which. Waiting for an
+            answer to input() costs no time.</p>
             <div class="vm-docs-tablewrap"><table class="vm-docs-table">
                 <tbody>${grenzen}</tbody></table></div>
         </div>`;

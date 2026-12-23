@@ -221,7 +221,7 @@ export function scanImportedModules(source) {
         m = line.match(/^import\s+(.+)$/);
         if (m) {
             m[1].split(",").forEach((part) => {
-                const mod = part.trim().split(/\s+as\s+/)[0].trim();
+                const mod = part.split(/\sas\s/)[0].trim();
                 if (/^[A-Za-z_][\w.]*$/.test(mod)) names.add(mod);
             });
         }

@@ -10,6 +10,7 @@ from __future__ import annotations
 import pathlib
 import re
 import sys
+import time
 
 import pytest
 
@@ -280,6 +281,35 @@ def test_een_script_dat_iets_vraagt_en_ondertussen_processen_beheren(tab):
     assert "already" in antwoord(t, f"kill {pid}") and "no such process" in antwoord(t, "kill 999")
     # fg en bg waren in de oude VM ook alleen uitleg: er is er maar een die de terminal vasthoudt.
     assert antwoord(t, "fg") == "fg: no current job" and "put & after a command" in antwoord(t, "bg")
+
+
+def test_een_script_houdt_de_tab_niet_vast_en_wachten_op_een_antwoord_telt_niet_mee(tab):
+    """De motor kijkt zelf op de klok (de grens is 3 seconden). Wie over zijn antwoord nadenkt, verliest daar niets mee."""
+    t = tab()
+    pg = t.binnen()
+    t.app("Terminal")
+    schrijf(t, "heavy.py", 's = "ab" * 500000', "while True:", '  n = s.count("a")')
+    begin = time.monotonic()
+    uit = antwoord(t, "run heavy.py")
+    assert 2.5 < time.monotonic() - begin < 5.5
+    assert "time limit reached (3 seconds)" in uit and "Line: 3" in uit, uit
+    assert "home" in antwoord(t, "pwd"), "daarna leeft alles nog"
+    # Zelfs op de achtergrond is het een motor: ook dan stopt hij.
+    t.term("clear", "run heavy.py &")
+    pg.wait_for_function("() => /failed|time limit/i.test(document.querySelector('.os-term-uit').innerText)")
+    # Een vraag, een lange stilte en dan pas een antwoord.
+    schrijf(t, "ask.py", 'name = input("Name?")', "n = 0", "for i in range(20000):", "  n += i", 'print("Hi " + name, n)')
+    t.term("clear", "run ask.py")
+    t.win("terminal").get_by_text("Name?").first.wait_for()
+    pg.wait_for_timeout(3400)
+    t.term("Ada")
+    assert "Hi Ada 199990000" in klaar(t)
+    # Na het antwoord loopt de klok weer.
+    schrijf(t, "after.py", 'input("Go?")', 's = "ab" * 500000', "while True:", '  n = s.count("a")')
+    t.term("clear", "run after.py")
+    t.win("terminal").get_by_text("Go?").first.wait_for()
+    t.term("yes")
+    assert "time limit reached" in klaar(t)
 
 
 def test_een_draaiend_script_stopt_met_ctrl_c_en_met_de_knop(tab):

@@ -3,9 +3,12 @@ import { isMarkdownName, renderMarkdown } from "../core/markdown.js";
 import { uitHtml } from "./brug.js";
 import { h } from "./dom.js";
 
+/** Langer dan dit wordt niet opgemaakt: tienduizenden regels tegelijk opbouwen zet de tab vast. Als gewone tekst staat alles er nog. */
+const MAX_OPMAAK = 40000;
+
 /** `opAdres` krijgt het bucky://-adres waar iemand op klikt: dat is een pagina in de Browser, geen gewone link. */
 export function leesbaar(naam, tekst, opAdres) {
-    if (!isMarkdownName(naam)) return h("pre", { class: "os-lees is-tekst", text: tekst || "(empty file)" });
+    if (!isMarkdownName(naam) || tekst.length > MAX_OPMAAK) return h("pre", { class: "os-lees is-tekst", text: tekst || "(empty file)" });
     const el = h("div", { class: "os-lees" }, uitHtml(renderMarkdown(tekst)));
     volgAdressen(el, opAdres);
     return el;

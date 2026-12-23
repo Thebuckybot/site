@@ -80,7 +80,7 @@ function tableLines(rows, columns) {
             return w;
         });
         checkText((data.length + 1) * widths.reduce((sum, w) => sum + w + 2, 0));
-        const fmt = (cells) => cells.map((s, i) => String(s).padEnd(widths[i])).join("  ").replace(/\s+$/, "");
+        const fmt = (cells) => cells.map((s, i) => String(s).padEnd(widths[i])).join("  ").trimEnd();
         const out = [fmt(headers)];
         data.forEach((r) => out.push(fmt(cols.map((c, i) => cellOf(r, c, i)))));
         return out;

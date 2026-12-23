@@ -18,7 +18,9 @@
  * with nesting by indentation, blockquotes, links, horizontal rules, line
  * breaks, collapsible details and summary blocks, and paragraphs.
  *
- * Parsing is line-based and single-pass - O(n) over the source.
+ * Parsing is line-based and single-pass - O(n) over the source. A document can
+ * come from another player, so no pattern may read ahead over the same text again
+ * and again: a page full of "[" used to freeze the tab.
  */
 import { escapeHtml } from "./util.js";
 
@@ -39,7 +41,8 @@ function formatInline(escaped) {
 
     // Links - [label](url). The url is already escaped; sanitize the scheme.
     // A bucky:// address is a page inside the VM: the browser and the previews follow data-bucky-link, a real link would not work.
-    out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_match, label, url) => (/^bucky:\/\//i.test(url)
+    // The url may hold one level of brackets, as in .../Bucky_(robot).
+    out = out.replace(/\[([^\[\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g, (_match, label, url) => (/^bucky:\/\//i.test(url)
         ? `<a class="vm-md-link" data-bucky-link="${url}">${label}</a>`
         : `<a class="vm-md-link" href="${sanitizeUrl(url)}" rel="noopener">${label}</a>`));
 
@@ -101,9 +104,15 @@ function isListLine(line) {
 
 // ----- GFM tables ------------------------------------------------------------
 
-/** A table separator row: | --- | :--: | ---: | (dashes, optional colons). */
+/** Short rows are filled up to the header's width, unless that would make more cells than this out of nothing. */
+const MAX_FILLED = 5000;
+
+/** A table separator row: | --- | :--: | ---: | (dashes, optional colons), at least two columns. */
 function isTableSeparator(line) {
-    return /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)+\|?\s*$/.test(String(line || ""));
+    const text = String(line || "");
+    if (!text.includes("|") || !text.includes("-")) return false;
+    const cells = parseTableRow(text);
+    return cells.length > 1 && cells.every((c) => /^:?-+:?$/.test(c));
 }
 
 /** Split a table row into trimmed cells, dropping the outer-pipe empties. */
@@ -147,8 +156,9 @@ function renderTable(lines, start) {
     const alignAttr = (i) => (aligns[i] ? ` style="text-align:${aligns[i]}"` : "");
     const cell = (tag, text, i) => `<${tag}${alignAttr(i)}>${renderInline(escapeHtml(text == null ? "" : text))}</${tag}>`;
     const head = `<thead><tr>${headers.map((h, i) => cell("th", h, i)).join("")}</tr></thead>`;
+    const fill = rows.length * headers.length <= MAX_FILLED;
     const body = rows.map((r) =>
-        `<tr>${headers.map((_h, i) => cell("td", r[i], i)).join("")}</tr>`).join("");
+        `<tr>${(fill ? headers : headers.slice(0, r.length)).map((_h, i) => cell("td", r[i], i)).join("")}</tr>`).join("");
     return { html: `<table class="vm-md-table">${head}<tbody>${body}</tbody></table>`, next: index };
 }
 

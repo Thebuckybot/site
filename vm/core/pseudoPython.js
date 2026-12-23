@@ -38,7 +38,9 @@
  *   The original interpreter guaranteed termination by having no
  *   loops; now that loops and recursion exist, termination is guaranteed by
  *   hard budgets instead — a step budget, a per-loop iteration cap, a call
- *   recursion-depth cap and an output-line cap. Exceeding any budget yields a
+ *   recursion-depth cap and an output-line cap. A step can still be huge (one
+ *   count() over a million items), so a clock runs along as well: see THE CLOCK.
+ *   Exceeding any budget yields a
  *   safe, displayed RuntimeError, never a frozen VM. Every other error is a
  *   normalized, displayable value (with line + offending name where known) —
  *   never a thrown exception that escapes the runtime.
@@ -59,11 +61,43 @@ const DEFAULT_LIMITS = {
     text: 1000000,   // characters in one string
     items: 1000000,  // entries in one list
     outputChars: 1000000, // characters printed per run
-    allocation: 40000000  // characters + entries in large values created per run
+    allocation: 40000000, // characters + entries in large values created per run
+    milliseconds: 3000    // time one run may hold the page; waiting for an answer is free
 };
 
-/** Values smaller than this are free; the step budget already bounds them. */
+/**
+ * Values smaller than this are counted together, by what they take in memory
+ * (a unit is about 8 bytes), against a budget of the same size: a loop full of
+ * growing strings must not run out because of the little ones around it.
+ */
 const ALLOCATION_FLOOR = 256;
+
+// ----- THE CLOCK -------------------------------------------------------------
+// Steps and sizes say nothing about time. One step can walk a million items, one
+// statement can hold thousands of calls, and one call can compare a million lists
+// of a million entries. The page is frozen all that while, and nothing outside
+// can stop it. So the run looks at the clock itself: at every step, every call and
+// every operator on more than numbers, and inside every loop that walks a value.
+
+/**
+ * The run that holds the page right now. The helpers that walk a value have no
+ * interpreter at hand. Runs nest at most (a host that answers input() may start
+ * another one) and never interleave, so each driver puts back what it found.
+ */
+let running = null;
+
+/** How much walking (items, or text by the 64 characters) between two looks. */
+const LOOK_EVERY = 16384;
+
+/** Report walking; now and then that looks at the clock. */
+function work(amount) {
+    if (running) running.work(amount);
+}
+
+/** Report comparing two values with < or >: a list becomes text first, every time. */
+function workToCompare(a, b) {
+    work((a && typeof a === "object") || (b && typeof b === "object") ? LOOK_EVERY : 1);
+}
 
 /**
  * The input() marker. input() is NOT a callable — it is a sentinel the
@@ -181,8 +215,11 @@ function tokenize(src) {
     let atLineStart = true;
 
     const push = (type, value) => tokens.push({ type, value, line });
+    let seen = 0;
 
     while (i < src.length) {
+        work(1 + i - seen);
+        seen = i;
         if (atLineStart && bracketDepth === 0) {
             // Measure indentation. Skip blank / comment-only lines entirely.
             let j = i;
@@ -309,6 +346,7 @@ class Parser {
         return this.toks[this.pos + offset] || { type: "EOF", line: 0 };
     }
     next() {
+        work(8);
         return this.toks[this.pos++] || { type: "EOF", line: 0 };
     }
     at(type, value) {
@@ -898,7 +936,60 @@ function checkSize(value) {
             throw new BuckyError("MemoryError", "value too large or self-referencing (size limit)", 0);
         }
     }
+    work(total);
     return value;
+}
+
+/** Below this many comparisons at worst, the browser's own search is fast enough. */
+const LONG_SEARCH = 10000000;
+
+/**
+ * Where `needle` starts in `text`: left to right, not overlapping, at most `max`.
+ *
+ * Reads every character once (Knuth-Morris-Pratt). The browser's own search is
+ * faster on ordinary text, but on text built to upset it one find() went on for
+ * minutes, and nothing can interrupt it.
+ */
+function placesOf(text, needle, max) {
+    const back = new Int32Array(needle.length);
+    for (let i = 1, k = 0; i < needle.length; i++) {
+        while (k && needle.charCodeAt(i) !== needle.charCodeAt(k)) k = back[k - 1];
+        if (needle.charCodeAt(i) === needle.charCodeAt(k)) k++;
+        back[i] = k;
+    }
+    const places = [];
+    for (let i = 0, k = 0; i < text.length && places.length < max; i++) {
+        while (k && text.charCodeAt(i) !== needle.charCodeAt(k)) k = back[k - 1];
+        if (text.charCodeAt(i) === needle.charCodeAt(k)) k++;
+        if (k === needle.length) {
+            places.push(i - k + 1);
+            k = 0;
+        }
+    }
+    return places;
+}
+
+/** text.indexOf(needle) that never takes longer than reading both once or so. */
+function indexIn(text, needle) {
+    const find = String(needle);
+    if (text.length * find.length <= LONG_SEARCH) return text.indexOf(find);
+    const places = placesOf(text, find, 1);
+    return places.length ? places[0] : -1;
+}
+
+/** text.split(separator), likewise. */
+function splitOn(text, separator) {
+    if (separator === undefined) return [text];
+    const by = String(separator);
+    if (text.length * by.length <= LONG_SEARCH) return text.split(by);
+    const parts = [];
+    let from = 0;
+    for (const at of placesOf(text, by, Infinity)) {
+        parts.push(text.slice(from, at));
+        from = at + by.length;
+    }
+    parts.push(text.slice(from));
+    return parts;
 }
 
 /**
@@ -934,14 +1025,19 @@ function render(value) {
     if (value && value.__display__ === true) return String(value.text == null ? "" : value.text);
     if (typeof value === "string") return value;
     if (typeof value === "number") return numStr(value);
-    if (Array.isArray(value)) return "[" + value.map(renderRepr).join(", ") + "]";
+    if (Array.isArray(value)) return rendered("[" + value.map(renderRepr).join(", ") + "]");
     if (value instanceof PyFunction) return `<function ${value.def.name}>`;
     if (value && value.__module__) return `<module ${value.__name__ || ""}>`;
     if (typeof value === "function") return `<builtin ${value.pyName || "fn"}>`;
     if (isDict(value)) {
-        return "{" + Object.keys(value).map((k) => `${renderRepr(k)}: ${renderRepr(value[k])}`).join(", ") + "}";
+        return rendered("{" + Object.keys(value).map((k) => `${renderRepr(k)}: ${renderRepr(value[k])}`).join(", ") + "}");
     }
     return String(value);
+}
+/** Every level of a nested value writes the text of all levels inside it once more. */
+function rendered(text) {
+    work(text.length >> 6);
+    return text;
 }
 function renderRepr(value) {
     if (typeof value === "string") return "'" + value.replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'";
@@ -955,7 +1051,11 @@ function truthy(v) {
     if (v === null || v === undefined || v === false) return false;
     if (v === 0 || v === "") return false;
     if (Array.isArray(v)) return v.length > 0;
-    if (isDict(v)) return Object.keys(v).length > 0;
+    if (isDict(v)) {
+        const size = Object.keys(v).length;
+        work(size);
+        return size > 0;
+    }
     return Boolean(v);
 }
 
@@ -994,7 +1094,11 @@ class Interpreter {
         this.modules = options.modules || {};
         this.steps = 0;
         this.depth = 0;
+        this.line = 0;
         this.allocated = 0;
+        this.small = 0;
+        this.unseen = 0;
+        this.deadline = Infinity;
         this.outputChars = 0;
         this.global = new Scope(null);
         this.callStack = [];
@@ -1010,20 +1114,50 @@ class Interpreter {
         if (++this.steps > this.limits.steps) {
             throw new BuckyError("RuntimeError", "step budget exceeded (possible infinite loop)", 0);
         }
+        this.look();
     }
 
-    /** Count the size of a newly produced value against the run's budget. */
+    /** From here this run holds the page: a new stretch of time. */
+    hold() {
+        running = this;
+        this.unseen = 0;
+        this.deadline = performance.now() + this.limits.milliseconds;
+    }
+
+    /** Stop a run that has held the page for too long. */
+    look() {
+        this.unseen = 0;
+        if (performance.now() > this.deadline) {
+            throw new BuckyError("TimeoutError", `time limit reached (${this.limits.milliseconds / 1000} seconds): `
+                + "the script was stopped to keep the page usable", this.line);
+        }
+    }
+
+    work(amount) {
+        this.unseen += amount;
+        if (this.unseen >= LOOK_EVERY) this.look();
+    }
+
+    /** Count a newly produced value against the run's budget. */
     charge(value) {
         let size = 0;
-        if (typeof value === "string" || Array.isArray(value)) size = value.length;
-        else if (isDict(value)) size = Object.keys(value).length;
-        if (size > ALLOCATION_FLOOR) {
-            this.allocated += size;
-            if (this.allocated > this.limits.allocation) {
-                throw new BuckyError("MemoryError", "memory limit exceeded: this run created too much data", 0);
-            }
-        }
+        let taken = 0;
+        if (typeof value === "string") { size = value.length; taken = 3 + (size >> 3); }
+        else if (Array.isArray(value)) { size = value.length; taken = 6 + size; }
+        else if (isDict(value)) { size = Object.keys(value).length; taken = 40 + 4 * size; }
+        if (size > ALLOCATION_FLOOR) this.spend(size);
+        else if ((this.small += taken) > this.limits.allocation) this.tooMuch();
         return value;
+    }
+
+    /** The same for a native that makes many small values at once: call it before making them. */
+    spend(units) {
+        this.allocated += units;
+        if (this.allocated > this.limits.allocation) this.tooMuch();
+    }
+
+    tooMuch() {
+        throw new BuckyError("MemoryError", "memory limit exceeded: this run created too much data", 0);
     }
 
     print(...vals) {
@@ -1035,11 +1169,16 @@ class Interpreter {
             vals[0]._shown = false; // one-shot: a later explicit re-print is honoured
             return null;
         }
-        const line = vals.map(pyStr).join(" ");
-        this.outputChars += line.length;
-        if (this.output.length >= this.limits.output || this.outputChars > this.limits.outputChars) {
-            throw new BuckyError("RuntimeError", "output limit reached", 0);
-        }
+        // Counted before the parts become one line: a thousand times the same text
+        // is a thousand references, until something joins them.
+        const full = () => new BuckyError("RuntimeError", "output limit reached", 0);
+        if (this.output.length >= this.limits.output) throw full();
+        this.outputChars += Math.max(0, vals.length - 1);
+        const line = vals.map((v) => {
+            const text = pyStr(v);
+            if ((this.outputChars += text.length) > this.limits.outputChars) throw full();
+            return text;
+        }).join(" ");
         this.output.push(line);
         if (this.stdout) this.stdout(line);
         return null;
@@ -1057,7 +1196,11 @@ class Interpreter {
     // bindForTargets) stay synchronous; anything that can transitively reach a
     // call (and therefore input) is a generator delegated to with `yield*`.
     * run(source) {
-        const ast = new Parser(tokenize(source)).parseProgram();
+        const text = String(source == null ? "" : source);
+        if (text.length > this.limits.text) {
+            throw new BuckyError("MemoryError", `script too large (limit ${this.limits.text} characters)`, 0);
+        }
+        const ast = new Parser(tokenize(text)).parseProgram();
         yield* this.execBlock(ast.body, this.global);
     }
 
@@ -1066,7 +1209,8 @@ class Interpreter {
     }
 
     * execStmt(stmt, scope) {
-        this.tick();
+        this.tick(); // first: time that ran out went to the statement before this one
+        this.line = stmt.line || this.line;
         switch (stmt.type) {
             case "ExprStmt":
                 yield* this.eval(stmt.value, scope);
@@ -1094,7 +1238,8 @@ class Interpreter {
             }
             case "While": {
                 let iters = 0;
-                while (truthy(yield* this.eval(stmt.test, scope))) {
+                const test = () => { this.look(); this.line = stmt.line; return this.eval(stmt.test, scope); };
+                while (truthy(yield* test())) {
                     if (++iters > this.limits.loops) {
                         throw new BuckyError("RuntimeError", "loop iteration limit exceeded", stmt.line);
                     }
@@ -1112,6 +1257,7 @@ class Interpreter {
                         throw new BuckyError("RuntimeError", "loop iteration limit exceeded", stmt.line);
                     }
                     this.tick();
+                    this.line = stmt.line;
                     this.bindForTargets(stmt.targets, item, scope, stmt.line);
                     const sig = yield* this.runLoopBody(stmt.body, scope);
                     if (sig === BREAK) break;
@@ -1283,7 +1429,7 @@ class Interpreter {
             case "Tuple": {
                 const out = [];
                 for (const e of node.elts) out.push(yield* this.eval(e, scope));
-                return out;
+                return this.charge(out);
             }
             case "Dict": {
                 const obj = makeDict();
@@ -1291,7 +1437,7 @@ class Interpreter {
                     const k = keyOf(yield* this.eval(node.keys[i], scope), node.line);
                     obj[k] = yield* this.eval(node.values[i], scope);
                 }
-                return obj;
+                return this.charge(obj);
             }
             case "BoolOp": {
                 const left = yield* this.eval(node.left, scope);
@@ -1355,6 +1501,7 @@ class Interpreter {
                 let exprText = expr;
                 const colon = topLevelColon(expr);
                 if (colon >= 0) exprText = expr.slice(0, colon);
+                this.look();
                 let astNode;
                 try {
                     astNode = parseExpressionString(decodeFStringEscapes(exprText));
@@ -1383,6 +1530,7 @@ class Interpreter {
     }
 
     binop(op, a, b, line) {
+        if (typeof a !== "number" || typeof b !== "number") this.look();
         // Any operator may coerce a list to text.
         if (typeof a === "object" || typeof b === "object") { checkSize(a); checkSize(b); }
         switch (op) {
@@ -1436,6 +1584,7 @@ class Interpreter {
     }
 
     compare(op, a, b, line) {
+        if (typeof a !== "number" || typeof b !== "number") this.look();
         if (typeof a === "object" || typeof b === "object") { checkSize(a); checkSize(b); }
         switch (op) {
             case "==": return pyEquals(a, b);
@@ -1455,7 +1604,7 @@ class Interpreter {
 
     contains(container, item, line) {
         if (Array.isArray(container)) return container.some((x) => pyEquals(x, item));
-        if (typeof container === "string") return container.includes(String(checkSize(item)));
+        if (typeof container === "string") return indexIn(container, checkSize(item)) >= 0;
         if (isDict(container)) return hasOwn(container, String(checkSize(item)));
         throw new BuckyError("TypeError", "argument is not iterable", line);
     }
@@ -1594,6 +1743,7 @@ class Interpreter {
             return yield* this.callPyFunction(callee, args, kwargs, line);
         }
         if (typeof callee === "function") {
+            this.look();
             try {
                 // Host functions stringify and walk their arguments.
                 if (!callee.trusted) {
@@ -1662,6 +1812,7 @@ function typeName(v) {
     return "object";
 }
 function pyEquals(a, b) {
+    work(typeof a === "string" && typeof b === "string" && a.length === b.length ? 1 + (a.length >> 6) : 1);
     if (a === b) return true;
     checkSize(a);
     checkSize(b);
@@ -1728,17 +1879,17 @@ const STRING_METHODS = {
     upper: native("upper", (s) => s.toUpperCase()),
     lower: native("lower", (s) => s.toLowerCase()),
     strip: native("strip", (s, a) => a && a[0] ? trimChars(s, a[0], true, true) : s.trim()),
-    lstrip: native("lstrip", (s, a) => a && a[0] ? trimChars(s, a[0], true, false) : s.replace(/^\s+/, "")),
-    rstrip: native("rstrip", (s, a) => a && a[0] ? trimChars(s, a[0], false, true) : s.replace(/\s+$/, "")),
+    lstrip: native("lstrip", (s, a) => a && a[0] ? trimChars(s, a[0], true, false) : s.trimStart()),
+    rstrip: native("rstrip", (s, a) => a && a[0] ? trimChars(s, a[0], false, true) : s.trimEnd()),
     title: native("title", (s) => s.replace(/\w\S*/g, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase())),
     capitalize: native("capitalize", (s) => s ? s[0].toUpperCase() + s.slice(1).toLowerCase() : s),
     replace: native("replace", (s, a) => {
-        const parts = s.split(a[0]);
+        const parts = splitOn(s, a[0]);
         const by = a[1] === undefined ? "," : String(a[1]);
         checkText(parts.reduce((n, p) => n + p.length, (parts.length - 1) * by.length));
         return parts.join(by);
     }),
-    split: native("split", (s, a) => (a && a[0] != null ? s.split(a[0]) : s.trim().split(/\s+/).filter(Boolean))),
+    split: native("split", (s, a, kw, interp) => pieces(interp, a && a[0] != null ? splitOn(s, a[0]) : s.trim().split(/\s+/).filter(Boolean))),
     join: native("join", (s, a) => {
         let length = 0;
         const parts = (a[0] || []).map((v) => {
@@ -1751,8 +1902,8 @@ const STRING_METHODS = {
     }),
     startswith: native("startswith", (s, a) => s.startsWith(a[0])),
     endswith: native("endswith", (s, a) => s.endsWith(a[0])),
-    find: native("find", (s, a) => s.indexOf(a[0])),
-    count: native("count", (s, a) => a[0] === "" ? s.length + 1 : s.split(a[0]).length - 1),
+    find: native("find", (s, a) => indexIn(s, a[0])),
+    count: native("count", (s, a) => a[0] === "" ? s.length + 1 : splitOn(s, a[0]).length - 1),
     zfill: native("zfill", (s, a) => { checkText(Number(a[0])); return s.padStart(a[0], "0"); }),
     ljust: native("ljust", (s, a) => { checkText(Number(a[0])); return s.padEnd(a[0], a[1] || " "); }),
     rjust: native("rjust", (s, a) => { checkText(Number(a[0])); return s.padStart(a[0], a[1] || " "); }),
@@ -1768,7 +1919,7 @@ const STRING_METHODS = {
     swapcase: native("swapcase", (s) => s.replace(/[a-zA-Z]/g,
         (c) => (c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase()))),
     casefold: native("casefold", (s) => s.toLowerCase()),
-    splitlines: native("splitlines", (s) => (s === "" ? [] : s.split(/\r?\n/))),
+    splitlines: native("splitlines", (s, a, kw, interp) => (s === "" ? [] : pieces(interp, s.split(/\r?\n/)))),
     removeprefix: native("removeprefix", (s, a) =>
         (a[0] && s.startsWith(a[0]) ? s.slice(a[0].length) : s)),
     removesuffix: native("removesuffix", (s, a) =>
@@ -1785,20 +1936,20 @@ const STRING_METHODS = {
     // twee: `find` gebruik je in een `if`, `index` als je zeker weet dat het
     // erin staat en een stille -1 verderop een IndexError zou worden.
     index: native("index", (s, a, kw, interp, line) => {
-        const i = s.indexOf(a[0]);
+        const i = indexIn(s, a[0]);
         if (i < 0) throw new BuckyError("ValueError", "substring not found", line || 0);
         return i;
     }),
-    rsplit: native("rsplit", (s, a) => {
+    rsplit: native("rsplit", (s, a, kw, interp) => {
         const sep = a[0];
-        if (sep == null) return s.split(/\s+/).filter((x) => x !== "");
-        const delen = s.split(sep);
+        if (sep == null) return pieces(interp, s.split(/\s+/).filter((x) => x !== ""));
+        const delen = pieces(interp, splitOn(s, sep));
         const n = a.length > 1 ? Number(a[1]) : -1;
         if (n < 0 || delen.length <= n + 1) return delen;
         return [delen.slice(0, delen.length - n).join(sep), ...delen.slice(delen.length - n)];
     }),
     partition: native("partition", (s, a) => {
-        const i = s.indexOf(a[0]);
+        const i = indexIn(s, a[0]);
         return i < 0 ? [s, "", ""] : [s.slice(0, i), a[0], s.slice(i + a[0].length)];
     }),
     format: native("format", (s, a) => {
@@ -1813,11 +1964,17 @@ const STRING_METHODS = {
     })
 };
 function trimChars(s, chars, left, right) {
+    const set = new Set(typeof chars === "string" ? chars.split("") : chars);
     let start = 0;
     let end = s.length;
-    if (left) while (start < end && chars.includes(s[start])) start++;
-    if (right) while (end > start && chars.includes(s[end - 1])) end--;
+    if (left) while (start < end && set.has(s[start])) start++;
+    if (right) while (end > start && set.has(s[end - 1])) end--;
     return s.slice(start, end);
+}
+/** A list of new, short texts: each takes more room than the entry that points at it. */
+function pieces(interp, parts) {
+    interp.spend(4 * parts.length);
+    return parts;
 }
 
 const LIST_METHODS = {
@@ -1899,14 +2056,21 @@ function sortInPlace(l, kw) {
     }
     const rev = kw && truthy(kw.reverse);
     checkSize(l);
-    l.sort((x, y) => (x < y ? -1 : x > y ? 1 : 0));
+    l.sort((x, y) => {
+        workToCompare(x, y);
+        return x < y ? -1 : x > y ? 1 : 0;
+    });
     if (rev) l.reverse();
 }
 
 const DICT_METHODS = {
     keys: trusted(native("keys", (d) => Object.keys(d))),
     values: trusted(native("values", (d) => Object.values(d))),
-    items: trusted(native("items", (d) => Object.keys(d).map((k) => [k, d[k]]))),
+    items: trusted(native("items", (d, a, kw, interp) => {
+        const keys = Object.keys(d);
+        interp.spend(PAIR * keys.length);
+        return keys.map((k) => [k, d[k]]);
+    })),
     get: trusted(borrows(native("get", (d, a) => {
         const k = keyOf(a[0]);
         return hasOwn(d, k) ? d[k] : (a.length > 1 ? a[1] : null);
@@ -1934,6 +2098,9 @@ const DICT_METHODS = {
 };
 
 // ----- builtins --------------------------------------------------------------
+
+/** What one [a, b] takes, in the units of the allocation budget. */
+const PAIR = 8;
 
 function makeBuiltins(interp) {
     return {
@@ -1987,6 +2154,7 @@ function makeBuiltins(interp) {
         enumerate: native("enumerate", (a) => {
             const l = Array.from(interp.toIterable(a[0], 0));
             const start = a.length > 1 ? a[1] : 0;
+            interp.spend(PAIR * l.length);
             return l.map((x, i) => [i + start, x]);
         }),
         // `out` was never declared here, so EVERY call raised "out is not
@@ -1994,9 +2162,12 @@ function makeBuiltins(interp) {
         // documented as available, which is the worst combination: the script
         // that reaches for it fails on a name it never typed.
         zip: native("zip", (a) => {
-            const lists = a.map((x) => Array.from(interp.toIterable(x, 0)));
-            if (!lists.length) return [];
-            const n = Math.min(...lists.map((l) => l.length));
+            if (!a.length) return [];
+            // The shortest one decides, so measure before unfolding anything.
+            const n = Math.min(...a.map((x) => (typeof x === "string" ? x : interp.toIterable(x, 0)).length));
+            checkItems(n * a.length);
+            interp.spend(n * (a.length + PAIR - 2));
+            const lists = a.map((x) => (typeof x === "string" ? x.slice(0, n) : interp.toIterable(x, 0)));
             const out = [];
             for (let i = 0; i < n; i++) out.push(lists.map((l) => l[i]));
             return out;
@@ -2012,7 +2183,10 @@ function reduceNums(args, mode) {
     let list = args;
     if (args.length === 1 && Array.isArray(args[0])) list = args[0];
     if (!list.length) throw new BuckyError("ValueError", `${mode}() arg is an empty sequence`, 0);
-    return list.reduce((acc, x) => (mode === "min" ? (x < acc ? x : acc) : (x > acc ? x : acc)));
+    return list.reduce((acc, x) => {
+        workToCompare(acc, x);
+        return mode === "min" ? (x < acc ? x : acc) : (x > acc ? x : acc);
+    });
 }
 
 // ============================================================================
@@ -2037,7 +2211,8 @@ function buildResult(interp, error) {
  * The evaluator is a generator so it can suspend at input(); this driver
  * resolves those suspensions synchronously:
  *   - options.inputs    a string[] queue consumed in order (great for tests)
- *   - options.onInput   (prompt) => string, a synchronous supplier
+ *   - options.onInput   (prompt) => string, a synchronous supplier; the time it
+ *                       takes is the host's and not the script's
  * With neither, hitting input() yields a clean, displayed error directing the
  * operator to the interactive Terminal — so BuckyCode "Run" never hangs.
  */
@@ -2045,14 +2220,19 @@ export function runPython(source, options = {}) {
     const interp = new Interpreter(options);
     const inputs = Array.isArray(options.inputs) ? options.inputs.slice() : null;
     const gen = interp.run(source);
+    const outer = running;
     try {
+        interp.hold();
         let res = gen.next();
         while (!res.done) {
             const req = res.value || {};
             let value;
             if (inputs && inputs.length) value = inputs.shift();
-            else if (typeof options.onInput === "function") value = options.onInput(req.prompt || "");
-            else {
+            else if (typeof options.onInput === "function") {
+                const asked = performance.now();
+                value = options.onInput(req.prompt || "");
+                interp.deadline += performance.now() - asked;
+            } else {
                 throw new BuckyError(
                     "NotImplementedError",
                     "input() is only available when a script is run in the interactive Terminal",
@@ -2064,6 +2244,8 @@ export function runPython(source, options = {}) {
         return buildResult(interp, null);
     } catch (error) {
         return buildResult(interp, error);
+    } finally {
+        running = outer;
     }
 }
 
@@ -2076,7 +2258,8 @@ export function runPython(source, options = {}) {
  * Each step returns:
  *   { status:"input", prompt, line }   suspended at input() — show the prompt
  *   { status:"done",  result }         finished; result is the run envelope
- * Output streams live through options.stdout as it is produced.
+ * Output streams live through options.stdout as it is produced. The clock starts
+ * again at every step: however long somebody thinks about an answer, that is free.
  */
 export function createScriptSession(source, options = {}) {
     const interp = new Interpreter(options);
@@ -2085,7 +2268,9 @@ export function createScriptSession(source, options = {}) {
 
     function step(input) {
         if (finished) return { status: "done", result: buildResult(interp, null) };
+        const outer = running;
         try {
+            interp.hold();
             const res = gen.next(input);
             if (res.done) {
                 finished = true;
@@ -2096,6 +2281,8 @@ export function createScriptSession(source, options = {}) {
         } catch (error) {
             finished = true;
             return { status: "done", result: buildResult(interp, error) };
+        } finally {
+            running = outer;
         }
     }
 
@@ -2126,7 +2313,7 @@ function toErrorInfo(error) {
 }
 
 // Exposed for headless testing / future tooling. Not used by the VM UI.
-export const __internals = { tokenize, Parser, Interpreter };
+export const __internals = { tokenize, Parser, Interpreter, placesOf };
 
 /**
  * What this interpreter ACTUALLY accepts, as data — the source the docs page

@@ -306,6 +306,9 @@ KWAAD = [
     ("def f(n):\n  return f(n + 1)\nf(0)", ""),
     ("while True:\n  print('spam spam spam spam')", ""),
     ("x = 'a'\nwhile True:\n  x = x + x", ""),
+    # Weinig stappen en toch geen eind: een stap telt een miljoen letters, of een enkele opdracht vergelijkt een miljoen lijsten.
+    ("s = 'ab' * 500000\nwhile True:\n  n = s.count('a')", "line 3: timeouterror: time limit reached (3 seconds)"),
+    ("big = [0] * 900000\nl = [big] * 1000000\nn = l.count([0] * 899999 + [1])", "line 3: timeouterror: time limit reached (3 seconds)"),
 ]
 
 
@@ -325,7 +328,7 @@ def test_de_run_knop_houdt_kwade_scripts_tegen(mail):
         begin = time.monotonic()
         run.click()
         t.m.get_by_text("Run failed").wait_for()
-        assert time.monotonic() - begin < 4, "een lus zonder eind zet de pagina niet vast"
+        assert time.monotonic() - begin < 5.5, "een lus zonder eind zet de pagina niet vast"
         tekst = t.m.get_by_role("group", name="Script output").inner_text()
         assert verwacht in tekst.lower() and "Welcome operator" not in tekst, bron
         assert [p for p in t.stand.log[voor:] if "/api/" in p[1]] == [], bron
