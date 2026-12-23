@@ -23,6 +23,7 @@ const count = $("[data-count]");
 const searchBox = $("[data-search]");
 const filter = $("[data-filter]");
 const refreshButton = $("[data-refresh]");
+const retryButton = $("[data-retry]");
 
 let shown = null;              // signature of what is on screen, so an unchanged answer redraws nothing
 let guildTotal = 0;
@@ -104,6 +105,14 @@ async function loadBadge(userId) {
 }
 
 /* ---- the servers ---------------------------------------------------------- */
+/* Hide a block. When it holds the focus, the focus goes to Refresh, which is always there; otherwise it would fall
+   back to the top of the page. */
+function hide(block) {
+    const held = block.contains(document.activeElement);
+    block.hidden = true;
+    if (held) refreshButton.focus();
+}
+
 function initials(name) {
     const words = String(name || "").trim().split(/\s+/).filter(Boolean);
     return (words.slice(0, 2).map((w) => Array.from(w)[0] || "").join("") || "?").toUpperCase();
@@ -193,7 +202,6 @@ function paintGuilds(guilds) {
     const sorted = guilds.slice().sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
     const signature = JSON.stringify(sorted.map((g) => [g.id, g.name, g.icon]));
     guildTotal = sorted.length;
-    empty.hidden = sorted.length > 0;
     list.hidden = !sorted.length;
     searchBox.hidden = sorted.length < SEARCH_FROM;
     if (signature !== shown) {
@@ -204,8 +212,11 @@ function paintGuilds(guilds) {
         if (focused) {
             const again = list.querySelector(`[data-guild="${CSS.escape(focused)}"]`);
             if (again) again.focus({ preventScroll: true });
+            else refreshButton.focus();     // that server is gone
         }
     }
+    if (sorted.length) hide(empty);
+    else empty.hidden = false;
     applyFilter();
 }
 
@@ -214,18 +225,6 @@ function paint(data) {
     paintUser(data.user);
     paintGuilds(Array.isArray(data.guilds) ? data.guilds : []);
     loadBadge(data.user.id);
-}
-
-function paintSkeleton() {
-    const items = [];
-    for (let i = 0; i < 6; i++) {
-        const li = document.createElement("li");
-        li.className = "ui-skeleton";
-        items.push(li);
-    }
-    skeleton.replaceChildren(...items);
-    skeleton.hidden = false;
-    count.textContent = "Loading servers...";
 }
 
 function showError(text) {
@@ -253,9 +252,17 @@ if (channel) {
         if (!data || !data.user) return;
         write("sessionStorage", "user_info", data.user);
         write("sessionStorage", "user_guilds", data.guilds || []);
-        errorBox.hidden = true;
         paint(data);
+        hide(errorBox);
     };
+}
+
+/* 401 has two meanings (backend/api/auth.py): no session, or a session whose request to Discord just failed. The second
+   one carries logged_in: false and an error. That is a failure to retry, not a logout. */
+async function isLoggedOut(res) {
+    if (res.status !== 401) return false;
+    const body = await res.json().catch(() => null);
+    return !(body && body.logged_in === false && body.error);
 }
 
 /* true = a fresh list is on screen, false = it failed (and the page says so), null = off to the login. */
@@ -263,7 +270,7 @@ async function load(force) {
     let data;
     try {
         const res = await fetchMetDeadline(`${API_URL}/api/me${force ? "?refresh=1" : ""}`, { credentials: "include" });
-        if (res.status === 401) { toLogin(); return null; }
+        if (await isLoggedOut(res)) { toLogin(); return null; }
         if (!res.ok) throw new Error("HTTP " + res.status);
         data = await res.json();
     } catch (err) {
@@ -275,8 +282,8 @@ async function load(force) {
     write("sessionStorage", "user_info", data.user);
     write("sessionStorage", "user_guilds", data.guilds || []);
     if (channel) channel.postMessage({ type: "me", payload: data });
-    errorBox.hidden = true;
     paint(data);
+    hide(errorBox);
     return true;
 }
 
@@ -303,15 +310,16 @@ async function refresh() {
     else if (ok === false) toast("Couldn't update", { error: true });
 }
 
+/* The box stays while it tries, with the button in it: so the focus stays too, and a second failure is spoken again. */
 async function retry() {
     if (busy) return;
     busy = true;
-    errorBox.hidden = true;
-    if (shown === null) paintSkeleton();
-    const ok = await load(false);
+    retryButton.setAttribute("aria-disabled", "true");
+    $("[data-error-text]").textContent = "Trying again...";
+    if (shown === null) skeleton.hidden = false;
+    await load(false);
     busy = false;
-    // The Retry button left with the error box: hand the focus to something that is still there.
-    if (ok && document.activeElement === document.body) refreshButton.focus();
+    retryButton.removeAttribute("aria-disabled");
 }
 
 async function logout() {
@@ -329,7 +337,7 @@ dropOldToken();
 filter.addEventListener("input", applyFilter);
 refreshButton.addEventListener("click", refresh);
 $("[data-empty-refresh]").addEventListener("click", refresh);
-$("[data-retry]").addEventListener("click", retry);
+retryButton.addEventListener("click", retry);
 $("[data-logout]").addEventListener("click", logout);
 $("[data-profile-avatar]").addEventListener("error", (e) => { e.target.src = "img/bucky-mark-96.webp"; }, { once: true });
 
@@ -337,5 +345,5 @@ $("[data-profile-avatar]").addEventListener("error", (e) => { e.target.src = "im
 const cachedUser = read("sessionStorage", "user_info");
 const cachedGuilds = read("sessionStorage", "user_guilds");
 if (cachedUser && Array.isArray(cachedGuilds)) paint({ user: cachedUser, guilds: cachedGuilds });
-else paintSkeleton();
+else count.textContent = "Loading servers...";      // the skeleton is already in the page
 load(false);

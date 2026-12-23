@@ -91,10 +91,10 @@ function rand(punten, ys, { glad = true, heen = true, hoger = 0 } = {}) {
     return d;
 }
 
-/* een gevuld vlak onder een rand */
-function vlak(punten, h, t, glad = true) {
+/* een gevuld vlak onder een rand; diep = zoveel onder de maat loopt het door */
+function vlak(punten, h, t, glad = true, diep = 2) {
     const ys = hoogtes(punten, t), x0 = punten[0][0], x1 = punten[punten.length - 1][0];
-    return "M" + x0 + " " + f1(ys[0]) + rand(punten, ys, { glad }) + "L" + x1 + " " + (h + 2) + "L" + x0 + " " + (h + 2) + "Z";
+    return "M" + x0 + " " + f1(ys[0]) + rand(punten, ys, { glad }) + "L" + x1 + " " + (h + diep) + "L" + x0 + " " + (h + diep) + "Z";
 }
 
 /* een band tussen twee randen (het lint): de bovenrand heen, de onderrand terug. Beide lopen van dezelfde x tot dezelfde x
@@ -143,7 +143,9 @@ export function golfPaden(naam, t) {
         };
     }
     if (naam === "stats") return { back: vlak(s.back, s.h, t, false), front: vlak(s.front, s.h, t, false) };
-    return { back: vlak(s.back, s.h, t, false), mid: vlak(s.mid, s.h, t, false), front: vlak(s.front, s.h, t, false) };
+    // De voorste loopt dieper door dan de twee erachter: eindigen ze op dezelfde hoogte, midden in een pixel, dan
+    // schemert de bleke achterste daar door als een rechte lijn over de hele voet.
+    return { back: vlak(s.back, s.h, t, false), mid: vlak(s.mid, s.h, t, false), front: vlak(s.front, s.h, t, false, 6) };
 }
 
 export const GOLF_NAMEN = Object.keys(GOLVEN);

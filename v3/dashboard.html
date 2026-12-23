@@ -115,6 +115,7 @@
       <svg class="dash-hero-wave" viewBox="0 0 1024 220" preserveAspectRatio="none" aria-hidden="true" focusable="false">
         <path class="a" d="M0 190C110 190 170 150 290 150S470 196 560 150 690 74 786 98 900 120 1024 60V220H0Z"/>
         <path class="b" d="M0 214C150 204 250 176 380 186S560 214 660 168 800 112 880 142 970 154 1024 126V220H0Z"/>
+        <path class="c" d="M400 220C500 214 560 172 640 166S780 190 850 178 960 138 1024 142V220Z"/>
       </svg>
       <div class="wrap dash-hero-grid">
         <div class="dash-hero-copy">
@@ -161,13 +162,24 @@
         </div>
         <p class="ui-count dash-count" role="status" data-count></p>
 
-        <div class="ui-error" data-error hidden>
-          <p data-error-text></p>
-          <button type="button" class="btn btn--page btn-line" data-retry>Retry</button>
+        <!-- The alert region is there from the start: it speaks when the box inside it appears. -->
+        <div role="alert" aria-atomic="false">
+          <div class="ui-error" data-error hidden>
+            <p data-error-text></p>
+            <button type="button" class="btn btn--page btn-line" data-retry>Retry</button>
+          </div>
         </div>
 
         <ul class="ui-grid dash-list" data-list></ul>
-        <ul class="ui-grid dash-list" data-skeleton aria-hidden="true" hidden></ul>
+        <!-- In the page itself and not from the script: otherwise the footer jumps down while loading. -->
+        <ul class="ui-grid dash-list" data-skeleton aria-hidden="true">
+          <li class="ui-skeleton"></li>
+          <li class="ui-skeleton"></li>
+          <li class="ui-skeleton"></li>
+          <li class="ui-skeleton"></li>
+          <li class="ui-skeleton"></li>
+          <li class="ui-skeleton"></li>
+        </ul>
 
         <div class="ui-empty" data-empty hidden>
           <p class="ui-h3">No manageable servers yet</p>
@@ -185,7 +197,7 @@
 
   <footer class="foot">
     <svg class="wave wave-foot" data-wave="foot" viewBox="0 0 1024 64" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-      <path class="w-back" d="M0 35.7C75 35.7 150 15.8 225 15.8C296.7 15.8 368.3 37.1 440 37.1C526.7 37.1 613.3 34.1 700 34.1C783 34.1 866 10.8 949 10.8C974 10.8 999 11.1 1024 11.1L1024 66L0 66Z"/><path class="w-mid" d="M0 5.7C81.7 5.7 163.3 43.8 245 43.8C295.3 43.8 345.7 5.1 396 5.1C464 5.1 532 34.1 600 34.1C673.3 34.1 746.7 48.8 820 48.8C888 48.8 956 30.1 1024 30.1L1024 66L0 66Z"/><path class="w-front" d="M0 45.1C45.7 45.1 91.3 29.2 137 29.2C168.7 29.2 200.3 38.1 232 38.1C261.7 38.1 291.3 33 321 33C362 33 403 46.9 444 46.9C507.7 46.9 571.3 8.1 635 8.1C696.3 8.1 757.7 46.9 819 46.9C887.3 46.9 955.7 21.9 1024 21.9L1024 66L0 66Z"/>
+      <path class="w-back" d="M0 35.7C75 35.7 150 15.8 225 15.8C296.7 15.8 368.3 37.1 440 37.1C526.7 37.1 613.3 34.1 700 34.1C783 34.1 866 10.8 949 10.8C974 10.8 999 11.1 1024 11.1L1024 66L0 66Z"/><path class="w-mid" d="M0 5.7C81.7 5.7 163.3 43.8 245 43.8C295.3 43.8 345.7 5.1 396 5.1C464 5.1 532 34.1 600 34.1C673.3 34.1 746.7 48.8 820 48.8C888 48.8 956 30.1 1024 30.1L1024 66L0 66Z"/><path class="w-front" d="M0 45.1C45.7 45.1 91.3 29.2 137 29.2C168.7 29.2 200.3 38.1 232 38.1C261.7 38.1 291.3 33 321 33C362 33 403 46.9 444 46.9C507.7 46.9 571.3 8.1 635 8.1C696.3 8.1 757.7 46.9 819 46.9C887.3 46.9 955.7 21.9 1024 21.9L1024 70L0 70Z"/>
     </svg>
     <div class="wrap">
       <div class="fgrid">

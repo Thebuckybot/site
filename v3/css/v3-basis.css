@@ -174,6 +174,7 @@ html.v3 {
   /* the pale waves under a page header (the dashboard mockup) */
   --wave-soft-1: #FBE3DF;
   --wave-soft-2: #F7D2CE;
+  --wave-soft-3: #F9B4B3;
 }
 
 html.v3[data-thema="donker"] {
@@ -242,6 +243,7 @@ html.v3[data-thema="donker"] {
   --head-bg: #221719;
   --wave-soft-1: #1E0A0E;
   --wave-soft-2: #2A0D13;
+  --wave-soft-3: #4A111C;
 }
 
 /* ---- B. Basis ------------------------------------------------------------ */
@@ -603,7 +605,7 @@ html.v3[data-thema="donker"] {
 .v3 .ui-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
 .v3 .ui-toolbar .ui-search { flex: 1 1 16rem; }
 .v3 .ui-count { font-size: var(--fs-small); color: var(--muted); }
-.v3 .ui-search { display: flex; align-items: center; gap: var(--space-3); min-height: var(--hit); padding: 0 var(--space-4); border: 1px solid var(--field-line); border-radius: var(--radius-pill); background: var(--field-bg); box-shadow: var(--shadow-inset); color: var(--text); }
+.v3 .ui-search { display: flex; align-items: center; min-width: 0; gap: var(--space-3); min-height: var(--hit); padding: 0 var(--space-4); border: 1px solid var(--field-line); border-radius: var(--radius-pill); background: var(--field-bg); box-shadow: var(--shadow-inset); color: var(--text); }
 .v3 .ui-search:focus-within { border-color: var(--field-line-focus); outline: 3px solid var(--focus); outline-offset: 2px; }
 .v3 .ui-search input { flex: 1; min-width: 0; min-height: var(--hit); border: 0; background: transparent; font: inherit; font-size: var(--fs-body); color: var(--text); }
 .v3 .ui-search input:focus-visible { outline: none; }
@@ -660,7 +662,7 @@ html.v3[data-thema="donker"] {
 .v3 .ui-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--pill-active); color: var(--accent-text); font-weight: var(--fw-semi); }
 
 /* skeleton: static under reduced motion (the rule for every animation at the top of the file) */
-.v3 .ui-skeleton { display: block; min-height: 72px; border-radius: var(--radius-card); background: var(--surface-2); animation: ui-pulse 1.4s ease-in-out infinite; }
+.v3 .ui-skeleton { display: block; min-height: 72px; border-radius: var(--radius-card); background: var(--line-soft); animation: ui-pulse 1.4s ease-in-out infinite; }
 @keyframes ui-pulse { 50% { opacity: .55; } }
 
 /* empty state and inline error */

@@ -7,7 +7,9 @@ Pinned here:
   * names stay text, a bad icon value becomes initials;
   * the badge: premium tier, else organisation rank, else nothing;
   * 44 px, no sideways scrolling, text contrast, no CSP violation, nothing from outside;
-  * the version switch: dashboard.html goes on to v3 under v3 only, and v3/dashboard.html goes back under v2.
+  * the version switch: dashboard.html goes on to v3 under v3 only, and v3/dashboard.html goes back under v2;
+  * after the visual review: three columns with whole names, the focus after Retry and Refresh, the error is spoken,
+    little layout shift while loading, and a hiccup at Discord is not a logout.
 
 RUN:  python -m pytest tests/test_v3_dashboard.py
 """
@@ -197,7 +199,8 @@ def test_a_failed_refresh_keeps_the_old_list(opened):
     assert "Couldn't update" in pg.inner_text("[data-alerts]")
 
 
-@pytest.mark.parametrize("answer", [(401, {"logged_in": False}), (200, {"logged_in": False})], ids=["401", "flag"])
+@pytest.mark.parametrize("answer", [(401, {"logged_in": False}), (401, {"error": "Unauthorized"}), (200, {"logged_in": False})],
+                         ids=["401", "401-no-session", "flag"])
 def test_without_a_session_to_the_login_and_back_to_the_entry_page(opened, server, answer):
     fake = Fake(server)
     fake.me = answer
@@ -391,6 +394,281 @@ def test_without_javascript_it_says_so(opened):
 def test_the_page_stays_small():
     for name in ("v3/css/v3-dashboard.css", "v3/js/dashboard.js"):
         assert len(gzip.compress((SITE / name).read_bytes())) < 8 * 1024, name
+
+
+# ---- after the visual review -----------------------------------------------------------
+MOCKUP = ["\u00d8 Null Division", "\u25bd Vanta Collective", "\u2298 CyTek Industries", "\u25c6 Aether Systems",
+          "Bucky Bot Support", "Bucky emote #1"]
+
+
+def _named(names):
+    return [{"id": str(1000 + i), "name": n, "icon": None} for i, n in enumerate(names)]
+
+
+def _me(guild_list):
+    return (200, {"logged_in": True, "user": USER, "guilds": guild_list})
+
+
+def test_three_columns_like_the_mockup_and_no_broken_names(opened, server):
+    fake = Fake(server)
+    fake.me = _me(_named(MOCKUP))
+    pg, _ = opened(fake=fake)
+    pg.evaluate("document.fonts.ready")
+    wrong = {}
+    for width in (320, 390, 600, 680, 768, 861, 1024, 1100, 1180, 1280, 1366, 1440, 1536, 1600, 1672, 1920, 2560):
+        pg.set_viewport_size({"width": width, "height": 900})
+        columns, broken = pg.evaluate("""(() => { const r = document.createRange(), li = [...document.querySelectorAll('[data-list] li')];
+            const lines = (e) => { r.selectNodeContents(e); return new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size; };
+            return [new Set(li.map((e) => Math.round(e.getBoundingClientRect().left))).size,
+                    li.filter((e) => lines(e.querySelector('.ui-card-title')) > 1).map((e) => e.textContent)]; })()""")
+        if broken or columns > 3 or (width >= 1366 and columns != 3):
+            wrong[width] = (columns, broken)
+    assert wrong == {}
+
+
+def _focus(pg):
+    """What holds the focus, or None when it fell back to the page itself or to something that is not on screen."""
+    pg.wait_for_timeout(120)      # Chromium drops the focus of a hidden element at the next frame
+    return pg.evaluate("""(() => { const a = document.activeElement;
+        if (!a || a === document.body || !a.getClientRects().length) return null;
+        return ['data-retry', 'data-refresh', 'data-empty-refresh', 'data-guild'].find((n) => a.hasAttribute(n)) || a.tagName; })()""")
+
+
+def test_a_retry_that_fails_again_keeps_the_focus(opened, server):
+    fake = Fake(server)
+    fake.me = (500, {})
+    pg, _ = opened(fake=fake, ready=False)
+    pg.wait_for_selector("[data-error]:visible")
+    pg.focus("[data-retry]")
+    for turn in (2, 3):
+        pg.keyboard.press("Enter")
+        _until(pg, lambda: len(fake.paths("/api/me")) == turn, "no new request")
+        pg.wait_for_selector("[data-error]:has-text('Could not load your servers.')")
+        assert _focus(pg) == "data-retry"
+    fake.me = _me(guilds(2))
+    pg.keyboard.press("Enter")
+    _until(pg, lambda: pg.locator("[data-list] li").count() == 2, "retry did not fill the list")
+    assert pg.is_hidden("[data-error]") and _focus(pg) == "data-refresh"
+
+
+def test_retry_cannot_be_hammered_and_says_it_is_busy(opened, server):
+    fake = Fake(server)
+    fake.me = (500, {})
+    pg, _ = opened(fake=fake, ready=False)
+    pg.wait_for_selector("[data-error]:visible")
+    fake.hold = True
+    pg.focus("[data-retry]")
+    for _ in range(3):
+        pg.keyboard.press("Enter")
+    _until(pg, lambda: fake.held, "no request")
+    assert "Trying again" in pg.inner_text("[data-error]")
+    assert pg.get_attribute("[data-retry]", "aria-disabled") == "true" and _focus(pg) == "data-retry"
+    assert len(fake.held) == 1
+    fake.answer(fake.held.pop(), (500, {}))
+    pg.wait_for_selector("[data-error]:has-text('Could not load your servers.')")
+    assert pg.get_attribute("[data-retry]", "aria-disabled") != "true"
+
+
+def test_refresh_from_the_empty_state_keeps_the_focus(opened):
+    pg, fake = opened(n=0)
+    pg.focus("[data-empty-refresh]")
+    fake.me = _me(guilds(3))
+    pg.keyboard.press("Enter")
+    _until(pg, lambda: pg.locator("[data-list] li").count() == 3, "not refreshed")
+    assert pg.is_hidden("[data-empty]") and _focus(pg) == "data-refresh"
+
+
+def test_the_focus_survives_a_list_from_another_tab(opened, server):
+    """The other tab takes away what holds the focus: first the Retry button, then the server itself."""
+    fake = Fake(server)
+    fake.me = (500, {})
+    pg, _ = opened(fake=fake, ready=False)
+    pg.wait_for_selector("[data-error]:visible")
+    pg.focus("[data-retry]")
+    send = ("(list) => { const c = new BroadcastChannel('bucky-guilds'); c.postMessage({type: 'me', payload: "
+            "{logged_in: true, user: %s, guilds: list}}); }" % json.dumps(USER))
+    pg.evaluate(send, guilds(3))
+    _until(pg, lambda: pg.locator("[data-list] li").count() == 3, "broadcast not applied")
+    assert _focus(pg) == "data-refresh"
+    pg.focus("[data-guild='1002']")
+    pg.evaluate(send, guilds(2))
+    _until(pg, lambda: pg.locator("[data-list] li").count() == 2, "broadcast not applied")
+    assert _focus(pg) == "data-refresh"
+
+
+@pytest.mark.parametrize("answer", [(500, {}), "network"], ids=["500", "network"])
+def test_a_failure_while_loading_is_spoken(opened, server, answer):
+    fake = Fake(server)
+    fake.hold = True
+    pg, _ = opened(fake=fake, ready=False)
+    _until(pg, lambda: fake.held, "no /api/me")
+    # A live region only speaks when it is there before the text is.
+    region = pg.get_by_role("alert")
+    before = region.count()
+    assert "Could not load" not in " ".join(region.all_inner_texts())
+    fake.answer(fake.held.pop(), answer)
+    pg.wait_for_selector("[data-error]:visible")
+    assert "Could not load your servers." in " ".join(region.all_inner_texts())
+    assert region.count() == before
+
+
+class Slow(Fake):
+    """Every API answer takes 350 ms. A sync route cannot sleep, so pump() sends what is due."""
+
+    def __init__(self, server, n):
+        super().__init__(server, n)
+        self.due = []
+
+    def answer(self, r, what):
+        self.due.append((time.monotonic() + .35, r, what))
+
+    def pump(self, pg, seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            now = time.monotonic()
+            ready, self.due = [d for d in self.due if d[0] <= now], [d for d in self.due if d[0] > now]
+            for _, r, what in ready:
+                Fake.answer(self, r, what)
+            pg.wait_for_timeout(20)
+
+
+_SHIFT = """window.__cls = 0; window.__moved = [];
+new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) { window.__cls += e.value;
+  window.__moved.push([+e.value.toFixed(3), e.sources.map((s) => s.node && (s.node.className || s.node.nodeName))]); } })
+  .observe({ type: 'layout-shift', buffered: true });"""
+
+
+@pytest.mark.parametrize("width,height,n", [(390, 844, 0), (390, 844, 1), (390, 844, 6), (390, 844, 9), (390, 844, "error"),
+                                            (820, 1180, 1), (1180, 820, 1), (1440, 900, 6), (1440, 900, 1)])
+def test_the_page_hardly_moves_while_loading(browser, server, width, height, n):
+    fake = Slow(server, 6 if n == "error" else n)
+    fake.org = (200, {"available": True, "viewer": {"rank": "recruit"}, "org": {"name": "Null Division"}})
+    if n == "error":
+        fake.me = (500, {})
+    ctx = browser.new_context(viewport={"width": width, "height": height}, reduced_motion="reduce")
+    try:
+        ctx.add_init_script(_SHIFT)
+        pg = ctx.new_page()
+        pg.route("**/*", fake.route)
+        pg.goto(server + PAGE, wait_until="commit")
+        fake.pump(pg, 2.6)
+        assert pg.is_hidden("[data-skeleton]"), "still loading"
+        assert pg.evaluate("window.__cls") < .05, pg.evaluate("window.__moved")
+    finally:
+        ctx.close()
+
+
+def _shot(pg, clip=None):
+    raw = pg.screenshot(clip=clip, animations="disabled") if clip else pg.screenshot(full_page=True, animations="disabled")
+    return np.asarray(Image.open(io.BytesIO(raw)).convert("RGB")).astype(float)
+
+
+@pytest.mark.parametrize("theme", ["licht", "donker"])
+def test_the_skeleton_can_be_seen(opened, server, theme):
+    fake = Fake(server)
+    fake.hold = True
+    pg, _ = opened(390, 844, fake=fake, theme=theme, ready=False)
+    pg.wait_for_selector("[data-skeleton] .ui-skeleton")
+    pg.wait_for_timeout(200)
+    box = pg.locator("[data-skeleton] .ui-skeleton").first.bounding_box()
+    shot = _shot(pg)
+    inside = _lum(shot[int(box["y"] + 40), int(box["x"] + 60)])
+    page = _lum(shot[int(box["y"] + 40), 6])
+    ratio = (max(inside, page) + .05) / (min(inside, page) + .05)
+    assert ratio >= 1.15, round(float(ratio), 3)
+
+
+def test_the_search_field_lines_up_with_the_cards(opened):
+    pg, _ = opened(320, 700, n=9)
+    right = "document.querySelector('%s').getBoundingClientRect().right"
+    assert pg.evaluate(right % "[data-search]") <= pg.evaluate(right % "[data-list] li") + .5
+
+
+@pytest.mark.parametrize("width", [390, 768])
+def test_the_words_in_the_open_menu_keep_off_the_edge(opened, width):
+    pg, _ = opened(width, 900)
+    pg.click(".nav-toggle")
+    inset = pg.evaluate("""(() => { const a = document.querySelector('.nav-links [aria-current]'), r = document.createRange();
+        r.selectNodeContents(a); return r.getBoundingClientRect().left - a.getBoundingClientRect().left; })()""")
+    assert inset >= 12
+
+
+@pytest.mark.parametrize("width", [390, 768, 1024, 1280, 1366, 1440, 1672, 1920])
+def test_the_lead_never_ends_on_a_lone_word(opened, width):
+    pg, _ = opened(width, 900)
+    pg.evaluate("document.fonts.ready")
+    widths = pg.evaluate("""(() => { const r = document.createRange(), rows = {};
+        r.selectNodeContents(document.querySelector('.dash-hero .ui-lead'));
+        for (const b of r.getClientRects()) rows[Math.round(b.top)] = (rows[Math.round(b.top)] || 0) + b.width;
+        return Object.values(rows); })()""")
+    assert len(widths) == 1 or widths[-1] > .4 * widths[0], widths
+    if width >= 1280:
+        assert len(widths) == 1, widths
+
+
+@pytest.mark.parametrize("theme", ["licht", "donker"])
+def test_the_crystal_has_no_hard_edge_at_the_bottom(opened, theme):
+    pg, _ = opened(1440, 900, theme=theme)
+    pg.wait_for_function("[...document.querySelectorAll('.dash-art img')].every((i) => i.complete && i.naturalWidth)")
+    slab = pg.locator(".dash-slab").bounding_box()
+    shot = _shot(pg)
+    x0, x1 = int(slab["x"]), int(slab["x"] + slab["width"])
+    y0, y1 = int(slab["y"] + slab["height"] * .6), int(slab["y"] + slab["height"]) + 3
+    # the largest step between two rows, two pixels apart, over the lower part of the crystal
+    lum = shot[y0:y1, x0:x1] @ np.array([.299, .587, .114])
+    step = np.abs(lum[2:] - lum[:-2])
+    assert float(np.percentile(step.max(axis=0), 50)) < 28, float(np.percentile(step.max(axis=0), 50))
+
+
+def test_on_a_phone_the_first_server_stands_high_enough(opened, server):
+    fake = Fake(server)
+    fake.me = _me(_named(MOCKUP))
+    fake.org = (200, {"available": True, "viewer": {"rank": "recruit"}, "org": {"name": "Null Division"}})
+    pg, _ = opened(390, 844, fake=fake)
+    pg.wait_for_selector("[data-profile-org]:visible")
+    cards = [pg.locator("[data-list] li").nth(i).bounding_box() for i in range(2)]
+    assert cards[0]["y"] < 600 and cards[1]["y"] + cards[1]["height"] < 844, cards
+
+
+HICCUP = (401, {"logged_in": False, "error": "Could not fetch user data"})
+
+
+def test_a_hiccup_at_discord_is_not_a_logout(opened, server):
+    """The backend answers 401 with an error when only the request to Discord failed; the session is still there."""
+    fake = Fake(server)
+    fake.me = HICCUP
+    pg, _ = opened(fake=fake, ready=False)
+    pg.wait_for_selector("[data-error]:visible")
+    assert "Could not load your servers." in pg.inner_text("[data-error]")
+    assert "/v3/dashboard.html" in pg.url and not fake.paths("/login")
+
+
+def test_a_hiccup_at_discord_keeps_the_old_list(opened):
+    pg, fake = opened(n=3)
+    fake.me = HICCUP
+    pg.click("[data-refresh]")
+    pg.wait_for_selector("[data-error]:visible")
+    assert "from before" in pg.inner_text("[data-error]")
+    assert pg.locator("[data-list] li").count() == 3 and not fake.paths("/login")
+    assert len(json.loads(pg.evaluate("sessionStorage.getItem('user_guilds')"))) == 3
+
+
+@pytest.mark.parametrize("theme", ["licht", "donker"])
+@pytest.mark.parametrize("width", [390, 768, 1440])
+@pytest.mark.parametrize("url", [PAGE, "/v3/index.html?site=v3"], ids=["dashboard", "home"])
+def test_no_pale_line_across_the_footer(opened, url, width, theme):
+    """The three layers of the footer wave ended on the same height, so the pale one at the back shone through there."""
+    pg, _ = opened(width, 900, n=1, theme=theme, url=url, ready=False)
+    pg.wait_for_timeout(500)
+    pg.evaluate("document.querySelector('.foot').scrollIntoView()")
+    pg.wait_for_timeout(200)
+    top, unit = pg.evaluate("[document.querySelector('.foot').getBoundingClientRect().top, "
+                            "document.querySelector('.wave-foot').getBoundingClientRect().height / 64]")
+    y0, y1 = top + 52 * unit, top + 76 * unit
+    lum = _shot(pg, {"x": 0, "y": int(y0) - 3, "width": width, "height": int(y1 - y0) + 6}) @ np.array([.299, .587, .114])
+    lum = np.median(lum[:, : width // 16], axis=1)      # the left margin: no text there
+    line = lum[2:-2] - np.maximum(lum[:-4], lum[4:])
+    assert line.max() < 3, (round(float(line.max()), 1), int(line.argmax()))
 
 
 # ---- the version switch ----------------------------------------------------------------

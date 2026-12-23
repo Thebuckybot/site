@@ -9,26 +9,36 @@
 .v3 .nav-app .ui-usermenu-btn { max-width: 15rem; box-shadow: var(--shadow-card); }
 .v3 .nav-app .ui-usermenu-btn .ui-avatar { width: 32px; height: 32px; }
 .v3 .nav-app .user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.v3 .nav-app.is-open .nav-links a { border-radius: var(--radius-s); border-bottom: 0; }
+.v3 .nav-app.is-open .nav-menu { padding: var(--space-2); }
+.v3 .nav-app.is-open .nav-links a { padding: 13px var(--space-4); border-radius: var(--radius-s); border-bottom: 0; }
 .v3 .nav-app .user-chevron { width: 16px; height: 16px; }
 
 /* ---- hero ------------------------------------------------------------------ */
 .v3 .dash-hero { position: relative; padding: var(--space-6) 0 var(--space-5); }
 /* the waves fade out at the bottom, so there is no hard edge above the columns */
 .v3 .dash-hero-wave { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; pointer-events: none; -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent); mask-image: linear-gradient(to bottom, #000 55%, transparent); }
-.v3 .dash-hero-wave .a { fill: var(--wave-soft-1); }
-.v3 .dash-hero-wave .b { fill: var(--wave-soft-2); opacity: .55; }
+.v3 .dash-hero-wave .a { fill: var(--wave-soft-2); opacity: .55; }
+.v3 .dash-hero-wave .b { fill: var(--wave-soft-2); }
+.v3 .dash-hero-wave .c { fill: var(--wave-soft-3); opacity: .7; }
 .v3 .dash-hero-grid { position: relative; display: grid; gap: var(--space-4); align-items: center; }
 .v3 .dash-hero .ui-display { font-size: clamp(2.25rem, 1rem + 3.9vw, 5rem); }
-.v3 .dash-hero .ui-lead { font-size: clamp(1rem, .8rem + .5vw, 1.375rem); }
+/* one line where it fits, else two of about the same length */
+.v3 .dash-hero .ui-lead { max-width: none; font-size: clamp(1rem, .8rem + .5vw, 1.375rem); text-wrap: balance; }
 
 /* Bucky sits on a crystal; one shard floats beside them. Sizes hang on the width of this box. */
 .v3 .dash-art { position: relative; justify-self: center; width: min(100%, 15rem); aspect-ratio: 560 / 360; container-type: inline-size; }
 .v3 .dash-art picture { display: block; }
 .v3 .dash-art img { display: block; width: 100%; height: auto; }
-.v3 .dash-slab { position: absolute; left: 12%; bottom: 0; width: 84%; }
+/* the render has a straight cut at the bottom and on the right: there it dissolves into the waves */
+.v3 .dash-slab { position: absolute; left: 12%; bottom: 0; width: 84%;
+  -webkit-mask-image: linear-gradient(to bottom, #000 34%, transparent 86%), linear-gradient(to right, #000 74%, transparent 96%); -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, #000 34%, transparent 86%), linear-gradient(to right, #000 74%, transparent 96%); mask-composite: intersect; }
 .v3 .dash-bucky { position: absolute; left: 24%; bottom: 27%; width: 56%; }
 .v3 .dash-gem { position: absolute; left: 7%; top: 10%; width: 9%; height: auto; aspect-ratio: 60 / 100; }
+
+/* With few servers the footer still starts at the bottom of the window, with its waves in view as in the mockup.
+   So it does not jump up when the list turns out shorter than the skeleton. 4.5rem is about the header. */
+.v3 .dash main { min-height: calc(100vh - 4.5rem - 64 * var(--u)); min-height: calc(100svh - 4.5rem - 64 * var(--u)); }
 
 /* ---- the two columns ------------------------------------------------------- */
 .v3 .dash-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; padding-top: var(--space-4); padding-bottom: var(--space-8); }
@@ -36,8 +46,9 @@
 .v3 .dash-profile .ui-h2 { font-size: 1.625rem; }
 .v3 .dash-profile .ui-profile-body { gap: var(--space-3); }
 .v3 .dash-face { width: 64px; height: 64px; }
-.v3 .dash-who { flex: 1; min-width: 0; display: grid; justify-items: start; gap: var(--space-2); }
-.v3 .dash-who .ui-profile-name { font-size: 1.0625rem; }
+/* the name, and under it the badge with the organisation beside it where that fits */
+.v3 .dash-who { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.v3 .dash-who .ui-profile-name { flex: 0 0 100%; font-size: 1.0625rem; }
 .v3 .dash-org { font-size: var(--fs-small); color: var(--muted); overflow-wrap: anywhere; }
 .v3 .dash-profile-go { border-color: transparent; background: transparent; box-shadow: none; }
 .v3 .dash-profile-go:hover { background: var(--row-hover); }
@@ -49,17 +60,23 @@
 .v3 .dash-plus { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 .v3 .dash-toolbar .btn-red { min-height: 3.25rem; font-size: var(--fs-body); }
 .v3 .dash-toolbar .ui-icon-btn { width: 3.25rem; height: 3.25rem; }
-.v3 .ui-icon-btn[aria-disabled="true"] { opacity: .55; cursor: default; }
+.v3 .ui-icon-btn[aria-disabled="true"], .v3 .dash-servers .btn[aria-disabled="true"] { opacity: .55; cursor: default; }
 .v3 .ui-icon-btn.is-busy svg { animation: dash-spin .8s linear infinite; }
 @keyframes dash-spin { to { transform: rotate(360deg); } }
 .v3 .dash-count { min-height: 1.3125rem; margin: 0 0 var(--space-2); }
 .v3 .dash-servers .ui-error { margin-bottom: var(--space-4); }
 
-/* as many columns as fit, never narrower than a card needs */
-.v3 .dash-list.ui-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 15.5rem), 1fr)); }
-.v3 .dash-list a.ui-card { height: 100%; min-height: 6.5rem; padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5); }
+/* at most three columns (the mockup), and never narrower than a card needs for a name of two ordinary words */
+.v3 .dash-list.ui-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(17.75rem, (100% - 2 * var(--space-4)) / 3)), 1fr)); }
+.v3 .dash-list a.ui-card { gap: var(--space-3); height: 100%; min-height: 6.5rem; padding: var(--space-4); }
 .v3 .dash-list .ui-card-title { margin-bottom: var(--space-1); font-size: 1.0625rem; line-height: 1.3; }
 .v3 .dash-list .ui-skeleton { min-height: 6.5rem; }
+/* a card under 300 px (a laptop with three columns, a small phone): a little smaller, so the name stays whole */
+.v3 .dash-list li { container-type: inline-size; }
+@container (max-width: 18.75rem) {
+  .v3 .dash-list .ui-avatar { width: 48px; height: 48px; }
+  .v3 .dash-list .ui-card-title { font-size: 1rem; }
+}
 
 /* the mockup has waves only above the footer; the footer itself is the shared one */
 .v3 .dash + .foot, .v3 .dash .foot { margin-top: 0; }
@@ -70,8 +87,14 @@
   .v3 .nav-app .user-chevron { display: none; }
   .v3 .nav-app .ui-usermenu-btn { min-width: var(--hit); padding: var(--space-1); justify-content: center; }
   .v3 .nav-app .brand { font-size: 20px; }
-  .v3 .dash-hero { padding-top: var(--space-3); }
-  .v3 .dash-art { width: min(100%, 12rem); }
+  /* Bucky stands beside the title, so the first servers fit on the screen */
+  .v3 .dash-hero { padding: var(--space-3) 0 var(--space-2); }
+  .v3 .dash-hero-grid { grid-template-columns: minmax(0, 1fr) min(42%, 10rem); gap: 0 var(--space-2); }
+  .v3 .dash-hero-copy { display: contents; }
+  .v3 .dash-hero .ui-eyebrow { align-self: end; }
+  .v3 .dash-hero .ui-lead { grid-column: 1 / -1; }
+  .v3 .dash-art { grid-area: 1 / 2 / 3; align-self: end; width: 100%; }
+  .v3 .dash-profile { padding: var(--space-4); }
   .v3 .dash-toolbar .ui-search { flex-basis: 100%; }
 }
 /* 320: brand, theme, account and menu button have to fit side by side */
@@ -79,8 +102,8 @@
   .v3 .nav-app .nav-bar { gap: var(--space-2); }
   .v3 .nav-app .nav-right { gap: var(--space-1); }
   .v3 .nav-app .brand { font-size: 18px; gap: var(--space-2); }
-  .v3 .dash-profile { padding: var(--space-4); }
   .v3 .dash-face { width: 56px; height: 56px; }
+  .v3 .dash-list a.ui-card { padding: var(--space-4) var(--space-3); }
 }
 @media (min-width: 861px) {
   .v3 .nav-app .nav-bar { height: calc(72 * var(--u)); min-height: 64px; }
