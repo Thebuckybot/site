@@ -129,7 +129,7 @@ const SEED_POSTS = [
             ["p", "BuckyNet is online. The Grid is a closed, simulated network built into the VM: no " +
                 "real internet, no real services. Everything an operator finds here is fictional."],
             ["p", "Hints will be seeded across the sites as missions arrive. If a page feels like it is " +
-                "watching back. It is. Read the developer logs on BuckTube for the running commentary."]
+                "watching back, it is. Read the developer logs on BuckTube for the running commentary."]
         ],
         attachments: [],
         crossRefs: [

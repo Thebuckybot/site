@@ -8,7 +8,7 @@
  * verdwijnt er nooit iets onder je handen terwijl je leest of typt.
  */
 import { createEventBus } from "../../core/eventBus.js";
-import { bare } from "../../core/mail/mailAddress.js";
+import { bare, fromUsername } from "../../core/mail/mailAddress.js";
 import { safeFilename } from "../../core/mail/mailAttachmentService.js";
 import { createMailService } from "../../core/mail/mailService.js";
 import { basis, plak } from "../bestanden.js";
@@ -56,7 +56,9 @@ export function maak(ctx) {
     const bNieuw = knop("New message", "plus", () => schrijf(), "os-knop os-mail-nieuw");
     const mappen = h("div", { class: "os-mail-keus" });
     const bVoorbeeld = h("button", { type: "button", class: "os-mail-voorbeeld", onclick: () => wissel(post !== voorbeeld) });
-    const zij = h("nav", { class: "os-mail-zij", "aria-label": "Mailboxes" }, bNieuw, mappen, bVoorbeeld);
+    const ikBen = fromUsername(ctx.user.username);
+    const zij = h("nav", { class: "os-mail-zij", "aria-label": "Mailboxes" }, bNieuw, mappen,
+        h("p", { class: "os-mail-ik", title: ikBen }, h("span", { class: "os-lezer", text: "Your address: " }), ikBen), bVoorbeeld);
     const kop = h("h3", {});
     const bVers = icoonknop("Refresh", "reload", () => ververs());
     const let_op = h("div", { class: "os-mail-let-op", hidden: true });

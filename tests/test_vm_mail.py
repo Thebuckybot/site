@@ -336,6 +336,11 @@ def test_de_run_knop_houdt_kwade_scripts_tegen(mail):
     assert "readme.txt" in t.term("ls")
 
 
+def test_je_eigen_adres_staat_in_mail(mail):
+    t = mail()
+    assert "operator@bucky.net" in t.m.get_by_role("navigation", name="Mailboxes").inner_text()
+
+
 # --------------------------------------------------------------------------- #
 # Zonder verbinding
 # --------------------------------------------------------------------------- #

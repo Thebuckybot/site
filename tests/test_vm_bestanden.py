@@ -47,7 +47,7 @@ def test_files_heeft_plekken_een_pad_omhoog_en_tegels(tab):
     pg = t.binnen()
     win = t.app("Files")
     plekken = win.get_by_role("navigation", name="Places")
-    assert plekken.get_by_role("button").all_inner_texts() == ["Home", "Desktop", "Documents", "Downloads", "Logs", "Mail", "Projects", "Targets", "System"]
+    assert plekken.get_by_role("button").all_inner_texts() == ["Home", "Desktop", "Documents", "Downloads", "Logs", "Mail", "Projects", "Targets", "System", "Bucky VM"]
     plekken.get_by_role("button", name="Projects").click()
     win.locator(".os-files-naam", has_text="scripts").dblclick()
     pad = win.get_by_role("navigation", name="Folder path")
@@ -143,6 +143,23 @@ def test_de_beginbestanden_zijn_dezelfde_als_in_de_oude_vm(tab):
     for p in ("~/readme.txt", "~/mission.txt", "~/Desktop", "/logs", "/downloads", "/targets", "/mail", "/system", "/projects/data", "/projects/reports", "/projects/exports", "/projects/archives"):
         assert p in alle, p
     assert len([p for p in alle if p.endswith(".py")]) == 21
+
+
+def test_een_leeg_bureaublad_zegt_hoe_er_weer_iets_op_komt(tab):
+    t = tab()
+    pg = t.binnen()
+    hint = pg.get_by_text("Your desktop is empty.")
+    assert not hint.is_visible()
+    t.app("Terminal")
+    schrijf(t, "clean.py", 'd = "/users/operator/home/Desktop/"', "for n in files.list(d):", "  files.delete(d + n)")
+    antwoord(t, "run clean.py")
+    assert pg.locator(".os-icons button").count() == 0
+    hint.wait_for()
+    t.win("terminal").get_by_role("button", name="Minimise").click()
+    hint.click(button="right")
+    pg.get_by_role("menuitem", name="New folder").click()
+    pg.locator(".os-icons").get_by_role("button", name="New folder").wait_for()
+    assert not hint.is_visible()
 
 
 def test_wat_van_het_systeem_is_kan_niet_weg(tab):

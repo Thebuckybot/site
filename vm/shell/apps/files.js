@@ -225,11 +225,11 @@ export const filesApp = {
             return li;
         }
 
-        /** Home, Desktop en Documents, en daarna elke map in de wortel. `users` zit al in Home, en System staat achteraan. */
+        /** Home, Desktop en Documents, en daarna elke map in de wortel. `users` zit al in Home; System en de wortel zelf staan achteraan. */
         function plekken() {
             const wortel = fs.list("/").filter((k) => k.type === "dir" && k.name !== "users").sort((a, b) => (a.name === "system") - (b.name === "system"));
             return [["Home", "home", fs.homePath], ["Desktop", "desktop", fs.desktopPath], ["Documents", "folder", plak(fs.homePath, "Documents")],
-                ...wortel.map((k) => [k.name.charAt(0).toUpperCase() + k.name.slice(1), WORTEL[k.name] || "folder", k.path])].filter(([, , doel]) => fs.isDir(doel));
+                ...wortel.map((k) => [k.name.charAt(0).toUpperCase() + k.name.slice(1), WORTEL[k.name] || "folder", k.path]), ["Bucky VM", "files", "/"]].filter(([, , doel]) => fs.isDir(doel));
         }
 
         function teken() {

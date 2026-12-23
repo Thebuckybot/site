@@ -42,9 +42,10 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
 
     const icons = h("ul", { class: "os-icons", "aria-label": "Desktop" });
     const huisKop = h("div", { class: "os-huiskop os-op-beeld", "aria-hidden": "true" }, klok.tijd(), klok.datum());
+    const hint = h("p", { class: "os-bureau-leeg os-op-beeld", hidden: true, text: "Your desktop is empty. Right-click it for a new folder or file. Every app is still under Start." });
     const pagina = h("div", { class: "os-pagina", hidden: true });
     const snap = h("div", { class: "os-snap", hidden: true, "aria-hidden": "true" });
-    const werk = h("main", { class: "os-werk", "aria-label": "Workstation" }, huisKop, icons, pagina, snap);
+    const werk = h("main", { class: "os-werk", "aria-label": "Workstation" }, huisKop, icons, hint, pagina, snap);
     const balk = h("nav", { class: "os-bar", "aria-label": "Taskbar" });
     const tabs = h("nav", { class: "os-tabs", "aria-label": "Workstation" });
     const el = h("div", { class: "os-desk" }, werk, balk, tabs);
@@ -109,6 +110,8 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
         };
         const inhoud = fs.list(fs.desktopPath);
         const links = inhoud.map((k) => appMet(snelkoppeling(fs, k.path)));
+        // Een leeg bureaublad legt uit hoe er weer iets op komt (net als de oude VM). Pocket heeft altijd zijn apps.
+        hint.hidden = schil === "pocket" || inhoud.length > 0;
         icons.replaceChildren(
             ...APPS.filter((a) => schil === "pocket" || links.includes(a)).map((a) => maak(a.id, a.naam, a.icoon, () => open(a))),
             ...inhoud.filter((_k, i) => !links[i]).map((k) => maak(k.path, k.name, k.type === "dir" ? "folder" : "file", () => openPad(k.path))));
@@ -135,7 +138,7 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
 
     werk.addEventListener("pointerdown", (e) => { if (!e.target.closest(".os-icon")) kiesIcoon(null); });
     werk.addEventListener("contextmenu", (e) => {
-        if (e.target !== werk && e.target !== icons) return;
+        if (e.target !== werk && e.target !== icons && e.target !== hint) return;
         e.preventDefault();
         fly.menu([
             { naam: "New folder", icoon: "folderplus", doe: () => nieuwOpBureau("map") },
