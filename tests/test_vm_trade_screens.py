@@ -28,6 +28,8 @@ def trade(tab):  # noqa: F811
     """`trade(1440, 900)` gives (tab, the made-up world) with both apps switched on, at the desk."""
     def make(width=1440, height=900, *, exchange=True, market=True, **more):
         t = tab(width, height, touch=width < 1000, **more)
+        # Chrome says nothing in the console about a box that keeps changing its own size; the page itself does hear it.
+        t.pg.add_init_script("window.__errors = []; window.addEventListener('error', (e) => window.__errors.push(e.message))")
         world = sim.put_in(t.stand, exchange=exchange, market=market)
         t.binnen()
         return t, world
@@ -136,7 +138,7 @@ def test_every_page_meets_the_requirements(trade, app, width, height, touch, the
     w.locator(".os-tr-ask[data-listens]").wait_for()
     look("question")
     geen_overloop(t.pg)
-    assert wrong == {}
+    assert (wrong, t.pg.evaluate("() => window.__errors")) == ({}, [])
 
 
 @pytest.mark.parametrize("app, name, arg", [("Exchange", "company", "GOLDWR"), ("Market", "item", "116")])
@@ -358,7 +360,26 @@ def test_what_can_be_wrong_on_the_exchange_is_said_next_to_the_button(trade):
     w.get_by_role("button", name="Refresh").click()
     # The same words above the page, next to the button and on the card in Discord.
     w.get_by_text("Buying is paused right now. Selling still works.").wait_for()
-    w.get_by_text("Buying is paused right now. You own no QHBR yet, so there is nothing to sell.").wait_for()
+    w.get_by_text("Buying is paused right now.", exact=True).wait_for()
+    assert w.locator('[data-k="buy"]').is_disabled() and w.locator('[data-k="sell"]').is_enabled(), "this player owns QHBR"
+    go(w, "company", "DPBL")
+    w.get_by_text("Buying is paused right now. You own no DPBL yet, so there is nothing to sell.").wait_for()
+    assert w.locator('[data-k="buy"]').is_disabled() and w.locator('[data-k="sell"]').is_disabled()
+    assert world.executed == []
+
+
+def test_without_a_price_check_there_is_no_empty_column(trade):
+    """The price check comes with buying. As long as that is closed, a column with that name would have nothing in it."""
+    t, world = trade()
+    w = t.app("Market")
+    ready(w)
+    names = w.locator(".os-tr-table thead th")
+    for buying in (True, False):
+        world.buying = buying
+        for page in ("sell", "bid", "mine", "start"):
+            go(w, page)
+            assert ("Price check" in names.all_text_contents()) is buying, page
+            assert w.locator(".os-tr-table").first.evaluate("(e) => new Set([...e.rows].map((r) => r.cells.length)).size") == 1, page
     assert world.executed == []
 
 

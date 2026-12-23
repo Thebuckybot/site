@@ -75,7 +75,9 @@ const letter = (x, y, side_) => s("g", { class: "os-tr-own", transform: `transla
  */
 export function makeChart({ label, tall, paint }) {
     const tip = h("div", { class: "os-tr-tip", hidden: true });
-    const el = h("div", { class: "os-tr-chart", "data-k": "chart", role: "slider", tabindex: "0", "aria-label": label, "aria-valuemin": "0" }, tip);
+    /** As wide as the box and without a height. Drawing changes the height of the box, so the box itself cannot be what we listen to. */
+    const ruler = h("i", { class: "os-tr-ruler", "aria-hidden": "true" });
+    const el = h("div", { class: "os-tr-chart", "data-k": "chart", role: "slider", tabindex: "0", "aria-label": label, "aria-valuemin": "0" }, ruler, tip);
     let plot = null;
     let width = 0;
     let at = 0;
@@ -92,7 +94,7 @@ export function makeChart({ label, tall, paint }) {
             s("g", { class: "p" }, s("rect", { x: width - SIDE + 2, width: SIDE - 3, height: 20, rx: 4 }), s("text", { x: width - SIDE + 8 })));
         plot.svg = s("svg", { viewBox: `0 0 ${width} ${height}`, width, height, "aria-hidden": "true", focusable: "false" }, plot.layers, cross);
         plot.cross = cross;
-        el.replaceChildren(plot.svg, tip);
+        el.replaceChildren(ruler, plot.svg, tip);
         tip.hidden = true;
         el.setAttribute("aria-valuemax", String(Math.max(0, plot.n - 1)));
         say();
@@ -163,12 +165,12 @@ export function makeChart({ label, tall, paint }) {
         show(to);
     });
     const size = new ResizeObserver(() => {
-        const now = Math.round(el.clientWidth);
+        const now = Math.round(ruler.clientWidth);
         if (now < 160 || now === width) return;
         width = now;
         draw();
     });
-    size.observe(el);
+    size.observe(ruler);
     return { el, stop: () => { size.disconnect(); clearTimeout(away); } };
 }
 

@@ -39,7 +39,8 @@ html[data-thema="donker"] .os-tr { --up: #51B377; --down: #D93B54; --line-c: #57
 .os-tr-nav .os-zoek input { height: var(--ctl-h); }
 
 /* ---- right: one page ---- */
-.os-tr-page { grid-area: page; min-width: 0; overflow: auto; padding: 12px 16px 24px; container: os-trpage / inline-size; }
+/* The place of the scrollbar is always kept free, so a page does not jump when it turns out to be a long one. */
+.os-tr-page { grid-area: page; min-width: 0; overflow: auto; scrollbar-gutter: stable; padding: 12px 16px 24px; container: os-trpage / inline-size; }
 .os-tr-top { display: flex; align-items: center; gap: 8px; min-height: var(--ctl-h); margin-bottom: 4px; }
 .os-tr-top > .os-stil { padding: 0 8px; color: var(--muted); font-size: 13px; }
 .os-tr-top > .os-stil > .os-ic { width: 16px; height: 16px; }
@@ -149,6 +150,7 @@ html[data-thema="donker"] .os-tr { --up: #51B377; --down: #D93B54; --line-c: #57
 /* ---- charts ---- */
 .os-tr-chart { position: relative; height: var(--tall, 280px); border-radius: var(--r1); cursor: crosshair; touch-action: pan-y; }
 .os-tr-chart > svg { position: absolute; inset: 0; overflow: visible; }
+.os-tr-ruler { position: absolute; inset: 0 0 auto; height: 0; }
 .os-tr-chart text { fill: var(--muted); font: 400 12px var(--font); font-variant-numeric: tabular-nums; }
 .os-tr-chart .is-under { opacity: 0; }
 .os-tr-grid { stroke: var(--line); stroke-width: 1; }
