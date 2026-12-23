@@ -17,6 +17,8 @@ const MAX_PAD = 255;
 const MAP = { kind: "dir", content: "", executable: false };
 const WEG = { kind: "gone", content: "", executable: false };
 const bytes = (tekst) => new TextEncoder().encode(tekst).length;
+/** Een tekst heeft nooit minder bytes dan tekens. Wat al te lang is, wordt dus niet eerst omgezet: bij 850 grote bestanden stond de pagina anders stil. */
+const teGroot = (tekst, hoogst) => tekst.length > hoogst || bytes(tekst) > hoogst;
 const boven = (p) => p.slice(0, p.lastIndexOf("/"));
 /** Twee keer niets is ook hetzelfde: allebei zoals de VM begint. */
 export const zelfde = (a, b) => a === b || Boolean(a && b && a.kind === b.kind && a.content === b.content && a.executable === b.executable);
@@ -102,7 +104,7 @@ export function maakVergelijker(fs) {
             const d = daar.get(p);
             if ((zelfde(d, v) && !onbekend.has(p)) || wacht(p, v)) continue;
             const eerder = geweigerd.get(p);
-            const reden = padFout(p) || (bytes(v.content) > grens.file_bytes && `A saved file can be ${grens.file_bytes / 1024} KB at most.`)
+            const reden = padFout(p) || (teGroot(v.content, grens.file_bytes) && `A saved file can be ${grens.file_bytes / 1024} KB at most.`)
                 || (eerder && eerder.inhoud === v.content && eerder.reden) || klem.find(([map]) => p.startsWith(map))?.[1] || vol(v, d);
             if (reden) niet.set(lang(p), reden);
             if (reden && v.kind === "dir" && d?.kind === "text") klem.push([`${p}/`, reden]);

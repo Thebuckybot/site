@@ -205,6 +205,20 @@ assert.ok(REEKSEN < 100 || botsingen > REEKSEN / 4, `te weinig botsingen om iets
     assert.deepEqual([...a.v.verschil(grens).niet], [[pad, "Your storage is full (1 folders)."], [plak(pad, "b.txt"), "Your storage is full (1 folders)."]]);
 }
 {
+    // Wat op zijn lengte al te groot is, wordt niet eerst helemaal naar bytes omgezet: dat gebeurde bij elke wijziging opnieuw, voor elk bestand.
+    const a = maakApparaat(maakServer(GRENS), dobbel(1), GRENS);
+    const groot = "é".repeat(1e6);
+    for (let i = 0; i < 850; i += 1) a.fs.write(`/projects/f${i}`, groot, { create: true });
+    a.fs.write("/projects/net", "é".repeat(12288), { create: true });
+    const echt = TextEncoder.prototype.encode;
+    let tekens = 0;
+    TextEncoder.prototype.encode = function (tekst) { tekens += tekst.length; return echt.call(this, tekst); };
+    const { mee, niet } = a.v.verschil(GRENS);
+    TextEncoder.prototype.encode = echt;
+    assert.deepEqual([mee.map((w) => w.path), niet.size, niet.get("/projects/f0")], [["/projects/net"], 850, "A saved file can be 24 KB at most."]);
+    assert.ok(tekens < 1e6, `${tekens} tekens omgezet om te zien dat ze niet passen`);
+}
+{
     // Een andere naam bij Discord: hetzelfde werk, in de nieuwe map.
     const server = maakServer(GRENS);
     const a = maakApparaat(server, dobbel(1), GRENS);

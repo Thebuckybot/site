@@ -567,6 +567,21 @@ def test_een_script_dat_de_schijf_volschrijft_legt_de_tab_niet_stil(tab):
     wacht(t, lambda: "~/extra.txt" in bewaard(t) and "Saved." in voet(t).inner_text())
 
 
+def test_een_script_met_heel_grote_bestanden_zet_het_tabblad_niet_stil(tab):
+    """Wat op zijn lengte al niet bewaard kan worden, hoeft niet eerst naar bytes. Dat kostte bij elke wijziging opnieuw seconden (review 1b, M1)."""
+    t = tab()
+    pg = t.bewaar()
+    pg.set_default_timeout(90000)
+    pg.evaluate("""() => { window.__stil = []; new PerformanceObserver((l) => window.__stil.push(...l.getEntries().map((e) => Math.round(e.duration)))).observe({ type: "longtask" }); }""")
+    draai(t, 's = "\u00e9" * 1000000\nfor i in range(850):\n    files.write("/projects/f" + str(i), s)')
+    wacht(t, lambda: "~/maak.py" in bewaard(t), 60)
+    schrijf(t, "~/klein.txt", "past wel")
+    wacht(t, lambda: bewaard(t).get("~/klein.txt") == "past wel", 60)
+    stil = pg.evaluate("() => new Promise((klaar) => setTimeout(() => klaar(window.__stil), 300))")
+    assert max(stil, default=0) < 1000, f"de pagina stond stil (ms): {sorted(stil)[-5:]}"
+    assert "Saved, except 850 items." in voet(t).inner_text()
+
+
 def test_een_echt_geheim_gaat_niet_mee_en_de_vorige_versie_blijft(tab):
     t = tab()
     pg = t.bewaar()
