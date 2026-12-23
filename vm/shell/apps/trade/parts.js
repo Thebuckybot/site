@@ -36,7 +36,8 @@ export function sum(rows) {
 }
 
 /** Pairs of a name and a value. A value is text or elements. */
-export const facts = (pairs, look = "") => h("dl", { class: `os-tr-facts ${look}` }, pairs.filter(Boolean).map(([name, value]) => h("div", {}, h("dt", { text: name }), h("dd", {}, value))));
+export const facts = (pairs, look = "") => h("dl", { class: `os-tr-facts ${look}` },
+    pairs.filter(Boolean).map(([name, value]) => h("div", {}, h("dt", { text: name }), h("dd", {}, value))));
 
 /** How much of something is used. The words next to it say the same, so this is only for the eye. */
 export function meter(part, whole) {
@@ -76,7 +77,9 @@ export function keep(root, draw) {
  */
 export function numberField({ label, key, start = "", most, wrong, step = true, quick = [], hint, on = () => {} }) {
     const id = nieuwId("number");
-    const input = h("input", { id, class: "os-tr-input", "data-k": key, inputmode: "numeric", autocomplete: "off", maxlength: "24", value: start === "" ? null : number(start), "aria-describedby": `${id}-note` });
+    const input = h("input",
+        { id, class: "os-tr-input", "data-k": key, inputmode: "numeric", autocomplete: "off", maxlength: "24", value: start === "" ? null : number(start),
+            "aria-describedby": `${id}-note` });
     const note = h("p", { id: `${id}-note`, class: "os-tr-note" });
     const picks = h("div", { class: "os-tr-quick", hidden: !quick.length });
     const value = () => typed(input.value, most);
@@ -95,9 +98,11 @@ export function numberField({ label, key, start = "", most, wrong, step = true, 
     }
     const drawPicks = (list) => {
         picks.hidden = !list.length;
-        picks.replaceChildren(...list.map(([n, text, name]) => h("button", { type: "button", class: "os-knop", "data-k": `${key}:${text}`, "aria-label": name, onclick: () => put(n), text })));
+        picks.replaceChildren(...list.map(([n, text, name]) => h("button",
+            { type: "button", class: "os-knop", "data-k": `${key}:${text}`, "aria-label": name, onclick: () => put(n), text })));
     };
-    const by = (n, name, icon) => h("button", { type: "button", class: "os-knop", "aria-label": name, "data-k": `${key}:${icon}`, onclick: () => put((value() || 0) + n) }, icoon(icon));
+    const by = (n, name, icon) => h("button",
+        { type: "button", class: "os-knop", "aria-label": name, "data-k": `${key}:${icon}`, onclick: () => put((value() || 0) + n) }, icoon(icon));
     input.addEventListener("input", () => { tell(); on(value()); });
     input.addEventListener("blur", () => { if (value() !== null) input.value = number(value()); });
     drawPicks(quick);
@@ -119,7 +124,8 @@ export function numberField({ label, key, start = "", most, wrong, step = true, 
 }
 
 /** The picture of an item: its emoji, or its first letter as in Discord. */
-export const picture = (item) => h("span", { class: item.emoji ? "os-tr-pic is-emoji" : "os-tr-pic", "aria-hidden": "true", text: item.emoji || item.name.slice(0, 1).toUpperCase() });
+export const picture = (item) => h("span",
+    { class: item.emoji ? "os-tr-pic is-emoji" : "os-tr-pic", "aria-hidden": "true", text: item.emoji || item.name.slice(0, 1).toUpperCase() });
 
 /**
  * A table; `columns` is [[text, look]]. On a narrow window every row becomes a small receipt in which every figure says what it is.
@@ -128,6 +134,9 @@ export const picture = (item) => h("span", { class: item.emoji ? "os-tr-pic is-e
 const NARROW = { receipt: " is-receipt", list: " is-receipt is-list", table: "" };
 export function table(columns, rows, { label, foot, narrow = "receipt" } = {}) {
     const head = columns.map(([text, look]) => h("th", { scope: "col", class: look }, text));
-    const cells = (row) => row.map((cell, i) => h(i ? "td" : "th", { scope: i ? null : "row", class: columns[i][1], "data-name": i && typeof columns[i][0] === "string" ? columns[i][0] : null }, h("div", { class: "os-tr-cell" }, cell)));
-    return h("table", { class: `os-tr-table${NARROW[narrow]}`, "aria-label": label }, h("thead", {}, h("tr", {}, head)), h("tbody", {}, rows.map((row) => h("tr", {}, cells(row)))), foot && h("tfoot", {}, h("tr", {}, cells(foot))));
+    const cells = (row) => row.map((cell, i) => h(i ? "td" : "th",
+        { scope: i ? null : "row", class: columns[i][1], "data-name": i && typeof columns[i][0] === "string" ? columns[i][0] : null },
+        h("div", { class: "os-tr-cell" }, cell)));
+    return h("table", { class: `os-tr-table${NARROW[narrow]}`, "aria-label": label }, h("thead", {}, h("tr", {}, head)),
+        h("tbody", {}, rows.map((row) => h("tr", {}, cells(row)))), foot && h("tfoot", {}, h("tr", {}, cells(foot))));
 }

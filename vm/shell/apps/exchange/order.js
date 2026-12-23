@@ -17,7 +17,8 @@ const VERB = { buy: ["Buy", "Bought", "bought"], sell: ["Sell", "Sold", "sold"] 
 const compared = (profit) => (profit ? `That is ${number(Math.abs(profit))} ${profit > 0 ? "more" : "less"} than you paid for them.` : "That is exactly what you paid for them.");
 /** The fee as the sum has it: on top when you buy, off when you sell. */
 const fee = (side, n) => (n ? signed(side === "buy" ? n : -n) : "0");
-const lines = (t, percent) => [[`${number(t.qty)} \u00d7 ${number(t.each)}`, number(t.gross)], [percent, fee(t.side, t.fee)], [t.side === "buy" ? "You pay" : "You get", number(t.total), true]];
+const lines = (t, percent) => [[`${number(t.qty)} \u00d7 ${number(t.each)}`, number(t.gross)], [percent, fee(t.side, t.fee)],
+    [t.side === "buy" ? "You pay" : "You get", number(t.total), true]];
 
 /** What the exchange says when an order ends, for flow.js. `askAgain(ticker, side, qty)` shows the new sum. */
 export const orderWords = (frame, askAgain) => ({
@@ -29,7 +30,8 @@ export const orderWords = (frame, askAgain) => ({
         return {
             title: `${VERB[data.side][1]} ${number(data.qty)} ${data.ticker}`,
             text: `${paid} You now have ${number(data.coins)}.`,
-            body: [sum(lines(data, "Fee")), h("p", { text: `${data.side === "sell" ? `${compared(data.profit)} ` : ""}You now have ${number(data.coins)} shards.` }), data.repeated && quiet("Bucky already had this order, so it counted once.")],
+            body: [sum(lines(data, "Fee")), h("p", { text: `${data.side === "sell" ? `${compared(data.profit)} ` : ""}You now have ${number(data.coins)} shards.` }),
+                data.repeated && quiet("Bucky already had this order, so it counted once.")],
             others: [{ text: "Your shares", act: () => { frame.dialog.close(); frame.go("shares"); } }]
         };
     },
@@ -60,11 +62,13 @@ export function makeQuote({ ask, frame }) {
         }
         const q = answer.data;
         const text = `${VERB[side][0]} ${number(q.qty)} ${q.ticker} for ${number(q.total)}`;
-        const action = makeAction("order", "/orders", { ticker: q.ticker, side: q.side, qty: q.qty, each: q.each, total: q.total, tick: q.tick, key: q.key }, { text, ticker: q.ticker, side: q.side, qty: q.qty });
+        const action = makeAction("order", "/orders", { ticker: q.ticker, side: q.side, qty: q.qty, each: q.each, total: q.total, tick: q.tick, key: q.key },
+            { text, ticker: q.ticker, side: q.side, qty: q.qty });
         frame.dialog.show({
             about: action, title: `${VERB[side][0]} ${number(q.qty)} ${q.ticker}?`, sub: q.name,
             body: [sum(lines(q, `Fee ${q.fee_percent}%, rounded up`)),
-                h("p", { text: `${number(q.coins)} shards now, ${number(q.coins_after)} after this. The price holds until ${q.until}.` }), side === "sell" && q.profit !== null && h("p", { text: compared(q.profit) })],
+                h("p", { text: `${number(q.coins)} shards now, ${number(q.coins_after)} after this. The price holds until ${q.until}.` }),
+                side === "sell" && q.profit !== null && h("p", { text: compared(q.profit) })],
             main: { text: `${VERB[side][0]} for ${number(q.total)}`, look: side === "buy" ? "is-go" : "is-stop", act: () => frame.flow.send(action) }
         });
         return null;
@@ -125,7 +129,8 @@ export function makeOrder({ ask, frame, quote, ticker }) {
         const { state, mine, company } = now;
         if (!frame.flow.free()) return ["There is an order without an answer. First see how that one ended."];
         if (company.status === "paused") return ["Paused after a big move. You can trade again when it opens."];
-        return [state.can_buy ? null : "Buying is closed right now.", state.can_sell ? mine.qty ? null : `You own no ${ticker} yet, so there is nothing to sell.` : "Selling is closed right now."];
+        return [state.can_buy ? null : "Buying is closed right now.",
+            state.can_sell ? mine.qty ? null : `You own no ${ticker} yet, so there is nothing to sell.` : "Selling is closed right now."];
     }
 
     function draw() {
@@ -135,12 +140,14 @@ export function makeOrder({ ask, frame, quote, ticker }) {
         const s = sums && sums.tick === company.tick ? sums : null;
         const at = (side, name) => (s ? s[side][name] : null);
         const show = (v, f = number) => (v === null ? "\u2026" : f(v));
-        body.replaceChildren(h("table", { class: "os-tr-sum is-two" }, h("thead", {}, h("tr", {}, h("td", {}), h("th", { scope: "col", text: "Buy" }), h("th", { scope: "col", text: "Sell" }))), h("tbody", {}, [
+        body.replaceChildren(h("table", { class: "os-tr-sum is-two" },
+            h("thead", {}, h("tr", {}, h("td", {}), h("th", { scope: "col", text: "Buy" }), h("th", { scope: "col", text: "Sell" }))), h("tbody", {}, [
             ["Price per share", number(company.buy), number(company.sell)],
             [`${s ? number(s.qty) : "\u2026"} \u00d7 price`, show(at("buy", "gross")), show(at("sell", "gross"))],
             [s ? `Fee ${s.fee_percent}%` : "Fee", show(at("buy", "fee"), (n) => fee("buy", n)), show(at("sell", "fee"), (n) => fee("sell", n))],
             ["You pay or get", show(at("buy", "total")), show(at("sell", "total")), true]
-        ].map(([name, a, b, total]) => h("tr", { class: total ? "is-total" : null }, h("th", { scope: "row", text: name }), h("td", { text: a }), h("td", { text: b }))))));
+        ].map(([name, a, b, total]) => h("tr", { class: total ? "is-total" : null }, h("th", { scope: "row", text: name }), h("td", { text: a }),
+            h("td", { text: b }))))));
         const [noBuy, noSell = noBuy] = off();
         for (const [b, side, no] of [[buy, "buy", noBuy], [sell, "sell", noSell]]) {
             b.lastElementChild.textContent = qty === null ? VERB[side][0] : `${VERB[side][0]} ${number(qty)}`;
@@ -157,7 +164,8 @@ export function makeOrder({ ask, frame, quote, ticker }) {
         set(data) {
             now = data;
             const { qty } = data.mine;
-            field.quick([[1, "1", "1 share"], [10, "10", "10 shares"], [100, "100", "100 shares"], ...(qty ? [[qty, `All ${number(qty)}`, `All ${plural(qty, "share")} you own`]] : [])]);
+            field.quick([[1, "1", "1 share"], [10, "10", "10 shares"], [100, "100", "100 shares"],
+                ...(qty ? [[qty, `All ${number(qty)}`, `All ${plural(qty, "share")} you own`]] : [])]);
             draw();
             if (!sums || sums.tick !== data.company.tick) load();
         },

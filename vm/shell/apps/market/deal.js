@@ -52,16 +52,19 @@ export const marketWords = (frame, deals) => ({
     },
     refused({ action, answer }) {
         const { kind, about } = action;
-        const again = kind === "take" ? LOOK_AGAIN.has(answer.code) && { text: "Look again", act: () => deals().take(about.offer, answer.code === "not_enough_left" && answer.detail > 0 ? answer.detail : about.qty) }
+        const again = kind === "take" ? LOOK_AGAIN.has(answer.code) && { text: "Look again",
+            act: () => deals().take(about.offer, answer.code === "not_enough_left" && answer.detail > 0 ? answer.detail : about.qty) }
             : (answer.code === "changed" || answer.code === "confirm_price") && { text: "Look again", act: () => deals().post(about.draft) };
-        return { title: kind === "post" ? "Nothing was posted" : about.side === "buy" ? "Nothing was bought" : "Nothing was sold", text: answer.message, next: again || null };
+        return { title: kind === "post" ? "Nothing was posted" : about.side === "buy" ? "Nothing was bought" : "Nothing was sold", text: answer.message,
+            next: again || null };
     }
 });
 
 /** Price times amount, what the tax takes, and what is left. A buyer pays no tax. */
 function tradeLines(q, percent) {
     const buying = q.side === "buy";
-    return [[`${number(q.qty)} \u00d7 ${number(q.each)}`, number(q.gross)], !buying && [percent ? `Tax ${percent}%` : "Tax", signed(-q.tax)], [buying ? "You pay" : "You get", number(q.total), true]].filter(Boolean);
+    return [[`${number(q.qty)} \u00d7 ${number(q.each)}`, number(q.gross)], !buying && [percent ? `Tax ${percent}%` : "Tax", signed(-q.tax)],
+        [buying ? "You pay" : "You get", number(q.total), true]].filter(Boolean);
 }
 
 export function makeDeals({ ask, frame }) {
@@ -71,7 +74,8 @@ export function makeDeals({ ask, frame }) {
     /** As long as nobody knows how the last request ended, nothing new starts. */
     function waits() {
         if (frame.flow.free()) return false;
-        frame.dialog.show({ about: null, title: "One request has no answer yet", body: h("p", { text: "First see how that one ended. Press Check again at the top; it can never count twice." }), others: [{ text: "Close" }] });
+        frame.dialog.show({ about: null, title: "One request has no answer yet",
+            body: h("p", { text: "First see how that one ended. Press Check again at the top; it can never count twice." }), others: [{ text: "Close" }] });
         return true;
     }
 
@@ -106,16 +110,20 @@ export function makeDeals({ ask, frame }) {
 
         function send(confirmed) {
             const text = `${verb} ${things(q.qty, q.item)} for ${number(q.total)}`;
-            frame.flow.send(makeAction("take", `/offers/${offer}/take`, { qty: q.qty, version: q.version, level: q.check.level, total: q.total, after: q.after, confirmed }, { text, offer, qty: q.qty, side: q.side }));
+            frame.flow.send(makeAction("take", `/offers/${offer}/take`,
+                { qty: q.qty, version: q.version, level: q.check.level, total: q.total, after: q.after, confirmed }, { text, offer, qty: q.qty, side: q.side }));
         }
         function areYouSure() {
             frame.dialog.show({
                 about: {}, title: "Are you sure?", sub: `${first.side === "buy" ? "Offer" : "Bid"} M${offer}`,
-                body: [h("p", { text: q.side === "buy" ? `You pay ${number(q.total)} shards for ${things(q.qty, q.item)}.` : `You give ${things(q.qty, q.item)} for ${number(q.total)} shards.` }), warning(q.second_question)],
+                body: [h("p",
+                    { text: q.side === "buy" ? `You pay ${number(q.total)} shards for ${things(q.qty, q.item)}.` : `You give ${things(q.qty, q.item)} for ${number(q.total)} shards.` }),
+                    warning(q.second_question)],
                 main: { text: verb === "Buy" ? "I understand, buy" : "I understand, sell", look: "is-stop", act: () => send(true) }
             });
         }
-        const main = () => (q.second_question ? { text: `Review and ${verb.toLowerCase()}`, look: "is-stop", act: areYouSure } : { text: `${verb} ${number(q.qty)} for ${number(q.total)}`, look: verb === "Buy" ? "is-go" : "is-stop", act: () => send(false) });
+        const main = () => (q.second_question ? { text: `Review and ${verb.toLowerCase()}`, look: "is-stop",
+            act: areYouSure } : { text: `${verb} ${number(q.qty)} for ${number(q.total)}`, look: verb === "Buy" ? "is-go" : "is-stop", act: () => send(false) });
         function draw() {
             inside.replaceChildren(sum(tradeLines(q, q.tax_percent)), checkLines(q.check),
                 h("p", { class: "os-stiltekst", text: `${shardsLine(q)} You own ${number(q.owned)} now, ${number(q.owned_after)} after this.` }),
@@ -142,9 +150,12 @@ export function makeDeals({ ask, frame }) {
                 }
             }, AFTER_TYPING_MS);
         }
-        const field = numberField({ label: "How many", key: "take", start: q.qty, most: q.left, wrong: (most) => `Type a whole number. There ${most === 1 ? "is" : "are"} ${number(most)} left.`, quick: q.most > 1 ? [[1, "1"], [q.most, `All ${number(q.most)}`]] : [], on: typed });
+        const field = numberField({ label: "How many", key: "take", start: q.qty, most: q.left,
+            wrong: (most) => `Type a whole number. There ${most === 1 ? "is" : "are"} ${number(most)} left.`,
+            quick: q.most > 1 ? [[1, "1"], [q.most, `All ${number(q.most)}`]] : [], on: typed });
         draw();
-        frame.dialog.show({ about, title: first.side === "buy" ? `Buy from offer M${offer}` : `Sell into bid M${offer}`, sub: first.item.name, body: [first.left > 1 && field.el, wrong, inside], main: main() });
+        frame.dialog.show({ about, title: first.side === "buy" ? `Buy from offer M${offer}` : `Sell into bid M${offer}`, sub: first.item.name,
+            body: [first.left > 1 && field.el, wrong, inside], main: main() });
     }
 
     /* ---------- a new offer ---------- */
@@ -156,13 +167,20 @@ export function makeDeals({ ask, frame }) {
         const selling = q.kind === "sell";
         const send = () => {
             const text = `Post ${selling ? "" : "a bid for "}${things(q.qty, q.item)}, ${number(q.gross)} in all`;
-            frame.flow.send(makeAction("post", "/offers", { kind: q.kind, item: q.item.no, qty: q.qty, each: q.each, hours: q.hours, total: q.gross, after: q.after, confirmed: q.warning !== null }, { text, draft, side: selling ? "sell" : "buy" }));
+            frame.flow.send(makeAction("post", "/offers",
+                { kind: q.kind, item: q.item.no, qty: q.qty, each: q.each, hours: q.hours, total: q.gross, after: q.after, confirmed: q.warning !== null },
+                { text, draft, side: selling ? "sell" : "buy" }));
         };
         frame.dialog.show({
             about: {}, title: selling ? "Post a sell offer" : "Post a bid", sub: q.item.name,
-            body: [sum([[`${number(q.qty)} \u00d7 ${number(q.each)}`, number(q.gross), !selling], selling && [`Tax ${q.tax_percent}%`, signed(-q.tax)], selling && ["You receive if all of it sells", number(q.total), true]].filter(Boolean)),
-                h("p", { text: selling ? `${things(q.qty, q.item)} moves into escrow now. Cancelling returns it in full.` : `${number(q.gross)} shards move into escrow now. Cancelling returns them in full.` }),
-                h("p", { class: "os-stiltekst", text: `It ends after ${lasts(q.hours)}. ${selling ? `You own ${number(q.owned)} now, ${number(q.owned_after)} after this.` : shardsLine(q)}` }), checkLines(q.check), warning(q.warning)],
+            body: [sum([[`${number(q.qty)} \u00d7 ${number(q.each)}`, number(q.gross), !selling], selling && [`Tax ${q.tax_percent}%`, signed(-q.tax)],
+                selling && ["You receive if all of it sells", number(q.total), true]].filter(Boolean)),
+                h("p",
+                    { text: selling ? `${things(q.qty, q.item)} moves into escrow now. Cancelling returns it in full.` : `${number(q.gross)} shards move into escrow now. Cancelling returns them in full.` }),
+                h("p",
+                    { class: "os-stiltekst",
+                        text: `It ends after ${lasts(q.hours)}. ${selling ? `You own ${number(q.owned)} now, ${number(q.owned_after)} after this.` : shardsLine(q)}` }),
+                checkLines(q.check), warning(q.warning)],
             main: { text: `${q.warning ? "Post anyway" : selling ? "Post offer" : "Post bid"}, ${number(q.gross)}`, look: q.warning ? "is-stop" : "is-go", act: send }
         });
     }
@@ -180,7 +198,9 @@ export function makeDeals({ ask, frame }) {
             frame.ctx.meld(done(answer.data));
         } else {
             const lost = answer.kind === "lost";
-            frame.dialog.show({ about, title: lost ? "No answer yet" : "Nothing was changed", body: h("p", { text: lost ? `${answer.message} It may have gone through. Trying again cannot count twice.` : answer.message }), main: lost ? { text: "Try again", act: () => set(method, path, body, done) } : null, others: [{ text: "Close" }] });
+            frame.dialog.show({ about, title: lost ? "No answer yet" : "Nothing was changed",
+                body: h("p", { text: lost ? `${answer.message} It may have gone through. Trying again cannot count twice.` : answer.message }),
+                main: lost ? { text: "Try again", act: () => set(method, path, body, done) } : null, others: [{ text: "Close" }] });
         }
         frame.refresh();
     }
@@ -189,8 +209,12 @@ export function makeDeals({ ask, frame }) {
         if (waits()) return;
         const what = `${o.kind === "sell" ? "offer" : "bid"} M${o.id}`;
         frame.dialog.show({
-            about: {}, title: `Cancel ${what}?`, sub: things(o.qty, o.item), body: h("p", { text: `Cancelling is free. ${o.kind === "sell" ? "The items come back to your inventory." : "The shards come back to you."}` }), others: [{ text: "Keep it" }],
-            main: { text: `Cancel ${what}`, look: "is-stop", act: () => set("DELETE", `/offers/${o.id}`, undefined, (d) => `${o.kind === "sell" ? "Offer" : "Bid"} M${o.id} is cancelled. ${d.back.items ? things(d.back.items, d.item) : `${number(d.back.shards)} shards`} came back to you.`) }
+            about: {}, title: `Cancel ${what}?`, sub: things(o.qty, o.item),
+            body: h("p", { text: `Cancelling is free. ${o.kind === "sell" ? "The items come back to your inventory." : "The shards come back to you."}` }),
+            others: [{ text: "Keep it" }],
+            main: { text: `Cancel ${what}`, look: "is-stop",
+                act: () => set("DELETE", `/offers/${o.id}`, undefined,
+                    (d) => `${o.kind === "sell" ? "Offer" : "Bid"} M${o.id} is cancelled. ${d.back.items ? things(d.back.items, d.item) : `${number(d.back.shards)} shards`} came back to you.`) }
         });
     }
 
@@ -212,8 +236,12 @@ export function makeDeals({ ask, frame }) {
             if (!q) return;
             frame.dialog.show({
                 about: {}, title, sub: things(q.qty, q.item),
-                body: [sum([["Now", `${number(q.each_now)} each`], ["New", `${number(q.each)} each`, true], [`${number(q.qty)} \u00d7 ${number(q.each)}`, number(q.gross)]]), q.kind === "bid" && h("p", { text: shardsLine(q) }), checkLines(q.check), warning(q.warning)],
-                main: { text: `${q.warning ? "Change anyway" : "Change"} to ${number(q.each)}`, look: q.warning ? "is-stop" : "is-go", act: () => set("PUT", `/offers/${o.id}/price`, { each: q.each, version: q.version, confirmed: q.warning !== null }, (d) => `M${o.id} now asks ${number(d.offer.each)} each.`) },
+                body: [sum([["Now", `${number(q.each_now)} each`], ["New", `${number(q.each)} each`, true],
+                    [`${number(q.qty)} \u00d7 ${number(q.each)}`, number(q.gross)]]),
+                    q.kind === "bid" && h("p", { text: shardsLine(q) }), checkLines(q.check), warning(q.warning)],
+                main: { text: `${q.warning ? "Change anyway" : "Change"} to ${number(q.each)}`, look: q.warning ? "is-stop" : "is-go",
+                    act: () => set("PUT", `/offers/${o.id}/price`, { each: q.each, version: q.version, confirmed: q.warning !== null },
+                        (d) => `M${o.id} now asks ${number(d.offer.each)} each.`) },
                 others: [{ text: "Keep current" }]
             });
         }

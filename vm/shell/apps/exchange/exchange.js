@@ -13,7 +13,8 @@ import { companyPage, companyRow } from "./company.js";
 import { makeQuote, orderWords } from "./order.js";
 import { allPage, guidePage, newsPage, ordersPage, sharesPage } from "./pages.js";
 
-const MENU = [["all", "All companies", "exchange"], ["shares", "Your shares", "wallet"], ["orders", "Your orders", "receipt"], ["news", "News", "news"], ["guide", "How it works", "info"]];
+const MENU = [["all", "All companies", "exchange"], ["shares", "Your shares", "wallet"], ["orders", "Your orders", "receipt"], ["news", "News", "news"],
+    ["guide", "How it works", "info"]];
 /** The prices of a quarter of an hour are there within a few seconds. The spread keeps everybody from asking in the same one. */
 const AFTER_MS = 5000 + Math.random() * 10000;
 /** Not there yet, or no answer: once more after this. */
@@ -59,8 +60,13 @@ export function maak(ctx) {
             if (!last) return;
             const chosen = ui.which === "all" ? null : ui.which === "watching" ? last.watching : owned;
             const rows = last.companies.filter((c) => !chosen || chosen.includes(c.ticker));
-            const none = ui.which === "watching" ? "You are not watching anything yet. Open a company and press Watch." : ui.which === "owned" ? "You have no shares yet. Pick a company to see its price." : "The first prices are on their way. Look again in a minute.";
-            keep(list, () => list.replaceChildren(rows.length ? h("ul", {}, rows.map((c) => h("li", {}, companyRow(c, frame.go)))) : h("div", { class: "os-tr-none" }, quiet(none), ui.which !== "all" && link("Show all companies", () => { ui.which = "all"; draw(); }, { key: "which:all" }))));
+            const none = {
+                watching: "You are not watching anything yet. Open a company and press Watch.",
+                owned: "You have no shares yet. Pick a company to see its price."
+            }[ui.which] || "The first prices are on their way. Look again in a minute.";
+            keep(list,
+                () => list.replaceChildren(rows.length ? h("ul", {}, rows.map((c) => h("li", {}, companyRow(c, frame.go)))) : h("div", { class: "os-tr-none" },
+                    quiet(none), ui.which !== "all" && link("Show all companies", () => { ui.which = "all"; draw(); }, { key: "which:all" }))));
             frame.mark();
         }
         side = { el: h("div", {}, menu(MENU, frame.go), h("h3", { text: "Companies" }), picks, list), load };
@@ -77,7 +83,8 @@ export function maak(ctx) {
             Object.assign(shared, { frame });
             quote = makeQuote(shared);
             Object.assign(pages, {
-                all: allPage({ ...shared, board, left: () => side }), company: companyPage({ ...shared, quote, board: () => last }), shares: sharesPage(shared), orders: ordersPage(shared), news: newsPage(shared), guide: guidePage(shared)
+                all: allPage({ ...shared, board, left: () => side }), company: companyPage({ ...shared, quote, board: () => last }), shares: sharesPage(shared),
+                orders: ordersPage(shared), news: newsPage(shared), guide: guidePage(shared)
             });
             return orderWords(frame, quote.quote);
         },

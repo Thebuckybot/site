@@ -167,4 +167,5 @@ export function makeFrame({ ctx, once, words, label, home, left, pages, start, d
 
 /** The lines on the left that open a page. `items` is [[name, text, icon]]. */
 export const menu = (items, go) => h("ul", { class: "os-tr-menu" }, items.map(([name, text, icon]) =>
-    h("li", {}, h("button", { type: "button", class: "os-tr-choice", "data-k": `menu:${name}`, "data-page": name, onclick: () => go(name) }, icoon(icon), h("span", { text })))));
+    h("li", {},
+        h("button", { type: "button", class: "os-tr-choice", "data-k": `menu:${name}`, "data-page": name, onclick: () => go(name) }, icoon(icon), h("span", { text })))));

@@ -34,7 +34,8 @@ export function makeFlow({ ctx, once, dialog, words, changed, focusBack }) {
     function showOpen({ action, checks, answer }) {
         dialog.show({
             about: action, title: "No answer yet", sub: action.about.text,
-            body: [h("p", { text: checks ? "Bucky still cannot say how this ended. It may have gone through." : "Bucky did not answer in time, so this may have gone through." }),
+            body: [h("p",
+                { text: checks ? "Bucky still cannot say how this ended. It may have gone through." : "Bucky did not answer in time, so this may have gone through." }),
                 checks > 0 && h("p", { class: "os-stiltekst", text: answer.message }),
                 h("p", { text: "Check again sends exactly the same request. It can never count twice." })],
             main: { text: "Check again", act: once.check }, others: [{ text: "Close" }]
@@ -59,7 +60,8 @@ export function makeFlow({ ctx, once, dialog, words, changed, focusBack }) {
         const waits = phase === "busy";
         const history = words.history(action);
         bar.replaceChildren(icoon("warn"), h("p", {}, h("strong", { text: action.about.text }), waits ? " Checking…" : " No answer yet. It may have gone through."),
-            h("div", { class: "os-acties" }, button("Check again", once.check, { disabled: waits, key: "open:check" }), button(history.text, history.act, { look: "os-stil", key: "open:history" }),
+            h("div", { class: "os-acties" }, button("Check again", once.check, { disabled: waits, key: "open:check" }),
+                button(history.text, history.act, { look: "os-stil", key: "open:history" }),
                 checks > 0 && button("Stop checking", once.letGo, { look: "os-stil", disabled: waits, key: "open:stop" })));
         if (had) (waits ? bar : bar.querySelector("button")).focus({ preventScroll: true });
     }
@@ -69,7 +71,8 @@ export function makeFlow({ ctx, once, dialog, words, changed, focusBack }) {
         if (gone) {
             if (end) tell(end);
             // It was asked again by itself, and that did not help. The player has to know, and can only do something in the app.
-            if (state.phase === "open" && state.checks) ctx.meld(`No answer yet: ${state.action.about.text}. It may have gone through.`, { naam: `Open ${words.app.name}`, doe: () => ctx.open(words.app.id) });
+            if (state.phase === "open" && state.checks) ctx.meld(`No answer yet: ${state.action.about.text}. It may have gone through.`,
+                { naam: `Open ${words.app.name}`, doe: () => ctx.open(words.app.id) });
             if (state.phase === "free") stop();
             return undefined;
         }

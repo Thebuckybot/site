@@ -52,7 +52,8 @@ function under(marks, x, width, height) {
         if (x(i) - half < last + 12 || x(i) - half < 0 || x(i) + half > width - SIDE + 8) return false;
         last = x(i) + half;
         return true;
-    }).map(([i, text]) => s("text", { class: "os-tr-axis", "text-anchor": "middle", x: r(x(i)), y: height - 7, "data-x": r(x(i)), "data-half": text.length * 3.6 }, text));
+    }).map(([i, text]) => s("text", { class: "os-tr-axis", "text-anchor": "middle", x: r(x(i)), y: height - 7, "data-x": r(x(i)), "data-half": text.length * 3.6 },
+    text));
 }
 /** Two tags that would touch: the second one moves away from the first. */
 const beside = (y, other) => (Math.abs(y - other) < APART ? other + (y >= other ? APART : -APART) : y);
@@ -60,10 +61,12 @@ const beside = (y, other) => (Math.abs(y - other) < APART ? other + (y >= other 
 function twoSides(line, area, y, width, height, strong) {
     const id = `os-tr-clip-${clips += 1}`;
     const half = (name, top, tall, way) => [s("clipPath", { id: `${id}${name}` }, s("rect", { x: -4, y: r(top), width: width + 8, height: r(Math.max(0, tall)) })),
-        s("g", { "clip-path": `url(#${id}${name})` }, s("path", { class: `os-tr-area is-${way}${strong ? " is-strong" : ""}`, d: area }), s("path", { class: `os-tr-line is-${way}`, d: line }))];
+        s("g", { "clip-path": `url(#${id}${name})` }, s("path", { class: `os-tr-area is-${way}${strong ? " is-strong" : ""}`, d: area }),
+            s("path", { class: `os-tr-line is-${way}`, d: line }))];
     return [half("a", -4, y + 4, "up"), half("b", y, height - y + 4, "down")];
 }
-const letter = (x, y, side_) => s("g", { class: "os-tr-own", transform: `translate(${r(x)} ${r(y)})` }, s("circle", { r: 9 }), s("text", { "text-anchor": "middle", y: 4 }, side_ === "buy" ? "B" : "S"));
+const letter = (x, y, side_) => s("g", { class: "os-tr-own", transform: `translate(${r(x)} ${r(y)})` }, s("circle", { r: 9 }),
+    s("text", { "text-anchor": "middle", y: 4 }, side_ === "buy" ? "B" : "S"));
 
 /**
  * A plot in a box. `paint(width, height)` gives
@@ -83,8 +86,10 @@ export function makeChart({ label, tall, paint }) {
         zetMaten(el, { "--tall": `${height}px` });
         plot = paint(width, height);
         at = Math.max(0, plot.n - 1);
-        const cross = plot.n > 0 && s("g", { class: "os-tr-cross", visibility: "hidden" }, s("line", { class: "v", y1: 0, y2: height - FOOT }), s("line", { class: "h", x1: 0, x2: width - SIDE }), s("circle", { r: 5 }),
-            s("g", { class: "t" }, s("rect", { height: 20, rx: 4, y: height - 21 }), s("text", { "text-anchor": "middle", y: height - 7 })), s("g", { class: "p" }, s("rect", { x: width - SIDE + 2, width: SIDE - 3, height: 20, rx: 4 }), s("text", { x: width - SIDE + 8 })));
+        const cross = plot.n > 0 && s("g", { class: "os-tr-cross", visibility: "hidden" }, s("line", { class: "v", y1: 0, y2: height - FOOT }),
+            s("line", { class: "h", x1: 0, x2: width - SIDE }), s("circle", { r: 5 }),
+            s("g", { class: "t" }, s("rect", { height: 20, rx: 4, y: height - 21 }), s("text", { "text-anchor": "middle", y: height - 7 })),
+            s("g", { class: "p" }, s("rect", { x: width - SIDE + 2, width: SIDE - 3, height: 20, rx: 4 }), s("text", { x: width - SIDE + 8 })));
         plot.svg = s("svg", { viewBox: `0 0 ${width} ${height}`, width, height, "aria-hidden": "true", focusable: "false" }, plot.layers, cross);
         plot.cross = cross;
         el.replaceChildren(plot.svg, tip);
@@ -99,7 +104,8 @@ export function makeChart({ label, tall, paint }) {
     /** A word of the grid makes way for the word of the cross, so there is never half a number under it. */
     function makeWay(x, y, half) {
         for (const t of plot.svg.querySelectorAll("[data-y]")) t.classList.toggle("is-under", y !== null && Math.abs(Number(t.dataset.y) - y) < APART);
-        for (const t of plot.svg.querySelectorAll("[data-x]")) t.classList.toggle("is-under", x !== null && Math.abs(Number(t.dataset.x) - x) < half + Number(t.dataset.half));
+        for (const t of plot.svg.querySelectorAll("[data-x]")) t.classList.toggle("is-under",
+            x !== null && Math.abs(Number(t.dataset.x) - x) < half + Number(t.dataset.half));
     }
     function hide() {
         clearTimeout(away);
@@ -117,7 +123,8 @@ export function makeChart({ label, tall, paint }) {
         const half = time.length * 3.5 + 7;
         const middle = klem(x, half, Math.max(half, width - SIDE - half));
         const [v, line, dot, t, p] = plot.cross.children;
-        for (const [node, props] of [[v, { x1: r(x), x2: r(x) }], [line, { y1: r(y), y2: r(y) }], [dot, { cx: r(x), cy: r(y) }], [t.firstChild, { x: r(middle - half), width: r(half * 2) }], [t.lastChild, { x: r(middle) }],
+        for (const [node, props] of [[v, { x1: r(x), x2: r(x) }], [line, { y1: r(y), y2: r(y) }], [dot, { cx: r(x), cy: r(y) }],
+            [t.firstChild, { x: r(middle - half), width: r(half * 2) }], [t.lastChild, { x: r(middle) }],
             [p.firstChild, { y: r(y - 10) }], [p.lastChild, { y: r(y + 4) }]]) for (const [name, n] of Object.entries(props)) node.setAttribute(name, n);
         t.lastChild.textContent = time;
         p.lastChild.textContent = value;
@@ -127,7 +134,9 @@ export function makeChart({ label, tall, paint }) {
         tip.replaceChildren(...plot.tip(at).filter(Boolean));
         tip.hidden = false;
         const [w, tallTip] = [tip.offsetWidth, tip.offsetHeight];
-        zetMaten(tip, { "--x": `${Math.round(Math.max(0, x + 16 + w > width - SIDE ? x - w - 16 : x + 16))}px`, "--y": `${Math.round(Math.max(0, y - tallTip - 12 < 0 ? y + 16 : y - tallTip - 12))}px` });
+        zetMaten(tip,
+            { "--x": `${Math.round(Math.max(0, x + 16 + w > width - SIDE ? x - w - 16 : x + 16))}px`,
+                "--y": `${Math.round(Math.max(0, y - tallTip - 12 < 0 ? y + 16 : y - tallTip - 12))}px` });
         say();
     }
     function near(e) {
@@ -204,7 +213,8 @@ export function priceChart({ label, tall, points, size, begin, now, candles, whe
         const bar = klem(slot - 2, 1.5, candles ? 14 : 12);
         const line = path(points.map((p, i) => [x(i), y(p.close)]));
         const shape = candles
-            ? points.map((p, i) => s("g", { class: `os-tr-candle is-${p.close >= p.open ? "up" : "down"}` }, s("line", { x1: r(x(i)), x2: r(x(i)), y1: r(y(p.high)), y2: r(y(p.low)) }),
+            ? points.map((p, i) => s("g", { class: `os-tr-candle is-${p.close >= p.open ? "up" : "down"}` },
+                s("line", { x1: r(x(i)), x2: r(x(i)), y1: r(y(p.high)), y2: r(y(p.low)) }),
                 s("rect", { x: r(x(i) - bar / 2), width: r(bar), y: r(y(Math.max(p.open, p.close))), height: r(Math.max(2, Math.abs(y(p.open) - y(p.close)))), rx: 1 })))
             : n > 1 && twoSides(line, `${line}L${r(x(n - 1))} ${r(beginY)}L${r(x(0))} ${r(beginY)}Z`, beginY, wide, plotTall);
         const volume = points.map((p, i) => {
@@ -215,20 +225,28 @@ export function priceChart({ label, tall, points, size, begin, now, candles, whe
         const papers = [...newsAt.keys()].sort((a, b) => a - b).map((i) => {
             if (x(i) - last < 20) return null;
             last = x(i);
-            return s("g", { class: "os-tr-paper", "data-i": i, transform: `translate(${r(klem(x(i), 9, wide - 9))} ${plotTall + 11})` }, s("rect", { x: -9, y: -9, width: 18, height: 18, rx: 4 }), s("path", { d: "M-4 -3.5h8M-4 0h8M-4 3.5h5" }));
+            return s("g", { class: "os-tr-paper", "data-i": i, transform: `translate(${r(klem(x(i), 9, wide - 9))} ${plotTall + 11})` },
+                s("rect", { x: -9, y: -9, width: 18, height: 18, rx: 4 }), s("path", { d: "M-4 -3.5h8M-4 0h8M-4 3.5h5" }));
         });
-        const own = [...tradesAt].map(([i, list]) => letter(klem(x(i), 10, wide - 10), y(points[i].low) + 20 > plotTall - 8 ? y(points[i].high) - 18 : y(points[i].low) + 18, list[0].side));
+        const own = [...tradesAt].map(([i, list]) => letter(klem(x(i), 10, wide - 10),
+            y(points[i].low) + 20 > plotTall - 8 ? y(points[i].high) - 18 : y(points[i].low) + 18, list[0].side));
         const layers = [
-            across(grid, y, width), s("line", { class: "os-tr-grid", x1: 0, x2: wide, y1: bottom, y2: bottom }), side(grid.filter((v) => y(v) < plotTall), y, width, [nowY, beginTag]),
-            any ? [s("text", { class: "os-tr-axis", x: wide + 8, y: bottom - volumeTall + 10 }, short(most)), s("text", { class: "os-tr-axis", x: wide + 8, y: bottom }, "shares")] : s("text", { class: "os-tr-axis", x: 0, y: bottom - 12 }, "No trades in this period"),
+            across(grid, y, width), s("line", { class: "os-tr-grid", x1: 0, x2: wide, y1: bottom, y2: bottom }),
+            side(grid.filter((v) => y(v) < plotTall), y, width, [nowY, beginTag]),
+            any ? [s("text", { class: "os-tr-axis", x: wide + 8, y: bottom - volumeTall + 10 }, short(most)),
+                s("text", { class: "os-tr-axis", x: wide + 8, y: bottom }, "shares")] : s("text", { class: "os-tr-axis", x: 0, y: bottom - 12 },
+                "No trades in this period"),
             under(marks, x, width, height), volume, s("line", { class: "os-tr-begin", x1: 0, x2: wide, y1: r(beginY), y2: r(beginY) }), shape,
-            !candles && s("circle", { class: `os-tr-end is-${now >= begin ? "up" : "down"}`, cx: r(x(n - 1)), cy: r(nowY), r: 4 }), papers, own, tag(beginTag, number(begin), width, false), tag(nowY, number(now), width, true)
+            !candles && s("circle", { class: `os-tr-end is-${now >= begin ? "up" : "down"}`, cx: r(x(n - 1)), cy: r(nowY), r: 4 }), papers, own,
+            tag(beginTag, number(begin), width, false), tag(nowY, number(now), width, true)
         ];
         const lit = (i) => { for (const e of layers.flat(3)) if (e && e.dataset && e.dataset.i !== undefined) e.classList.toggle("is-lit", Number(e.dataset.i) === i); };
         const traded = (p) => (p.traded ? `${number(p.traded)} ${p.traded === 1 ? "share" : "shares"} traded` : "No trades");
         return { layers, n, x, lit, y: (i) => y(points[i].close), time: (i) => when(points[i]), value: (i) => number(points[i].close),
-            say: (i) => [`${when(points[i])}: ${number(points[i].close)} shards`, traded(points[i]), ...(newsAt.get(i) || []).map((q) => `News: ${q.headline}`)].join(". "),
-            tip: (i) => [h("strong", { text: `${number(points[i].close)} shards` }), (candles || size > 1) && word(`Open ${number(points[i].open)}, high ${number(points[i].high)}, low ${number(points[i].low)}`), word(traded(points[i])),
+            say: (i) => [`${when(points[i])}: ${number(points[i].close)} shards`, traded(points[i]),
+                ...(newsAt.get(i) || []).map((q) => `News: ${q.headline}`)].join(". "),
+            tip: (i) => [h("strong", { text: `${number(points[i].close)} shards` }),
+                (candles || size > 1) && word(`Open ${number(points[i].open)}, high ${number(points[i].high)}, low ${number(points[i].low)}`), word(traded(points[i])),
                 ...(tradesAt.get(i) || []).map((t) => word(`You ${t.side === "buy" ? "bought" : t.origin === "order" ? "sold" : "were paid out"} ${number(t.qty)}${t.after_split ? ", before a split" : ` at ${number(t.each)}`}`)),
                 ...(newsAt.get(i) || []).map((q) => word(q.headline, "is-news"))] };
     } });
@@ -264,12 +282,16 @@ export function sharesChart({ label, tall, line, now, when, marks, trades = [] }
         const gapLine = path(gap.map((v, i) => [x(i), z(v)]));
         const layers = [
             across(grid, y, width), side(grid, y, width, [worthY, paidTag]), s("line", { class: "os-tr-begin", x1: 0, x2: wide, y1: r(zero), y2: r(zero) }),
-            side(lower.filter((v) => z(v) > top + 4 && z(v) < top + underTall), z, width, [resultY, zero], (v) => `${v > 0 ? "+" : MINUS}${short(Math.abs(v))}`), Math.abs(zero - resultY) > 18 && s("text", { class: "os-tr-axis", x: wide + 8, y: r(zero + 4), "data-y": r(zero) }, "0"),
+            side(lower.filter((v) => z(v) > top + 4 && z(v) < top + underTall), z, width, [resultY, zero], (v) => `${v > 0 ? "+" : MINUS}${short(Math.abs(v))}`),
+            Math.abs(zero - resultY) > 18 && s("text", { class: "os-tr-axis", x: wide + 8, y: r(zero + 4), "data-y": r(zero) }, "0"),
             under(marks, x, width, height),
-            s("path", { class: "os-tr-paid", d: line.map((p, i) => (i ? `H${r(x(i))}V${r(y(p.paid))}` : `M0 ${r(y(p.paid))}`)).join("") }), s("path", { class: "os-tr-worth", d: path(line.map((p, i) => [x(i), y(p.worth)])) }),
-            [...tradesAt].map(([i, list]) => letter(klem(x(i), 10, wide - 10), y(line[i].paid) < topTall - 28 ? y(line[i].paid) + 18 : y(line[i].paid) - 18, list[0].side)),
+            s("path", { class: "os-tr-paid", d: line.map((p, i) => (i ? `H${r(x(i))}V${r(y(p.paid))}` : `M0 ${r(y(p.paid))}`)).join("") }),
+            s("path", { class: "os-tr-worth", d: path(line.map((p, i) => [x(i), y(p.worth)])) }),
+            [...tradesAt].map(([i, list]) => letter(klem(x(i), 10, wide - 10), y(line[i].paid) < topTall - 28 ? y(line[i].paid) + 18 : y(line[i].paid) - 18,
+                list[0].side)),
             twoSides(gapLine, `${gapLine}L${r(wide)} ${r(zero)}L0 ${r(zero)}Z`, zero, wide, height - FOOT, true),
-            tag(paidTag, short(now.paid), width, false), tag(worthY, short(now.worth), width, true), tag(resultY, `${now.result > 0 ? "+" : ""}${short(now.result)}`, width, true)
+            tag(paidTag, short(now.paid), width, false), tag(worthY, short(now.worth), width, true),
+            tag(resultY, `${now.result > 0 ? "+" : ""}${short(now.result)}`, width, true)
         ];
         return { layers, n, x, lit: () => {}, y: (i) => y(line[i].worth), time: (i) => when(line[i]), value: (i) => short(line[i].worth),
             say: (i) => `${when(line[i])}: worth ${number(line[i].worth)}, paid ${number(line[i].paid)}`,
@@ -301,22 +323,31 @@ export function daysChart({ label, tall, days, reference, base, when }) {
         const grid = steps(low, high, 4);
         const bar = klem(slot - 6, 3, 16);
         const layers = [
-            across(grid, y, width), s("line", { class: "os-tr-grid", x1: 0, x2: wide, y1: bottom, y2: bottom }), side(grid.filter((v) => y(v) < plotTall), y, width, [mainY, baseTag ?? -99]),
-            days.some((d) => d.items_sold) && [s("text", { class: "os-tr-axis", x: wide + 8, y: bottom - volumeTall + 10 }, short(most)), s("text", { class: "os-tr-axis", x: wide + 8, y: bottom }, "sold")],
+            across(grid, y, width), s("line", { class: "os-tr-grid", x1: 0, x2: wide, y1: bottom, y2: bottom }),
+            side(grid.filter((v) => y(v) < plotTall), y, width, [mainY, baseTag ?? -99]),
+            days.some((d) => d.items_sold) && [s("text", { class: "os-tr-axis", x: wide + 8, y: bottom - volumeTall + 10 }, short(most)),
+                s("text", { class: "os-tr-axis", x: wide + 8, y: bottom }, "sold")],
             // As many dates as fit with the same distance between them, and always the last one.
             under(days.map((d, i) => [i, when(d)]).filter(([i]) => (n - 1 - i) % Math.ceil(64 / slot) === 0), x, width, height),
-            baseTag !== null && s("line", { class: "os-tr-base", x1: 0, x2: wide, y1: r(y(base)), y2: r(y(base)) }), s("line", { class: "os-tr-begin", x1: 0, x2: wide, y1: r(mainY), y2: r(mainY) }),
-            days.map((d, i) => { const t = Math.max(2, (d.items_sold / most) * volumeTall); return d.items_sold > 0 && s("rect", { class: "os-tr-volume", "data-i": i, x: r(x(i) - bar / 2), width: r(bar), y: r(bottom - t), height: r(t), rx: 1.5 }); }),
-            days.map((d, i) => d.median !== null && s("line", { class: "os-tr-range", x1: r(x(i)), x2: r(x(i)), y1: r(y(d.high)), y2: r(Math.max(y(d.low), y(d.high) + 2)) })),
-            days.map((d, i) => i > 0 && d.median !== null && days[i - 1].median !== null && s("line", { class: "os-tr-between", x1: r(x(i - 1)), y1: r(y(days[i - 1].median)), x2: r(x(i)), y2: r(y(d.median)) })),
+            baseTag !== null && s("line", { class: "os-tr-base", x1: 0, x2: wide, y1: r(y(base)), y2: r(y(base)) }),
+            s("line", { class: "os-tr-begin", x1: 0, x2: wide, y1: r(mainY), y2: r(mainY) }),
+            days.map((d,
+                i) => { const t = Math.max(2, (d.items_sold / most) * volumeTall); return d.items_sold > 0 && s("rect",
+                    { class: "os-tr-volume", "data-i": i, x: r(x(i) - bar / 2), width: r(bar), y: r(bottom - t), height: r(t), rx: 1.5 }); }),
+            days.map((d, i) => d.median !== null && s("line",
+                { class: "os-tr-range", x1: r(x(i)), x2: r(x(i)), y1: r(y(d.high)), y2: r(Math.max(y(d.low), y(d.high) + 2)) })),
+            days.map((d, i) => i > 0 && d.median !== null && days[i - 1].median !== null && s("line",
+                { class: "os-tr-between", x1: r(x(i - 1)), y1: r(y(days[i - 1].median)), x2: r(x(i)), y2: r(y(d.median)) })),
             days.map((d, i) => d.median !== null && s("circle", { class: "os-tr-median", "data-i": i, cx: r(x(i)), cy: r(y(d.median)), r: 5 })),
             baseTag !== null && tag(baseTag, short(base), width, false), tag(mainY, short(main), width, true)
         ];
         const lit = (i) => { for (const e of layers.flat(3)) if (e && e.dataset && e.dataset.i !== undefined) e.classList.toggle("is-lit", Number(e.dataset.i) === i); };
         const sold = (d) => (d.items_sold ? `${number(d.items_sold)} sold` : "Nothing sold");
-        return { layers, n, x, lit, y: (i) => y(days[i].median ?? main), time: (i) => when(days[i]), value: (i) => (days[i].median === null ? "no sales" : short(days[i].median)),
+        return { layers, n, x, lit, y: (i) => y(days[i].median ?? main), time: (i) => when(days[i]),
+            value: (i) => (days[i].median === null ? "no sales" : short(days[i].median)),
             say: (i) => `${when(days[i])}: ${days[i].median === null ? "no sales" : `median ${number(days[i].median)}, from ${number(days[i].low)} to ${number(days[i].high)}, ${sold(days[i])}`}`,
-            tip: (i) => (days[i].median === null ? [h("strong", { text: "No sales" })] : [h("strong", { text: `Median ${number(days[i].median)}` }), word(`From ${number(days[i].low)} to ${number(days[i].high)}`), word(sold(days[i]))]) };
+            tip: (i) => (days[i].median === null ? [h("strong", { text: "No sales" })] : [h("strong", { text: `Median ${number(days[i].median)}` }),
+                word(`From ${number(days[i].low)} to ${number(days[i].high)}`), word(sold(days[i]))]) };
     } });
 }
 
@@ -324,8 +355,12 @@ export function daysChart({ label, tall, days, reference, base, when }) {
 /** The price of today as a small line. The numbers stand next to it, so it says nothing to a screen reader. */
 export function spark(values, bp, wide = 44, high = 28) {
     const [low, top] = [Math.min(...values), Math.max(...values)];
-    const line = values.length > 1 ? path(values.map((v, i) => [(i / (values.length - 1)) * wide, 2 + ((top - v) / (top - low || 1)) * (high - 4)])) : `M0 ${high / 2}H${wide}`;
-    return s("svg", { class: `os-tr-spark is-${bp > 0 ? "up" : bp < 0 ? "down" : "flat"}`, viewBox: `0 0 ${wide} ${high}`, width: wide, height: high, "aria-hidden": "true", focusable: "false" }, s("path", { d: line }));
+    const line = values.length > 1 ? path(values.map((v, i) => [(i / (values.length - 1)) * wide,
+        2 + ((top - v) / (top - low || 1)) * (high - 4)])) : `M0 ${high / 2}H${wide}`;
+    return s("svg",
+        { class: `os-tr-spark is-${bp > 0 ? "up" : bp < 0 ? "down" : "flat"}`, viewBox: `0 0 ${wide} ${high}`, width: wide, height: high, "aria-hidden": "true",
+            focusable: "false" },
+        s("path", { d: line }));
 }
 
 /** Tiles that fill a box, each as large as its `size`: cut in two halves that are about equal, again and again. */

@@ -20,8 +20,10 @@ function heatmap(companies, open) {
     const el = h("div", { class: "os-tr-map" });
     const list = [...companies].sort((a, b) => b.traded - a.traded || b.change.bp - a.change.bp);
     const made = list.map((c) => {
-        const b = h("button", { type: "button", class: `os-tr-tile is-${WAY(c.change.bp)}`, "data-k": `tile:${c.ticker}`, onclick: () => open(c.ticker) }, h("b", { text: c.ticker }), h("span", { class: "os-tr-tile-name", text: c.name }),
-            c.status === "paused" ? chip("Paused", { icon: "pause" }) : spark(c.line, 0, 120, 40), h("span", { class: "os-tr-tile-price", text: number(c.price) }), change(c.change));
+        const b = h("button", { type: "button", class: `os-tr-tile is-${WAY(c.change.bp)}`, "data-k": `tile:${c.ticker}`, onclick: () => open(c.ticker) },
+            h("b", { text: c.ticker }), h("span", { class: "os-tr-tile-name", text: c.name }),
+            c.status === "paused" ? chip("Paused", { icon: "pause" }) : spark(c.line, 0, 120, 40), h("span", { class: "os-tr-tile-price", text: number(c.price) }),
+            change(c.change));
         zetMaten(b, { "--strength": `${Math.round(12 + Math.min(1, Math.abs(c.change.bp) / FULL_BP) * 26)}%` });
         return b;
     });
@@ -35,11 +37,14 @@ function heatmap(companies, open) {
         // On a phone, and on a day without a trade, every tile is as large as the others. The order still says who comes first.
         const across = wide < 520 ? 2 : 4;
         const rows = Math.ceil(list.length / across);
-        const places = wide < 520 || quietDay ? list.map((_, i) => ({ x: ((i % across) * wide) / across, y: (Math.floor(i / across) * tall) / rows, wide: wide / across, tall: tall / rows }))
+        const places = wide < 520 || quietDay ? list.map((_,
+            i) => ({ x: ((i % across) * wide) / across, y: (Math.floor(i / across) * tall) / rows, wide: wide / across, tall: tall / rows }))
             // A company nobody traded still gets a tile somebody can read and press.
             : tiles(list.map((c) => ({ size: Math.max(c.traded, list[0].traded * 0.12) })), 0, 0, wide, tall);
         places.forEach((p, i) => {
-            zetMaten(made[i], { "--x": `${p.x.toFixed(1)}px`, "--y": `${p.y.toFixed(1)}px`, "--w": `${Math.max(0, p.wide - 4).toFixed(1)}px`, "--h": `${Math.max(0, p.tall - 4).toFixed(1)}px` });
+            zetMaten(made[i],
+                { "--x": `${p.x.toFixed(1)}px`, "--y": `${p.y.toFixed(1)}px`, "--w": `${Math.max(0, p.wide - 4).toFixed(1)}px`,
+                    "--h": `${Math.max(0, p.tall - 4).toFixed(1)}px` });
             made[i].classList.toggle("is-small", p.wide < 150 || p.tall < 100);
             made[i].classList.toggle("has-line", p.wide > 150 && p.tall > 130);
         });
@@ -68,13 +73,22 @@ export function allPage({ board, frame, ui, left }) {
                 pane.redraw();
             } }, h("span", { text }), by === id && icoon(way > 0 ? "up" : "down")) : text);
             const all = table(SORTS.map((s) => [sorter(s), s[2]]), rows.map((c) => [
-                [link(c.ticker, () => go(c.ticker), { key: `row:${c.ticker}` }), h("span", { class: "os-stiltekst", text: c.name }), c.status === "paused" && chip("Paused", { icon: "pause", look: "is-warn" })],
+                [link(c.ticker, () => go(c.ticker), { key: `row:${c.ticker}` }), h("span", { class: "os-stiltekst", text: c.name }),
+                    c.status === "paused" && chip("Paused", { icon: "pause", look: "is-warn" })],
                 number(c.price), change(c.change), range(c.low, c.high, c.change.from, c.price), number(c.traded)]), { label: "All companies", narrow: "list" });
-            all.querySelectorAll("thead th").forEach((th, i) => { if (SORTS[i][0]) th.setAttribute("aria-sort", SORTS[i][0] === by ? (way > 0 ? "ascending" : "descending") : "none"); });
+            all.querySelectorAll("thead th").forEach((th,
+                i) => { if (SORTS[i][0]) th.setAttribute("aria-sort", SORTS[i][0] === by ? (way > 0 ? "ascending" : "descending") : "none"); });
             map = heatmap(d.companies, go);
-            return [stateNote(d.state, d.as_of.still), h("p", { class: "os-stiltekst", text: `${d.higher} of ${d.companies.length} are higher than at 00:00, ${d.lower} are lower.` }),
-                h("div", { class: "os-tr-board" }, card("Where the trading is", h("div", { class: "os-tr-scale" }, quiet("Larger: more shares traded today."), h("span", { class: "os-tr-shades", "aria-hidden": "true" }, [1, 2, 3, 4, 5].map(() => h("i"))), h("span", { class: "os-stiltekst", text: "\u22125% to +5%" })), map.el),
-                    card("Latest news", d.news.length ? newsList(d.news, d.as_of.time, go) : quiet("No news yet."), h("div", {}, link("All news", () => frame.go("news"), { key: "all:news" })))),
+            return [stateNote(d.state, d.as_of.still),
+                h("p", { class: "os-stiltekst", text: `${d.higher} of ${d.companies.length} are higher than at 00:00, ${d.lower} are lower.` }),
+                h("div", { class: "os-tr-board" },
+                    card("Where the trading is",
+                        h("div", { class: "os-tr-scale" }, quiet("Larger: more shares traded today."),
+                            h("span", { class: "os-tr-shades", "aria-hidden": "true" }, [1, 2, 3, 4, 5].map(() => h("i"))),
+                            h("span", { class: "os-stiltekst", text: "\u22125% to +5%" })),
+                        map.el),
+                    card("Latest news", d.news.length ? newsList(d.news, d.as_of.time, go) : quiet("No news yet."),
+                        h("div", {}, link("All news", () => frame.go("news"), { key: "all:news" })))),
                 card("Prices", all)];
         }
         return { title: "All companies", el: pane.el, load: () => Promise.all([left().load(), pane.load()]), stop() { pane.stop(); if (map) map.stop(); } };
@@ -101,27 +115,43 @@ export function sharesPage({ ask, frame, orders }) {
             const room = card("Room left", facts([
                 ["Shards to spend", number(d.coins)],
                 ["You can still buy for", number(d.limits.room)],
-                ["Buys in 24 hours", [h("span", { text: `${number(d.limits.buys_24h)} of ${number(d.limits.max_buys_24h)}` }), meter(d.limits.buys_24h, d.limits.max_buys_24h)]],
-                ["Bought in 24 hours", [h("span", { text: `${number(d.limits.bought_24h)} of ${number(d.limits.max_bought_24h)}` }), meter(d.limits.bought_24h, d.limits.max_bought_24h)]],
+                ["Buys in 24 hours",
+                    [h("span", { text: `${number(d.limits.buys_24h)} of ${number(d.limits.max_buys_24h)}` }), meter(d.limits.buys_24h, d.limits.max_buys_24h)]],
+                ["Bought in 24 hours",
+                    [h("span", { text: `${number(d.limits.bought_24h)} of ${number(d.limits.max_bought_24h)}` }), meter(d.limits.bought_24h, d.limits.max_bought_24h)]],
                 ["In shares", [h("span", { text: `${number(d.paid)} of ${number(d.limits.shares)}` }), meter(d.paid, d.limits.shares)]]
             ]), quiet("Selling has no limit."));
-            if (!d.shares.length) return [stateNote(d.state, d.as_of && d.as_of.still), empty("You have no shares yet", "Pick a company to see its price.", button("All companies", () => frame.go("all"), { key: "empty:all" })), room];
+            if (!d.shares.length) return [stateNote(d.state, d.as_of && d.as_of.still),
+                empty("You have no shares yet", "Pick a company to see its price.", button("All companies", () => frame.go("all"), { key: "empty:all" })), room];
             const c = d.change;
             // From just before the first share, like the card in Discord: before that there is nothing to see.
             const first = d.path.findIndex((p) => p.worth || p.paid);
             const points = d.path.slice(Math.max(0, first - 1));
             const marks = points.map((p, i) => [i, day(p.time)]).filter(([i, text]) => i > 0 && text !== day(points[i - 1].time)).filter((_, i) => i % 5 === 4);
-            chart = sharesChart({ label: "What your shares were worth in the last 30 days, and what you paid. Use the arrow keys to read it.", tall: () => (chart && chart.el.clientWidth < 560 ? 280 : 340), line: points, now: { worth: d.worth, paid: d.paid, result: c.shards }, when: (p) => moment(p.time), marks, trades: d.orders });
+            chart = sharesChart({ label: "What your shares were worth in the last 30 days, and what you paid. Use the arrow keys to read it.",
+                tall: () => (chart && chart.el.clientWidth < 560 ? 280 : 340), line: points, now: { worth: d.worth, paid: d.paid, result: c.shards },
+                when: (p) => moment(p.time), marks, trades: d.orders });
             const state = { paused: "Paused", leaving: "Leaving" };
             return [stateNote(d.state, d.as_of.still),
-                h("dl", { class: "os-tr-equation" }, h("div", {}, h("dt", { text: "Worth now" }), h("dd", { text: number(d.worth) })), h("span", { "aria-hidden": "true", text: "\u2212" }), h("div", {}, h("dt", { text: "You paid" }), h("dd", { text: number(d.paid) })), h("span", { "aria-hidden": "true", text: "=" }),
+                h("dl", { class: "os-tr-equation" }, h("div", {}, h("dt", { text: "Worth now" }), h("dd", { text: number(d.worth) })),
+                    h("span", { "aria-hidden": "true", text: "\u2212" }), h("div", {}, h("dt", { text: "You paid" }), h("dd", { text: number(d.paid) })),
+                    h("span", { "aria-hidden": "true", text: "=" }),
                     h("div", { class: `is-${WAY(c.bp)}` }, h("dt", {}, "Result ", change(c)), h("dd", { text: signed(c.shards) }))),
                 quiet(`Worth is what they sell for right now, before the ${d.fee_percent}% fee.`),
-                h("section", { class: "os-tr-card os-tr-plot", "aria-label": "Your shares over time" }, h("h4", { text: "The last 30 days" }), h("ul", { class: "os-tr-legend" }, h("li", { class: "is-worth", text: "Worth" }), h("li", { class: "is-paid", text: "Paid" }), h("li", { class: "is-result", text: "Worth minus paid" }), h("li", { class: "is-own" }, h("b", { text: "B" }), h("b", { text: "S" }), "You bought or sold")), chart.el),
-                h("div", { class: "os-tr-with-side" }, card("Your companies", table([["Company"], ["Shares \u00d7 sell price"], ["Worth"], ["You paid"], ["Result"]], d.shares.map((r) => [
-                    [link(r.ticker, () => go(r.ticker), { key: `share:${r.ticker}` }), h("span", { class: "os-stiltekst", text: r.name }), state[r.status] && chip(state[r.status], { icon: "pause", look: "is-warn" })],
-                    `${number(r.qty)} \u00d7 ${number(r.each)}`, number(r.worth), number(r.paid), h("span", { class: "os-tr-result" }, h("span", { text: signed(r.change.shards) }), change(r.change))]),
-                { label: "Your shares", foot: ["Together", "", number(d.worth), number(d.paid), h("span", { class: "os-tr-result" }, h("span", { text: signed(c.shards) }), change(c))] })), room)];
+                h("section", { class: "os-tr-card os-tr-plot", "aria-label": "Your shares over time" }, h("h4", { text: "The last 30 days" }),
+                    h("ul", { class: "os-tr-legend" }, h("li", { class: "is-worth", text: "Worth" }), h("li", { class: "is-paid", text: "Paid" }),
+                        h("li", { class: "is-result", text: "Worth minus paid" }),
+                        h("li", { class: "is-own" }, h("b", { text: "B" }), h("b", { text: "S" }), "You bought or sold")),
+                    chart.el),
+                h("div", { class: "os-tr-with-side" },
+                    card("Your companies", table([["Company"], ["Shares \u00d7 sell price"], ["Worth"], ["You paid"], ["Result"]], d.shares.map((r) => [
+                    [link(r.ticker, () => go(r.ticker), { key: `share:${r.ticker}` }), h("span", { class: "os-stiltekst", text: r.name }),
+                        state[r.status] && chip(state[r.status], { icon: "pause", look: "is-warn" })],
+                    `${number(r.qty)} \u00d7 ${number(r.each)}`, number(r.worth), number(r.paid),
+                    h("span", { class: "os-tr-result" }, h("span", { text: signed(r.change.shards) }), change(r.change))]),
+                { label: "Your shares",
+                    foot: ["Together", "", number(d.worth), number(d.paid), h("span", { class: "os-tr-result" }, h("span", { text: signed(c.shards) }), change(c))] })),
+                room)];
         }
         return { title: "Your shares", el: pane.el, load: pane.load, stop() { pane.stop(); if (chart) chart.stop(); } };
     };
@@ -137,11 +167,18 @@ export function ordersPage({ ask, frame }) {
             get: () => ask.get("/orders"),
             draw({ orders }) {
                 frame.moment("");
-                if (!orders.length) return empty("No orders yet", "Everything you buy or sell is here for 30 days.", button("All companies", () => frame.go("all"), { key: "empty:all" }));
-                return [quiet("Shares times price, then the fee. On top when you buy, off when you sell."), h("div", { class: "os-tr-card" }, table([["Order"], ["When", "is-left"], ["Shares \u00d7 price"], ["Sum"], ["Fee"], ["You paid or got"], ["Result"]], orders.map((o) => [
-                    [h("span", { class: `os-tr-letter is-${o.side}`, "aria-hidden": "true", text: o.side === "buy" ? "B" : "S" }), h("span", { text: DID(o) }), link(o.ticker, () => frame.go("company", o.ticker), { key: `order:${o.id}` })],
-                    moment(o.time), [`${number(o.qty)} \u00d7 ${number(o.each)}`, o.after_split && h("span", { class: "os-stiltekst", text: "after a split" })], number(o.gross),
-                    o.fee ? signed(o.side === "buy" ? o.fee : -o.fee) : "no fee", h("strong", { text: number(o.total) }), o.profit === null ? "" : h("span", { class: `os-tr-ch is-${WAY(o.profit)}`, text: signed(o.profit) })]), { label: "Your orders of the last 30 days" }))];
+                if (!orders.length) return empty("No orders yet", "Everything you buy or sell is here for 30 days.",
+                    button("All companies", () => frame.go("all"), { key: "empty:all" }));
+                return [quiet("Shares times price, then the fee. On top when you buy, off when you sell."),
+                    h("div", { class: "os-tr-card" },
+                        table([["Order"], ["When", "is-left"], ["Shares \u00d7 price"], ["Sum"], ["Fee"], ["You paid or got"], ["Result"]], orders.map((o) => [
+                    [h("span", { class: `os-tr-letter is-${o.side}`, "aria-hidden": "true", text: o.side === "buy" ? "B" : "S" }), h("span", { text: DID(o) }),
+                        link(o.ticker, () => frame.go("company", o.ticker), { key: `order:${o.id}` })],
+                    moment(o.time), [`${number(o.qty)} \u00d7 ${number(o.each)}`, o.after_split && h("span", { class: "os-stiltekst", text: "after a split" })],
+                    number(o.gross),
+                    o.fee ? signed(o.side === "buy" ? o.fee : -o.fee) : "no fee", h("strong", { text: number(o.total) }),
+                    o.profit === null ? "" : h("span", { class: `os-tr-ch is-${WAY(o.profit)}`, text: signed(o.profit) })]),
+                    { label: "Your orders of the last 30 days" }))];
             }
         });
         return { title: "Your orders", sub: "The last 30 days", el: pane.el, load: pane.load, stop: pane.stop };
@@ -156,7 +193,8 @@ export function newsPage({ ask, frame }) {
             get: () => ask.get("/news"),
             draw(d) {
                 frame.moment(d.as_of ? d.as_of.text : "");
-                return d.news.length ? h("div", { class: "os-tr-card is-wide" }, newsList(d.news, d.as_of.time, (ticker) => frame.go("company", ticker)), quiet(NEWS_NOTE)) : empty("No news yet", "News comes when something happens to a company.");
+                return d.news.length ? h("div", { class: "os-tr-card is-wide" }, newsList(d.news, d.as_of.time, (ticker) => frame.go("company", ticker)),
+                    quiet(NEWS_NOTE)) : empty("No news yet", "News comes when something happens to a company.");
             }
         });
         return { title: "Exchange news", sub: "The last 30 days", el: pane.el, load: pane.load, stop: pane.stop };
@@ -169,7 +207,8 @@ export function guidePage({ ask, frame }) {
             get: () => ask.get("/guide"),
             draw(d) {
                 frame.moment("");
-                return h("div", { class: "os-tr-card os-tr-guide" }, h("p", {}, h("strong", { text: d.advice })), d.guide.map((g) => h("section", {}, h("h4", { text: g.title }), h("p", { text: g.text }))));
+                return h("div", { class: "os-tr-card os-tr-guide" }, h("p", {}, h("strong", { text: d.advice })),
+                    d.guide.map((g) => h("section", {}, h("h4", { text: g.title }), h("p", { text: g.text }))));
             }
         });
         return { title: "How the exchange works", el: pane.el, load: pane.load, stop: pane.stop };
