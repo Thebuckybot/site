@@ -10,6 +10,7 @@ from __future__ import annotations
 import pathlib
 import re
 import sys
+import time
 import urllib.request
 
 import pytest
@@ -280,6 +281,38 @@ def test_the_price_moved_while_somebody_was_reading(desk, chain):
     heading(w, "Nothing was bought")
     assert "The price moved from" in w.locator(".os-tr-ask").inner_text()
     assert chain.do("see", id=me["id"]) == good_before and len(net.sent) == 1
+
+
+def test_two_devices_cannot_sell_the_same_shares_twice(desk, chain):
+    """One player on a computer and on a phone. Both have the question about all seven shares in sight, and both buttons are pressed at once."""
+    me = chain.do("player", name="mara")
+    _, desktop, net = desk(me)
+    company(desktop)
+    question(desktop, qty=7)
+    press(desktop)
+    heading(desktop, "Bought 7 GOLDWR")
+    press(desktop)
+    _, phone, other = desk(me, size=PHONE, touch=True)
+    company(phone)
+    both = (desktop, phone)
+    for w in both:
+        w.get_by_role("button", name="All 7 shares you own").click()
+        question(w, "sell", None)
+    before, back = chain.do("see", id=me["id"]), amount(desktop)
+    assert amount(phone) == back
+    at = time.time() * 1000 + 700
+    for w in both:
+        main(w).evaluate("(b, at) => { setTimeout(() => b.click(), at - Date.now()); }", at)
+    ends = "^(Sold 7 GOLDWR|Nothing was sold)$"
+    for w in both:
+        w.locator(".os-tr-ask h3", has_text=re.compile(ends)).wait_for(timeout=15000)
+    assert sorted(w.locator(".os-tr-ask h3").inner_text() for w in both) == ["Nothing was sold", "Sold 7 GOLDWR"]
+    assert one_order(chain, me, before, "sell", 7, back)["shares"] == {} and (len(net.sent), len(other.sent)) == (2, 1)
+    # Afterwards both know that there is nothing left to sell.
+    for w in both:
+        w.page.keyboard.press("Escape")
+        w.get_by_text("You own no GOLDWR yet, so there is nothing to sell.").wait_for()
+        w.get_by_text(f"You have {before['coins'] + back:,} shards").wait_for()
 
 
 def test_stop_checking_shows_what_really_happened(desk, chain):
