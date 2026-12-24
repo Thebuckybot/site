@@ -319,6 +319,31 @@ function apparaten(n, grens = GRENS) {
 }
 const paden = (server) => server.lijst().map((r) => r.path.replace(/^trash\/[a-z0-9]{8}/, "trash/*")).sort();
 {
+    // Hier een map met werk erin en daar een bestand met dezelfde naam, of andersom. Wat je niet kiest, ligt in de prullenbak: jouw kant als een
+    // ding met alles erin, en van een map van het andere apparaat elk bestand apart.
+    const inhoud = (k) => (k.type === "dir" ? Object.fromEntries(Object.values(k.children).map((c) => [c.name, inhoud(c)])) : k.content);
+    const map = { "x.txt": "in de map", diep: { "y.txt": "nog dieper" } };
+    for (const mijn of [true, false]) {
+        for (const mapHier of [true, false]) {
+            const [server, a, b] = apparaten(2);
+            const maakMap = (x) => { x.fs.mkdir(x.thuis("a")); x.fs.mkdir(x.thuis("a/diep")); x.zet("a/x.txt", "in de map"); x.zet("a/diep/y.txt", "nog dieper"); };
+            const maakBestand = (x) => x.zet("a", "een bestand");
+            (mapHier ? maakBestand : maakMap)(b); b.bewaar();
+            (mapHier ? maakMap : maakBestand)(a);
+            a.v.neemOver(server.lijst());
+            assert.ok(a.v.botsingen().length > 0, "hier valt iets te kiezen");
+            a.v.losOp(mijn);
+            a.bewaar(); b.kijk();
+            const mapWint = mijn === mapHier;
+            const weg = mapWint ? ["een bestand"] : mijn ? ["in de map", "nog dieper"] : [map];
+            for (const x of [a, b]) {
+                assert.deepEqual(inhoud(x.fs.get(x.thuis("a"))), mapWint ? map : "een bestand", `mijn: ${mijn}, map hier: ${mapHier}`);
+                assert.deepEqual(x.bak.lijst().map((ding) => inhoud(ding.knoop)).sort(), weg, `mijn: ${mijn}, map hier: ${mapHier}`);
+            }
+        }
+    }
+}
+{
     // Weggooien, en op het andere apparaat terugzetten: hetzelfde bestand, met dezelfde datum. Van een beginbestand gaat de tekst niet mee.
     const [server, a, b] = apparaten(2);
     a.fs.mkdir(a.thuis("map")); a.zet("map/x.txt"); a.bewaar(); b.kijk();
