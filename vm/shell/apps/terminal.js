@@ -541,7 +541,8 @@ export const terminalApp = {
         for (const [naam, tekst, doe] of [["Tab, complete a name", "Tab", tab], ["Earlier command", null, () => uitOud(-1)], ["Later command", null, () => uitOud(1)],
             ["Tilde", "~", () => typ("~")], ["Slash", "/", () => typ("/")], ["Quote", '"', () => typ('"')], ["Greater than", ">", () => typ(">")]]) {
             const b = h("button", { type: "button", "aria-label": naam, onclick: () => { doe(); veld.focus({ preventScroll: true }); } }, tekst ? h("span", { text: tekst }) : icoon(naam === "Earlier command" ? "up" : "down"));
-            b.addEventListener("pointerdown", (e) => e.preventDefault());
+            // Zo houdt het veld de focus, en blijft het toetsenbord staan. Met `pointerdown` komt er in Safari na een tik geen klik meer.
+            b.addEventListener("mousedown", (e) => e.preventDefault());
             hulp.append(b);
         }
 

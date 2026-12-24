@@ -141,6 +141,7 @@ def test_verplaatsen_en_de_prullenbak_werken_in_webkit(tab, breedte, hoogte):
     melding("2 items are back in Home.").get_by_role("button", name="Dismiss").click()
     assert gekozen() == ["a.txt", "b.txt"]
     if telefoon:
+        knop("Select").click()                   # na een verplaatsing staan de vinkjes uit; wat terugkwam is nog gekozen
         knop("Move to Trash").click()
     else:
         a, w = rij("a.txt").bounding_box(), win.get_by_role("navigation", name="Places").get_by_role("button", name="Trash").bounding_box()
@@ -155,6 +156,7 @@ def test_verplaatsen_en_de_prullenbak_werken_in_webkit(tab, breedte, hoogte):
         win.get_by_role("button", name="Locations").click()
     win.get_by_role("navigation", name="Places").get_by_role("button", name="Trash", exact=True).click()
     assert win.locator(".os-files-naam").all_inner_texts() == ["a.txt", "b.txt"]
+    knop("Select").click()
     knop("Select all").click()
     knop("Restore").click()
     melding("2 items are back in Home.").wait_for()
