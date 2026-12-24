@@ -48,6 +48,11 @@ function countNodes(node) {
     return 1 + (node.type === "dir" ? Object.values(node.children).reduce((sum, child) => sum + countNodes(child), 0) : 0);
 }
 
+/** How many characters the longest path below this node adds to its own path. */
+function reach(node) {
+    return node.type === "dir" ? Object.values(node.children).reduce((most, child) => Math.max(most, 1 + child.name.length + reach(child)), 0) : 0;
+}
+
 function inferMime(name) {
     const extension = String(name).split(".").pop().toLowerCase();
     return Object.hasOwn(MIME_BY_EXTENSION, extension) ? MIME_BY_EXTENSION[extension] : "text/plain"; // a player can name a file `a.constructor`
@@ -451,6 +456,63 @@ export function createVirtualFilesystem(username, bus, options = {}) {
         return { ok: true, path: target };
     }
 
+    /** Hang a node at `path`, or say why not. What is already there is never replaced. */
+    function attach(operation, path, node) {
+        const target = normalize(path);
+        const { parent, name, parentPath } = parentOf(target);
+        if (!name) return fail(operation, `invalid path '${path}'`);
+        if (!parent || parent.type !== "dir") return fail(operation, "that folder does not exist");
+        if (parent.children[name]) return fail(operation, "that name is already taken");
+        if (target.length + reach(node) > MAX_PATH) return fail(operation, "path is too long");
+
+        node.name = name;
+        if (node.type === "file") node.mime = inferMime(name);
+        parent.children[name] = node;
+        parent.modifiedAt = now();
+        debugLog(`fs ${operation}`, target);
+        return { ok: true, path: target, parentPath, node };
+    }
+
+    /** Tell everybody about a node that came in with everything in it, parents first. */
+    function announce(path, parentPath, node) {
+        emit("fs:node-created", { path, parentPath, node });
+        if (node.type === "dir") Object.values(node.children).forEach((child) => announce(`${path}/${child.name}`, path, child));
+    }
+
+    /**
+     * Move or rename a file or a folder. Everything in it comes along with its
+     * own dates and flags: it is the same node in another place. All or nothing.
+     * Emits fs:node-moved { from, to } before the created and deleted events.
+     */
+    function move(from, to) {
+        const source = normalize(from);
+        const { parent, name, parentPath } = parentOf(source);
+        const node = parent && parent.children ? parent.children[name] : null;
+        if (!node) return fail("move", `No such file or directory '${from}'`);
+        if (node.flags && (node.flags.readonly || node.flags.system || node.flags.locked)) return fail("move", `'${from}' is protected`);
+        if (`${normalize(to)}/`.startsWith(`${source}/`)) return fail("move", "a folder cannot move into itself");
+
+        const result = attach("move", to, node);
+        if (!result.ok) return result;
+        delete parent.children[name];
+        parent.modifiedAt = now();
+        emit("fs:node-moved", { from: source, to: result.path, node });
+        announce(result.path, result.parentPath, node);
+        emit("fs:node-deleted", { path: source, parentPath, node });
+        return { ok: true, path: result.path, node };
+    }
+
+    /** Put back a node that was removed before, with everything in it, as it was. All or nothing, also when the disk is full. */
+    function graft(path, node) {
+        const extra = countNodes(node);
+        if (nodes + extra > MAX_NODES) return fail("graft", "the disk is full");
+        const result = attach("graft", path, node);
+        if (!result.ok) return result;
+        nodes += extra;
+        announce(result.path, result.parentPath, node);
+        return { ok: true, path: result.path, node };
+    }
+
     /**
      * Set a behaviour flag on a node (e.g. `executable`). This is the data
      * layer behind the terminal's `chmod` — it mutates VM metadata only and
@@ -490,6 +552,8 @@ export function createVirtualFilesystem(username, bus, options = {}) {
         touch,
         write,
         remove,
+        move,
+        graft,
         setFlag
     };
 }

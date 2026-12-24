@@ -8,7 +8,7 @@
  * Zoeken is letterlijk, met alleen `*` als joker en zonder reguliere expressie op wat iemand typt: zo kan een vreemd patroon de tab
  * niet laten hangen.
  */
-import { basis, dicht, kort as kortPad, mapVan, naamFout, plak, vast, verplaats, verwijder } from "../bestanden.js";
+import { basis, dicht, kort as kortPad, mapVan, naamFout, plak, undo, vast, verplaats, verwijder } from "../bestanden.js";
 import { h, zetMaten } from "../dom.js";
 import { icoon } from "../icons.js";
 import { grootte } from "../status.js";
@@ -295,7 +295,7 @@ export const terminalApp = {
                 if (!fs.exists(bron)) return fout(`mv: ${van}: No such file or directory`);
                 const doel = plekVoor("mv", fs.isDir(abs(naar)) ? plak(abs(naar), basis(bron)) : naar);
                 if (!doel) return undefined;
-                const r = verplaats(fs, bron, doel, ctx.bus);
+                const r = verplaats(fs, bron, doel);
                 return r.ok ? undefined : fout(`mv: ${r.error}`);
             },
             rm(args) {
@@ -305,7 +305,7 @@ export const terminalApp = {
                 if (!fs.exists(doel)) return fout(`rm: ${p}: No such file or directory`);
                 if (vast(fs, doel) || map === doel || map.startsWith(`${doel}/`)) return fout(`rm: ${p}: in use by the system`);
                 const herstel = verwijder(fs, doel);
-                return ctx.meld(`Deleted ${basis(doel)}.`, { naam: "Undo", doe: herstel });
+                return ctx.meld(`Deleted ${basis(doel)}.`, undo(ctx.meld, basis(doel), herstel));
             },
             chmod([hoe, p]) {
                 if (!hoe || !p) return fout("chmod: usage: chmod +x <file>");

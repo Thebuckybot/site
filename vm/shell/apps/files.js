@@ -8,7 +8,7 @@
  * In een smal venster (een telefoon, een half tabletscherm) is er geen plek voor tabs. De plekken zitten dan onder een knop, met de mappen waar je
  * net was erbij.
  */
-import { basis, dicht, kort, mapVan, naamFout, plak, vast, verplaats, verwijder } from "../bestanden.js";
+import { basis, dicht, kort, mapVan, naamFout, plak, undo, vast, verplaats, verwijder } from "../bestanden.js";
 import { h, menuBij, meteen, nieuwId } from "../dom.js";
 import { eigenschappen, maakKijk } from "../files/kijk.js";
 import { aantal, maakRijen, omvang } from "../files/rijen.js";
@@ -317,8 +317,8 @@ export const filesApp = {
                 const doel = plak(tab.map, naam);
                 bewerk = null;
                 if (oud && doel !== oud) {
-                    const r = verplaats(fs, oud, doel, bus);
-                    if (!r.ok) meld(`${r.error}.`);
+                    const r = verplaats(fs, oud, doel);
+                    if (!r.ok) meld(`${basis(oud)} was not renamed: ${r.error}.`);
                 } else if (!oud) {
                     const r = isMap ? fs.mkdir(doel, { owner: fs.username }) : fs.touch(doel, { owner: fs.username });
                     if (!r.ok) meld(`${naam} was not made: ${r.error}.`);
@@ -352,7 +352,7 @@ export const filesApp = {
             const buur = rijen.buur(k.path);
             const herstel = !vanSysteem(k) && verwijder(fs, k.path);
             if (!herstel) return;
-            meld(`Deleted ${k.name}.`, { naam: "Undo", doe: () => { if (!herstel()) meld("That folder is gone, so there was nowhere to put it."); } });
+            meld(`Deleted ${k.name}.`, undo(meld, k.name, herstel));
             teken();
             naarRij(buur);
         }

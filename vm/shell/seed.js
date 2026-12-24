@@ -50,9 +50,9 @@ export function maakBestanden(username, bus) {
     };
     dateer(fs.get("/"));
     // /system is alleen om te lezen, ook voor een script. Files en Terminal zeggen dat al voordat je het probeert.
-    for (const doe of ["write", "mkdir", "touch", "remove", "setFlag"]) {
+    for (const doe of ["write", "mkdir", "touch", "remove", "graft", "setFlag", "move"]) {
         const echt = fs[doe];
-        fs[doe] = (pad, ...rest) => (dicht(fs, pad) ? { ok: false, error: "/system is read only" } : echt(pad, ...rest));
+        fs[doe] = (pad, ...rest) => (dicht(fs, pad) || (doe === "move" && dicht(fs, rest[0])) ? { ok: false, error: "/system is read only" } : echt(pad, ...rest));
     }
     return fs;
 }

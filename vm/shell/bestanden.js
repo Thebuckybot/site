@@ -58,43 +58,35 @@ export function snelkoppeling(fs, pad) {
     return k && k.type === "file" ? k.content.trim() : null;
 }
 
-/** Zet een knoop (map of bestand) met alles erin op `pad`. Past er iets niet, dan geeft hij die fout terug. */
-export function zetNeer(fs, pad, knoop) {
-    if (knoop.type !== "dir") {
-        const f = fs.write(pad, knoop.content, { create: true, owner: knoop.owner });
-        for (const [vlag, waarde] of Object.entries(knoop.flags || {})) fs.setFlag(pad, vlag, waarde);
-        return f;
+/** Een naam die hier nog vrij is: van `notes.txt` maakt hij `notes (2).txt`. Zo wordt er nooit iets vervangen, en blijft het soort bestand gelijk. */
+export function vrijeNaam(fs, map, naam, isMap = false) {
+    const punt = isMap ? 0 : Math.max(0, naam.lastIndexOf("."));
+    const staart = punt ? naam.slice(punt) : "";
+    let vrij = naam;
+    for (let i = 2; fs.exists(plak(map, vrij)); i += 1) {
+        const nummer = ` (${i})${staart}`;
+        vrij = naam.slice(0, Math.min(punt || naam.length, Math.max(1, MAX_NAAM - nummer.length))) + nummer;
     }
-    let r = fs.mkdir(pad, { owner: knoop.owner });
-    for (const kind of Object.values(knoop.children)) if (r.ok) r = zetNeer(fs, plak(pad, kind.name), kind);
-    return r;
+    return vrij;
 }
 
-/** Verplaats of hernoem. `bus` krijgt `os:moved`, zodat een open editor met het bestand meeloopt. */
-export function verplaats(fs, van, naar, bus) {
-    const knoop = fs.get(van);
-    if (!knoop) return { ok: false, error: "No such file or folder" };
-    if (vast(fs, van)) return { ok: false, error: "That belongs to the system" };
-    if (naar === van || naar.startsWith(`${van}/`)) return { ok: false, error: "A folder cannot move into itself" };
-    if (fs.exists(naar)) return { ok: false, error: "That name is already taken" };
-    const r = zetNeer(fs, naar, knoop);
-    if (!r.ok) {
-        fs.remove(naar, { recursive: true }); // half verplaatst is stuk: alles blijft waar het stond
-        return r;
-    }
-    if (bus) bus.emit("os:moved", { van, naar });
-    return fs.remove(van, { recursive: true });
+/** Verplaats of hernoem, met alles erin en met de oude datums. Er wordt nooit iets vervangen, en het lukt helemaal of helemaal niet. */
+export function verplaats(fs, van, naar) {
+    if (fs.exists(van) && vast(fs, van)) return { ok: false, error: "that belongs to the system" };
+    return fs.move(van, naar);
 }
 
-/** Verwijder; geeft een functie terug die het ongedaan maakt, of null als het niet kon. */
+/** Verwijder; geeft een functie terug die het ongedaan maakt (helemaal, of met de reden waarom niet), of null als verwijderen niet kon. */
 export function verwijder(fs, pad) {
     const knoop = fs.get(pad);
     if (!knoop || vast(fs, pad) || !fs.remove(pad, { recursive: true }).ok) return null;
-    return () => {
-        const map = mapVan(pad);
-        if (!fs.isDir(map)) return false;
-        let naam = basis(pad);
-        for (let i = 2; fs.exists(plak(map, naam)); i += 1) naam = `${basis(pad)} (${i})`;
-        return zetNeer(fs, plak(map, naam), knoop).ok;
-    };
+    return () => fs.graft(plak(mapVan(pad), vrijeNaam(fs, mapVan(pad), basis(pad), knoop.type === "dir")), knoop);
+}
+
+/** De knop Undo bij een melding. Lukt het niet, dan staat er waarom, en kun je het daarna nog eens proberen. */
+export function undo(meld, naam, herstel) {
+    return { naam: "Undo", doe: () => {
+        const r = herstel();
+        if (!r.ok) meld(`Could not put ${naam} back: ${r.error}.`, undo(meld, naam, herstel));
+    } };
 }

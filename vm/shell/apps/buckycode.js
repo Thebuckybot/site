@@ -239,9 +239,9 @@ export function maak(ctx) {
             bewaard = null;
             tekenStand();
         }),
-        bus.on("os:moved", ({ van, naar }) => {
-            if (!pad || (pad !== van && !pad.startsWith(`${van}/`))) return;
-            pad = naar + pad.slice(van.length);
+        bus.on("fs:node-moved", ({ from, to }) => {
+            if (!pad || (pad !== from && !pad.startsWith(`${from}/`))) return;
+            pad = to + pad.slice(from.length);
             ctx.bestand(pad);
             teken();
         })

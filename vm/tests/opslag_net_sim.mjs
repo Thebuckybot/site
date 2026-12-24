@@ -94,7 +94,7 @@ async function laad(d, naam) {
         for (const [s, fn] of luistert) if (s === soort) fn();
     };
     const dit = {
-        naam, fs, opslag, gebeurt, anders: false, boom: () => boom(fs), stap: maakHandelingen(fs, d, bus, () => (d.kans() < 0.3 ? `tekst ${Math.floor(d.kans() * 4)}` : `uniek ${teller += 1}`)),
+        naam, fs, opslag, gebeurt, anders: false, boom: () => boom(fs), stap: maakHandelingen(fs, d, () => (d.kans() < 0.3 ? `tekst ${Math.floor(d.kans() * 4)}` : `uniek ${teller += 1}`)),
         zicht(aan) { doel.visibilityState = aan ? "visible" : "hidden"; gebeurt("visibilitychange"); },
         verborgen: () => doel.visibilityState === "hidden"
     };

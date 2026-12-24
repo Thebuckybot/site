@@ -306,7 +306,7 @@ async function main() {
     const before = count("/");
     check(before < 1000 && !disk.mkdir("/projects/one-more").ok && !disk.touch("/projects/one-more").ok, "FILES full is full, for folders too", String(before));
     const move = verplaats(disk, "/projects/data", "/projects/moved");
-    check(!move.ok && move.error === "the disk is full" && count("/") === before && !disk.exists("/projects/moved"), "FILES a folder that does not fit stays where it was", move.error);
+    check(move.ok && count("/") === before && !disk.exists("/projects/data") && verplaats(disk, "/projects/moved", "/projects/data").ok, "FILES moving takes no extra room, so it also works on a full disk", move.error);
     check(!verplaats(disk, "/projects/data/d1", "/projects/data/d2").ok && count("/") === before, "FILES a move never replaces what is already there", String(count("/")));
     for (const name of ["d1", "d3"]) disk.remove("/projects/data/" + name, { recursive: true });
     check(disk.touch("/projects/one-more").ok && verplaats(disk, "/projects/data/d2", "/projects/d2").ok && count("/projects/d2") > 10, "FILES deleting makes room again");

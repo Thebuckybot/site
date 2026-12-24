@@ -70,7 +70,7 @@ def menu(win, naam):
 # --------------------------------------------------------------------------- #
 def test_de_rekenkant_klopt():
     r = subprocess.run(["node", "vm/tests/files_sim.mjs"], cwd=SITE, capture_output=True, text=True, encoding="utf-8", timeout=120)
-    assert r.returncode == 0 and "13 goed" in r.stdout, r.stdout + r.stderr
+    assert r.returncode == 0 and "15 goed" in r.stdout, r.stdout + r.stderr
 
 
 # --------------------------------------------------------------------------- #
@@ -525,6 +525,55 @@ def test_na_verwijderen_ga_je_verder_bij_de_volgende(tab):
     assert pg.evaluate(ACTIEF) == "c.txt" and "b.txt" not in namen(win)
     pg.locator(".os-toast").get_by_role("button", name="Undo").click()
     win.get_by_role("button", name="b.txt", exact=True).wait_for()
+
+
+def test_undo_in_een_volle_vm_zegt_waarom_en_kan_daarna_nog_eens(tab):
+    """Review V-1, K2: van de 50 bestanden kwamen er 9 terug, Files zei dat de map weg was, en Undo was op."""
+    t = tab()
+    pg = t.binnen()
+    script(t, "for i in range(50):", '  files.write("~/Documents/werk/f" + str(i) + ".txt", str(i))')
+    for naam, doe in (("vol", 'files.write("/vol/w" + str(i), "")'), ("leeg", 'files.delete("/vol/w" + str(i))')):
+        t.term(f"echo 'for i in range(42):' > ~/{naam}.py", f"echo '  {doe}' >> ~/{naam}.py")
+    script(t, "for i in range(1000):", '  files.write("/vol/v" + str(i), "")')
+    assert "the disk is full" in t.term()
+    klaar = lambda: pg.wait_for_function("() => document.querySelector('.os-term-ps').innerText.trim().endsWith('$')", timeout=30000)
+    win = t.app("Files")
+    plek(win, "Documents")
+    win.get_by_role("button", name="werk", exact=True).focus()
+    pg.keyboard.press("Delete")
+    t.app("Terminal")
+    t.term("run ~/vol.py")
+    klaar()
+    pg.locator(".os-toast").get_by_role("button", name="Undo").first.click()
+    mis = pg.locator(".os-toast", has_text="full")
+    mis.wait_for()
+    assert t.term("clear", "ls ~/Documents").split()[-1] == "shortcuts.txt", "er staat een half teruggezette map"
+    t.term("run ~/leeg.py")
+    klaar()
+    mis.get_by_role("button", name="Undo").click()
+    wacht(t, lambda: t.term("clear", "ls ~/Documents/werk").count(".txt") == 50)
+
+
+def test_een_andere_naam_is_geen_andere_datum(tab):
+    """Review V-1, K3: na hernoemen of Undo stond alles op vandaag, ook wat er in de map zat."""
+    t = tab()
+    pg = t.binnen()
+    win = t.app("Files")
+    plek(win, "Projects")
+    datum = lambda naam: win.locator(".os-files-rij", has=pg.get_by_role("button", name=naam, exact=True)).locator("td").first.inner_text().strip()
+    assert datum("scripts") == datum("README.md") == "01 Dec"
+    win.get_by_role("button", name="scripts", exact=True).focus()
+    pg.keyboard.press("F2")
+    win.get_by_label("Name").fill("tools")
+    pg.keyboard.press("Enter")
+    assert datum("tools") == "01 Dec"
+    win.get_by_role("button", name="README.md", exact=True).focus()
+    pg.keyboard.press("Delete")
+    pg.locator(".os-toast").get_by_role("button", name="Undo").click()
+    win.get_by_role("button", name="README.md", exact=True).wait_for()
+    assert datum("README.md") == "01 Dec"
+    kies(win, "Filter", "Modified today")
+    assert namen(win) == []
 
 
 # --------------------------------------------------------------------------- #

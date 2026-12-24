@@ -6,9 +6,11 @@
 import assert from "node:assert/strict";
 import { isRunnable, runtimeForName } from "../core/execution.js";
 import { createVirtualFilesystem } from "../core/filesystem.js";
+import { verplaats, verwijder } from "../shell/bestanden.js";
 import { FILTERS, VOLGORDES, gewijzigd, ordenen, past, soort, volgende } from "../shell/files/soorten.js";
 import { MAX_TREFFERS, zoekIn } from "../shell/files/zoeken.js";
 import { springIn } from "../shell/leesbaar.js";
+import { boom } from "./opslag_hulp.mjs";
 
 const NU = new Date(2026, 11, 23, 12).getTime();
 const UUR = 60 * 60 * 1000;
@@ -77,6 +79,57 @@ await test("een map is veranderd als er iets in veranderde", () => {
     assert.equal(gewijzigd(map("a", { oud }, NU + UUR).node), oud.modifiedAt);
     assert.equal(gewijzigd(map("a", { oud, diep: map("b", { vers }, 0).node }, 0).node), NU);
     assert.equal(gewijzigd(map("leeg", {}, NU - UUR).node), NU - UUR);
+});
+
+/** Een map met vijftig bestanden en een lege map erin, allemaal van een tijd geleden. */
+function oudeMap(fs) {
+    fs.mkdir("/projects/werk/leeg", { recursive: true });
+    for (let i = 0; i < 50; i += 1) fs.write(`/projects/werk/f${i}.txt`, `tekst ${i}`, { create: true });
+    const oud = (knoop) => {
+        knoop.modifiedAt = NU - 40 * UUR;
+        if (knoop.type === "dir") Object.values(knoop.children).forEach(oud);
+    };
+    oud(fs.get("/projects/werk"));
+    return fs.get("/projects/werk");
+}
+const datums = (fs, pad) => fs.list(pad).flatMap((k) => [`${k.name} ${k.node.modifiedAt}`, ...datums(fs, k.path)]);
+
+await test("Undo in een volle VM zet een map helemaal terug, of niets (review V-1, K2)", () => {
+    const fs = nieuw();
+    oudeMap(fs);
+    const voor = boom(fs, "/projects");
+    const herstel = verwijder(fs, "/projects/werk");
+    fs.mkdir("/vol");
+    let n = 0;
+    while (fs.write(`/vol/${n}`, "x", { create: true }).ok) n += 1;
+    for (let i = 0; i < 10; i += 1) fs.remove(`/vol/${i}`);
+    const mis = herstel();
+    assert.equal(fs.exists("/projects/werk"), false, "er staat een half teruggezette map");
+    assert.equal(mis.ok, false);
+    assert.match(mis.error, /full/, "de echte reden");
+    for (let i = 10; i < 60; i += 1) fs.remove(`/vol/${i}`);
+    assert.deepEqual([herstel().ok, boom(fs, "/projects")], [true, voor], "met genoeg plek lukt het alsnog helemaal");
+    fs.mkdir("/map/diep", { recursive: true });
+    const zonderMap = verwijder(fs, "/map/diep");
+    fs.remove("/map");
+    assert.match(zonderMap().error, /folder/, "is de map eromheen weg, dan staat dat er");
+});
+
+await test("hernoemen, verplaatsen en Undo houden de datum, ook van alles in een map (review V-1, K3)", () => {
+    const fs = nieuw();
+    const oud = gewijzigd(oudeMap(fs));
+    const erin = datums(fs, "/projects/werk");
+    fs.setFlag("/projects/werk/f1.txt", "executable", true);
+    fs.get("/projects/werk/f1.txt").modifiedAt = oud;
+    assert.equal(verplaats(fs, "/projects/werk", "/downloads/anders").ok, true);
+    assert.equal(gewijzigd(fs.get("/downloads/anders")), oud);
+    assert.deepEqual(datums(fs, "/downloads/anders"), erin);
+    assert.equal(fs.get("/downloads/anders/f1.txt").flags.executable, true);
+    assert.equal(verplaats(fs, "/downloads/anders/f1.txt", "/projects/f1.md").ok, true);
+    assert.deepEqual([fs.get("/projects/f1.md").modifiedAt, fs.get("/projects/f1.md").mime, fs.get("/projects/f1.md").name], [oud, "text/markdown", "f1.md"]);
+    assert.equal(verwijder(fs, "/downloads/anders")().ok, true);
+    assert.deepEqual(datums(fs, "/downloads/anders"), erin.filter((r) => !r.startsWith("f1.txt ")));
+    assert.equal(past({ name: "anders", type: "dir", node: fs.get("/downloads/anders") }, "today", NU), false, "niet vandaag veranderd");
 });
 
 await test("elk filter houdt precies over wat het zegt", () => {

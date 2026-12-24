@@ -30,7 +30,7 @@ function maakApparaat(server, d, grens, kwijt = 0) {
     const fs = maakBestanden("operator", bus);
     const v = maakVergelijker(fs);
     v.neemOver(server.lijst());
-    const stap = maakHandelingen(fs, d, bus);
+    const stap = maakHandelingen(fs, d);
 
     /** Bewaar, en doe bij een botsing wat opslag.js doet. `kies` geeft bij een echte botsing "hier" (true) of "daar". */
     function bewaar(kies) {

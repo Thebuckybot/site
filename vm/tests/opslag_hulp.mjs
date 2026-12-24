@@ -71,7 +71,7 @@ const alleBestanden = (fs, map = "/") => fs.list(map).filter((k) => k.path !== "
 
 
 /** Geeft een functie die een willekeurige handeling doet, zoals Files, de terminal en scripts dat doen. `tekst` geeft wat er in een bestand komt. */
-export function maakHandelingen(fs, d, bus, tekst = () => `tekst ${Math.floor(d.kans() * 4)}`) {
+export function maakHandelingen(fs, d, tekst = () => `tekst ${Math.floor(d.kans() * 4)}`) {
     const herstel = [];
     const mappen = () => alleMappen(fs).filter((m) => m !== "/users" && m !== "/users/operator");
     const doe = {
@@ -83,7 +83,7 @@ export function maakHandelingen(fs, d, bus, tekst = () => `tekst ${Math.floor(d.
         hernoem: () => {
             const p = d.uit([...mappen(), ...alleBestanden(fs)]);
             const naar = plak(d.uit(mappen()), d.uit(["f1.txt", "m1", "f2.txt", "omgezet"]));
-            if (!vast(fs, p) && !fs.exists(naar)) verplaats(fs, p, naar, bus);
+            if (!vast(fs, p) && !fs.exists(naar)) verplaats(fs, p, naar);
         },
         vlag: () => { const b = alleBestanden(fs); if (b.length) fs.setFlag(d.uit(b), "executable", d.kans() < 0.5); },
         ruil: () => {               // een bestand wordt een map, of andersom
