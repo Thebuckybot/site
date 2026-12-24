@@ -11,13 +11,17 @@ import { basis, naamFout, plak, snelkoppeling } from "./bestanden.js";
 import { maakDiensten } from "./diensten.js";
 import { h, opentBij } from "./dom.js";
 import { maakFly } from "./fly.js";
+import { maakHandelingen } from "./handelingen.js";
 import { icoon } from "./icons.js";
 import { maakOpslag } from "./opslag.js";
+import { maakPrullenbak } from "./prullenbak.js";
 import { maakBestanden } from "./seed.js";
 import { maakStart } from "./start.js";
 import { statusBlok } from "./status.js";
 import { maakUiterlijk } from "./uiterlijk.js";
 import { maakVensters } from "./vensters.js";
+import { maakVastgezet } from "./vastgezet.js";
+import { maakVerslag } from "./verslag.js";
 
 const FS_SOORTEN = ["fs:node-created", "fs:node-updated", "fs:node-deleted"];
 
@@ -34,10 +38,14 @@ const typt = (doel) => Boolean(doel && doel.closest && doel.closest("input, text
 export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, uitloggen, kijk, kluis, bewaard }) {
     const bus = createEventBus();
     const fs = maakBestanden(user.username, bus);
+    const bak = maakPrullenbak(bus);
+    const doen = maakHandelingen(fs, bak);
+    const verslag = maakVerslag(fs, meldingen.meld);
     const geweigerd = () => kijk(true);
     // Eerst het werk van de speler terug, dan pas de rest: niemand luistert nog naar het bestandssysteem.
-    const opslag = maakOpslag({ fs, bus, kluis, bewaard, meld: meldingen.meld, geweigerd });
-    const diensten = maakDiensten({ user, fs, bus, geweigerd, voorScript: opslag.nu });
+    const opslag = maakOpslag({ fs, bak, bus, kluis, bewaard, meld: meldingen.meld, geweigerd });
+    const pins = maakVastgezet({ fs, bus, opslag });
+    const diensten = maakDiensten({ user, fs, bus, doen, geweigerd, voorScript: opslag.nu });
     const uiterlijk = maakUiterlijk(os, opslag, bewaard && bewaard.vers);
     let schil = schilNu();
     let scherm = "home";
@@ -75,7 +83,7 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
         const los = app.meer || (app.perBestand && !vraag.pad);
         const sleutel = los ? `${app.id}#${nieuwNr += 1}` : app.perBestand ? `${app.id}:${vraag.pad}` : app.id;
         const { w, nieuw } = vensters.open(app, sleutel, (win) => ({
-            fs, bus, user, avatar, vraag, uiterlijk, fly, meld, zeg: meldingen.zeg, vergrendel, uitloggen, openPad, diensten, opslag, kluis,
+            fs, bak, doen, verslag, bus, user, avatar, vraag, uiterlijk, fly, meld, zeg: meldingen.zeg, vergrendel, uitloggen, openPad, diensten, opslag, pins, kluis,
             apps: () => APPS,
             open: openApp,
             status: () => statusBlok({ fs, kijk, opslag }),
@@ -323,7 +331,7 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
         const namen = paden.slice(0, 3).map(basis).join(", ") + (paden.length > 3 ? ` and ${paden.length - 3} more` : "");
         const kies = (naam, mijn) => h("button", { type: "button", class: "os-knop", text: naam, onclick: () => opslag.losOp(mijn) });
         botsing.hidden = !paden.length;
-        botsing.replaceChildren(...(paden.length ? [icoon("warn"), h("p", { text: `Changed here and on another device: ${namen}.` }), kies("Keep mine", true), kies("Use the other", false)] : []));
+        botsing.replaceChildren(...(paden.length ? [icoon("warn"), h("p", { text: `Changed here and on another device: ${namen}. The version you do not pick goes to the Trash.` }), kies("Keep mine", true), kies("Use the other", false)] : []));
         vensters.teken();
         if (had) naarWerk();
     }

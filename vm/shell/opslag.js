@@ -3,16 +3,18 @@
  * jaar; de server kijkt dat bij elke keer bewaren opnieuw na. Wie die keuze niet maakt is gast: dan gaat er niets naar de server.
  *
  * Een wijziging gaat meteen weg, en daarna hooguit eens per twee seconden: steeds het hele verschil in een keer (vergelijk.js). Antwoordt
- * de server niet, dan staat dat er, en blijft de VM het proberen. In deze browser staat hooguit een ding: de instellingen die bij het
- * apparaat horen, onder `bucky.vm.device.v1`, en ook dat pas na de keuze.
+ * de server niet, dan staat dat er, en blijft de VM het proberen. Veranderde een ander apparaat hetzelfde, dan kiest de speler. Gaat de
+ * pagina dicht of uit beeld, dan kan niemand dat meer, en blijven de twee versies naast elkaar staan.
+ *
+ * In deze browser staat hooguit een ding: de instellingen die bij het apparaat horen, onder `bucky.vm.device.v1`, en ook dat pas na de keuze.
  */
 import { API_URL } from "../../js/config.js";
 import { fetchMetDeadline } from "../../js/sessie.js";
 import { basis } from "./bestanden.js";
-import { maakVergelijker, zelfde } from "./vergelijk.js";
+import { maakVergelijker } from "./vergelijk.js";
 
 /** De tekst in keuze.js. Verandert die, dan verandert dit nummer, ook bij de server (services/vm_storage.py). */
-const TEKSTVERSIE = "2026-12-23";
+const TEKSTVERSIE = "2026-12-24";
 const APPARAAT = "bucky.vm.device.v1";
 const TUSSEN_MS = 2000;
 /** Zolang de server niet antwoordt: na zoveel tijd weer, de laatste steeds opnieuw. */
@@ -81,10 +83,10 @@ function schrijfApparaat(s) {
 
 /**
  * `bewaard` komt van `kluis.haal()`, met `mag` (er mag ook iets bij), of is `null` voor een gast. `geweigerd` kijkt na of de sessie er
- * nog is. Het bestandssysteem is nog zoals de VM begint; na deze aanroep staat het werk van de speler erin.
+ * nog is. Het bestandssysteem is nog zoals de VM begint en de prullenbak (`bak`) is leeg; na deze aanroep staat het werk van de speler erin.
  */
-export function maakOpslag({ fs, bus, kluis, bewaard, meld, geweigerd }) {
-    const boek = maakVergelijker(fs);
+export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
+    const boek = maakVergelijker(fs, bak);
     const volgers = new Set();
     /** "gast": alles staat alleen in deze tab. "aan". "pauze": wat er staat blijft, maar er komt niets meer bij (niet meer 16+). */
     let stand = "gast";
@@ -100,8 +102,10 @@ export function maakOpslag({ fs, bus, kluis, bewaard, meld, geweigerd }) {
     let timer = 0;
     let laatst = 0;
     let lopend = null;
-    /** De wijzigingen die nu op weg zijn naar de server. */
-    let onderweg = [];
+    /** De hoeveelste keer bewaren nu loopt. Gaat de pagina weg, dan begint er meteen een nieuwe, en telt een antwoord op de vorige niet meer. */
+    let beurt = 0;
+    /** De wijzigingen die nu op weg zijn naar de server, en of daar bij stond dat de pagina weggaat. */
+    let onderweg = { mee: [], weg: false };
     /** Instellingen gaan een voor een: anders wint bij snel wisselen soms de vorige keuze. */
     let rij = Promise.resolve();
     /** De nieuwste stand van de server die we kennen (`rev` telt per speler alleen maar op, ook over een wissing heen). */
@@ -115,8 +119,9 @@ export function maakOpslag({ fs, bus, kluis, bewaard, meld, geweigerd }) {
 
     const zeg = () => { for (const v of [...volgers]) v(); };
     const schrijft = () => stand === "aan" && !dicht;
-    /** Wat er nog weg moet. */
-    const open = () => (schrijft() ? boek.verschil(grens).mee : []);
+    /** Wat er nog weg moet (`mee`), en wat alleen in deze tab kan staan (`niet`). Een gast weet al dat alles weggaat. */
+    const over = () => (stand === "gast" || dicht ? { mee: [], niet: new Map() } : boek.verschil(grens));
+    const open = () => (schrijft() ? over().mee : []);
     /** Hier en op een ander apparaat veranderd: wacht op de speler. */
     const botsingen = () => (stand === "aan" ? boek.botsingen() : []);
 
@@ -161,17 +166,29 @@ export function maakOpslag({ fs, bus, kluis, bewaard, meld, geweigerd }) {
     function toonNiet(nieuw) {
         const vers = [...nieuw].filter(([p, reden]) => niet.get(p) !== reden);
         niet = nieuw;
-        if (vers.length) meld(`${basis(vers[0][0])}${vers.length > 1 ? ` and ${vers.length - 1} more are` : " is"} only kept in this tab. ${vers[0][1]}`);
+        if (!vers.length) return;
+        const [[p, reden]] = vers;
+        const weg = p.startsWith("trash/") && bak.geef(p.slice("trash/".length));
+        meld(`${weg ? `${basis(weg.van)} in the Trash` : basis(p)}${vers.length > 1 ? ` and ${vers.length - 1} more are` : " is"} only kept in this tab. ${reden}`);
     }
 
-    /** Haal op wat er bij de server staat en voeg het samen met wat hier staat. */
-    async function ververs(moet = false) {
+    /** Een ander apparaat veranderde hetzelfde, en er was niemand om te kiezen. `ernaast`: per bestand waar onze versie nu staat. */
+    function zegErnaast(ernaast) {
+        const paren = Object.entries(ernaast);
+        if (!paren.length) return;
+        const [[was, nu]] = paren;
+        meld(paren.length > 1 ? `${paren.length} files changed on another device too. Your versions are next to them, with a number behind the name.`
+            : `${basis(was)} changed on another device too. Your version is ${basis(nu)}.`);
+    }
+
+    /** Haal op wat er bij de server staat en voeg het samen met wat hier staat. `mijn`: dit hoort bij die keer bewaren, dus het moet. */
+    async function ververs(mijn = 0, ernaast = {}) {
         gekeken = Date.now();
         const r = await kluis.vraag("GET", "files");
-        if (dicht || stand === "gast") return false;
+        if (dicht || stand === "gast" || (mijn && mijn !== beurt)) return false;
         if (r.body.code === "saving_off") elders();
         if (!r.ok) return false;
-        if (!moet && (lopend || r.body.rev < gezien)) {
+        if (!mijn && (lopend || r.body.rev < gezien)) {
             // Er is of wordt intussen iets bewaard. Is deze lijst ouder, dan zet hij dat werk terug; is hij nieuwer, dan lijkt ons eigen
             // werk van een ander. Na de volgende keer bewaren kijken we weer.
             gekeken = 0;
@@ -179,30 +196,39 @@ export function maakOpslag({ fs, bus, kluis, bewaard, meld, geweigerd }) {
         }
         gezien = r.body.rev;
         gebruik = r.body.used;
-        boek.neemOver(r.body.files);
+        boek.neemOver(r.body.files, ernaast);
         if (!lopend && open().length) plan();                   // er is plek bij gekomen, of hier stond al iets nieuwers
         zeg();
         return true;
     }
 
-    /** Stuur wat er veranderd is. Geeft `false` als het later nog eens moet. */
-    async function stuur() {
-        for (let botste = 0; schrijft();) {
-            const { mee, niet: blijft } = boek.verschil(grens);
+    /**
+     * Stuur wat er veranderd is. Geeft `false` als het later nog eens moet. Met `weg` is de pagina niet in beeld, en houdt de server bij een
+     * botsing allebei de versies. Bij de server mag dat een keer over de grens; met `ruim` rekenen wij daar ook mee.
+     */
+    async function stuur(mijn, weg, ruim) {
+        for (let botste = 0; schrijft() && mijn === beurt; weg = ruim = false) {
+            const { mee, niet: blijft } = boek.verschil(ruim ? { ...grens, ...Object.fromEntries(["files", "folders", "bytes", "gone"].map((k) => [k, 2 * grens[k]])) } : grens);
             toonNiet(blijft);
             if (!mee.length) return true;
-            onderweg = mee;
-            nr += 1;
-            const r = await kluis.vraag("POST", "files", { tab, nr, rev: gezien, changes: mee });
-            onderweg = [];
-            if (r.ok) {
+            onderweg = { mee, weg };
+            const r = await kluis.vraag("POST", "files", { tab, nr: nr += 1, rev: gezien, changes: mee, ...(weg && { leaving: true }) });
+            if (mijn !== beurt) return false;
+            onderweg = { mee: [], weg: false };
+            if (r.ok && !r.body.beside) {
                 gezien = r.body.rev;
                 gebruik = r.body.used;
                 boek.bevestigd(mee, r.body.rev);
                 return true;
             }
-            if (!r.status || r.status >= 500) boek.zonderAntwoord(mee);
+            if (r.ok || !r.status || r.status >= 500) boek.zonderAntwoord(mee);
             if (!schrijft()) return true;
+            if (r.ok) {
+                // Er botste iets, en de server heeft het opgelost. Haal op hoe het er nu bij staat.
+                if (!(await ververs(mijn, r.body.beside)) && schrijft()) return false;
+                zegErnaast(r.body.beside);
+                continue;
+            }
             const mis = mee.find((w) => w.path === r.body.path);
             if (r.body.code === "saving_off") elders();
             else if (r.body.code === "age_16_required") {
@@ -212,7 +238,7 @@ export function maakOpslag({ fs, bus, kluis, bewaard, meld, geweigerd }) {
             else if ((r.status === 409 || r.body.limit) && botste < 3) {
                 // Een ander apparaat was eerder. Haal op wat er staat; echt dubbel werk legt desktop.js aan de speler voor.
                 botste += 1;
-                if (!(await ververs(true)) && schrijft()) return false;
+                if (!(await ververs(mijn)) && schrijft()) return false;
             } else {
                 // Geen sessie meer, of de sessie van een ander (dat antwoord heeft geen code): laat de pagina dat nakijken.
                 if (r.status === 401 || (r.status === 400 && !r.body.code)) geweigerd();
@@ -222,13 +248,15 @@ export function maakOpslag({ fs, bus, kluis, bewaard, meld, geweigerd }) {
         return true;
     }
     /** Nu bewaren. Loopt er al iets, dan wacht dit daarop. */
-    function bewaar() {
+    function bewaar(weg = false, ruim = false) {
         stopKlok();
         if (!schrijft()) return Promise.resolve();
-        lopend ??= stuur().catch((e) => {
+        const mijn = lopend ? 0 : beurt += 1;
+        lopend ??= stuur(mijn, weg, ruim).catch((e) => {
             console.error("save", e);
             return false;
         }).then((goed) => {
+            if (mijn !== beurt) return;
             lopend = null;
             if (!schrijft()) return;
             if (goed) {
@@ -254,21 +282,56 @@ export function maakOpslag({ fs, bus, kluis, bewaard, meld, geweigerd }) {
         await lopend;
         await bewaar();
     }
+    /** Is het te veel om de tab te overleven, samen met wat er al onderweg is? */
+    const teVeel = () => inBytes([over().mee, onderweg.mee]).length + 200 >= MAX_KEEPALIVE;
+    /**
+     * De pagina gaat dicht, of is uit beeld: een telefoon kan hem daarna zonder iets te zeggen weggooien. Alles moet dus nu mee. Een vraag die
+     * nog openstond kan niemand meer beantwoorden, en loopt er al een verzoek, dan hoort misschien niemand hoe dat afliep. Alles gaat dan nog
+     * een keer; wat de server al heeft, verandert daar niet van. Komt de pagina terug, dan gaat het gewoon verder met dat laatste verzoek.
+     */
+    function vertrek() {
+        if (!schrijft()) return;
+        const ernaast = boek.losOp(null);
+        zegErnaast(ernaast);
+        if (lopend) {
+            // Een browser zegt het vaak twee keer: uit beeld, en dan dicht. Ging alles de eerste keer al mee, dan is het klaar.
+            if (onderweg.weg && JSON.stringify(over().mee) === JSON.stringify(onderweg.mee)) return;
+            boek.zonderAntwoord(onderweg.mee);
+            lopend = null;
+        }
+        bewaar(true, Object.keys(ernaast).length > 0);
+    }
+    /** Past het niet samen met wat er al onderweg is, dan weigert de browser het tweede. Zolang de pagina er nog is, gaan ze dan na elkaar. */
+    async function uitBeeld() {
+        if (teVeel()) await lopend;
+        if (document.visibilityState === "hidden") vertrek();
+    }
+    /** Een keuze die bij het account hoort. Bij een gast geldt hij tot de tab dichtgaat, en gaat hij mee als die alsnog wil bewaren. */
+    async function instelling(sleutel, waarde) {
+        account[sleutel] = waarde;
+        if (!schrijft()) return;
+        rij = rij.then(() => kluis.vraag("PATCH", "settings", { set: { [sleutel]: waarde } }));
+        const r = await rij;
+        if (!r.ok && schrijft()) meld("That setting is not saved. It lasts until you close this tab.");
+    }
 
     function inBeeld() {
-        if (document.visibilityState === "hidden") klaar();     // ook wat er bij komt terwijl het vorige nog onderweg is
-        else if (stand !== "gast" && !dicht && !lopend && Date.now() - gekeken > VERVERS_MS) ververs();
+        if (document.visibilityState === "hidden") uitBeeld();
+        else if (stand !== "gast" && !dicht && Date.now() - gekeken > VERVERS_MS) {
+            if (lopend) gekeken = 0;                            // dan kijken we zodra dat klaar is
+            else ververs();
+        }
     }
     const verbinding = () => { if (stil) bewaar(); };
     document.addEventListener("visibilitychange", inBeeld);
-    window.addEventListener("pagehide", bewaar);
+    window.addEventListener("pagehide", vertrek);
     window.addEventListener("online", verbinding);
 
     if (bewaard) {
         apparaat = leesApparaat();
         begin(bewaard, bewaard.mag);
     }
-    for (const soort of ["fs:node-created", "fs:node-updated", "fs:node-deleted"]) bus.on(soort, () => plan());
+    for (const soort of ["fs:node-created", "fs:node-updated", "fs:node-deleted", "os:trash"]) bus.on(soort, () => plan());
 
     return {
         stand: () => stand,
@@ -281,7 +344,7 @@ export function maakOpslag({ fs, bus, kluis, bewaard, meld, geweigerd }) {
             if (botsingen().length) return "Waiting for your choice.";
             return niet.size ? `Saved, except ${niet.size} ${niet.size === 1 ? "item" : "items"}.` : "Saved.";
         },
-        /** Waarom dit bestand alleen in deze tab staat, of `null`. */
+        /** Waarom dit bestand, of dit ding in de prullenbak (`trash/<nummer>`), alleen in deze tab staat. Of `null`. */
         reden: (pad) => (stand === "aan" && niet.get(pad)) || null,
         /** Wat er bij de server staat en hoeveel er past, of `null` voor een gast. */
         gebruik: () => gebruik && { nu: gebruik, van: grens },
@@ -295,19 +358,21 @@ export function maakOpslag({ fs, bus, kluis, bewaard, meld, geweigerd }) {
             volgers.add(fn);
             return () => volgers.delete(fn);
         },
-        nu: bewaar,
+        nu: () => bewaar(),
         /** Voor uitloggen: eerst alles weg wat nog moest. */
         klaar,
-        /** Is er iets dat de server nog niet heeft? */
-        rest: () => open().length + botsingen().length > 0,
+        /** Is er iets dat de server niet heeft? */
+        rest() {
+            const { mee, niet: blijft } = over();
+            return mee.length + blijft.size + botsingen().length > 0;
+        },
         /**
-         * Gaat er iets verloren als de tab nu dichtgaat? Wat klein is geven we bij het sluiten nog mee, maar niet naast een verzoek dat al
-         * loopt. Dan telt alles wat er sindsdien veranderde, ook wat is teruggedraaid.
+         * Gaat er iets verloren als de tab nu dichtgaat? Dat is alles wat alleen in deze tab staat. Wat klein is gaat bij het sluiten nog mee,
+         * ook als er al een verzoek loopt (vertrek). Staat er een vraag open, dan kiest de speler liever zelf.
          */
         mist() {
-            const mee = open();
-            const sindsdien = lopend && (mee.length !== onderweg.length || mee.some((w) => !onderweg.some((o) => o.path === w.path && zelfde(o, w))));
-            return botsingen().length > 0 || Boolean(sindsdien) || (mee.length > 0 && (stil || inBytes({ tab, nr, rev: gezien, changes: mee }).length >= MAX_KEEPALIVE));
+            const { mee, niet: blijft } = over();
+            return botsingen().length + blijft.size > 0 || (mee.length > 0 && (!schrijft() || stil || teVeel()));
         },
         /** Een gast kiest er alsnog voor. Alles wat hij in deze tab al maakte, gaat mee. Geeft de zin als het niet lukte. */
         async zetAan(age16) {
@@ -316,8 +381,10 @@ export function maakOpslag({ fs, bus, kluis, bewaard, meld, geweigerd }) {
             const alles = await kluis.haal();
             if (!alles) return "Saving is on, but Bucky did not answer after that. Try again.";
             if (stand !== "gast") return null;                  // het stond intussen al aan, en deze lijst is dan misschien ouder
+            const gekozen = account;
             begin(alles, true);
             schrijfApparaat(apparaat);
+            for (const [sleutel, waarde] of Object.entries(gekozen)) instelling(sleutel, waarde);
             await bewaar();
             return null;
         },
@@ -339,14 +406,7 @@ export function maakOpslag({ fs, bus, kluis, bewaard, meld, geweigerd }) {
             return r.ok ? { ...r.body, this_device: apparaat } : zin(r);
         },
         waarde: (sleutel) => apparaat[sleutel] ?? account[sleutel],
-        /** Een keuze die bij het account hoort. Bij een gast geldt hij alleen voor nu, en dat staat er dan ook. */
-        async instelling(sleutel, waarde) {
-            if (!schrijft()) return;
-            account[sleutel] = waarde;
-            rij = rij.then(() => kluis.vraag("PATCH", "settings", { set: { [sleutel]: waarde } }));
-            const r = await rij;
-            if (!r.ok && schrijft()) meld("That setting is not saved. It lasts until you close this tab.");
-        },
+        instelling,
         /** Een keuze die bij dit apparaat hoort. Alleen wat afwijkt van de standaard staat in de browser. */
         opApparaat(sleutel, waarde) {
             if (waarde === undefined) delete apparaat[sleutel];
@@ -358,7 +418,7 @@ export function maakOpslag({ fs, bus, kluis, bewaard, meld, geweigerd }) {
             stopKlok();
             volgers.clear();
             document.removeEventListener("visibilitychange", inBeeld);
-            window.removeEventListener("pagehide", bewaar);
+            window.removeEventListener("pagehide", vertrek);
             window.removeEventListener("online", verbinding);
         }
     };

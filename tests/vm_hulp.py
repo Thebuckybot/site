@@ -132,6 +132,8 @@ class Tab:
         """Open een app zoals een gebruiker dat doet, in elke schil."""
         id_ = {"Organization": "org", "Mission Hub": "missionhub"}.get(naam, naam.lower())
         pg = self.pg
+        if not self.pocket and "is-actief" in (self.win(id_).get_attribute("class") if self.win(id_).count() else ""):
+            return self.win(id_)                    # staat al vooraan; de knop in de balk zou hem juist wegleggen
         if self.pocket:
             pg.locator('.os-tabs [data-tab="home"]').click()
             pg.locator(".os-icons").get_by_role("button", name=naam, exact=True).click()

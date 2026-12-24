@@ -21,19 +21,13 @@ export function grootte(n) {
     return n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
-/** Alle bestanden in een map en alles daaronder. */
-export function tel(fs, map = "/") {
-    let aantal = 0;
-    let tekens = 0;
-    for (const k of fs.list(map)) {
-        if (k.type === "dir") {
-            const sub = tel(fs, k.path);
-            aantal += sub.aantal;
-            tekens += sub.tekens;
-        } else {
-            aantal += 1;
-            tekens += k.node.size;
-        }
+/** Alle bestanden in deze knopen en alles daaronder, en hoeveel tekst dat is. */
+export function tel(...knopen) {
+    let [aantal, tekens] = [0, 0];
+    for (const k of knopen) {
+        const erin = k.type === "dir" ? tel(...Object.values(k.children)) : { aantal: 1, tekens: k.size };
+        aantal += erin.aantal;
+        tekens += erin.tekens;
     }
     return { aantal, tekens };
 }
@@ -54,7 +48,7 @@ export function opslagRegel(tag, opslag, tekst) {
 export function statusBlok({ fs, kijk, opslag }) {
     const net = h("dd", { text: "Checking…" });
     kijk().then((stand) => { net.textContent = VERBINDING[stand]; });
-    const { aantal, tekens } = tel(fs);
+    const { aantal, tekens } = tel(fs.get("/"));
     return h("dl", { class: "os-status" }, h("dt", { text: "Connection" }), net,
         h("dt", { text: "In this VM" }), h("dd", { text: `${aantal} files, ${grootte(tekens)}` }),
         h("dt", { text: "Saving" }), opslagRegel("dd", opslag, opslag.regel));

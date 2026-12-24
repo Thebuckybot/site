@@ -169,7 +169,7 @@ export function start(body) {
         if (!toch && werkplek) {
             await metKnop(knop, werkplek.opslag.klaar);
             if (werkplek.rest()) {
-                meldingen.meld("Some changes are not saved yet. Sign out now and they are gone.", { naam: "Sign out anyway", doe: () => uitloggenVanaf(knop, true) });
+                meldingen.meld("Some of your work is not saved. Sign out now and it is gone.", { naam: "Sign out anyway", doe: () => uitloggenVanaf(knop, true) });
                 return;
             }
         }

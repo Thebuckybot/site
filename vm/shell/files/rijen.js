@@ -1,5 +1,6 @@
 /**
- * Het midden van Files: een tabel (Details), een lijst, tegels, of wat er bij het zoeken gevonden is.
+ * Het midden van Files: een tabel (Details), een lijst, tegels, of wat er bij het zoeken gevonden is. Welke rijen er gekozen zijn, houdt
+ * selectie.js bij.
  *
  * Een rij blijft dezelfde rij zolang zijn pad er staat. Komt er intussen iets van een ander apparaat binnen, dan veranderen alleen de teksten: de
  * focus, een open menu en de plek waar je was blijven. Tab gaat naar een rij tegelijk; de pijltjes lopen langs de rest.
@@ -7,10 +8,10 @@
  * Een grote map komt in stukken: 850 rijen in een keer neerzetten hield de pagina een of twee seconden vast.
  */
 import { kort, mapVan } from "../bestanden.js";
-import { h } from "../dom.js";
+import { h, nieuwId } from "../dom.js";
 import { icoon } from "../icons.js";
 import { grootte, wanneer } from "../status.js";
-import { KOLOMMEN, beeld, gewijzigd, soort } from "./soorten.js";
+import { beeld, datumVan, soort, soortOfPlek } from "./soorten.js";
 import { vind } from "./zoeken.js";
 
 export const aantal = (n) => `${n} ${n === 1 ? "item" : "items"}`;
@@ -30,10 +31,13 @@ function metMerk(regel, q) {
     return i < 0 ? [regel] : [regel.slice(0, i), h("mark", { text: regel.slice(i, i + q.length) }), regel.slice(i + q.length)];
 }
 
-export function maakRijen({ fs, lijst, meer, sorteer }) {
+export function maakRijen({ fs, lijst, meer, sorteer, vink }) {
     /** "details", "list", "tiles" of "zoek". */
     let vorm = "";
     let vraag = "";
+    /** Staat er achter elke rij een vinkje om hem te kiezen, in plaats van de knop More? */
+    let vinken = false;
+    let kolommen = [];
     /** Waar de rijen in staan (`bak`) en wat er in de lijst staat (`heel`); bij een tabel zijn dat er twee. */
     let bak = null;
     let heel = null;
@@ -46,30 +50,35 @@ export function maakRijen({ fs, lijst, meer, sorteer }) {
     /** Wat er nog neergezet moet worden. */
     let rest = null;
     let klok = 0;
-    let gekozen = null;
+    let gekozen = new Set();
     let houder = null;
+    /** Zijn er meer rijen gekozen, dan zegt een schermlezer dit erbij. */
+    const uitleg = h("span", { id: nieuwId("os-gekozen"), hidden: true, text: "Selected" });
 
     function maakRij(k) {
         const naam = h("button", { type: "button", class: "os-files-naam", tabindex: "-1", "data-pad": k.path }, h("span", { text: k.name }));
-        const knop = h("button", { type: "button", class: "os-icoonknop", tabindex: "-1", "aria-label": `More for ${k.name}`, title: "More", "aria-haspopup": "menu", "aria-expanded": "false", onclick: () => meer(k.path, knop) }, icoon("more"));
+        /** Wat er achteraan staat, en het deel daarvan dat de focus krijgt. */
+        const knop = vinken ? h("input", { type: "checkbox", tabindex: "-1", "aria-label": `Select ${k.name}`, onchange: () => vink(k.path) })
+            : h("button", { type: "button", class: "os-icoonknop", tabindex: "-1", "aria-label": `More for ${k.name}`, title: "More", "aria-haspopup": "menu", "aria-expanded": "false", onclick: () => meer(k.path, knop) }, icoon("more"));
+        const achter = vinken ? h("label", { class: "os-vink os-files-vink" }, knop, h("i", { "aria-hidden": "true" })) : knop;
         const onder = h("span", { class: "os-files-onder" });
         const vast = [icoon(beeld(k), k.type === "dir" ? "is-map" : ""), naam, onder];
         const r = { naam, knop, k };
         if (vorm === "details") {
             const cel = { modified: h("td"), type: h("td"), size: h("td") };
-            r.el = h("tr", { class: "os-files-rij" }, h("th", { scope: "row" }, h("div", { class: "os-files-cel" }, vast)), Object.values(cel), h("td", {}, knop));
+            r.el = h("tr", { class: "os-files-rij" }, h("th", { scope: "row" }, h("div", { class: "os-files-cel" }, vast)), Object.values(cel), h("td", {}, achter));
             r.zet = () => {
-                const [wat, tijd] = [soort(r.k), wanneer(gewijzigd(r.k.node))];
+                const tijd = wanneer(datumVan(r.k));
                 zet(cel.modified, tijd);
-                zet(cel.type, wat);
+                zet(cel.type, soortOfPlek(r.k));
                 zet(cel.size, omvang(r.k));
-                zet(onder, `${wat}, ${tijd}`);
+                zet(onder, `${r.k.uit ? `from ${r.k.uit}` : soort(r.k)}, ${tijd}`);
             };
         } else {
             const regel = h("span", { class: "os-files-regel" });
-            r.el = h("li", { class: "os-files-rij" }, vast, k.regel !== undefined && regel, knop);
+            r.el = h("li", { class: "os-files-rij" }, vast, k.regel !== undefined && regel, achter);
             r.zet = () => {
-                zet(onder, vorm === "zoek" ? `in ${kort(fs, mapVan(k.path))}` : omvang(r.k));
+                zet(onder, vorm === "zoek" ? `in ${kort(fs, mapVan(k.path))}` : r.k.uit && vorm === "list" ? `from ${r.k.uit}` : omvang(r.k));
                 if (r.k.regel !== undefined && regel.textContent !== r.k.regel) regel.replaceChildren(...metMerk(r.k.regel, vraag));
             };
         }
@@ -83,9 +92,9 @@ export function maakRijen({ fs, lijst, meer, sorteer }) {
             heel = bak = h("ul", { class: { tiles: "is-tegels", zoek: "is-zoek" }[vorm] });
             return;
         }
-        koppen = KOLOMMEN.map(([op, naam]) => h("th", { scope: "col", "data-op": op }, h("button", { type: "button", onclick: () => sorteer(op) }, h("span", { text: naam }), icoon("omlaag"))));
+        koppen = kolommen.map(([op, naam]) => h("th", { scope: "col", "data-op": op }, h("button", { type: "button", onclick: () => sorteer(op) }, h("span", { text: naam }), icoon("omlaag"))));
         bak = h("tbody");
-        heel = h("table", { class: "os-files-tabel" }, h("thead", {}, h("tr", {}, koppen, h("th", { scope: "col" }, h("span", { class: "os-lezer", text: "More" })))), bak);
+        heel = h("table", { class: "os-files-tabel" }, h("thead", {}, h("tr", {}, koppen, h("th", { scope: "col" }, h("span", { class: "os-lezer", text: vinken ? "Selected" : "More" })))), bak);
     }
 
     /** De rijen op hun plek zetten, een stuk per keer. Wat al goed staat blijft staan, en wie de focus heeft ook: die raakt een rij kwijt als je hem verplaatst. */
@@ -121,7 +130,7 @@ export function maakRijen({ fs, lijst, meer, sorteer }) {
             const r = rijen.get(pad) || maakRij(k);
             if (!rijen.has(pad)) {
                 rijen.set(pad, r);
-                if (pad === gekozen) merk(pad, true);
+                if (gekozen.has(pad)) merk(pad, true);
                 if (pad === houder) houd(pad);
             }
             r.k = k;
@@ -165,8 +174,12 @@ export function maakRijen({ fs, lijst, meer, sorteer }) {
         const r = rijen.get(pad);
         if (!r) return;
         r.el.classList.toggle("is-gekozen", aan);
-        if (aan) r.naam.setAttribute("aria-current", "true");
-        else r.naam.removeAttribute("aria-current");
+        if (vinken) r.knop.checked = aan;
+        // Een rij is "deze hier"; bij meer rijen heeft elke rij erbij staan dat hij gekozen is.
+        for (const [naam, als] of [["aria-current", aan && gekozen.size === 1 && "true"], ["aria-describedby", aan && gekozen.size > 1 && uitleg.id]]) {
+            if (als) r.naam.setAttribute(naam, als);
+            else r.naam.removeAttribute(naam);
+        }
     }
     lijst.addEventListener("focusin", (e) => {
         const el = e.target.closest("[data-rij]");
@@ -181,13 +194,16 @@ export function maakRijen({ fs, lijst, meer, sorteer }) {
     return {
         /**
          * `items` op volgorde. `typ` is de rij waarin iemand een naam typt: die komt op de plek van `typ.pad`, of bovenaan. `leeg` is wat er staat
-         * als er niets is.
+         * als er niets is. Met `kiest` staan er vinkjes. `koppen` zijn de namen van de kolommen.
          */
-        toon({ items, als, volgorde, naam, q, typ, leeg }) {
-            const anders = als !== vorm || q !== vraag;
-            if (anders) {
+        toon({ items, als, volgorde, naam, q, typ, leeg, kiest, koppen: namen }) {
+            const anders = als !== vorm || q !== vraag || namen !== kolommen;
+            const metPlek = !anders && kiest !== vinken && lijst.scrollTop;
+            if (anders || kiest !== vinken) {
                 vorm = als;
                 vraag = q;
+                vinken = kiest;
+                kolommen = namen;
                 bouw();
             }
             stop();
@@ -210,23 +226,31 @@ export function maakRijen({ fs, lijst, meer, sorteer }) {
                 }
             }
             const wat = volg.length || typ ? heel : leeg();
-            if (wat !== heel || lijst.firstChild !== heel) lijst.replaceChildren(wat);
-            this.kies(gekozen);
+            if (wat !== heel || lijst.firstChild !== heel) lijst.replaceChildren(wat, uitleg);
+            houd(dingen.has(houder) ? houder : volg[0]);
+            if (metPlek) {
+                this.stukTot(metPlek + lijst.clientHeight);
+                lijst.scrollTop = metPlek;
+            }
             if (!anders) return;
             // Een andere weergave begint bovenaan, of bij wat er gekozen is. Treffers altijd bovenaan: daar staan de beste.
             lijst.scrollTop = 0;
-            if (gekozen && vorm !== "zoek") this.inZicht(gekozen);
+            const [eerste] = gekozen;
+            if (dingen.has(eerste) && vorm !== "zoek") this.inZicht(eerste);
         },
-        /** Wijs een rij aan, of niets. Geeft het pad terug als die rij er is. */
-        kies(pad) {
-            merk(gekozen, false);
-            gekozen = dingen.has(pad) ? pad : null;
-            merk(gekozen, true);
-            houd(gekozen || (dingen.has(houder) ? houder : volg[0]));
-            return gekozen;
+        /** Wijs deze rijen aan, en geen andere. Tab komt uit op `laatst`. */
+        kies(paden, laatst) {
+            const was = gekozen;
+            gekozen = paden;
+            for (const p of new Set([...was, ...paden])) merk(p, paden.has(p));
+            if (dingen.has(laatst)) houd(laatst);
         },
         stop,
+        /** Zet alles neer wat boven deze hoogte valt. */
+        stukTot(hoogte) { while (rest && lijst.scrollHeight < hoogte) stuk(); },
         item: (pad) => dingen.get(pad) || null,
+        /** Alle paden zoals ze onder elkaar staan. */
+        volgorde: () => volg,
         bij: (el) => el.closest("[data-rij]")?.dataset.rij,
         /** De knop met de naam: van dit pad, of van de rij waar Tab uitkomt. */
         knop: (pad = houder) => nu(pad)?.naam || null,
@@ -248,10 +272,11 @@ export function maakRijen({ fs, lijst, meer, sorteer }) {
             const j = { ArrowDown: onder, ArrowUp: i - breed, Home: 0, End: eind, ...(vorm === "tiles" && { ArrowRight: i + 1, ArrowLeft: i - 1 }) }[toets];
             return j === undefined ? undefined : volg[j] || pad;
         },
-        /** Wie er na deze komt als hij weg is. */
-        buur(pad) {
-            const i = volg.indexOf(pad);
-            return volg[i + 1] || volg[i - 1];
+        /** Wie er na deze rijen komt als ze weg zijn. */
+        buur(paden) {
+            const eind = Math.max(0, ...paden.map((p) => volg.indexOf(p)));
+            const blijft = (p) => !paden.includes(p);
+            return volg.slice(eind + 1).find(blijft) || volg.slice(0, eind).filter(blijft).pop();
         }
     };
 }

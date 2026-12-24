@@ -1,11 +1,14 @@
 /**
- * Wat Files en Terminal allebei nodig hebben bovenop vm/core/filesystem.js: namen keuren, hernoemen, verwijderen met een weg terug.
+ * Wat elke app van bestanden moet weten bovenop vm/core/filesystem.js: hoe paden in elkaar zitten, welke namen mogen, en waar je af moet blijven.
+ * Wat je met bestanden doet staat in handelingen.js.
  */
 const MAX_NAAM = 64;
 /** Gewone letters, cijfers, spaties en . _ - ( ), niet alleen punten en zonder spatie aan een van de kanten. */
 const NAAM = /^(?!\.+$)[A-Za-z0-9._()-](?:[A-Za-z0-9._ ()-]{0,62}[A-Za-z0-9._()-])?$/;
 /** Zo heten straks de modules van BuckyScript. Een eigen bestand met die naam zou ze verbergen. */
 const BEZET = new Set(["bucky", "sys", "os", "socket", "__init__"]);
+/** De mappen waar de VM mee begint. Op naam, en niet op eigenaar: zette je `Documents` hiernaast, dan kreeg je hem anders nooit meer weg. */
+const BEGINMAPPEN = new Set(["downloads", "logs", "mail", "projects", "system", "targets", "users"]);
 
 export function basis(pad) {
     return pad.split("/").filter(Boolean).pop() || "/";
@@ -22,6 +25,11 @@ export function plak(map, naam) {
 /** Een pad zoals je het in Terminal typt: `~` is je eigen map. */
 export function kort(fs, pad) {
     return pad === fs.homePath || pad.startsWith(`${fs.homePath}/`) ? `~${pad.slice(fs.homePath.length)}` : pad;
+}
+
+/** Een map zoals hij in Files heet. */
+export function mapNaam(fs, map) {
+    return map === fs.homePath ? "Home" : map === "/" ? "Bucky VM" : basis(map);
 }
 
 /** Waarom een bestand of map zo niet kan heten, of null. Dezelfde regel als de server (backend/services/vm_storage.py, keur_pad). */
@@ -48,8 +56,7 @@ export function dicht(fs, pad) {
 /** Wat je niet kunt hernoemen of weggooien: /system, de mappen waar de VM mee begint, je eigen map en het bureaublad. */
 export function vast(fs, pad) {
     const p = fs.normalize(pad);
-    const k = fs.get(p);
-    return dicht(fs, p) || p === "/" || (mapVan(p) === "/" && k && k.owner === "system") || fs.homePath === p || fs.homePath.startsWith(`${p}/`) || fs.desktopPath === p;
+    return dicht(fs, p) || p === "/" || (mapVan(p) === "/" && BEGINMAPPEN.has(basis(p))) || fs.homePath === p || fs.homePath.startsWith(`${p}/`) || fs.desktopPath === p;
 }
 
 /** Naar welke app een snelkoppeling wijst (`mail.link` bevat "mail"), of null als dit er geen is. */
@@ -68,25 +75,4 @@ export function vrijeNaam(fs, map, naam, isMap = false) {
         vrij = naam.slice(0, Math.min(punt || naam.length, Math.max(1, MAX_NAAM - nummer.length))) + nummer;
     }
     return vrij;
-}
-
-/** Verplaats of hernoem, met alles erin en met de oude datums. Er wordt nooit iets vervangen, en het lukt helemaal of helemaal niet. */
-export function verplaats(fs, van, naar) {
-    if (fs.exists(van) && vast(fs, van)) return { ok: false, error: "that belongs to the system" };
-    return fs.move(van, naar);
-}
-
-/** Verwijder; geeft een functie terug die het ongedaan maakt (helemaal, of met de reden waarom niet), of null als verwijderen niet kon. */
-export function verwijder(fs, pad) {
-    const knoop = fs.get(pad);
-    if (!knoop || vast(fs, pad) || !fs.remove(pad, { recursive: true }).ok) return null;
-    return () => fs.graft(plak(mapVan(pad), vrijeNaam(fs, mapVan(pad), basis(pad), knoop.type === "dir")), knoop);
-}
-
-/** De knop Undo bij een melding. Lukt het niet, dan staat er waarom, en kun je het daarna nog eens proberen. */
-export function undo(meld, naam, herstel) {
-    return { naam: "Undo", doe: () => {
-        const r = herstel();
-        if (!r.ok) meld(`Could not put ${naam} back: ${r.error}.`, undo(meld, naam, herstel));
-    } };
 }

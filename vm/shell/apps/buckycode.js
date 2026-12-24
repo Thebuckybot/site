@@ -26,6 +26,8 @@ export function maak(ctx) {
     let pad = ctx.vraag.pad && fs.get(ctx.vraag.pad) && !fs.isDir(ctx.vraag.pad) ? fs.normalize(ctx.vraag.pad) : null;
     /** Wat er in het bestand staat, of null als er (nog) geen bestand is. */
     let bewaard = pad ? fs.read(pad).content : null;
+    /** Wat erin stond toen het wegging. Staat dat hier nog, dan is er niets getypt dat nergens anders staat. */
+    let stondEr = null;
     let leest = false;
     let bezig = false;
     let vrij = false;
@@ -128,7 +130,7 @@ export function maak(ctx) {
             fout.textContent = reden || "";
             if (reden) return void invoer.focus();
             pad = doel;
-            bewaard = null;
+            bewaard = stondEr = null;
             ctx.bestand(pad);
             naamrij.hidden = true;
             bewaar();
@@ -158,14 +160,17 @@ export function maak(ctx) {
         uitvoer.hidden = false;
     }
     async function draai() {
-        if (!isScript() || bezig || !(slot() || bewaar())) return;
+        if (!isScript() || bezig) return;
+        // Draaien bewaart eerst. Staat er intussen iets anders in het bestand, dan kies je dat eerst zelf: laden, of Save.
+        if (!let_op.hidden && vuil()) return void let_op.querySelector("button").focus();
+        if (!slot() && !bewaar()) return;
         bezig = true;
         bRun.setAttribute("aria-busy", "true");
         toonUitvoer("Running…", [], true);
         const dit = pad;
         try {
             const m = await diensten.scripts(dit);
-            const r = await m.executeFile(fs, dit, { user: diensten.speler, notify: (kop, tekst) => meld(tekst ? `${kop}: ${tekst}` : String(kop)) });
+            const r = await m.executeFile(dit, { user: diensten.speler, notify: (kop, tekst) => meld(tekst ? `${kop}: ${tekst}` : String(kop)) });
             const slotregels = r.ok ? m.completeBanner(r.durationMs) : r.errorInfo ? m.errorBlock(basis(dit), r.errorInfo) : [r.error];
             // Een vraag stellen kan alleen in de terminal; dan is dat een klik verder.
             const vraagt = !r.ok && r.errorInfo && /input\(\)/.test(String(r.errorInfo.problem));
@@ -223,20 +228,30 @@ export function maak(ctx) {
     });
 
     /* ---------- meelopen met de rest van de VM ---------- */
+    /** Er staat nu iets anders in dit bestand. Typte je hier niets, dan laden we dat. Anders kies jij. */
+    function anders(inhoud, typte) {
+        bewaard = inhoud;
+        const zelfde = veld.value === inhoud;
+        let_op.hidden = zelfde || !typte;
+        if (!zelfde && !typte) return zet(inhoud);
+        if (!zelfde) let_op.replaceChildren(h("p", { text: "Something else changed this file. Saving overwrites that." }), h("button", { type: "button", class: "os-knop", text: "Load the other version", onclick: () => { let_op.hidden = true; zet(bewaard); veld.focus({ preventScroll: true }); } }));
+        return tekenStand();
+    }
+    /** De tekst van een venster dat dichtging zonder te bewaren. `stond` is de versie waar de speler op verder typte. */
+    function heropen(tekst, stond) {
+        zet(tekst);
+        if (bewaard !== null && bewaard !== stond) anders(bewaard, true);
+    }
     const los = [
         opslag.bij(tekenStand),
-        bus.on("fs:node-updated", (e) => {
-            if (e.path !== pad || e.node.content === bewaard) return;
-            const was = vuil();
-            bewaard = e.node.content;
-            if (!was) return zet(bewaard);
-            let_op.replaceChildren(h("p", { text: "Something else changed this file. Saving overwrites that." }), h("button", { type: "button", class: "os-knop", text: "Load the other version", onclick: () => { let_op.hidden = true; zet(bewaard); veld.focus({ preventScroll: true }); } }));
-            let_op.hidden = false;
-            return tekenStand();
-        }),
+        bus.on("fs:node-updated", (e) => { if (e.path === pad && e.node.content !== bewaard) anders(e.node.content, vuil()); }),
+        // Uit de prullenbak terug, of er kwam een ander bestand op deze plek.
+        bus.on("fs:node-created", (e) => { if (e.path === pad && e.node.type !== "dir" && bewaard === null) anders(e.node.content, veld.value !== stondEr); }),
         bus.on("fs:node-deleted", (e) => {
             if (!pad || (e.path !== pad && !pad.startsWith(`${e.path}/`)) || fs.exists(pad)) return;
+            stondEr = bewaard ?? stondEr;
             bewaard = null;
+            let_op.hidden = true;                               // er is even geen andere versie om te laden
             tekenStand();
         }),
         bus.on("fs:node-moved", ({ from, to }) => {
@@ -247,19 +262,27 @@ export function maak(ctx) {
         })
     ];
 
-    zet(typeof ctx.vraag.tekst === "string" ? ctx.vraag.tekst : bewaard ?? "");
+    if (typeof ctx.vraag.tekst === "string") heropen(ctx.vraag.tekst, ctx.vraag.stond);
+    else zet(bewaard ?? "");
     veld.setSelectionRange(0, 0);
     const mist = () => vuil() && !slot() && Boolean(veld.value);
     return {
         el,
         vuil: mist,
         focus: () => (leest ? lees : veld).focus({ preventScroll: true }),
+        /** Heropenen terwijl dit bestand alweer openstaat. Is hier intussen ook getypt, dan komt de oude tekst in een eigen venster. */
+        vraag({ tekst, stond }) {
+            if (typeof tekst !== "string") return;
+            if (vuil()) ctx.open("buckycode", { tekst });
+            else heropen(tekst, stond);
+        },
         stop(reden) {
             los.forEach((f) => f());
             if (reden !== "dicht" || !mist()) return;
             const tekst = veld.value;
             const was = pad;
-            meld(`Closed ${naam()} without saving.`, { naam: "Reopen", doe: () => ctx.open("buckycode", { pad: was && fs.exists(was) ? was : null, tekst }) });
+            const stond = let_op.hidden ? bewaard : undefined;  // een vraag die nog open stond, komt mee terug
+            meld(`Closed ${naam()} without saving.`, { naam: "Reopen", doe: () => ctx.open("buckycode", { pad: was && fs.exists(was) ? was : null, tekst, stond }) });
         }
     };
 }

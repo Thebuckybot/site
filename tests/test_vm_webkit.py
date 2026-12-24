@@ -109,6 +109,58 @@ def test_files_werkt_in_webkit(tab, breedte, hoogte):
     assert win.locator(".os-files-naam").all_inner_texts() == ["evidence", "notes.md"]
 
 
+@pytest.mark.parametrize("breedte,hoogte", [(1440, 900), (390, 844)])
+def test_verplaatsen_en_de_prullenbak_werken_in_webkit(tab, breedte, hoogte):
+    """Met vinkjes kiezen, "Move to...", Undo in de melding, terugzetten, en aanvullen in de terminal. Met een muis ook slepen."""
+    from playwright.sync_api import expect
+    telefoon = breedte < 600
+    t = tab(breedte, hoogte, touch=telefoon, **({"is_mobile": True} if telefoon else {}))
+    t.verwacht += ('Viewport argument key "interactive-widget"',)
+    pg = t.bewaar()
+    veld = t.app("Terminal").locator(".os-term-rij input")
+    t.term("mkdir ~/w", "touch ~/a.txt ~/b.txt")
+    veld.fill("cat mis")
+    if telefoon:
+        t.win("terminal").get_by_role("button", name="Tab, complete a name").tap()
+    else:
+        veld.press("Tab")
+    expect(veld).to_have_value("cat mission.txt ")
+    veld.fill("")
+    win = t.app("Files")
+    knop = lambda n: win.get_by_role("group", name="Folder tools").get_by_role("button", name=n, exact=True)
+    rij = lambda n: win.locator(".os-files-rij", has=pg.get_by_role("button", name=n, exact=True))
+    gekozen = lambda: win.locator(".is-gekozen .os-files-naam").all_inner_texts()
+    melding = lambda tekst: pg.locator(".os-toast", has_text=tekst)
+    knop("Select").click()
+    for n in ("a.txt", "b.txt"):
+        rij(n).click(position={"x": 60, "y": 16})
+    assert gekozen() == ["a.txt", "b.txt"]
+    knop("Move to...").click()
+    pg.get_by_role("dialog", name="Move 2 items to").get_by_role("button", name="Documents", exact=True).click()
+    melding("Moved 2 items to Documents.").get_by_role("button", name="Undo").click()
+    melding("2 items are back in Home.").get_by_role("button", name="Dismiss").click()
+    assert gekozen() == ["a.txt", "b.txt"]
+    if telefoon:
+        knop("Move to Trash").click()
+    else:
+        a, w = rij("a.txt").bounding_box(), win.get_by_role("navigation", name="Places").get_by_role("button", name="Trash").bounding_box()
+        pg.mouse.move(a["x"] + 60, a["y"] + 14)
+        pg.mouse.down()
+        pg.mouse.move(a["x"] + 80, a["y"] + 20)
+        pg.mouse.move(w["x"] + 40, w["y"] + 10, steps=4)
+        assert win.locator(".os-files-sleep").inner_text() == "Move 2 items to Trash"
+        pg.mouse.up()
+    melding("Moved 2 items to the Trash.").get_by_role("button", name="Dismiss").click()
+    if telefoon:
+        win.get_by_role("button", name="Locations").click()
+    win.get_by_role("navigation", name="Places").get_by_role("button", name="Trash", exact=True).click()
+    assert win.locator(".os-files-naam").all_inner_texts() == ["a.txt", "b.txt"]
+    knop("Select all").click()
+    knop("Restore").click()
+    melding("2 items are back in Home.").wait_for()
+    assert win.locator(".os-files-naam").count() == 0
+
+
 def test_bewaren_werkt_in_webkit(tab):
     """Op een iPhone: kiezen om te bewaren, iets maken, meteen weg uit de tab, en later staat het er weer."""
     t = tab(390, 844, touch=True, is_mobile=True)

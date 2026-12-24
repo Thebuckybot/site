@@ -91,7 +91,7 @@ def test_een_melding_blijft_niet_staan_op_het_lockscherm(tab):
     win = t.app("Files")
     win.get_by_role("button", name="Documents").first.click()
     win.get_by_role("button", name="More for shortcuts.txt").click()
-    pg.get_by_role("menuitem", name="Delete").click()
+    pg.get_by_role("menuitem", name="Move to Trash").click()
     pg.locator(".os-toast").get_by_role("button", name="Undo").wait_for()
     pg.locator(".os-bar").get_by_role("button", name="Start").click()
     pg.get_by_role("button", name="Lock").click()
@@ -324,7 +324,7 @@ def test_menu_start_en_melding_liggen_altijd_boven_de_vensters(tab):
     bovenop = "(s) => { const e = document.querySelector(s), r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }"
     win.get_by_role("button", name="More for readme.txt").click()
     assert pg.evaluate(bovenop, "[role=menu]")
-    pg.get_by_role("menuitem", name="Delete").click()
+    pg.get_by_role("menuitem", name="Move to Trash").click()
     pg.locator(".os-toast").wait_for()
     assert pg.evaluate(bovenop, ".os-toast")
     pg.locator(".os-bar").get_by_role("button", name="Start").click()
@@ -632,7 +632,7 @@ def test_terminal_en_files_delen_dezelfde_bestanden(tab):
     # Verwijderen kan ongedaan worden gemaakt.
     pg.locator(".os-bar").get_by_role("button", name="Files").click()
     lijst.get_by_role("button", name="More for note.txt").click()
-    pg.get_by_role("menuitem", name="Delete").click()
+    pg.get_by_role("menuitem", name="Move to Trash").click()
     assert "note.txt" not in lijst.inner_text()
     pg.locator(".os-toast").get_by_role("button", name="Undo").click()
     lijst.get_by_role("button", name="note.txt", exact=True).wait_for()

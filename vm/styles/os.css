@@ -323,7 +323,10 @@ html[data-thema="licht"] .os:not([data-stand="desk"]) .os-wall { filter: blur(14
 .os-files-kies .os-ic { width: 18px; height: 18px; }
 .os-files-kies .os-ic:last-child { width: 14px; height: 14px; margin-left: -4px; color: var(--muted); }
 .os-files-kies.is-aan { background: var(--press); font-weight: 600; }
-.os-files-paneelknop[aria-pressed="true"] { background: var(--press); box-shadow: inset 0 -2px 0 var(--red-text); }
+.os-files-paneelknop[aria-pressed="true"], .os-files-doe[aria-pressed="true"] { background: var(--press); box-shadow: inset 0 -2px 0 var(--red-text); }
+.os-files-doe { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: var(--ctl-h); min-height: var(--ctl-h); padding: 0 8px; border-radius: 6px; color: var(--ink); white-space: nowrap; }
+.os-files-doe .os-ic { width: 18px; height: 18px; }
+.os-files:not(.is-bak) .is-bak-knop, .is-bak .is-map-knop, .os-files:not(.is-kiezen) .is-alles { display: none; }
 
 .os-files-zij { grid-area: zij; padding: 8px; background: var(--side); border-right: 1px solid var(--line); overflow: auto; }
 .os-files-zij h3 { padding: 8px 10px 4px; font-size: 12px; color: var(--muted); }
@@ -347,7 +350,30 @@ html[data-thema="licht"] .os:not([data-stand="desk"]) .os-wall { filter: blur(14
 .os-files-naam:focus-visible { outline-offset: -2px; }
 .os-files-onder, .os-files-regel { color: var(--muted); font-size: 13px; }
 .os-files-rij.is-gekozen { background: var(--press); }
-@media (hover: hover) { .os-files-rij:hover:not(.is-gekozen), .os-files-zij button:hover:not([aria-current]), .os-files-pad button:hover, .os-files-strook li:hover:not(.is-hier), .os-files-kies:hover:not(:disabled, .is-aan) { background: var(--hover); } }
+@media (hover: hover) { .os-files-rij:hover:not(.is-gekozen), .os-files-zij button:hover:not([aria-current]), .os-files-pad button:hover, .os-files-strook li:hover:not(.is-hier), .os-files-kies:hover:not(:disabled, .is-aan), .os-files-doe:hover:not(:disabled, [aria-pressed="true"]) { background: var(--hover); } }
+/* Het vinkje staat op de plek van More, net zo groot om aan te raken. */
+.os-files-vink { justify-content: center; width: var(--ctl-h); min-height: var(--ctl-h); }
+.os-files-vink i { width: 20px; height: 20px; }
+.os-files-vink:has(:focus-visible) { outline-offset: -2px; }
+
+/* Slepen: waar het neerkomt krijgt een rand, en bij de muis staat wat er gebeurt als je loslaat. */
+.os-files .is-doel { background: var(--press); outline: 2px solid var(--focus); outline-offset: -2px; }
+.is-sleep, .is-sleep * { cursor: grabbing; }
+.os-files-sleep { position: absolute; z-index: 3; left: var(--x, 0); top: var(--y, 0); max-width: min(320px, 90%); padding: 6px 12px; border-radius: var(--r2); background: var(--raised); color: var(--ink); box-shadow: var(--sh-2); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.os-files-sleep.is-raak { font-weight: 600; }
+
+/* Naar welke map. */
+.os-kiesmap { margin: 0 -8px; max-height: 336px; overflow: auto; }
+.os-paneel .os-zoek + .os-kiesmap { margin-top: 12px; }
+.os-kiesmap button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--ctl-h); padding: 0 8px 0 calc(8px + var(--diep, 0) * 20px); border-radius: 6px; color: var(--ink); }
+.os-kiesmap button:focus-visible { outline-offset: -2px; }
+.os-kiesmap .os-ic { width: 18px; height: 18px; color: var(--red-text); }
+.os-kiesmap span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.os-kiesmap .os-stiltekst { margin-left: auto; flex: 0 1 auto; }
+.os-kiesmap + .os-stiltekst:not(:empty) { margin-top: 12px; }
+@media (hover: hover) { .os-kiesmap button:not([aria-disabled]):hover { background: var(--raised); } }
+.os-paneel > p + .os-acties { margin-top: 16px; }
+.os-knop.is-weg { color: var(--red-text); border-color: var(--red-text); }
 
 .os-files-tabel { width: 100%; table-layout: fixed; border-collapse: collapse; }
 .os-files-tabel th { font-weight: 400; text-align: left; padding: 0; }
@@ -426,11 +452,11 @@ html[data-thema="licht"] .os:not([data-stand="desk"]) .os-wall { filter: blur(14
 @container os-rijen (max-width: 440px) { .os-files-tabel :is([data-op="type"], td:nth-of-type(2)) { display: none; } }
 
 /* Tussen breed en smal: wat er gekozen is staat in het menu en in de naam van de knop, niet meer in de balk. */
-@container os-app (max-width: 700px) {
+@container os-app (max-width: 860px) {
   .os-files-kies:not(:first-child) > :is(span, .os-ic:last-child) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .os-files-kies:not(:first-child) { justify-content: center; }
-  .os-files-zoek { width: 168px; }
 }
+@container os-app (max-width: 700px) { .os-files-zoek { width: 168px; } }
 
 /*
  * Files zonder plek: een half tabletscherm, een klein venster, en een telefoon hoe je hem ook houdt. Op zijn kant is die breed genoeg voor alles,
@@ -451,6 +477,10 @@ html[data-thema="licht"] .os:not([data-stand="desk"]) .os-wall { filter: blur(14
 .is-nauw.is-plekken .os-files-lijst { visibility: hidden; }
 .is-nauw .os-files-zij button { min-height: 44px; }
 .is-nauw .os-files-voet { padding: 6px 12px; }
+/* Hier is geen plek voor alle knoppen naast elkaar. Plakken staat er als er iets te plakken is, en de rest zodra je aan het kiezen bent. */
+.is-nauw .os-files-doe:not(.is-altijd, .is-alles), .is-nauw.is-kiezen :is(.os-files-kies, .is-bak-knop.is-altijd), .is-nauw.is-bak .os-files-kies:first-child { display: none; }
+.is-nauw:not(.is-bak, .is-kiezen) .is-plak:not(:disabled), .is-nauw.is-kiezen:not(.is-bak) .is-map-knop.is-keuze, .is-nauw.is-kiezen.is-bak .is-bak-knop.is-keuze { display: flex; }
+.is-nauw.is-kiezen .os-files-keus { display: block; }
 .is-nauw .os-files-voet > :nth-child(3) { margin-left: 0; }
 @container os-app (min-width: 520px) {
   .os-files.is-nauw { grid-template: "balk tools" auto "lijst lijst" minmax(0, 1fr) "voet voet" auto / minmax(0, 1fr) auto; }

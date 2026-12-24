@@ -47,6 +47,23 @@ def uit_de_backend(naam):
     raise AssertionError(naam)
 
 
+def gedeeld():
+    return json.loads((BACKEND / "tests" / "data" / "vm_opslag_paden.json").read_text(encoding="utf-8"))
+
+
+def speel(geval):
+    """Een geval uit de gedeelde lijst op de voorbeeldserver."""
+    server = data.Wereld()
+    kluis, revs, nrs, uit = server.kluis(data.NOVA), [0], {}, []
+    kluis.update(sinds="2026-12-24T03:00:00Z", leeftijd=True)
+    for v in geval["requests"]:
+        nrs[v["tab"]] = nrs.get(v["tab"], 0) + 1
+        mee = [{"path": pad, "kind": soort, "rev": revs[gezien], "content": tekst if soort == "text" else None, "original_path": van[0] if van else None} for pad, soort, tekst, gezien, *van in v["changes"]]
+        uit.append(server._opslag("POST", "files", {}, {"tab": v["tab"], "nr": nrs[v["tab"]], "rev": kluis["rev"], "changes": mee, "leaving": v["leaving"]}, data.NOVA))
+        revs.append(uit[-1][1].get("rev", 0))
+    return {"status": [s for s, _ in uit], "beside": uit[-1][1].get("beside"), "after": {p: [r["kind"], r["content"]] for p, r in kluis["rijen"].items()}}
+
+
 def uit_de_browser(bestand, patroon):
     return re.search(patroon, (SITE / "vm" / "shell" / bestand).read_text(encoding="utf-8"))[1]
 
@@ -66,7 +83,18 @@ def test_een_slecht_netwerk_kost_geen_werk():
 
 @met_backend
 def test_browser_en_backend_keuren_dezelfde_paden():
-    assert json.loads(sim(0, 0, BACKEND / "tests" / "data" / "vm_opslag_paden.json")) == {"goed": [], "fout": []}
+    assert json.loads(sim(0, 0, BACKEND / "tests" / "data" / "vm_opslag_paden.json")) == {"goed": [], "fout": [], "ernaast": [], "weg": []}
+    # De nagebootste server van de browsertests ook: anders is daar iets groen dat de echte weigert.
+    assert [p for p in gedeeld()["good"] if data._keur_pad(p)] == [] and [p for p in gedeeld()["bad"] if not data._keur_pad(p)] == []
+
+
+@met_backend
+def test_een_pagina_die_weggaat_houdt_overal_allebei_de_versies():
+    """Wat de echte server hiermee doet, staat in backend/tests/test_vm_opslag_mysql.py. De simulatie zit in de test hierboven."""
+    for pad, rijen, plek in gedeeld()["beside"]:
+        assert data._vrije_plek(pad, {p: {"kind": soort} for p, soort in rijen}) == plek
+    for geval in gedeeld()["leaving"]:
+        assert speel(geval) == {"status": [v["status"] for v in geval["requests"]], "beside": geval["beside"], "after": geval["after"]}, geval["name"]
 
 
 @met_backend
@@ -85,4 +113,4 @@ def test_een_andere_tekst_bij_de_keuze_is_een_nieuwe_versie():
     zinnen = re.findall(r'text: "([^"]+)"', keuze[keuze.index("export function maakKeuze"):])
     versie = uit_de_browser("opslag.js", r'TEKSTVERSIE = "([^"]+)";')
     assert versie == data.TEKSTVERSIE and (BACKEND is None or versie == uit_de_backend("TEKSTVERSIE"))
-    assert (versie, hashlib.sha256("\n".join(zinnen).encode()).hexdigest()[:16]) == ("2026-12-23", "eb920834908ec0a8"), zinnen
+    assert (versie, hashlib.sha256("\n".join(zinnen).encode()).hexdigest()[:16]) == ("2026-12-24", "4fdeab96990ad7c4"), zinnen

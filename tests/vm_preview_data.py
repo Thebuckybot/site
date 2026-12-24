@@ -9,6 +9,7 @@ Twee accounts, zodat een wissel van gebruiker te zien is: "operator" zit in CyTe
 from __future__ import annotations
 
 import datetime as dt
+import itertools
 import re
 import time
 from email.utils import format_datetime
@@ -19,9 +20,14 @@ ACCOUNTS = {"operator": OPERATOR, "nova": NOVA}
 
 SEND_LIMIT, SEND_WINDOW, MAX_RECIPIENTS, LIJST = 10, 60, 20, 10
 #: Gelijk aan services/vm_storage.py (tests/test_vm_opslag_regels.py vergelijkt ze).
-TEKSTVERSIE = "2026-12-23"
-GRENZEN = {"file_bytes": 24 * 1024, "files": 100, "folders": 40, "bytes": 256 * 1024, "depth": 6, "name": 64, "path": 255}
-TE_VEEL = {"files": "You have reached the limit of 100 files.", "folders": "You have reached the limit of 40 folders.", "bytes": "Your saved files are at the limit of 256 KB together."}
+TEKSTVERSIE = "2026-12-24"
+GRENZEN = {"file_bytes": 24 * 1024, "files": 100, "folders": 40, "bytes": 256 * 1024, "gone": 200, "depth": 6, "name": 64, "path": 255}
+TE_VEEL = {"files": "You have reached the limit of 100 files.", "folders": "You have reached the limit of 40 folders.", "bytes": "Your saved files are at the limit of 256 KB together.",
+           "gone": "Too many start files were removed."}
+#: Een ding in de prullenbak, of iets wat daarin zat. Na dertig dagen is het weg.
+BAK = re.compile(r"trash/[a-z0-9]{8}(?:/(.+))?", re.DOTALL)
+NAAM = re.compile(r"(?!\.+$)[A-Za-z0-9._()-](?:[A-Za-z0-9._ ()-]{0,62}[A-Za-z0-9._()-])?")
+BAK_DAGEN = 30
 
 
 def _nu():
@@ -35,6 +41,63 @@ def _geleden(**d):
 
 def _over(**d):
     return _geleden(**{k: -v for k, v in d.items()})
+
+
+def _keur_pad(pad):
+    """Waarom de backend hier niets bewaart (services/vm_storage.py, keur_pad), of None."""
+    if not isinstance(pad, str) or len(pad) > GRENZEN["path"]:
+        return "That path is too long."
+    wortel, _, rest = pad.removeprefix("/").partition("/")
+    if not (pad.startswith("~/") or (pad.startswith("/") and wortel in ("downloads", "logs", "mail", "projects", "targets"))) or not rest:
+        return "Files in this place are not saved."
+    return _keur_namen(rest, GRENZEN["depth"])
+
+
+def _keur_namen(rest, diep):
+    if rest.count("/") >= diep:
+        return f"Folders can be {GRENZEN['depth']} levels deep."
+    for naam in rest.split("/"):
+        if not NAAM.fullmatch(naam):
+            return "Names can have letters, numbers, spaces and . _ - ( ), up to 64 characters."
+        if naam.removesuffix(".py").lower() in ("bucky", "sys", "os", "socket", "__init__"):
+            return "That name is reserved."
+    return None
+
+
+def _keur_plek(pad, w):
+    """(waarom deze wijziging daar niet kan, waar het vandaan komt als het een ding in de prullenbak is)."""
+    if not pad.startswith("trash/"):
+        return _keur_pad(pad), None
+    m = BAK.fullmatch(pad)
+    if not m:
+        return "That place in the Trash does not exist.", None
+    if m[1] is not None:
+        return _keur_namen(m[1], GRENZEN["depth"] - 1), None
+    return (_keur_pad(w.get("original_path")), w.get("original_path")) if w["kind"] else (None, None)
+
+
+def _boven(pad):
+    """Elke map boven dit pad."""
+    delen = pad.split("/")
+    return ["/".join(delen[:i]) for i in range(len(delen) - 1, 1, -1)]
+
+
+def _onder_een_bestand(rijen):
+    """De paden die onder een tekstbestand staan. Dat kan niet: een bestand is geen map."""
+    return [p for p, r in rijen.items() if r["kind"] in ("text", "dir", "start") and any(rijen.get(b, {}).get("kind") == "text" for b in _boven(p))]
+
+
+def _vrije_plek(pad, rijen):
+    """Een plek naast dit pad die nog vrij is. Is de map erboven zelf een bestand, of past de naam er niet in, dan een map hoger."""
+    map_, _, naam = pad.rpartition("/")
+    while "/" in map_[1:] and (len(map_) > 190 or any(rijen.get(b, {}).get("kind") == "text" for b in (map_, *_boven(map_)))):
+        map_ = map_.rpartition("/")[0]
+    m = re.fullmatch(r"(.+?)(\.[^.]{0,15})?", naam)
+    for n in itertools.count(2):
+        eind = f" ({n}){m[2] or ''}"
+        vrij = f"{map_}/{m[1][:64 - len(eind)]}{eind}"
+        if not any(p == vrij or p.startswith(f"{vrij}/") for p in rijen):
+            return vrij
 
 
 # ---------------------------------------------------------------------------
@@ -283,8 +346,17 @@ class Wereld:
         nee = (403, {"error": "Saving your workstation is for players aged 16 or older.", "code": "age_16_required"})
         uit = (403, {"error": "Saving is off, so there is nothing to save to.", "code": "saving_off"})
 
-        def tel(rijen):
-            return {"files": sum(r["kind"] == "text" for r in rijen.values()), "folders": sum(r["kind"] == "dir" for r in rijen.values()), "bytes": sum(len(r["content"].encode()) for r in rijen.values())}
+        def tel(rijen, *soorten):
+            uit = {"files": 0, "folders": 0, "gone": 0, "bytes": sum(len(r["content"].encode()) for r in rijen.values())}
+            for r in rijen.values():
+                uit[{"text": "files", "dir": "folders"}.get(r["kind"], "gone")] += 1
+            return {s: uit[s] for s in soorten or uit}
+
+        def gebruikt():
+            return tel(k["rijen"], "files", "folders", "bytes")
+
+        nu = f"{dt.datetime.fromtimestamp(self.klok(), dt.timezone.utc):%Y-%m-%dT%H:%M:%SZ}"
+        te_oud = f"{dt.datetime.fromtimestamp(self.klok(), dt.timezone.utc) - dt.timedelta(days=BAK_DAGEN):%Y-%m-%dT%H:%M:%SZ}"
 
         if pad == "storage":
             if methode == "PUT":
@@ -298,7 +370,7 @@ class Wereld:
             elif methode == "DELETE":
                 k.update(sinds=None, hier=False, rijen={}, s={}, rev=k["rev"] + 1000, begin=k["rev"] + 1000, paginas={})
                 return 200, {"saving": False}
-            return 200, {"saving": bool(k["sinds"]), "can_save": mag, "age_answered": k["leeftijd"] is not None, "text_version": TEKSTVERSIE, "since": k["sinds"], "limits": GRENZEN, "used": tel(k["rijen"])}
+            return 200, {"saving": bool(k["sinds"]), "can_save": mag, "age_answered": k["leeftijd"] is not None, "text_version": TEKSTVERSIE, "since": k["sinds"], "limits": GRENZEN, "used": gebruikt()}
         if pad == "storage/export":
             return 200, {"about": "Everything this local preview keeps for you. Nothing is real.", "exported_at": f"{_nu():%Y-%m-%dT%H:%M:%SZ}", "saving": k["sinds"] and {"since": k["sinds"], "text_version": TEKSTVERSIE}, "settings": k["s"], "files": list(k["rijen"].values()), "profile_card": None}
         if pad == "settings" and methode == "GET":
@@ -306,37 +378,72 @@ class Wereld:
         if not k["sinds"]:
             return uit
         if pad == "files" and methode == "GET":
-            return 200, {"rev": k["rev"], "files": list(k["rijen"].values()), "used": tel(k["rijen"]), "limits": GRENZEN}
+            k["rijen"] = {p: r for p, r in k["rijen"].items() if r.get("trashed_at", nu) >= te_oud}
+            return 200, {"rev": k["rev"], "files": list(k["rijen"].values()), "used": gebruikt(), "limits": GRENZEN}
         if not mag:
             return nee
         if pad == "settings" and methode == "PATCH":
             # Net als de server: wat gelijk is aan de standaard staat er niet.
-            k["s"] = {s: w for s, w in {**k["s"], **lichaam.get("set", {})}.items() if s not in lichaam.get("unset", []) and (s, w) != ("personalisation.mode", "dark")}
+            k["s"] = {s: w for s, w in {**k["s"], **lichaam.get("set", {})}.items() if s not in lichaam.get("unset", []) and (s, w) not in (("personalisation.mode", "dark"), ("files.pins", []))}
             return 200, {"v": 1, "saving": True, "s": k["s"]}
         if pad != "files" or methode != "POST":
             return None
-        if not lichaam.get("tab") or type(lichaam.get("nr")) is not int or type(lichaam.get("rev")) is not int:
+        if not lichaam.get("tab") or type(lichaam.get("nr")) is not int or type(lichaam.get("rev")) is not int or type(lichaam.get("leaving", False)) is not bool:
             return 400, {"error": "This request has no number.", "code": "bad_request"}
-        if lichaam["nr"] <= k["paginas"].get(lichaam["tab"], 0) or lichaam["rev"] < k["begin"]:
+        vorige, eigen = k["paginas"].get(lichaam["tab"], (0, 0))
+        if lichaam["nr"] <= vorige or lichaam["rev"] < k["begin"]:
             return 409, {"error": "This request came too late.", "code": "late"}
-        stapel = {w["path"]: w for w in lichaam["changes"]}
+        stapel = {w["path"]: dict(w) for w in lichaam["changes"]}
         for p, w in stapel.items():
             if "PRIVATE KEY" in (w.get("content") or ""):
                 return 400, {"error": "This looks like a real secret. Remove it before saving.", "code": "looks_secret", "path": p}
+            mis, van = _keur_plek(p, w)
+            if mis:
+                return 400, {"error": mis, "code": "bad_path", "path": p}
+            if w["kind"] not in ("text", "dir", "start" if p.startswith("trash/") else "gone", None):
+                return 400, {"error": "This change has an unknown kind.", "code": "bad_request", "path": p}
+            if w["kind"] and w.get("original_path") != van:
+                return 400, {"error": "Only what was moved to the Trash has an original place.", "code": "bad_request", "path": p}
+            if len((w.get("content") or "").encode()) > GRENZEN["file_bytes"]:
+                return 413, {"error": "A saved file can be 24 KB at most.", "code": "file_too_large", "path": p}
+        if _onder_een_bestand(stapel):
+            return 400, {"error": "A file and a folder cannot have the same name.", "code": "bad_request"}
         heeft = lambda p: k["rijen"].get(p, {"rev": 0})["rev"]
-        botst = [p for p, w in stapel.items() if heeft(p) != w["rev"] and not (w["kind"] is None and p not in k["rijen"])]
-        if botst:
+        na = lambda: {p: r for p, r in {**k["rijen"], **stapel}.items() if r["kind"]}
+
+        def botsingen():
+            anders = [p for p, w in stapel.items() if heeft(p) != w["rev"] and not (w["kind"] is None and p not in k["rijen"])]
+            return anders or _onder_een_bestand(na())
+        weg = lichaam.get("leaving", False)                 # de pagina gaat dicht of uit beeld, dus er is niemand om iets te vragen
+        for p, w in stapel.items() if weg else ():
+            w["rev"] = heeft(p) if heeft(p) in (0, eigen) else w["rev"]
+        botst, extra = botsingen(), {}
+        if botst and not weg:
             return 409, {"error": "This changed on another device.", "code": "conflict", "paths": botst}
+        if botst:
+            wijkt, extra = {}, {"beside": {}}
+            while eruit := {q for p in botsingen() for q in ([p] if p in stapel else _boven(p)) if q in stapel and (q == p or stapel[q]["kind"] == "text")}:
+                wijkt |= {q: w for q in eruit if (w := stapel.pop(q))["kind"] == "text"}
+            for p, w in sorted(wijkt.items()):
+                if k["rijen"].get(p, {}).get("content") != w["content"] and not p.startswith("trash/"):
+                    extra["beside"][p] = plek = _vrije_plek(p, k["rijen"] | na())
+                    stapel[plek] = w | {"path": plek, "rev": 0}
         rev = k["rev"] + 1
         straks = {p: r for p, r in k["rijen"].items() if p not in stapel}
-        straks |= {p: {"path": p, "kind": w["kind"], "content": w["content"], "executable": w["executable"], "rev": rev, "updated_at": f"{_nu():%Y-%m-%dT%H:%M:%SZ}"} for p, w in stapel.items() if w["kind"]}
+        for p, w in stapel.items():
+            if not w["kind"]:
+                continue
+            straks[p] = {"path": p, "kind": w["kind"], "content": w.get("content") or "", "executable": bool(w.get("executable")), "rev": rev, "updated_at": min(w.get("updated_at") or nu, nu)}
+            if p.startswith("trash/"):
+                al = k["rijen"].get(p, {})
+                straks[p] |= {"trashed_at": al.get("trashed_at", nu), "original_path": al.get("original_path", w.get("original_path"))}
         was, wordt = tel(k["rijen"]), tel(straks)
         for soort in wordt:
-            if wordt[soort] > GRENZEN[soort] and wordt[soort] > was[soort]:
+            if wordt[soort] > GRENZEN[soort] * (2 if weg else 1) and wordt[soort] > was[soort]:
                 return 413, {"error": TE_VEEL[soort], "code": "storage_full", "limit": soort}
         k["paginas"].pop(lichaam["tab"], None)              # de nieuwste achteraan; de server onthoudt de laatste tien
-        k.update(rijen=straks, rev=rev, paginas=dict([*k["paginas"].items(), (lichaam["tab"], lichaam["nr"])][-10:]))
-        return 200, {"rev": rev, "used": wordt}
+        k.update(rijen=straks, rev=rev, paginas=dict([*k["paginas"].items(), (lichaam["tab"], (lichaam["nr"], rev))][-10:]))
+        return 200, {"rev": rev, "used": gebruikt(), **extra}
 
     # ----- mail -----
     def _begin_post(self):

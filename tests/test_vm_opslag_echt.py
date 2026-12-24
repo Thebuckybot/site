@@ -61,8 +61,13 @@ def vraag(adres, methode, pad, lichaam=None, token=None):
 
 
 def in_db(backend, account):
-    """pad -> inhoud van wat er van dit account in de tabel staat."""
-    return {r["path"]: r["content"] for r in backend.rijen("SELECT path, content FROM vm_files WHERE user_id = %s", int(account["id"]))}
+    """pad -> inhoud van wat er van dit account in de tabel staat, op zijn eigen plek."""
+    return {r["path"]: r["content"] for r in backend.rijen("SELECT path, content FROM vm_files WHERE user_id = %s AND path NOT LIKE 'trash/%%'", int(account["id"]))}
+
+
+def in_de_bak(backend, account):
+    """Wat er van dit account in de prullenbak ligt: (waar het stond, soort, inhoud), van oud naar nieuw."""
+    return [(r["original_path"], r["kind"], r["content"]) for r in backend.rijen("SELECT original_path, kind, content FROM vm_files WHERE user_id = %s AND path LIKE 'trash/%%' ORDER BY trashed_at, path", int(account["id"]))]
 
 
 def aantallen(backend, account):
@@ -76,6 +81,11 @@ def _tekst(pad, inhoud="x", rev=0):
     return {"path": pad, "kind": "text", "content": inhoud, "executable": False, "rev": rev}
 
 
+def _weg(pad, van=None, soort="text", inhoud="", rev=0):
+    """Een rij in de prullenbak; `van` is waar het stond."""
+    return {**_tekst(pad, inhoud, rev), "kind": soort, **({"original_path": van} if van else {})}
+
+
 _KEUZE = {"save": True, "text_version": data.TEKSTVERSIE, "age_16": True}
 STAPPEN = [
     ("GET", "storage", None, 200), ("GET", "files", None, 403), ("GET", "settings", None, 200),
@@ -83,6 +93,10 @@ STAPPEN = [
     ("POST", "files", {"changes": [_tekst("~/a.txt", "een\u00e9n"), {"path": "~/m", "kind": "dir", "content": "", "executable": False, "rev": 0}, {"path": "~/mission.txt", "kind": "gone", "content": "", "executable": False, "rev": 0}]}, 200),
     ("GET", "files", None, 200), ("GET", "storage", None, 200),
     ("POST", "files", {"changes": [_tekst("~/a.txt", "twee"), _tekst("~/c.txt")]}, 409),
+    # Een tab die weggaat: wat botst komt ernaast. Een getal of een woord is geen ja.
+    ("POST", "files", {"tab": "telefoon2", "leaving": True, "changes": [_tekst("~/a.txt", "twee"), _tekst("~/c.txt"), {"path": "~/m", "kind": None, "rev": 1}]}, 200), ("GET", "files", None, 200),
+    ("POST", "files", {"tab": "telefoon3", "leaving": True, "changes": [_tekst("~/a.txt", "een\u00e9n")]}, 200),
+    ("POST", "files", {"leaving": 1, "changes": [_tekst("~/a.txt", "twee")]}, 400), ("POST", "files", {"leaving": None, "changes": [_tekst("~/a.txt", "twee")]}, 400),
     ("POST", "files", {"nr": 1, "changes": [_tekst("~/te laat.txt")]}, 409), ("POST", "files", {"nr": None, "changes": [_tekst("~/zonder nummer.txt")]}, 400),
     ("POST", "files", {"rev": 1, "changes": [_tekst("~/van voor de keuze.txt")]}, 409), ("POST", "files", {"rev": None, "changes": [_tekst("~/zonder stand.txt")]}, 400),
     ("POST", "files", {"changes": [{"path": "~/weg.txt", "kind": None, "rev": 7}]}, 200),
@@ -92,6 +106,15 @@ STAPPEN = [
     ("POST", "files", {"changes": [_tekst("~/s.txt", "-----BEGIN PRIVATE KEY-----")]}, 400),
     ("POST", "files", {"changes": [_tekst(f"~/m/{i}.txt") for i in range(100)]}, 413),
     ("POST", "files", {"changes": [{"path": f"~/m{i}", "kind": "dir", "content": "", "executable": False, "rev": 0} for i in range(40)]}, 413),
+    # De prullenbak: een bestand, een beginbestand en een map met iets erin. Daarna wat niet mag.
+    ("POST", "files", {"changes": [_weg("trash/aaaaaaaa", "~/z.txt", inhoud="weg\u00e9"), _weg("trash/aaaaaaab", "~/readme.txt", "start"), _weg("trash/aaaaaaac", "/projects/w", "dir"), _weg("trash/aaaaaaac/in.txt", inhoud="binnen")]}, 200),
+    ("GET", "files", None, 200), ("GET", "storage", None, 200),
+    *[("POST", "files", {"changes": [w]}, 400) for w in (
+        _weg("trash/aaaaaaad"), _weg("trash/aaaaaaad", "/system/x"), _weg("trash/aaaaaaad", "~/../x"), _weg("trash/aaaaaaad", "trash/aaaaaaaa"), _weg("trash/aaaaaaad", "~/x", "gone"),
+        _weg("trash/AAAAAAAD", "~/x"), _weg("trash/kort", "~/x"), _weg("trash", "~/x"), _weg("trash/aaaaaaaa/../x"), _weg("trash/aaaaaaac/x.txt", "~/x"), _weg("~/x", soort="start"), _weg("~/x", "~/y"))],
+    ("POST", "files", {"changes": [_weg("trash/aaaaaaaa", "~/z.txt", inhoud="anders")]}, 409), ("POST", "files", {"changes": [_weg("trash/aaaaaaaa/x")]}, 409),
+    ("POST", "files", {"changes": [{"path": "trash/zzzzzzzz", "kind": None, "rev": 7}]}, 200),
+    ("PATCH", "settings", {"set": {"files.pins": ["~/m", "/projects"]}}, 200), ("PATCH", "settings", {"set": {"files.pins": []}}, 200),
     ("PATCH", "settings", {"set": {"personalisation.mode": "light"}}, 200), ("GET", "settings", None, 200), ("PATCH", "settings", {"set": {"personalisation.mode": "dark"}}, 200),
     ("GET", "storage/export", None, 200), ("DELETE", "storage", None, 200), ("GET", "storage", None, 200), ("POST", "files", {"changes": [_tekst("~/a.txt")]}, 403)]
 
@@ -99,7 +122,7 @@ STAPPEN = [
 def test_de_testserver_antwoordt_zoals_de_echte_backend(backend):
     """De browsertests draaien tegen een nagebootste opslag. Dat bewijst alleen iets als die hetzelfde zegt: status, code, tekst en vorm."""
     def kaal(x, sleutel=None):
-        if sleutel in ("since", "updated_at", "rev"):
+        if sleutel in ("since", "updated_at", "trashed_at", "rev"):
             return type(x).__name__
         if isinstance(x, dict):
             return {k: kaal(v, k) for k, v in x.items()}
@@ -175,6 +198,64 @@ def test_twee_apparaten_tegelijk(als, backend):
     assert in_db(backend, mara)["~/plan.txt"] == "van de telefoon\n"
     balk.get_by_role("button", name="Keep mine").click()
     wacht(laptop, lambda: in_db(backend, mara)["~/plan.txt"] == "van de laptop\n")
+    # Nu gaat de laptop dicht voor hij weet dat de telefoon er weer iets in zette. Dan is er niemand om te kiezen, en blijven ze allebei.
+    telefoon.binnen()
+    schrijf(telefoon, "~/plan.txt", "nog eens de telefoon")
+    wacht(telefoon, lambda: in_db(backend, mara)["~/plan.txt"] == "nog eens de telefoon\n")
+    schrijf(laptop, "~/los.txt", "eerst dit")
+    wacht(laptop, lambda: "~/los.txt" in in_db(backend, mara))
+    schrijf(laptop, "~/plan.txt", "vlak voor het sluiten")
+    laptop.pg.goto("about:blank")
+    wacht(telefoon, lambda: in_db(backend, mara).get("~/plan (2).txt") == "vlak voor het sluiten\n")
+    assert in_db(backend, mara)["~/plan.txt"] == "nog eens de telefoon\n"
+
+
+def test_de_prullenbak_en_vastgezette_mappen_via_de_echte_server(als, backend):
+    """Weggooien, herladen, terugzetten en voorgoed wissen. Wie zelf een verzoek maakt met het nummer van een ander, raakt alleen zichzelf."""
+    mara, joris = backend.account("mara5"), backend.account("joris5")
+    a = als(mara)
+    a.bewaar()
+    schrijf(a, "~/plan.txt", "van mara")
+    a.term("mkdir ~/w/diep", "echo binnen > ~/w/diep/b.txt", "chmod +x ~/w/diep/b.txt")
+    win = a.app("Files")
+    win.get_by_role("button", name="More for w").click()
+    a.pg.get_by_role("menuitem", name="Pin to sidebar").click()
+    a.app("Terminal")
+    a.term("rm ~/plan.txt ~/mission.txt", "rm -r ~/w")
+    wacht(a, lambda: len(in_de_bak(backend, mara)) == 5 and "Saved." in voet(a).inner_text())
+    assert in_db(backend, mara) == {"~/mission.txt": ""}
+    assert sorted(in_de_bak(backend, mara), key=str) == sorted([("~/plan.txt", "text", "van mara\n"), ("~/mission.txt", "start", ""), ("~/w", "dir", ""), (None, "dir", ""), (None, "text", "binnen\n")], key=str)
+    rijen = lambda wie: backend.rijen("SELECT path, rev, trashed_at IS NOT NULL AS weg, TIMESTAMPDIFF(MINUTE, trashed_at, UTC_TIMESTAMP()) AS oud FROM vm_files WHERE user_id = %s ORDER BY path", int(wie["id"]))
+    van_mara = rijen(mara)
+    assert all(r["weg"] == int(r["path"].startswith("trash/")) and (r["oud"] in (0, 1) or not r["weg"]) for r in van_mara), "de tijd komt van de server"
+
+    # Joris kent haar nummers en maakt zelf verzoeken.
+    b = als(joris)
+    b.bewaar()
+    ding = next(r["path"] for r in van_mara if r["path"].startswith("trash/") and r["path"].count("/") == 1)
+    stuur = lambda nr, *w: vraag(backend.adres, "POST", "/api/vm/files", {"tab": "vanjoris", "nr": nr, "rev": 2 ** 40, "changes": list(w)}, joris["token"])[0]
+    assert stuur(1, {"path": ding, "kind": None, "rev": van_mara[0]["rev"]}) in (200, 409)
+    assert stuur(2, {**_tekst(ding), "original_path": "~/gepikt.txt", "trashed_at": "2020-01-01T00:00:00Z"}) in (200, 400)
+    for nr, (pad, oud) in enumerate((("trash/../x", "~/a"), ("trash/aaaaaaaa/../b", None), ("trash/AAAAAAAA", "~/a"), ("trash", "~/a"), ("trash/aaaaaaab", "/system/x"), ("trash/aaaaaaab", "~/../x"), ("trash/aaaaaaab", "trash/aaaaaaaa"), ("trash/aaaaaaab", None), ("~/a.txt", "~/b.txt")), 3):
+        assert stuur(nr, {**_tekst(pad), **({"original_path": oud} if oud else {})}) == 400, (pad, oud)
+    assert rijen(mara) == van_mara, "bij Mara is niets veranderd"
+    assert all(r["path"] == ding and r["oud"] in (0, 1) for r in rijen(joris) if r["weg"]), "en bij Joris staat hooguit dat ene ding, met de tijd van de server"
+
+    # Na herladen ligt alles er nog. De map komt heel terug, met wat eraan ingesteld was, en is weer vastgezet.
+    a.binnen()
+    win = a.app("Files")
+    plekken = win.get_by_role("navigation", name="Places")
+    assert plekken.get_by_role("heading", name="Pinned").count() == 0
+    plekken.get_by_role("button", name="Trash").click()
+    rij = lambda n: win.locator(".os-files-rij", has=a.pg.get_by_role("button", name=n, exact=True))
+    rij("w").click()
+    win.get_by_role("button", name="Restore", exact=True).first.click()
+    wacht(a, lambda: in_db(backend, mara) == {"~/mission.txt": "", "~/w": "", "~/w/diep": "", "~/w/diep/b.txt": "binnen\n"})
+    assert backend.rijen("SELECT executable FROM vm_files WHERE user_id = %s AND path = '~/w/diep/b.txt'", int(mara["id"])) == [{"executable": 1}]
+    assert plekken.get_by_role("heading", name="Pinned").count() == 1
+    win.get_by_role("button", name="Empty Trash").click()
+    a.pg.get_by_role("alertdialog").get_by_role("button", name="Empty Trash").click()
+    wacht(a, lambda: in_de_bak(backend, mara) == [] and "Saved." in voet(a).inner_text())
 
 
 def test_downloaden_en_wissen_terwijl_er_nog_een_tab_openstaat(als, backend):

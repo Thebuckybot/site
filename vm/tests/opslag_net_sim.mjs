@@ -8,15 +8,19 @@
  *   1. op een apparaat verandert er niets vanzelf, en komt er nooit een vraag over een botsing;
  *   2. met twee apparaten verdwijnt er nooit iets dat nog niet bewaard was, tenzij de speler dat zelf koos;
  *   3. zodra het rustig is staat er "Saved.", en toont een nieuw geladen VM precies hetzelfde, op elk apparaat;
- *   4. vraagt de browser niets bij het sluiten, dan is er ook niets weg;
- *   5. is het rustig, dan ligt er niets meer dat nog weg moet, ook niet zonder dat de speler iets doet.
+ *   4. vraagt de browser niets bij het sluiten, dan is er ook niets weg. Met een tweede apparaat erbij staat alles dan nog ergens, ook als ze
+ *      net hetzelfde bestand veranderden, er een verzoek onderweg was of er nog een vraag openstond;
+ *   5. is het rustig, dan ligt er niets meer dat nog weg moet, ook niet zonder dat de speler iets doet;
+ *   6. geen tekst is ineens nergens meer, niet bij de server en niet op een apparaat, tenzij de speler hem zelf overschreef of wiste.
  */
 import assert from "node:assert/strict";
 import { createEventBus } from "../core/eventBus.js";
 import { maakBestanden } from "../shell/seed.js";
 import { maakKluis, maakOpslag } from "../shell/opslag.js";
 import { padFout } from "../shell/vergelijk.js";
-import { GRENS, boom, dobbel, maakHandelingen, maakServer } from "./opslag_hulp.mjs";
+import { maakHandelingen } from "../shell/handelingen.js";
+import { maakPrullenbak } from "../shell/prullenbak.js";
+import { BEGINTEKSTEN, GRENS, boom, dobbel, inApparaat, maakServer, maakSpeler } from "./opslag_hulp.mjs";
 
 /* ---------- de klok: niets wacht echt ---------- */
 let nu = 1e12;
@@ -31,6 +35,8 @@ function zet(op, doe, extra = {}) {
 globalThis.setTimeout = (doe, ms = 0) => zet(nu + Math.max(0, ms), doe);
 globalThis.clearTimeout = (nr) => { agenda = agenda.filter((a) => a.nr !== nr); };
 Date.now = () => nu;
+/** Alles wat een gebeurtenis in gang zette en op niets hoeft te wachten: dat doet de browser af voor er een klok afgaat. */
+const meteen = () => new Promise((klaar) => { setImmediate(klaar); });
 /** Het eerste dat aan de beurt is, en daarna alle beloftes die daardoor klaar zijn. */
 async function tik() {
     assert.ok((tikken += 1) < 5000, "het komt niet tot rust");
@@ -38,7 +44,7 @@ async function tik() {
     agenda.splice(agenda.indexOf(a), 1);
     nu = Math.max(nu, a.op);
     a.doe();
-    await new Promise((klaar) => { setImmediate(klaar); });
+    await meteen();
 }
 
 /* ---------- het netwerk ---------- */
@@ -52,30 +58,38 @@ function maakNet(server, d, verlies) {
         if (pad === "storage") return [200, { saving: methode === "PUT", weg: methode === "DELETE" && server.wis() }];
         if (pad === "settings") return [200, { v: 1, saving: true, s: Object.assign(instellingen, lichaam?.set) }];
         if (methode === "GET") return [200, { rev: server.rev(), files: server.lijst(), used: gebruik(), limits: server.grens }];
-        const r = server.bewaar(lichaam.changes, lichaam.tab, lichaam.nr, lichaam.rev);
+        const r = server.bewaar(lichaam.changes, lichaam.tab, lichaam.nr, lichaam.rev, lichaam.leaving);
+        tel.ernaast += Object.keys(r.beside || {}).length;
         if (r.status !== 200) return [r.status, r.status === 409 ? { error: "This changed on another device.", code: "conflict" } : { error: "Full.", code: "storage_full", limit: "files" }];
-        for (const w of lichaam.changes) historie.set(w.path, (historie.get(w.path) || new Set()).add(w.kind === "text" ? w.content : w.kind));
-        return [200, { rev: r.rev, used: gebruik() }];
+        for (const w of lichaam.changes) for (const p of [w.path, r.beside?.[w.path]]) if (p) historie.set(p, (historie.get(p) || new Set()).add(w.kind === "text" ? w.content : w.kind));
+        return [200, { rev: r.rev, used: gebruik(), ...(r.beside && { beside: r.beside }) }];
     }
-    return { historie, instellingen, verlies, vlug: false, traag(_methode, _kant) { return this.vlug ? 5 : traag(); }, antwoord, d };
+    return { historie, instellingen, verlies, dicht: new Set(), los: 0, vlug: false, traag(_methode, _kant) { return this.vlug ? 5 : traag(); }, antwoord, d };
 }
 globalThis.fetch = (url, { method = "GET", body, signal, keepalive = false } = {}) => new Promise((geef, weiger) => {
     const [, pad] = new URL(url).pathname.split("/api/vm/");
+    const [netwerk, wie] = [net, new URL(url).searchParams.get("user_id")];
+    const weg = () => netwerk.dicht.has(wie);
+    if (weg()) return;
     const lichaam = body && JSON.parse(new TextDecoder().decode(body));
     const pech = () => !net.vlug && net.d.kans() < net.verlies;
+    // Wat de tab mag overleven, is bij elkaar hooguit 64 KB. Wat er niet bij past, weigert de browser meteen.
+    if (keepalive && (netwerk.los += body.length) > 65536) { netwerk.los -= body.length; return void weiger(new TypeError("Failed to fetch")); }
     signal.addEventListener("abort", () => weiger(new Error("te laat")));
-    if (pech()) return void (net.d.kans() < 0.5 && zet(nu + net.traag(method, "heen"), () => weiger(new Error("geen verbinding"))));
+    if (pech()) return void ((netwerk.los -= keepalive ? body.length : 0), net.d.kans() < 0.5 && zet(nu + net.traag(method, "heen"), () => weiger(new Error("geen verbinding"))));
     zet(nu + net.traag(method, "heen"), () => {
+        if (keepalive) netwerk.los -= body.length;
+        if (weg() && !keepalive) return;
         const [status, inhoud] = pech() ? [503, {}] : net.antwoord(method, pad, lichaam);
         const kopie = JSON.parse(JSON.stringify(inhoud));
-        if (!pech()) zet(nu + net.traag(method, "terug"), () => geef({ ok: status < 300, status, json: async () => kopie }));
+        if (!pech()) zet(nu + net.traag(method, "terug"), () => !weg() && geef({ ok: status < 300, status, json: async () => kopie }));
     }, { heen: true, keepalive });
 });
 
 /* ---------- een apparaat ---------- */
 let teller = 0;
 const meldingen = [];
-async function laad(d, naam) {
+async function laad(d, naam, gewist, mag = true) {
     tikken = 0;
     const kluis = maakKluis({ id: naam });
     let bewaard;
@@ -88,41 +102,54 @@ async function laad(d, naam) {
     globalThis.window = globalThis.document = doel;
     const bus = createEventBus();
     const fs = maakBestanden("operator", bus);
-    const opslag = maakOpslag({ fs, bus, kluis, bewaard: { ...bewaard, mag: true }, meld: (tekst) => meldingen.push(tekst), geweigerd: () => assert.fail("de server kent deze speler gewoon") });
+    const bak = maakPrullenbak(bus);
+    const opslag = maakOpslag({ fs, bak, bus, kluis, bewaard: { ...bewaard, mag }, meld: (tekst) => meldingen.push(tekst), geweigerd: () => assert.fail("de server kent deze speler gewoon") });
     const gebeurt = (soort) => {
         globalThis.window = globalThis.document = doel;
         for (const [s, fn] of luistert) if (s === soort) fn();
     };
     const dit = {
-        naam, fs, opslag, gebeurt, anders: false, boom: () => boom(fs), stap: maakHandelingen(fs, d, () => (d.kans() < 0.3 ? `tekst ${Math.floor(d.kans() * 4)}` : `uniek ${teller += 1}`)),
+        naam, fs, bak, opslag, gebeurt, anders: false, boom: () => boom(fs, bak), werk: maakHandelingen(fs, bak),
+        stap: maakSpeler(fs, bak, d, () => (d.kans() < 0.3 ? `tekst ${Math.floor(d.kans() * 4)}` : `uniek ${teller += 1}`), { gewist, bus }),
         zicht(aan) { doel.visibilityState = aan ? "visible" : "hidden"; gebeurt("visibilitychange"); },
-        verborgen: () => doel.visibilityState === "hidden"
+        verborgen: () => doel.visibilityState === "hidden",
+        /** Even naar een andere tab en weer terug. */
+        async even() { for (const aan of [false, true]) { dit.zicht(aan); await meteen(); } }
     };
-    for (const soort of ["fs:node-created", "fs:node-updated", "fs:node-deleted"]) bus.on(soort, () => { dit.anders = true; });
+    for (const soort of ["fs:node-created", "fs:node-updated", "fs:node-deleted", "os:trash"]) bus.on(soort, () => { dit.anders = true; });
     return dit;
 }
+/** De tab is weg. Kleine verzoeken lopen door, en niemand leest het antwoord. Tussen twee berichten van de browser door loopt de pagina gewoon door. */
+async function sluitTab(x, eerst) {
+    for (const wat of eerst) {
+        if (wat === "hidden") x.zicht(false); else x.gebeurt(wat);
+        await meteen();
+    }
+    net.dicht.add(x.naam);
+}
 const alsMap = (regels) => new Map(regels.map((r) => { const i = r.endsWith("/") ? r.length - 1 : r.search(/ [x-] "/); return [r.slice(0, i), r.slice(i + 1)]; }));
-/** Staat er iets dieper dan bewaard kan worden? Dat blijft in de tab, met de reden erbij, en is na herladen dus weg. */
-const teDiep = (x) => [...alsMap(x.boom()).keys()].some((pad) => padFout(pad.replace(x.fs.homePath, "~"))?.startsWith("Folders can be"));
+/** Staat er iets dieper dan bewaard kan worden? Dat blijft in de tab, met de reden erbij, en staat na herladen dus ergens anders. */
+const teDiep = (x) => x.opslag.regel().startsWith("Saved, except") || [...alsMap(x.boom()).keys()].some((pad) => padFout(pad.replace(x.fs.homePath, "~"))?.startsWith("Folders can be"));
 
 const REEKSEN = Number(process.argv[2] || 100);
 const EERSTE = Number(process.argv[3] || 1);
-const tel = { keuzes: 0, vragen: 0, sluiten: 0 };
+const tel = { keuzes: 0, vragen: 0, sluiten: 0, open: 0, ernaast: 0 };
 const begin = performance.now();
 for (let zaad = EERSTE; zaad < EERSTE + REEKSEN; zaad += 1) {
     const d = dobbel(zaad);
-    const server = maakServer(GRENS);
     const alleen = zaad % 2 === 0;
-    const sluit = zaad % 4 === 0;                      // dan gaat er onderweg niets verloren: dat is de belofte die we nakijken
+    const gewist = new Set();
+    const server = maakServer(GRENS, (tekst) => assert.ok(gewist.has(tekst) || (!alleen && BEGINTEKSTEN.has(tekst)), `na een stapel nergens meer bij de server: ${JSON.stringify(tekst)}`));
+    const sluit = zaad % 4 < 2;                        // dan gaat er onderweg niets verloren: dat is de belofte die we nakijken
     agenda = [];
     net = maakNet(server, d, sluit ? 0 : [0, 0.04, 0.15][zaad % 3]);
     try {
-        const allen = [await laad(d, "a")];
-        if (!alleen) allen.push(await laad(d, "b"));
+        const allen = [await laad(d, "a", gewist)];
+        if (!alleen) allen.push(await laad(d, "b", gewist));
         const kies = (x) => { tel.keuzes += 1; x.opslag.losOp(d.kans() < 0.5); };
         /** Een handeling van de speler; `na` onthoudt hoe het er daarna uitziet. */
-        const speler = (x, doe) => { doe(); x.na = x.boom(); x.anders = false; };
-        for (const x of allen) x.na = x.boom();
+        const speler = (x, doe) => { doe(); x.na = x.boom(); x.teksten = inApparaat(x.fs, x.bak); x.anders = false; };
+        for (const x of allen) speler(x, () => {});
         /** Er gebeurde iets zonder de speler. */
         function kijkNa(alles = false) {
             for (const x of allen) {
@@ -133,12 +160,17 @@ for (let zaad = EERSTE; zaad < EERSTE + REEKSEN; zaad += 1) {
                 if (alleen) {
                     assert.deepEqual(is, x.na, "er veranderde iets vanzelf");
                 } else {
+                    const [heeft, daar] = [inApparaat(x.fs, x.bak), server.texten()];
+                    for (const t of x.teksten) assert.ok(heeft.has(t) || daar.has(t) || gewist.has(t) || BEGINTEKSTEN.has(t), `nergens meer: ${JSON.stringify(t)}`);
+                    x.teksten = heeft;
                     const [was, wordt] = [alsMap(x.na), alsMap(is)];
                     for (const [pad, inhoud] of was) {
                         if (wordt.get(pad) === inhoud || pad.startsWith("/system")) continue;
                         const kort = pad.replace(x.fs.homePath, "~");
-                        const tekst = inhoud && JSON.parse(inhoud.slice(2));
-                        assert.ok(!inhoud || !/^(tekst|uniek|was een map|x$)/.test(tekst) || net.historie.get(kort)?.has(tekst), `onbewaard werk weg op ${x.naam}: ${pad} (${tekst})`);
+                        const tekst = inhoud && !inhoud.startsWith("-> ") && JSON.parse(inhoud.slice(2));
+                        // Of het ligt er nu naast, zelf of met de map eromheen, met een nummer erachter: dan was er niemand om te kiezen.
+                        const ernaast = [...wordt].some(([p, i]) => i === inhoud && / \(\d+\)(\.[^./]*)?(\/|$)/.test(p) && was.get(p) !== i);
+                        assert.ok(!inhoud || !/^(tekst|uniek|was een map|x$)/.test(tekst) || net.historie.get(kort)?.has(tekst) || ernaast, `onbewaard werk weg op ${x.naam}: ${pad} (${tekst})`);
                     }
                     x.na = is;
                 }
@@ -149,7 +181,10 @@ for (let zaad = EERSTE; zaad < EERSTE + REEKSEN; zaad += 1) {
             zet(wanneer, () => {
                 const x = d.uit(allen);
                 if (x.verborgen()) x.zicht(true);
-                else if (d.kans() < 0.12) x.zicht(false);
+                else if (d.kans() < 0.12) {
+                    if (d.kans() < 0.3) x.gebeurt("pagehide");      // naar een andere pagina, en straks met de terugknop weer hierheen
+                    x.zicht(false);
+                }
                 else if (x.opslag.botsingen().length && d.kans() < 0.5) speler(x, () => kies(x));
                 else speler(x, x.stap);
             }, { speler: true });
@@ -158,32 +193,38 @@ for (let zaad = EERSTE; zaad < EERSTE + REEKSEN; zaad += 1) {
         kijkNa(true);
 
         if (sluit) {
-            const [x] = allen;
+            const x = d.uit(allen);
             if (x.verborgen()) x.zicht(true);
             speler(x, x.stap);
             for (let n = Math.floor(d.kans() * 4); n > 0 && agenda.length; n -= 1) { await tik(); kijkNa(); }
             if (d.kans() < 0.5) speler(x, x.stap);
             tel.sluiten += 1;
-            if (x.opslag.mist()) { tel.vragen += 1; continue; }
-            x.zicht(false);
-            x.gebeurt("pagehide");
-            const laatste = x.boom();
-            agenda = agenda.filter((a) => a.heen && a.keepalive);      // de tab is weg; alleen kleine verzoeken lopen door
+            const open = x.opslag.botsingen().length > 0;
+            if (x.opslag.mist() && !open) { tel.vragen += 1; continue; }
+            tel.open += Number(open);
+            const [laatste, erop] = [x.boom(), inApparaat(x.fs, x.bak)];
+            await sluitTab(x, d.uit([["pagehide", "hidden"], ["hidden", "pagehide"]]));
             net.vlug = true;
-            while (agenda.some((a) => a.heen)) await tik();
-            const vers = await laad(d, "a");
-            if (server.lijst().length < 90 && !teDiep(x)) assert.deepEqual(vers.boom(), laatste, "zonder vraag gesloten, en toch werk weg");
+            while (agenda.length) await tik();
+            if (!alleen) {
+                if (allen.some(teDiep)) continue;
+                const [daar, ander] = [server.texten(), inApparaat(...["fs", "bak"].map((k) => allen.find((y) => y !== x)[k]))];
+                for (const t of erop) assert.ok(daar.has(t) || ander.has(t) || gewist.has(t) || BEGINTEKSTEN.has(t), `na het sluiten nergens meer: ${JSON.stringify(t)}`);
+                continue;
+            }
+            const vers = await laad(d, "vers");
+            assert.deepEqual(vers.boom(), laatste, "zonder vraag gesloten, en toch werk weg");
             continue;
         }
         // Iedereen is klaar en het netwerk doet het weer.
         net.vlug = true;
-        const rustig = () => { for (const x of allen) assert.ok(x.opslag.botsingen().length || !x.opslag.rest(), `er blijft iets liggen op ${x.naam}, met de regel "${x.opslag.regel()}"`); };
+        const rustig = () => { for (const x of allen) assert.ok(x.opslag.botsingen().length || !x.opslag.rest() || x.opslag.regel().startsWith("Saved, except"), `er blijft iets liggen op ${x.naam}, met de regel "${x.opslag.regel()}"`); };
         for (let ronde = 0; ronde < 6; ronde += 1) {
             for (const x of allen) if (x.opslag.botsingen().length) speler(x, () => kies(x));
             while (agenda.length) { await tik(); kijkNa(); }
             rustig();
             nu += 61000;                               // lang genoeg weg om bij terugkomst weer te kijken wat er staat
-            for (const x of allen) { x.zicht(false); x.zicht(true); }
+            for (const x of allen) await x.even();
             while (agenda.length) { await tik(); kijkNa(); }
             rustig();
         }
@@ -212,8 +253,11 @@ async function tweeApparaten(grens) {
     return {
         a, b, rust,
         zet: (x, naam, tekst = naam) => x.fs.write(`${x.fs.homePath}/${naam}`, tekst, { create: true }),
-        async kijk(x) { nu += 61000; x.zicht(false); x.zicht(true); await rust(); },
-        staat: () => server.lijst().map((w) => w.path).sort().join()
+        async kijk(x) { nu += 61000; await x.even(); await rust(); },
+        /** De tab gaat dicht. Wat al onderweg is komt aan, en niemand leest het antwoord. */
+        async dicht(x, eerst = ["pagehide", "hidden"]) { await sluitTab(x, eerst); await rust(); },
+        staat: () => server.lijst().map((w) => w.path).sort().join(),
+        texten: () => server.lijst().filter((w) => w.kind === "text").map((w) => [w.path.replace(/^trash\/.*/, "trash"), w.content]).sort()
     };
 }
 {
@@ -230,14 +274,30 @@ async function tweeApparaten(grens) {
     assert.equal(b.fs.read(`${b.fs.homePath}/map`).content, "nu een bestand");
 }
 {
-    // Weggooien, en terugzetten terwijl dat weggooien nog onderweg is. Nu sluiten zou het bestand kosten, dus dan vraagt de browser het.
+    // Weggooien, en terugzetten of verder typen terwijl dat nog onderweg is. Ook wie dan sluit, vindt het straks terug zoals het was. Welk van
+    // de twee verzoeken het eerst aankomt maakt niet uit.
+    for (const daarna of ["terug", "anders", null]) {
+        for (const eerst of [[20, 60], [60, 20]]) {
+            const { a, rust, zet, texten, dicht } = await tweeApparaten({});
+            zet(a, "a.txt"); zet(a, "b.txt"); await rust();
+            assert.equal(a.opslag.mist(), false);
+            const heen = [...eerst];
+            net.traag = (_methode, kant) => (kant === "heen" && heen.length ? heen.shift() : 5);
+            a.fs.remove(`${a.fs.homePath}/a.txt`); zet(a, "b.txt", "twee");
+            while (!agenda.some((x) => x.heen)) await tik();
+            if (daarna) { zet(a, "a.txt", daarna === "terug" ? "a.txt" : "iets nieuws"); zet(a, "b.txt", "drie"); }
+            assert.equal(a.opslag.mist(), false, "alles gaat nog mee, dus er valt niets te vragen");
+            await dicht(a);
+            assert.deepEqual(texten(), !daarna ? [["~/b.txt", "twee"]] : [["~/a.txt", daarna === "terug" ? "a.txt" : "iets nieuws"], ["~/b.txt", "drie"]], `${daarna}, ${eerst}`);
+        }
+    }
+}
+{
+    // Wat er samen niet in past, laat de browser vallen zodra de tab weg is. Dan vraagt hij het dus wel.
     const { a, rust, zet } = await tweeApparaten({});
-    zet(a, "a.txt"); await rust();
+    for (const n of ["1", "2", "3"]) zet(a, `${n}.txt`, n.repeat(11000));
     assert.equal(a.opslag.mist(), false);
-    a.fs.remove(`${a.fs.homePath}/a.txt`);
     while (!agenda.some((x) => x.heen)) await tik();
-    assert.equal(a.opslag.mist(), false, "wat al onderweg is, komt ook na het sluiten aan");
-    zet(a, "a.txt");
     assert.equal(a.opslag.mist(), true);
     await rust();
     assert.deepEqual([a.opslag.mist(), a.opslag.regel()], [false, "Saved."]);
@@ -247,7 +307,7 @@ async function tweeApparaten(grens) {
     const { a, rust, zet: maak } = await tweeApparaten({});
     maak(a, "a.txt", "een"); await rust();
     net.traag = (methode, kant) => ({ GET: { heen: 100, terug: 10 }, POST: { heen: 20, terug: 500 } })[methode][kant];
-    nu += 61000; a.zicht(false); a.zicht(true);                    // vraagt een lijst op
+    nu += 61000; await a.even();                                   // vraagt een lijst op
     maak(a, "a.txt", "twee");                                      // gaat na 50 ms weg, en is er eerder dan de lijst gelezen wordt
     zet(nu + 105, () => maak(a, "a.txt", "drie"));
     while (agenda.length) { await tik(); assert.deepEqual(a.opslag.botsingen(), [], "een botsing met jezelf"); }
@@ -255,14 +315,90 @@ async function tweeApparaten(grens) {
 }
 {
     // Je telefoon bewaarde net iets, en deze tab weet dat nog niet. Een nieuw bestand maken en meteen sluiten kost dan ook niets.
-    const { a, b, rust, zet, staat } = await tweeApparaten({});
+    const { a, b, rust, zet, staat, dicht } = await tweeApparaten({});
     zet(b, "telefoon.txt"); await rust();
     zet(a, "laptop.txt");
     assert.equal(a.opslag.mist(), false);
-    a.zicht(false); a.gebeurt("pagehide");
-    agenda = agenda.filter((x) => x.heen && x.keepalive);              // hier is de tab weg
-    while (agenda.length) { const x = agenda.shift(); nu = x.op; x.doe(); agenda = []; }
+    await dicht(a);
     assert.equal(staat(), "~/laptop.txt,~/telefoon.txt");
+}
+{
+    // En is het hetzelfde bestand, dan kan niemand meer kiezen: de tab is weg. Allebei blijven ze dan staan, naast elkaar. Ook als het verzoek
+    // al onderweg was toen de tab dichtging, en ook op een telefoon, waar de pagina eerst uit beeld gaat.
+    for (const onderweg of [false, true]) {
+        for (const eerst of [["pagehide", "hidden"], ["hidden", "pagehide"], []]) {
+            const { a, b, rust, zet, kijk, texten, dicht } = await tweeApparaten({});
+            zet(a, "a.txt", "een"); zet(a, "b.txt"); await rust(); await kijk(b);
+            zet(b, "a.txt", "van b"); await rust();
+            zet(a, "a.txt", "van a"); zet(a, "c.txt"); a.fs.remove(`${a.fs.homePath}/b.txt`);
+            if (onderweg) while (!agenda.some((x) => x.heen)) await tik();
+            assert.equal(a.opslag.mist(), false, "er gaat niets verloren, dus er valt niets te vragen");
+            if (!eerst.length) { a.zicht(false); await meteen(); await rust(); }      // een telefoon zet hem pas na een paar tellen stil, en meldt dat niet
+            await dicht(a, eerst);
+            assert.deepEqual(texten(), [["~/a (2).txt", "van a"], ["~/a.txt", "van b"], ["~/c.txt", "c.txt"]], `${eerst}, onderweg: ${onderweg}`);
+        }
+    }
+}
+{
+    // Is er niets gebotst, dan komt er ook niets bij: het tweede verzoek zegt hetzelfde als het eerste.
+    const { a, rust, zet, texten, dicht } = await tweeApparaten({});
+    zet(a, "a.txt", "een"); await rust();
+    zet(a, "a.txt", "twee"); zet(a, "map.txt");
+    while (!agenda.some((x) => x.heen)) await tik();
+    await dicht(a);
+    assert.deepEqual(texten(), [["~/a.txt", "twee"], ["~/map.txt", "map.txt"]]);
+}
+{
+    // De tab ging alleen uit beeld, en komt terug. Er is dan niets meer te kiezen, en er staat waar jouw versie is.
+    const { a, b, rust, zet, kijk, texten } = await tweeApparaten({});
+    zet(a, "a.txt", "een"); await rust(); await kijk(b);
+    zet(b, "a.txt", "van b"); await rust();
+    zet(a, "a.txt", "van a"); a.zicht(false); await meteen(); await rust(); a.zicht(true); await rust();
+    assert.deepEqual([a.opslag.botsingen(), a.opslag.regel()], [[], "Saved."]);
+    assert.equal(meldingen.at(-1), "a.txt changed on another device too. Your version is a (2).txt.");
+    await kijk(b);
+    for (const x of [a, b]) assert.deepEqual(["a.txt", "a (2).txt"].map((n) => x.fs.read(`${x.fs.homePath}/${n}`).content), ["van b", "van a"], x.naam);
+    assert.deepEqual(texten(), [["~/a (2).txt", "van a"], ["~/a.txt", "van b"]]);
+}
+{
+    // Er stond nog een vraag open toen de tab dichtging, of toen een telefoon hem weggooide zonder iets te zeggen. Wie niet kiest, houdt ze
+    // allebei, ook als de opslag vol is.
+    for (const files of [100, 1]) {
+        for (const eerst of [["pagehide", "hidden"], ["hidden"]]) {
+            const { a, b, rust, zet, kijk, texten, dicht } = await tweeApparaten({ files });
+            zet(a, "a.txt", "een"); await rust(); await kijk(b);
+            zet(b, "a.txt", "van b"); await rust(); zet(a, "a.txt", "van a"); await rust();
+            assert.deepEqual([a.opslag.botsingen().length, a.opslag.mist()], [1, true]);
+            await dicht(a, eerst);
+            assert.deepEqual(texten(), [["~/a (2).txt", "van a"], ["~/a.txt", "van b"]], `${files}, ${eerst}`);
+        }
+    }
+}
+{
+    // Wat door de grens alleen in deze tab staat, komt er door even naar een andere tab te gaan niet alsnog bij.
+    const { a, rust, zet, texten } = await tweeApparaten({ files: 1 });
+    zet(a, "1.txt"); zet(a, "2.txt"); await rust();
+    a.zicht(false); await meteen(); await rust(); a.zicht(true); await rust();
+    assert.deepEqual([texten().length, a.opslag.regel(), a.opslag.mist()], [1, "Saved, except 1 item.", true]);
+}
+{
+    // Het andere apparaat maakte de opslag vol, en deze tab weet dat niet. Bij het sluiten mag het dan een keer over de grens.
+    const { a, b, rust, zet, texten, dicht } = await tweeApparaten({ files: 2 });
+    zet(b, "1.txt"); zet(b, "2.txt"); await rust();
+    zet(a, "3.txt");
+    assert.equal(a.opslag.mist(), false);
+    await dicht(a);
+    assert.deepEqual(texten().map(([p]) => p), ["~/1.txt", "~/2.txt", "~/3.txt"]);
+}
+{
+    // Bewaren staat stil omdat dit account niet meer 16+ is. Wat je dan nog verandert staat alleen in deze tab, dus sluiten en uitloggen vragen het.
+    const d = dobbel(1);
+    agenda = [];
+    net = maakNet(maakServer(GRENS), d, 0);
+    const a = await laad(d, "a", undefined, false);
+    assert.deepEqual([a.opslag.stand(), a.opslag.mist(), a.opslag.rest()], ["pauze", false, false]);
+    a.fs.write(`${a.fs.homePath}/a.txt`, "x", { create: true });
+    assert.deepEqual([a.opslag.mist(), a.opslag.rest()], [true, true]);
 }
 {
     // Een verzoek blijft hangen, de browser geeft het op, en de speler gooit het bestand weer weg. Komt het eerste dan alsnog aan, dan is
@@ -305,8 +441,7 @@ async function tweeApparaten(grens) {
     maak(a, "a.txt"); await rust();
     maak(a, "b.txt");
     assert.equal(agenda.some((x) => x.heen), false, "de tweede wacht nog op de klok");
-    a.zicht(false);
-    await new Promise((klaar) => { setImmediate(klaar); });          // wat al begonnen was, maakt de browser nog af
+    a.zicht(false); await meteen();
     agenda = agenda.filter((x) => x.heen);
     while (agenda.length) await tik();
     assert.equal(staat(), "~/a.txt,~/b.txt");
@@ -324,15 +459,17 @@ async function tweeApparaten(grens) {
     // Vol. Maakt een ander apparaat plek, dan gaat wat achterbleef vanzelf mee zodra deze tab weer bekeken wordt.
     const { a, b, rust, zet, kijk, staat } = await tweeApparaten({ files: 2 });
     zet(a, "1.txt"); zet(a, "2.txt"); await rust();
+    assert.deepEqual([a.opslag.mist(), a.opslag.rest()], [false, false]);
     zet(a, "3.txt"); await rust();
     assert.equal(a.opslag.regel(), "Saved, except 1 item.");
+    assert.deepEqual([a.opslag.mist(), a.opslag.rest()], [true, true], "sluiten of uitloggen kost 3.txt, en niemand vraagt iets");
     assert.match(meldingen.at(-1), /^3\.txt is only kept in this tab\. Your storage is full \(2 files\)/);
     await kijk(b);
     b.fs.remove(`${b.fs.homePath}/1.txt`); await rust();
     assert.equal(staat(), "~/2.txt");
     await kijk(a);
     assert.equal(staat(), "~/2.txt,~/3.txt");
-    assert.equal(a.opslag.regel(), "Saved.");
+    assert.deepEqual([a.opslag.regel(), a.opslag.mist(), a.opslag.rest()], ["Saved.", false, false]);
 }
-assert.ok(REEKSEN < 100 || (tel.keuzes > REEKSEN / 10 && tel.vragen > 0 && tel.vragen < tel.sluiten * 0.8), `dit bewijst te weinig: ${JSON.stringify(tel)}`);
-console.log(`netwerk: ${REEKSEN} reeksen goed, ${tel.keuzes} keuzes bij een botsing, ${tel.sluiten} keer gesloten waarvan ${tel.vragen} met een vraag, ${Math.round(performance.now() - begin)} ms`);
+assert.ok(REEKSEN < 100 || (tel.keuzes > REEKSEN / 10 && tel.vragen > 0 && tel.vragen < tel.sluiten * 0.8 && tel.open > 0 && tel.ernaast > 0), `dit bewijst te weinig: ${JSON.stringify(tel)}`);
+console.log(`netwerk: ${REEKSEN} reeksen goed, ${tel.keuzes} keuzes bij een botsing, ${tel.sluiten} keer gesloten waarvan ${tel.vragen} met een vraag en ${tel.open} met een open botsing, ${tel.ernaast} keer ernaast gelegd, ${Math.round(performance.now() - begin)} ms`);

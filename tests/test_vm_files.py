@@ -266,11 +266,11 @@ def test_het_menu_noemt_alleen_wat_hier_iets_doet(tab):
     t = tab()
     pg = t.binnen()
     win = t.app("Files")
-    assert menu(win, "readme.txt") == ["Open", "Preview", "Rename", "Delete", "Copy path", "Properties"]
+    assert menu(win, "readme.txt") == ["Open", "Preview", "Cut", "Copy", "Rename", "Move to...", "Move to Trash", "Copy path", "Properties"]
     assert win.locator(".is-gekozen").inner_text().startswith("readme.txt")
     pg.keyboard.press("Escape")
     assert pg.evaluate(ACTIEF) == "readme.txt", "de focus gaat terug naar het bestand"
-    assert menu(win, "Documents") == ["Open", "Open in new tab", "Open in Terminal", "Rename", "Delete", "Copy path", "Properties"]
+    assert menu(win, "Documents") == ["Open", "Open in new tab", "Open in Terminal", "Cut", "Copy", "Rename", "Move to...", "Move to Trash", "Copy path", "Properties"]
     pg.keyboard.press("Escape")
     plek(win, "Projects")
     win.locator(".os-files-naam", has_text="scripts").dblclick()
@@ -280,7 +280,7 @@ def test_het_menu_noemt_alleen_wat_hier_iets_doet(tab):
     r = lijst.bounding_box()
     plek(win, "Home")
     pg.mouse.click(r["x"] + 60, r["y"] + r["height"] - 20, button="right")
-    assert [m.strip() for m in pg.locator(".os-menu [role=menuitem]").all_inner_texts()] == ["New folder", "New file", "Sort by", "View", "Open in Terminal", "Properties"]
+    assert [m.strip() for m in pg.locator(".os-menu [role=menuitem]").all_inner_texts()] == ["New folder", "New file", "Sort by", "View", "Select all", "Open in Terminal", "Properties"]
     pg.get_by_role("menuitem", name="Sort by").click()
     pg.get_by_role("menuitemradio", name="Z to A").click()
     assert namen(win) == ["Documents", "Desktop", "readme.txt", "mission.txt"]
@@ -294,8 +294,8 @@ def test_wat_van_het_systeem_is_heeft_geen_hernoemen_en_verwijderen(tab):
     t = tab()
     pg = t.binnen()
     win = t.app("Files")
-    assert menu(win, "Desktop") == ["Open", "Open in new tab", "Open in Terminal", "Copy path", "Properties"]
-    assert pg.locator(".os-menu [role=separator]").count() == 1, "geen twee lijnen achter elkaar"
+    assert menu(win, "Desktop") == ["Open", "Open in new tab", "Open in Terminal", "Copy", "Copy path", "Properties"]
+    assert pg.locator(".os-menu [role=separator]").count() == 2, "geen twee lijnen achter elkaar"
     pg.keyboard.press("Escape")
     for toets in ("F2", "Delete"):
         pg.keyboard.press(toets)
@@ -568,12 +568,12 @@ def test_een_andere_naam_is_geen_andere_datum(tab):
     assert datum("scripts") == datum("README.md") == "01 Dec"
     win.get_by_role("button", name="scripts", exact=True).focus()
     pg.keyboard.press("F2")
-    win.get_by_label("Name").fill("tools")
+    win.get_by_role("textbox", name="Name").fill("tools")
     pg.keyboard.press("Enter")
     assert datum("tools") == "01 Dec"
     win.get_by_role("button", name="README.md", exact=True).focus()
     pg.keyboard.press("Delete")
-    pg.locator(".os-toast").get_by_role("button", name="Undo").click()
+    pg.locator(".os-toast", has_text="Moved README.md to the Trash.").get_by_role("button", name="Undo").click()
     win.get_by_role("button", name="README.md", exact=True).wait_for()
     assert datum("README.md") == "01 Dec"
     kies(win, "Filter", "Modified today")
@@ -672,7 +672,11 @@ def test_een_naam_of_een_bestand_wordt_nooit_opmaak(tab):
     assert boos in win.locator(".os-kruimels").inner_text()
     win.get_by_role("button", name="Parent folder").click()
     menu(win, f"{boos}.md")
-    pg.get_by_role("menuitem", name="Delete").click()
+    pg.get_by_role("menuitem", name="Move to Trash").click()
+    plek(win, "Trash")
+    assert namen(win) == [f"{boos}.md"]
+    win.get_by_role("button", name=f"{boos}.md", exact=True).click()
+    win.get_by_role("group", name="Contents").wait_for()
     pg.wait_for_timeout(200)
     assert pg.evaluate("() => [window.__raak, document.querySelectorAll('.os-files img, .os-toast img, .os-paneel img, .os-files a[href^=javascript]').length]") == [0, 0]
 
@@ -699,11 +703,10 @@ def test_een_naam_uit_javascript_is_gewoon_een_naam(tab):
     for vorm in ("Tiles", "List", "Details"):
         kies(win, "View", vorm)
     for n in VAN_JS:
-        assert menu(win, f"a.{n}") == ["Open", "Preview", "Rename", "Delete", "Copy path", "Properties"], "geen script, dus geen Run"
+        assert menu(win, f"a.{n}") == ["Open", "Preview", "Cut", "Copy", "Rename", "Move to...", "Move to Trash", "Copy path", "Properties"], "geen script, dus geen Run"
         pg.get_by_role("menuitem", name="Properties").click()
         assert "Type File" in " ".join(pg.get_by_role("dialog", name=f"Properties of a.{n}").inner_text().split())
         pg.keyboard.press("Escape")
-        win.get_by_role("button", name=f"a.{n}", exact=True).click()
         assert win.get_by_role("group", name="Contents").inner_text().strip() == n
         assert menu(win, n)[0] == "Open"
         pg.get_by_role("menuitem", name="Open", exact=True).click()

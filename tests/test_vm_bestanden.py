@@ -53,7 +53,7 @@ def test_files_heeft_plekken_een_pad_omhoog_en_tegels(tab):
     pg = t.binnen()
     win = t.app("Files")
     plekken = win.get_by_role("navigation", name="Places")
-    assert plekken.get_by_role("button").all_inner_texts() == ["Home", "Desktop", "Documents", "Downloads", "Logs", "Mail", "Projects", "Targets", "System", "Bucky VM"]
+    assert plekken.get_by_role("button").all_inner_texts() == ["Home", "Desktop", "Documents", "Trash", "Downloads", "Logs", "Mail", "Projects", "Targets", "System", "Bucky VM"]
     plekken.get_by_role("button", name="Projects").click()
     win.locator(".os-files-naam", has_text="scripts").dblclick()
     pad = win.get_by_role("navigation", name="Folder path")
@@ -179,7 +179,7 @@ def test_wat_van_het_systeem_is_kan_niet_weg(tab):
     win.get_by_role("navigation", name="Places").get_by_role("button", name="System").click()
     assert win.get_by_role("button", name="New", exact=True).is_disabled()
     t.app("Terminal")
-    for r, mis in (("rm /system", "in use by the system"), ("touch /system/x", "read only"), ("mkdir /system/x", "read only"), ("echo x > /system/x", "read only"), ("mv /system ~/s", ""), ("rm ~", "in use by the system")):
+    for r, mis in (("rm -r /system", "that belongs to the system"), ("touch /system/x", "read only"), ("mkdir /system/x", "read only"), ("echo x > /system/x", "read only"), ("mv /system ~/s", "belongs to the system"), ("rm -r ~", "that belongs to the system")):
         uit = antwoord(t, r)
         assert mis in uit and uit, r
     assert "system/" in antwoord(t, "ls /")

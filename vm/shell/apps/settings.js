@@ -7,7 +7,8 @@ import { grootte } from "../status.js";
 
 const TOETSEN = [
     ["Windows + arrows", "Snap, maximise or minimise the window"], ["Alt + ]", "Next window"], ["Alt + [", "Previous window"], ["Esc", "Close a menu or panel"],
-    ["F2", "Rename in Files"], ["Ctrl + S", "Save in BuckyCode"], ["Ctrl + Enter", "Run the script in BuckyCode"], ["Tab", "Complete a name in Terminal"]
+    ["F2", "Rename in Files"], ["Delete", "Move to the Trash in Files"], ["Ctrl + X, C, V", "Cut, copy and paste in Files"], ["Ctrl + A", "Select all in Files"], ["Ctrl + Z", "Undo in Files"],
+    ["Ctrl + S", "Save in BuckyCode"], ["Ctrl + Enter", "Run the script in BuckyCode"], ["Tab", "Complete a command or path in Terminal"]
 ];
 
 /** Een bestand uit de browser zelf, zonder dat het langs een server gaat. */
@@ -74,7 +75,7 @@ function maakBewaren({ opslag, kluis, uiterlijk, meld }) {
             if (focus) weg.focus({ preventScroll: true });
         };
         function zeker() {
-            const vraag = h("p", { tabindex: "-1", text: "Delete every file, folder and setting that Bucky keeps for your VM? There is no way back. What is open in this tab stays until you close it." });
+            const vraag = h("p", { tabindex: "-1", text: "Delete every file, folder and setting that Bucky keeps for your VM, and what is in the Trash? There is no way back. What is open in this tab stays until you close it." });
             acties.replaceChildren(vraag, knop("Delete it all", "trash", (b) => wacht(b, async () => {
                 const mis = await opslag.wis();
                 if (mis) return void meld(mis);
@@ -84,7 +85,7 @@ function maakBewaren({ opslag, kluis, uiterlijk, meld }) {
             vraag.focus({ preventScroll: true });
         }
         gewoon(false);
-        naar(h("p", { text: opslag.stand() === "aan" ? "The files and folders you make or change are saved with your Bucky account, and so are your settings."
+        naar(h("p", { text: opslag.stand() === "aan" ? "The files and folders you make or change are saved with your Bucky account, and so are your settings. What is in the Trash counts too, and is deleted after 30 days."
             : "Saving is for players aged 16 or older, so nothing new is saved. What you saved before stays for 30 days." }), cijfers, acties);
     }
     function teken() {

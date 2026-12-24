@@ -34,7 +34,13 @@ def wacht(t, klopt, s=6.0):
 def bewaard(t):
     """Wat er nu bij de server staat: pad -> inhoud (`None` voor een map, `False` voor een weggegooid beginbestand). `echo` zet er een enter achter."""
     rijen = t.stand.wereld.kluis(t.stand.gebruiker)["rijen"].values()
-    return {r["path"]: {"text": r["content"].removesuffix("\n"), "dir": None, "gone": False}[r["kind"]] for r in rijen}
+    return {r["path"]: {"text": r["content"].removesuffix("\n"), "dir": None, "gone": False}[r["kind"]] for r in rijen if not r["path"].startswith("trash/")}
+
+
+def weggegooid(t):
+    """Wat er bij de server in de prullenbak ligt: waar het stond -> inhoud (`None` voor een map, `False` voor een beginbestand)."""
+    rijen = t.stand.wereld.kluis(t.stand.gebruiker)["rijen"].values()
+    return {r["original_path"]: {"text": r["content"].removesuffix("\n"), "dir": None, "start": False}[r["kind"]] for r in rijen if r.get("original_path")}
 
 
 def schrijf(t, pad, tekst):
@@ -44,6 +50,14 @@ def schrijf(t, pad, tekst):
     veld = t.win("terminal").locator(".os-term-rij input")
     veld.fill(f"echo '{tekst}' > {pad}")
     veld.press("Enter")
+
+
+def leeg_de_bak(t):
+    """Trash leegmaken in Files. Pas dan is er weer plaats: wat erin ligt telt mee."""
+    win = t.app("Files")
+    win.get_by_role("navigation", name="Places").get_by_role("button", name="Trash").click()
+    win.get_by_role("button", name="Empty Trash").click()
+    t.pg.get_by_role("alertdialog", name="Empty the Trash?").get_by_role("button", name="Empty Trash").click()
 
 
 def draai(t, bron, kop="Output"):
@@ -203,6 +217,7 @@ def test_alles_staat_er_na_herladen_weer(tab):
     wacht(t, lambda: "/projects/exports/klaar.txt" in bewaard(t))
     assert bewaard(t) == {"~/work": None, "~/work/plans": None, "~/work/plans/empty.txt": "", "~/work/notes.txt": "eerste regel", "~/readme.txt": "een beginbestand, nu van mij",
                            "~/mission.txt": False, "/projects/exports/klaar.txt": ""}
+    assert weggegooid(t) == {"~/mission.txt": False}
     assert t.stand.wereld.kluis(data.OPERATOR)["rijen"]["~/work/notes.txt"]["executable"] is True
     wacht(t, lambda: "Saved." in voet(t).inner_text())
     aantal = len(verzoeken(t))
@@ -395,6 +410,36 @@ def test_op_twee_apparaten_hetzelfde_bestand(tab, knop, wint):
     assert lees(laptop, "~/plan.txt") == wint
 
 
+@pytest.mark.parametrize("er_staat_een_vraag", [False, True])
+def test_dichtdoen_met_een_botsing_houdt_allebei_de_versies(tab, er_staat_een_vraag):
+    """De telefoon bewaarde net iets in hetzelfde bestand. Als de tab weg is kan niemand meer kiezen. Alleen een vraag die er al stond, houdt
+    het sluiten tegen; wie dan toch gaat, houdt ze ook allebei."""
+    laptop = tab()
+    laptop.bewaar()
+    schrijf(laptop, "~/plan.txt", "samen")
+    wacht(laptop, lambda: bewaard(laptop))
+    telefoon = tab(390, 844, bij=laptop)
+    telefoon.binnen()
+    schrijf(telefoon, "~/plan.txt", "van de telefoon")
+    wacht(telefoon, lambda: bewaard(telefoon)["~/plan.txt"] == "van de telefoon")
+    vragen = []
+    laptop.pg.on("dialog", lambda d: (vragen.append(d.type), d.accept()))
+    if er_staat_een_vraag:
+        schrijf(laptop, "~/plan.txt", "van de laptop")
+        laptop.pg.locator(".os-botsing").wait_for()
+    else:
+        schrijf(laptop, "~/los.txt", "eerst dit")
+        wacht(laptop, lambda: "~/los.txt" in bewaard(laptop))
+        schrijf(laptop, "~/plan.txt", "van de laptop")          # binnen de twee seconden daarna, dus dit ligt er nog als de tab dichtgaat
+    laptop.pg.goto("about:blank")
+    wacht(telefoon, lambda: "~/plan (2).txt" in bewaard(telefoon))
+    assert vragen == (["beforeunload"] if er_staat_een_vraag else [])
+    laptop.binnen()
+    laptop.app("Terminal")
+    assert (lees(laptop, "~/plan.txt"), lees(laptop, "'~/plan (2).txt'")) == ("van de telefoon", "van de laptop")
+    assert laptop.pg.locator(".os-botsing").is_hidden() and "~/plan (3).txt" not in bewaard(laptop)
+
+
 def test_het_andere_apparaat_loopt_bij_als_je_ernaar_terugkeert(tab):
     a = tab()
     a.bewaar()
@@ -533,7 +578,7 @@ def test_buckycode_zegt_eerlijk_dat_een_bestand_alleen_in_deze_tab_staat(tab):
         wacht(t, lambda: stand.inner_text() == zin and bewaard(t).get("~/groot.txt") == server)
 
 
-def test_vol_is_vol_en_weggooien_maakt_plaats(tab):
+def test_vol_is_vol_en_de_prullenbak_legen_maakt_plaats(tab):
     t = tab()
     t.bewaar()
     draai(t, 'for i in range(101):\n    bucky.files.write("/projects/exports/f" + str(100 + i) + ".txt", "x")')
@@ -542,8 +587,12 @@ def test_vol_is_vol_en_weggooien_maakt_plaats(tab):
     assert len(bewaard(t)) == 100, "100 bestanden, het script meegeteld"
     t.app("Terminal")
     t.term("rm /projects/exports/f100.txt", "rm /projects/exports/f101.txt")
+    wacht(t, lambda: weggegooid(t) == {"/projects/exports/f100.txt": "x", "/projects/exports/f101.txt": "x"})
+    wacht(t, lambda: "Saved, except 2 items." in regel.inner_text())
+    assert len(bewaard(t)) == 98, "in de prullenbak telt het nog mee"
+    leeg_de_bak(t)
     wacht(t, lambda: "Saved." in regel.inner_text())
-    assert len(bewaard(t)) == 100 and "/projects/exports/f200.txt" in bewaard(t)
+    assert len(bewaard(t)) == 100 and "/projects/exports/f200.txt" in bewaard(t) and weggegooid(t) == {}
 
 
 def test_een_script_dat_de_schijf_volschrijft_legt_de_tab_niet_stil(tab):
@@ -563,8 +612,13 @@ def test_een_script_dat_de_schijf_volschrijft_legt_de_tab_niet_stil(tab):
     wacht(t, lambda: sum(v is not None for v in bewaard(t).values()) == 100)
     wacht(t, lambda: "Saved, except" in voet(t).inner_text())
     assert "Your storage is full (100 files)." in t.win("files").inner_text() or pg.get_by_text("only kept in this tab").count()
-    t.term("rm ~/Documents", "touch ~/extra.txt")
+    # De map past niet in haar geheel in de prullenbak van de server. Tot hij hier leeg is, blijft daar staan wat er stond.
+    t.term("rm -r ~/Documents", "touch ~/extra.txt")
+    wacht(t, lambda: "Saved, except" in voet(t).inner_text())
+    assert sum(v is not None for v in bewaard(t).values()) == 100 and weggegooid(t) == {}
+    leeg_de_bak(t)
     wacht(t, lambda: "~/extra.txt" in bewaard(t) and "Saved." in voet(t).inner_text())
+    assert not any(p.startswith("~/Documents/n") for p in bewaard(t))
 
 
 def test_een_script_met_heel_grote_bestanden_zet_het_tabblad_niet_stil(tab):

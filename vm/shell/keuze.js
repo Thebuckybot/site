@@ -21,7 +21,7 @@ export function maakKeuze({ gevraagd, bewaar, gast }) {
     } }, h("span", { text: "Save my workstation" }));
     return h("div", { class: "os-keuze" },
         h("ul", {},
-            h("li", { text: "We save the files and folders you make or change, and your settings." }),
+            h("li", { text: "We save the files and folders you make or change, and your settings. What you delete stays in your Trash for 30 days, or until you empty it." }),
             h("li", { text: "They are stored with your Bucky account. No other player can see them. Do not put real passwords in them." }),
             h("li", { text: "Download or delete everything in Settings, whenever you like. After 12 months without a visit it is deleted." })),
         vink && h("label", { class: "os-vink" }, vink, h("i", { "aria-hidden": "true" }), h("span", { text: "I am 16 or older" })),

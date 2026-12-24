@@ -12,7 +12,8 @@ Esc                  close a menu or panel
 Ctrl + S             save in BuckyCode
 Ctrl + Enter         run the script in BuckyCode
 Up and Down          earlier commands in Terminal
-Tab                  complete a name in Terminal, indent in BuckyCode
+Tab                  complete a command or path in Terminal,
+                     indent in BuckyCode
 
 In Files
 Enter                open
@@ -20,9 +21,15 @@ Space                look inside without opening
 Backspace            one folder up
 /                    search this folder
 F2                   rename
-Delete               delete
+Delete               move to the Trash
+Ctrl + X, C and V    cut, copy and paste
+Ctrl + A             select all
+Shift + arrow        select more
+Ctrl + Space         add or remove one
+Ctrl + Z             undo
 Alt + Enter          properties
 
+On a Mac, Cmd works like Ctrl.
 Every window also has a menu, left of its title, to move, size and
 snap it without a mouse.
 `;
@@ -50,9 +57,13 @@ export function maakBestanden(username, bus) {
     };
     dateer(fs.get("/"));
     // /system is alleen om te lezen, ook voor een script. Files en Terminal zeggen dat al voordat je het probeert.
-    for (const doe of ["write", "mkdir", "touch", "remove", "graft", "setFlag", "move"]) {
+    const alleenLezen = (paden) => paden.some((p) => dicht(fs, p)) && { ok: false, error: "/system is read only" };
+    for (const doe of ["write", "mkdir", "touch", "remove", "graft", "setFlag"]) {
         const echt = fs[doe];
-        fs[doe] = (pad, ...rest) => (dicht(fs, pad) || (doe === "move" && dicht(fs, rest[0])) ? { ok: false, error: "/system is read only" } : echt(pad, ...rest));
+        fs[doe] = (pad, ...rest) => alleenLezen([pad]) || echt(pad, ...rest);
     }
+    const { copy, move } = fs;
+    fs.copy = (van, naar) => alleenLezen([naar]) || copy(van, naar);
+    fs.move = (van, naar) => alleenLezen([van, naar]) || move(van, naar);
     return fs;
 }

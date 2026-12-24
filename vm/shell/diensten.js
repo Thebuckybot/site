@@ -10,6 +10,7 @@ import { gatewayClient } from "../core/gatewayClient.js";
 import { setHtmlWriter } from "../core/htmlSink.js";
 import { zetHtml } from "./brug.js";
 import { haalModule } from "./haal.js";
+import { maakSchijf } from "./schijf.js";
 
 /** Zegt de server tegen een app dat de sessie weg is, dan kijkt de pagina dat na, maar niet vaker dan dit. */
 const NAKIJKEN_MS = 5000;
@@ -53,7 +54,7 @@ function eenmaal(doe) {
 }
 
 /** `geweigerd` wordt geroepen als de server de sessie niet meer aanneemt, `voorScript` vlak voordat er een bestand gaat draaien. */
-export function maakDiensten({ user, fs, bus, geweigerd, voorScript }) {
+export function maakDiensten({ user, fs, bus, doen, geweigerd, voorScript }) {
     // De sessie zelf is een cookie waar geen script bij kan. Dit zegt alleen: er is iemand ingelogd, dus stuur hem mee.
     gatewayClient.setAuthToken(true);
     let gemeld = 0;
@@ -79,7 +80,9 @@ export function maakDiensten({ user, fs, bus, geweigerd, voorScript }) {
     const motor = eenmaal(async () => {
         await mail();
         geladen = await kern("execution.js", () => import("../core/execution.js"));
-        return geladen;
+        const { startSession, executeFile } = geladen;
+        // Elke run krijgt een eigen schijf (schijf.js), zodat een app niet per ongeluk het bestandssysteem zelf meegeeft.
+        return { ...geladen, startSession: (pad, opties) => startSession(maakSchijf(fs, bus, doen), pad, opties), executeFile: (pad, opties) => executeFile(maakSchijf(fs, bus, doen), pad, opties) };
     });
 
     return {

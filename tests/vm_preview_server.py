@@ -42,7 +42,7 @@ class Stand:
     """Wat de nagebootste routes antwoorden. De tests zetten hier waarden in.
 
     `vast`     pad -> (status, tekst): dit antwoord in plaats van het gewone.
-    `traag`    pad -> seconden wachten voor het antwoord begint.
+    `traag`    pad -> seconden wachten voor het antwoord begint, of een functie die zolang wacht als nodig is.
     `half`     paden waarvan de koppen meteen komen en de tekst nooit: een verbinding die halverwege blijft hangen.
     `kies`     /login laat je een account kiezen in plaats van meteen "operator" te zijn.
     `echt`     adres van een echte backend (tests/vm_echte_backend.py): alles behalve de vlag en config.js gaat daarheen.
@@ -56,7 +56,7 @@ class Stand:
         self.gebruiker = dict(data.OPERATOR)
         self.kies = kies
         self.vast: dict[str, tuple[int, str]] = {}
-        self.traag: dict[str, float] = {}
+        self.traag: dict = {}
         self.half: set[str] = set()
         self.echt: str | None = None
         self.klaar = threading.Event()
@@ -81,8 +81,8 @@ class Afhandelaar(http.server.SimpleHTTPRequestHandler):
 
     def _stuur(self, status, tekst, soort="application/json", koppen=()):
         pad = urlsplit(self.path).path
-        if self.stand.traag.get(pad):
-            time.sleep(self.stand.traag[pad])
+        if wacht := self.stand.traag.get(pad):
+            wacht() if callable(wacht) else time.sleep(wacht)
         lading = tekst.encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", f"{soort}; charset=utf-8")

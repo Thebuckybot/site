@@ -12,6 +12,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 from urllib.parse import urlsplit
 
 import pytest
@@ -60,9 +61,11 @@ def test_het_woordspel_en_de_vrije_spellen_blijven_in_de_arcade():
 @regel("1.1.1")
 def test_er_is_een_opstartscherm(tab):
     t = tab()
-    t.stand.traag["/api/me"] = 0.8
+    gezien = threading.Event()                                    # geen vaste tijd: op een drukke computer is hij dan alweer weg
+    t.stand.traag["/api/me"] = lambda: gezien.wait(20)
     pg = t.open()
-    assert "Bucky VM" in pg.locator(".os-boot").inner_text()      # in een stap: op een drukke computer is hij anders alweer weg
+    assert "Bucky VM" in pg.locator(".os-boot").inner_text()
+    gezien.set()
     pg.wait_for_selector("#os[data-stand=lock]")
     assert pg.locator(".os-boot").count() == 0
 
@@ -190,7 +193,7 @@ def test_hoogstens_twee_meldingen_en_ze_gaan_vanzelf_weg(tab):
     t.app("Files")
     for n in "abc":
         win.get_by_role("button", name=f"More for {n}.txt").click()
-        pg.get_by_role("menuitem", name="Delete").click()
+        pg.get_by_role("menuitem", name="Move to Trash").click()
     toasts = pg.locator(".os-toast")
     assert toasts.count() == 2
     assert "c.txt" in toasts.last.inner_text() and "a.txt" not in pg.locator(".os-toasts").inner_text()

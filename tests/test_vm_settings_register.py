@@ -51,7 +51,7 @@ def test_de_afgesproken_gevallen(browser_zegt):
     uit = browser_zegt([[g["key"], g["value"]] for g in gevallen])
     anders = [(g, u) for g, u in zip(gevallen, uit["uit"], strict=True) if u != ([g["stored"]] if "stored" in g else [])]
     assert anders == []
-    assert len(uit["sleutels"]) == 27 and uit["zones_onbekend"] == [], "de browser kent een tijdzone uit de lijst niet"
+    assert len(uit["sleutels"]) == 28 and uit["zones_onbekend"] == [], "de browser kent een tijdzone uit de lijst niet"
 
 
 def test_wat_files_onthoudt_staat_precies_zo_in_het_register(server):
@@ -64,6 +64,9 @@ def test_wat_files_onthoudt_staat_precies_zo_in_het_register(server):
     for sleutel, keuzes in (("files.view", vormen), ("files.sort", volgordes)):
         assert sorted(reg[sleutel]["range"]) == sorted(keuzes) and reg[sleutel]["default"] == keuzes[0] and reg[sleutel]["scope"] == "device", sleutel
     assert reg["files.preview"]["default"] is True and reg["files.preview"]["scope"] == "device"
+    # Vastgezette mappen horen bij het account: op een gedeelde computer ziet de volgende speler ze dan niet.
+    pins = (SITE / "vm" / "shell" / "vastgezet.js").read_text(encoding="utf-8")
+    assert reg["files.pins"]["scope"] == "account" and f'export const MAX_PINS = {reg["files.pins"]["range"]["max"]};' in pins and '"files.pins"' in pins
 
 
 def test_browser_en_server_zijn_het_over_duizenden_waarden_eens(browser_zegt, server):
@@ -77,7 +80,13 @@ def test_browser_en_server_zijn_het_over_duizenden_waarden_eens(browser_zegt, se
     def kleur():
         return "#" + "".join(rnd.choice(hexen) for _ in range(rnd.choice([6] * 6 + [5, 7])))
 
+    def map_():
+        namen = ["a", "work", "caf\u00e9", "\U0001f600", ".", "..", "...", "", "a b", "x\\y", "n" * 64, "n" * 65, "a\n", "\u009f", "-", "~"]
+        return rnd.choice(["~/", "~/", "/", "", "~"]) + "/".join(rnd.choices(namen, weights=[6, 6, 4, 4] + [1] * 12, k=rnd.choice([1, 1, 2, 3, 8, 9])))
+
     def waarde(sleutel):
+        if sleutel == "files.pins" and rnd.random() < .9:
+            return [map_() for _ in range(rnd.choice([0, 1, 1, 1, 2, 2, 3, 10, 11]))]
         k = rnd.randrange(12)
         eigen = reg[sleutel]["range"]
         if isinstance(eigen, list) and rnd.random() < .1:     # bij toeval is een goede waarde zeldzaam, en elke sleutel erbij maakt hem zeldzamer

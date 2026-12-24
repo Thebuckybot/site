@@ -10,6 +10,9 @@
 const KLEUR = "#[0-9A-Fa-f]{6}";
 const VERLOOP = new RegExp(`^(${KLEUR}),(${KLEUR}),(0|[1-9][0-9]{0,2})$`);
 const EEN_KLEUR = new RegExp(`^${KLEUR}$`);
+/** Een map zoals hij bewaard wordt: geen stuurtekens, geen halve tekens, geen `.` of `..`. De lengte telt in tekens, net als in Python. */
+const MAP = /^~?(?:\/(?!\.{1,2}(?:\/|$))[^/\\\x00-\x1f\x7f-\x9f\ud800-\udfff]{1,64}){1,8}$/u;
+const MAX_PAD = 255;
 const tekst = (v) => typeof v === "string";
 
 /** Elk type geeft de waarde terug zoals hij bewaard wordt, of undefined als hij niet mag. */
@@ -26,7 +29,8 @@ const TYPES = {
     wordpair(v, r) {
         const delen = tekst(v) ? v.split("-") : [];
         return delen.length === 2 && r.first.includes(delen[0]) && r.second.includes(delen[1]) ? v : undefined;
-    }
+    },
+    paths: (v, r) => (Array.isArray(v) && v.length <= r.max && new Set(v).size === v.length && v.every((p) => tekst(p) && [...p].length <= MAX_PAD && MAP.test(p)) ? v : undefined)
 };
 const VOORVOEGSEL = { colour: "c:", gradient: "g:" };
 
