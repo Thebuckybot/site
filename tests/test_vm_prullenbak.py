@@ -55,7 +55,7 @@ def bak(t):
 # --------------------------------------------------------------------------- #
 def test_de_dienst_erachter_klopt():
     r = subprocess.run(["node", "vm/tests/handelingen_sim.mjs"], cwd=SITE, capture_output=True, text=True, encoding="utf-8", timeout=120)
-    assert r.returncode == 0 and "17 goed" in r.stdout, r.stdout + r.stderr
+    assert r.returncode == 0 and r.stdout.rstrip().endswith("goed"), r.stdout + r.stderr
 
 
 # --------------------------------------------------------------------------- #

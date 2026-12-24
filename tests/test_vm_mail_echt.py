@@ -46,7 +46,7 @@ def als(tab, backend):
         t.ctx.add_cookies([{"name": "bucky_session", "value": account["token"], "url": t.adres, "httpOnly": True, "sameSite": "Lax"}])
         t.binnen()
         t.m = t.app("Mail")
-        t.m.locator(".os-mail-rij, .os-midden").first.wait_for()
+        t.m.get_by_text("Checked at").wait_for()           # klaar met laden: het eerste ophalen mag niet nog lopen als een test iets aan de sessie doet
         return t
     return in_
 
