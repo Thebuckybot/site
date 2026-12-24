@@ -580,6 +580,22 @@ def test_een_andere_naam_is_geen_andere_datum(tab):
     assert namen(win) == []
 
 
+def test_heel_veel_mappen_vullen_de_zijbalk_niet(tab):
+    """Review V-1, K5: met 500 mappen in Bucky VM kwamen er 510 knoppen in de zijbalk en stond de pagina een halve seconde stil."""
+    t = tab()
+    t.binnen()
+    win = t.app("Files")
+    plekken = win.get_by_role("navigation", name="Places")
+    vooraf = plekken.get_by_role("button").count()
+    script(t, "for i in range(80):", '  files.mkdir("/a" + str(100 + i))')
+    t.app("Files")
+    plekken.get_by_text("and 50 more in Bucky VM").wait_for()
+    knoppen = [k.strip() for k in plekken.get_by_role("button").all_inner_texts()]
+    assert len(knoppen) == vooraf + 30 and {"A100", "A129", "Targets", "System"} <= set(knoppen) and knoppen[-1] == "Bucky VM"
+    plek(win, "Bucky VM")
+    assert len([n for n in namen(win) if n.startswith("a1")]) == 80, "in de map zelf staan ze allemaal"
+
+
 # --------------------------------------------------------------------------- #
 # Het voorbeeld
 # --------------------------------------------------------------------------- #

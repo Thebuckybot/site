@@ -23,6 +23,8 @@ const SMAL = 560;
 const WORTEL = { downloads: "download", mail: "mail", projects: "buckycode", system: "system" };
 const MAX_TABS = 8;
 const MAX_LAATST = 5;
+/** Zoveel eigen mappen uit de wortel staan in de zijbalk. De rest zie je in Bucky VM: een script maakt er zo honderden. */
+const MAX_PLEKKEN = 30;
 /** Een script kan honderd bestanden achter elkaar schrijven: dat is een paar keer opnieuw tekenen, niet honderd keer. */
 const TEKEN_MS = 120;
 const ZOEK_MS = 500;
@@ -504,14 +506,17 @@ export const filesApp = {
         });
 
         /* ---------- tekenen ---------- */
-        /** Home, Desktop en Documents, en daarna elke map in de wortel. `users` zit al in Home; System en de wortel zelf staan achteraan. */
+        /** Home, Desktop en Documents, en daarna de mappen in de wortel. `users` zit al in Home; System en de wortel zelf staan achteraan. */
         function plekken() {
-            const wortel = fs.list("/").filter((k) => k.type === "dir" && k.name !== "users").sort((a, b) => (a.name === "system") - (b.name === "system"));
+            const mappen = fs.list("/").filter((k) => k.type === "dir" && k.name !== "users").sort((a, b) => (a.name === "system") - (b.name === "system"));
+            let zelf = 0;
+            const wortel = mappen.filter((k) => k.node.owner === "system" || (zelf += 1) <= MAX_PLEKKEN);
+            const over = mappen.length - wortel.length;
             const eigen = [["Home", "home", fs.homePath], ["Desktop", "desktop", fs.desktopPath], ["Documents", "folder", plak(fs.homePath, "Documents")]].filter(([, , doel]) => fs.isDir(doel));
             const vm = [...wortel.map((k) => [k.name.charAt(0).toUpperCase() + k.name.slice(1), Object.hasOwn(WORTEL, k.name) ? WORTEL[k.name] : "folder", k.path]), ["Bucky VM", "files", "/"]];
             const vaste = new Set([...eigen, ...vm].map(([, , doel]) => doel));
             const net = laatst.filter((p) => p !== tab.map && !vaste.has(p) && fs.isDir(p)).slice(0, MAX_LAATST).map((p) => [basis(p), "folder", p]);
-            return [["Recent", net, "is-smal"], ["Quick access", eigen], ["This VM", vm]].filter(([, rij]) => rij.length);
+            return [["Recent", net, "is-smal"], ["Quick access", eigen], ["This VM", vm, "", over > 0 && `and ${over} more in Bucky VM`]].filter(([, rij]) => rij.length);
         }
         function kruimels() {
             const thuis = tab.map === fs.homePath || tab.map.startsWith(`${fs.homePath}/`);
@@ -546,8 +551,9 @@ export const filesApp = {
             deel(pad, map, () => kruimels().flatMap(([naam, doel], i, alle) => [i > 0 && icoon("chevron"), h("button", { type: "button", "aria-current": i === alle.length - 1 ? "location" : null, onclick: () => ga(doel), text: naam })].filter(Boolean)));
             pad.scrollLeft = pad.scrollWidth;
             const groepen = plekken();
-            deel(zij, JSON.stringify([map, groepen]), () => groepen.map(([kop, rij, klasse]) => h("div", { class: klasse }, h("h3", { text: kop }),
-                h("ul", {}, rij.map(([naam, ic, doel]) => h("li", {}, h("button", { type: "button", "aria-current": doel === map ? "true" : null, onclick: () => ga(doel) }, icoon(ic), h("span", { text: naam }))))))));
+            deel(zij, JSON.stringify([map, groepen]), () => groepen.map(([kop, rij, klasse, rest]) => h("div", { class: klasse }, h("h3", { text: kop }),
+                h("ul", {}, rij.map(([naam, ic, doel]) => h("li", {}, h("button", { type: "button", "aria-current": doel === map ? "true" : null, onclick: () => ga(doel) }, icoon(ic), h("span", { text: naam }))))),
+                rest && h("p", { class: "os-stiltekst", text: rest }))));
             bBack.disabled = !tab.terug.length;
             bNext.disabled = !tab.heen.length;
             bUp.disabled = map === "/";
