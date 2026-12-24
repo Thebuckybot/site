@@ -25,7 +25,7 @@ import { maakVergelijker, padFout } from "../shell/vergelijk.js";
 import { maakHandelingen } from "../shell/handelingen.js";
 import { maakPrullenbak } from "../shell/prullenbak.js";
 import { maakSchijf } from "../shell/schijf.js";
-import { BEGINTEKSTEN, GRENS, boom, dobbel, inApparaat, maakServer, maakSpeler, speel, vrijePlek } from "./opslag_hulp.mjs";
+import { BEGINTEKSTEN, GRENS, HALF, boom, dobbel, inApparaat, maakServer, maakSpeler, speel, vrijePlek } from "./opslag_hulp.mjs";
 
 if (process.argv[4]) {
     const { good, bad, beside, leaving } = JSON.parse(readFileSync(process.argv[4], "utf-8"));
@@ -33,7 +33,7 @@ if (process.argv[4]) {
     process.stdout.write(JSON.stringify({
         goed: good.filter(padFout), fout: bad.filter((p) => !padFout(p)),
         ernaast: beside.filter(([pad, rijen, plek]) => vrijePlek(pad, new Map(rijen.map(([p, kind]) => [p, { kind }]))) !== plek),
-        weg: leaving.filter((g) => anders(speel(g), { status: g.requests.map((r) => r.status), beside: g.beside, after: g.after })).map((g) => g.name)
+        weg: leaving.filter((g) => anders(speel(g), { status: g.requests.map((r) => r.status), beside: g.beside, refused: g.refused ?? [], after: g.after })).map((g) => g.name)
     }));
     process.exit(0);
 }
@@ -41,15 +41,15 @@ if (process.argv[4]) {
 let teller = 0;
 /** Beginbestanden die er in een andere versie van de site nog niet waren: de ene tab is van voor een uitrol, de andere van erna. */
 const LATER = ["/projects/scripts", "/projects/examples/profile_demo.py", "/logs/network.log", "/downloads/cipher.pkg", "/users/operator/home/mission.txt", "/users/operator/home/Desktop/projects"];
-/** `gewist`: wat de speler zelf wegdeed, op welk apparaat ook. Zonder die lijst kijken we niet na of er iets kwijt is. */
-function maakApparaat(server, d, grens, { kwijt = 0, gewist = null, overal = false, vroeger = false } = {}) {
+/** `gewist`: wat de speler zelf wegdeed, op welk apparaat ook. Zonder die lijst kijken we niet na of er iets kwijt is. `half`: soms een tekst die de server weigert. */
+function maakApparaat(server, d, grens, { kwijt = 0, gewist = null, overal = false, vroeger = false, half = false } = {}) {
     const bus = createEventBus();
     const fs = maakBestanden("operator", bus);
     if (vroeger) for (const p of LATER) assert.ok(fs.remove(p, { recursive: true }).ok, p);
     const bak = maakPrullenbak(bus);
     const v = maakVergelijker(fs, bak);
     v.neemOver(server.lijst());
-    const stap = maakSpeler(fs, bak, d, () => (d.kans() < 0.3 ? `tekst ${Math.floor(d.kans() * 4)}` : `uniek ${teller += 1}`), { gewist: gewist ?? undefined, bus, overal });
+    const stap = maakSpeler(fs, bak, d, () => (d.kans() < 0.3 ? `tekst ${Math.floor(d.kans() * 4)}` : `${half && d.kans() < 0.2 ? HALF : "uniek"} ${teller += 1}`), { gewist: gewist ?? undefined, bus, overal });
 
     /** Doe iets dat de speler niet zelf deed: dan mag er hier geen tekst verdwijnen die niet ergens anders nog staat. */
     function bewaak(doe) {
@@ -72,6 +72,7 @@ function maakApparaat(server, d, grens, { kwijt = 0, gewist = null, overal = fal
                 continue;
             }
             if (r.status === 200) { v.bevestigd(mee, r.rev); geweigerd = 0; continue; }
+            if (r.status === 400) { v.weiger(mee.find((w) => w.path === r.path), "Only text can be saved."); continue; }
             assert.ok((geweigerd += 1) < 3, `bewaren blijft geweigerd (${r.status})`);
             ververs(kies);
         }
@@ -116,12 +117,13 @@ for (let zaad = EERSTE; zaad < EERSTE + REEKSEN; zaad += 1) {
     // het ene zet er net iets in terug. Voor zo'n bestand is er geen rij waaraan de server dat ziet. De tekst staat in de code van de site.
     const alleen = zaad % 5 === 0;                 // elke vijfde reeks: een apparaat, en antwoorden die kwijtraken
     const vroeger = zaad % 5 === 1;                // en elke vijfde met twee versies van de site
+    const half = zaad % 7 === 3;
     const magWeg = (tekst) => gewist.has(tekst) || (!alleen && BEGINTEKSTEN.has(tekst));
     const server = maakServer(grens, (tekst) => assert.ok(magWeg(tekst), `na een stapel nergens meer bij de server: ${JSON.stringify(tekst)}`));
     const kies = () => { botsingen += 1; return d.kans() < 0.5; };
     try {
-        const a = maakApparaat(server, d, grens, { kwijt: alleen ? 0.4 : 0.05, gewist, overal });
-        const b = maakApparaat(server, d, grens, { kwijt: 0.05, gewist, overal, vroeger });
+        const a = maakApparaat(server, d, grens, { kwijt: alleen ? 0.4 : 0.05, gewist, overal, half });
+        const b = maakApparaat(server, d, grens, { kwijt: 0.05, gewist, overal, vroeger, half });
         assert.deepEqual(a.v.verschil(grens).mee, [], "een nieuwe VM heeft niets te bewaren");
         for (let ronde = 0; ronde < 6; ronde += 1) {
             for (const x of alleen ? [a] : [a, b]) {
@@ -552,6 +554,59 @@ function later(rijen) {
         assert.deepEqual([paden(server), a.fs.read(a.thuis("e")).content], [staat, "van b"]);
         assert.deepEqual([...a.v.verschil(grens).niet.values()], [van === "d" ? "A saved file can be 24 KB at most. After a reload it is back in its old place." : "Your storage is full (3 files). Emptying the Trash gives room."]);
     }
+}
+{
+    // Zonder antwoord weet niemand waar een bestand staat. Gaat het daarna naar een plek waar niets bewaard wordt, dan blijft het bij de server op
+    // elke plek waar het misschien aankwam. Ook als daar eerst een ander bestand met dezelfde tekst heen ging.
+    const [server, a] = apparaten(1);
+    const stuur = (komtAan) => { const { mee } = a.v.verschil(GRENS); if (komtAan) assert.equal(server.bewaar(mee).status, 200); a.v.zonderAntwoord(mee); };
+    a.fs.mkdir("/eigen"); a.zet("b.txt", "zelfde tekst"); a.bewaar();
+    a.zet("plan.txt", "zelfde tekst"); stuur(false);
+    a.fs.remove(a.thuis("plan.txt")); a.fs.move(a.thuis("b.txt"), a.thuis("plan.txt")); stuur(true);
+    a.fs.move(a.thuis("plan.txt"), "/eigen/plan.txt"); a.bewaar();
+    assert.deepEqual([paden(server), a.v.verschil(GRENS).niet.get("/eigen/plan.txt")], [["~/plan.txt"], "Files in this place are not saved. After a reload it is back in its old place."]);
+}
+{
+    // Hetzelfde voor een versie die naast die van een ander apparaat kwam te staan: dat is hier een kopie, en bij de server nog steeds dat bestand.
+    const [server, a, b] = apparaten(2);
+    const vol = [..."abc"].map((c) => c.repeat(64)).join("/") + `/${"d".repeat(58)}`;        // met een nummer erachter is dit pad te lang
+    const maak = (x) => x.fs.mkdir(x.thuis(vol.slice(0, vol.lastIndexOf("/"))), { recursive: true });
+    a.zet("a.txt", "mijn werk"); a.bewaar(); b.kijk(); maak(b); b.zet(vol, "van b"); b.bewaar();
+    a.werk.hernoem(a.thuis("a.txt"), a.thuis("p.txt"));
+    const { mee } = a.v.verschil(GRENS);
+    a.v.zonderAntwoord(mee, true);                 // dit ging weg toen de tab uit beeld raakte, en komt straks pas aan
+    maak(a); a.fs.move(a.thuis("p.txt"), a.thuis(vol));
+    a.ververs(() => null);
+    assert.equal(server.bewaar(mee, undefined, 0, server.rev(), true).status, 200);
+    a.bewaar(() => null);
+    assert.ok(server.texten().has("mijn werk"), "het enige bewaarde exemplaar is weg bij de server");
+    assert.deepEqual([...a.v.verschil(GRENS).niet.values()], ["Its path is too long. After a reload it is back in its old place."]);
+}
+{
+    // Een script zette een beginbestand op een plek waar niets bewaard wordt. Gaat de beginmap waar het uit komt daarna weg, of wordt die zelf een
+    // bestand, dan zou het na herladen nergens meer zijn. Bij de server blijft de map dus zoals hij was.
+    const MAP = "/projects/examples";
+    for (const wordt of ["", "mijn notities"]) {
+        const [server, a] = apparaten(1);
+        const tekst = a.fs.read(`${MAP}/args_demo.py`).content;
+        a.fs.mkdir("/eigen"); assert.ok(a.fs.move(`${MAP}/args_demo.py`, "/eigen/args_demo.py").ok);
+        a.fs.remove(MAP, { recursive: true });
+        if (wordt) a.fs.write(MAP, wordt, { create: true });
+        a.zet("los.txt"); a.bewaar();
+        assert.ok(server.texten().has(tekst), `${wordt || "weg"}: het beginbestand is weg bij de server`);
+        assert.deepEqual(paden(server), ["~/los.txt"]);
+        const { niet } = a.v.verschil(GRENS);
+        assert.deepEqual([niet.get("/eigen/args_demo.py"), niet.get(MAP)], ["Files in this place are not saved. After a reload it is back in its old place.", wordt ? "It belongs to a change that cannot be saved." : undefined]);
+        // Staat het ergens waar het wel kan, dan gaat alles alsnog mee.
+        a.fs.move("/eigen/args_demo.py", "/projects/args.py"); a.bewaar();
+        assert.deepEqual(paden(server), ["/projects/args.py", MAP, "~/los.txt"]);
+    }
+    // Deed een ander apparaat dat al, dan is er bij de server niets meer om op te wachten.
+    const [server, a, b] = apparaten(2);
+    a.fs.mkdir("/eigen"); a.fs.move(`${MAP}/args_demo.py`, "/eigen/args_demo.py");
+    b.fs.remove(MAP, { recursive: true }); b.fs.write(MAP, "van b", { create: true }); b.bewaar(); a.kijk();
+    a.fs.write(MAP, "van a"); a.bewaar();
+    assert.deepEqual(server.lijst().map((r) => r.content), ["van a"]);
 }
 {
     // De VM is vol (duizend dingen) als je de versie van het andere apparaat kiest. Die past dan niet, en de jouwe is er in elk geval nog.

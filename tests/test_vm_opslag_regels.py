@@ -58,10 +58,12 @@ def speel(geval):
     kluis.update(sinds="2026-12-24T03:00:00Z", leeftijd=True)
     for v in geval["requests"]:
         nrs[v["tab"]] = nrs.get(v["tab"], 0) + 1
-        mee = [{"path": pad, "kind": soort, "rev": revs[gezien], "content": tekst if soort == "text" else None, "original_path": van[0] if van else None} for pad, soort, tekst, gezien, *van in v["changes"]]
+        mee = [{"path": pad, "kind": soort, "rev": revs[gezien], "content": tekst if soort == "text" else None, "original_path": van, "group": groep}
+               for pad, soort, tekst, gezien, van, groep in ([*w, None, None][:6] for w in v["changes"])]
         uit.append(server._opslag("POST", "files", {}, {"tab": v["tab"], "nr": nrs[v["tab"]], "rev": kluis["rev"], "changes": mee, "leaving": v["leaving"]}, data.NOVA))
         revs.append(uit[-1][1].get("rev", 0))
-    return {"status": [s for s, _ in uit], "beside": uit[-1][1].get("beside"), "after": {p: [r["kind"], r["content"]] for p, r in kluis["rijen"].items()}}
+    laatst = uit[-1][1]
+    return {"status": [s for s, _ in uit], "beside": laatst.get("beside"), "refused": list(laatst.get("refused", {})), "after": {p: [r["kind"], r["content"]] for p, r in kluis["rijen"].items()}}
 
 
 def uit_de_browser(bestand, patroon):
@@ -94,7 +96,7 @@ def test_een_pagina_die_weggaat_houdt_overal_allebei_de_versies():
     for pad, rijen, plek in gedeeld()["beside"]:
         assert data._vrije_plek(pad, {p: {"kind": soort} for p, soort in rijen}) == plek
     for geval in gedeeld()["leaving"]:
-        assert speel(geval) == {"status": [v["status"] for v in geval["requests"]], "beside": geval["beside"], "after": geval["after"]}, geval["name"]
+        assert speel(geval) == {"status": [v["status"] for v in geval["requests"]], "beside": geval["beside"], "refused": geval.get("refused", []), "after": geval["after"]}, geval["name"]
 
 
 @met_backend

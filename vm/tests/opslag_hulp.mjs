@@ -9,7 +9,10 @@ import { maakSchijf } from "../shell/schijf.js";
 import { maakBestanden } from "../shell/seed.js";
 import { padFout } from "../shell/vergelijk.js";
 
-export const GRENS = { file_bytes: 24 * 1024, files: 100, folders: 40, bytes: 256 * 1024, gone: 200 };
+export const GRENS = { file_bytes: 24 * 1024, files: 100, folders: 40, bytes: 256 * 1024, gone: 200, changes: 1360 };
+/** Een halve emoji is geen tekst. Dat weigert de server, en de pagina ziet het pas aan het antwoord. */
+export const HALF = "half \ud83d";
+export const isHeel = (tekst) => tekst.isWellFormed();
 
 /** Een eigen, herhaalbare dobbelsteen: een rode reeks is met zijn nummer weer op te roepen. */
 export function dobbel(zaad) {
@@ -83,6 +86,7 @@ export function maakServer(grens, kwijt = () => {}) {
         assert.ok(["text", "dir", ding ? "start" : "gone", null].includes(w.kind), `${w.path}: ${w.kind}`);
         assert.ok(w.kind === "text" ? typeof w.content === "string" && typeof w.executable === "boolean" : !w.content && !w.executable, w.path);
         assert.ok(w.updated_at === undefined || /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(w.updated_at), `${w.path}: ${w.updated_at}`);
+        assert.ok(w.group === undefined || Number.isInteger(w.group), `${w.path}: ${w.group}`);
     }
     return {
         grens,
@@ -98,9 +102,17 @@ export function maakServer(grens, kwijt = () => {}) {
         bewaar(mee, tab, nr = 0, gezien = rev, weg = false) {
             const [vorige, eigen] = paginas.get(tab) ?? [0, 0];
             if ((tab && nr <= vorige) || gezien < begin) return { status: 409 };    // een verzoek dat te laat aankomt
+            if (mee.length > grens.changes) return { status: 400 };
             const stapel = new Map(mee.map((w) => [w.path, { ...w }]));
             assert.equal(stapel.size, mee.length, "een pad staat er twee keer in");
             mee.forEach(keur);
+            // Wat niet mag houdt alles tegen: de pagina laat het weg en stuurt de rest opnieuw. Wie weggaat kan dat niet meer. Dan vervalt dat ene. Van wat
+            // erbij hoort komt er wel iets bij, maar er gaat niets weg: misschien is dat juist de oude plek.
+            const fout = mee.filter((w) => w.kind === "text" && !isHeel(w.content));
+            if (fout.length && !weg) return { status: 400, path: fout[0].path };
+            const refused = Object.fromEntries(fout.map((w) => [w.path, "Only text can be saved."]));
+            for (const p of Object.keys(refused)) stapel.delete(p);
+            const vast = (w) => w.group !== undefined && fout.some((f) => f.group === w.group);
             assert.deepEqual(onderEenBestand(stapel), [], "een bestand en een map met dezelfde naam in een stapel");
             const na = () => new Map([...new Map([...rijen, ...stapel])].filter(([, r]) => r.kind));
             // Onder een bestand staat niets. Komt dat door een rij die dit apparaat nog niet kende, dan is het ook een botsing.
@@ -109,7 +121,7 @@ export function maakServer(grens, kwijt = () => {}) {
                 return anders.length ? anders : onderEenBestand(na());
             };
             // Wie weggaat hoorde misschien niet meer dat zijn vorige verzoek aankwam. Wat die pagina zelf schreef is geen botsing, en waar niets meer staat valt niets te bewaken.
-            if (weg) for (const w of stapel.values()) if (!rijen.has(w.path) || rijen.get(w.path).rev === eigen) w.rev = rijen.get(w.path)?.rev || 0;
+            if (weg) for (const w of stapel.values()) if (!rijen.has(w.path) || rijen.get(w.path).rev === eigen || vast(w)) w.rev = rijen.has(w.path) && vast(w) ? -1 : rijen.get(w.path)?.rev || 0;
             const beside = {};
             const gebotst = botst().length > 0;
             if (gebotst && !weg) return { status: 409 };
@@ -130,7 +142,7 @@ export function maakServer(grens, kwijt = () => {}) {
                     stapel.set(beside[p], { ...w, path: beside[p], rev: 0 });
                 }
                 assert.deepEqual(botst(), []);
-                stapel.forEach(keur);
+                stapel.forEach((w) => keur(w));
             }
             const straks = na();
             for (const p of straks.keys()) assert.ok(!p.startsWith("trash/") || straks.has(p.split("/", 2).join("/")), `${p} hoort bij niets meer: dat ziet de speler nooit terug`);
@@ -150,7 +162,7 @@ export function maakServer(grens, kwijt = () => {}) {
                 else rijen.set(w.path, { path: w.path, kind: w.kind, content: w.content, executable: w.executable, rev, updated_at: w.updated_at || "2026-12-24T03:00:00Z",
                     ...(w.path.startsWith("trash/") && { trashed_at: "2026-12-24T03:00:00Z", ...(w.original_path && { original_path: w.original_path }) }) });
             }
-            return { status: 200, rev, ...(gebotst && { beside }) };
+            return { status: 200, rev, ...(gebotst && { beside }), ...(fout.length && { refused }) };
         }
     };
 }
@@ -160,12 +172,12 @@ export function speel({ requests }) {
     const [server, revs, nrs] = [maakServer(GRENS), [0], {}];
     const uit = requests.map(({ tab, leaving, changes }) => {
         nrs[tab] = (nrs[tab] || 0) + 1;
-        const mee = changes.map(([path, kind, content, gezien, van]) => ({ path, kind, rev: revs[gezien], ...(kind === "text" && { content, executable: false }), ...(van && { original_path: van }) }));
+        const mee = changes.map(([path, kind, content, gezien, van, group]) => ({ path, kind, rev: revs[gezien], ...(kind === "text" && { content, executable: false }), ...(van && { original_path: van }), ...(group && { group }) }));
         const r = server.bewaar(mee, tab, nrs[tab], server.rev(), leaving);
         revs.push(r.rev || 0);
         return r;
     });
-    return { status: uit.map((r) => r.status), beside: uit.at(-1).beside ?? null, after: Object.fromEntries(server.lijst().map((r) => [r.path, [r.kind, r.content || ""]])) };
+    return { status: uit.map((r) => r.status), beside: uit.at(-1).beside ?? null, refused: Object.keys(uit.at(-1).refused ?? {}), after: Object.fromEntries(server.lijst().map((r) => [r.path, [r.kind, r.content || ""]])) };
 }
 
 /** De hele boom als tekst, met de prullenbak erachter, om te vergelijken. Zonder tijden en eigenaars. */
@@ -175,7 +187,7 @@ export function boom(fs, bak) {
     return [...loop("/", fs.get("/")).slice(1), ...bak.lijst().sort((a, b) => (a.id < b.id ? -1 : 1)).flatMap(({ id, van, knoop }) => [`${van} -> trash/${id}/`, ...loop(`trash/${id}`, knoop)])];
 }
 const alleMappen = (fs, map = "/") => fs.list(map).filter((k) => k.type === "dir" && k.path !== "/system").flatMap((k) => [k.path, ...alleMappen(fs, k.path)]);
-const inKnoop = (k) => (k.type === "dir" ? Object.values(k.children).flatMap(inKnoop) : [k.content]);
+export const inKnoop = (k) => (k.type === "dir" ? Object.values(k.children).flatMap(inKnoop) : [k.content]);
 /** Elke tekst die op dit apparaat staat, ook in de prullenbak. */
 export const inApparaat = (fs, bak) => new Set([...inKnoop(fs.get("/")), ...bak.lijst().flatMap(({ knoop }) => inKnoop(knoop))]);
 
@@ -215,8 +227,14 @@ export function maakSpeler(fs, bak, d, tekst, { gewist = new Set(), bus, overal 
             else { fs.mkdir(p); fs.write(plak(p, "erin.txt"), "x", { create: true }); }
         },
         script: () => { for (const k of fs.list(fs.homePath)) if (d.kans() < 0.3) maakSchijf(fs, bus, werk).remove(k.path, { recursive: true }); },
-        /** Een script dat verplaatst, kopieert, schrijft en opruimt. Lukt iets niet, dan gaat het door met het volgende. */
+        /**
+         * Een script dat verplaatst, kopieert, schrijft en opruimt. Lukt iets niet, dan gaat het door met het volgende. Wat het zelf maakte mag het ook
+         * weer weggooien of overschrijven; al het andere is werk van de speler.
+         */
         opruimer() {
+            const eigen = new Set();
+            let maakt = false;
+            const los = bus.on("fs:node-created", ({ node }) => { if (maakt) eigen.add(node); });
             const files = createFilesModule({ filesystem: maakSchijf(fs, bus, werk), caps: { require() {} }, cwd: fs.homePath });
             const roep = (naam, ...args) => { try { files[naam](args); } catch (e) { assert.equal(e.buckyType, "FileError", e.stack); } };
             const plek = () => plak(d.uit(overal && d.kans() < 0.4 ? ["/eigen", plak(fs.homePath, "1/2/3/4/5/6")] : mappen()), d.uit(["f1.txt", "f2.txt", "m1/f3.txt", ...(overal ? ["a: b.txt"] : [])]));
@@ -226,11 +244,14 @@ export function maakSpeler(fs, bak, d, tekst, { gewist = new Set(), bus, overal 
                 const naar = plek();
                 const soort = d.uit(["move", "move", "copy", "write", "delete"]);
                 if (["copy", "write"].includes(soort) && fs.get(naar)?.type === "file") doetWeg(fs.get(naar));      // overschrijven heeft geen weg terug (keuze 115)
+                for (const p of soort === "delete" ? [van] : soort === "move" && van !== naar ? [naar] : []) if (eigen.has(fs.get(p)) && fs.get(p).type === "file") doetWeg(fs.get(p));
+                maakt = ["copy", "write"].includes(soort);
                 if (soort === "delete") roep("delete", van);
-                else if (soort === "write") { const t = tekst(); gewist.add(t); roep("write", naar, t); }           // wat een script zelf maakt, mag het ook weer weggooien
+                else if (soort === "write") roep("write", naar, tekst());
                 else roep(soort, van, naar);
                 laatst = soort === "delete" ? null : naar;
             }
+            los();
         }
     };
     // Een script dat van alles weggooit komt niet in elke reeks voor.

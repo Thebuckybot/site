@@ -21,7 +21,7 @@ ACCOUNTS = {"operator": OPERATOR, "nova": NOVA}
 SEND_LIMIT, SEND_WINDOW, MAX_RECIPIENTS, LIJST = 10, 60, 20, 10
 #: Gelijk aan services/vm_storage.py (tests/test_vm_opslag_regels.py vergelijkt ze).
 TEKSTVERSIE = "2026-12-24"
-GRENZEN = {"file_bytes": 24 * 1024, "files": 100, "folders": 40, "bytes": 256 * 1024, "gone": 200, "depth": 6, "name": 64, "path": 255}
+GRENZEN = {"file_bytes": 24 * 1024, "files": 100, "folders": 40, "bytes": 256 * 1024, "gone": 200, "depth": 6, "name": 64, "path": 255, "changes": 1360}
 TE_VEEL = {"files": "You have reached the limit of 100 files.", "folders": "You have reached the limit of 40 folders.", "bytes": "Your saved files are at the limit of 256 KB together.",
            "gone": "Too many start files were removed."}
 #: Een ding in de prullenbak, of iets wat daarin zat. Na dertig dagen is het weg.
@@ -74,6 +74,17 @@ def _keur_plek(pad, w):
     if m[1] is not None:
         return _keur_namen(m[1], GRENZEN["depth"] - 1), None
     return (_keur_pad(w.get("original_path")), w.get("original_path")) if w["kind"] else (None, None)
+
+
+def _keur_tekst(tekst):
+    """(status, zin, code) waarom deze tekst niet bewaard wordt, of None."""
+    try:
+        groot = len(tekst.encode())
+    except UnicodeEncodeError:
+        return 400, "Only text can be saved.", "not_text"
+    if groot > GRENZEN["file_bytes"]:
+        return 413, "A saved file can be 24 KB at most.", "file_too_large"
+    return (400, "This looks like a real secret. Remove it before saving.", "looks_secret") if "PRIVATE KEY" in tekst else None
 
 
 def _boven(pad):
@@ -393,10 +404,11 @@ class Wereld:
         vorige, eigen = k["paginas"].get(lichaam["tab"], (0, 0))
         if lichaam["nr"] <= vorige or lichaam["rev"] < k["begin"]:
             return 409, {"error": "This request came too late.", "code": "late"}
-        stapel = {w["path"]: dict(w) for w in lichaam["changes"]}
+        weg = lichaam.get("leaving", False)                 # de pagina gaat dicht of uit beeld, dus er is niemand om iets te vragen
+        if len(lichaam["changes"]) > GRENZEN["changes"]:
+            return 400, {"error": f"Send 1 to {GRENZEN['changes']} changes.", "code": "bad_request"}
+        stapel, geweigerd = {w["path"]: dict(w) for w in lichaam["changes"]}, {}
         for p, w in stapel.items():
-            if "PRIVATE KEY" in (w.get("content") or ""):
-                return 400, {"error": "This looks like a real secret. Remove it before saving.", "code": "looks_secret", "path": p}
             mis, van = _keur_plek(p, w)
             if mis:
                 return 400, {"error": mis, "code": "bad_path", "path": p}
@@ -404,8 +416,11 @@ class Wereld:
                 return 400, {"error": "This change has an unknown kind.", "code": "bad_request", "path": p}
             if w["kind"] and w.get("original_path") != van:
                 return 400, {"error": "Only what was moved to the Trash has an original place.", "code": "bad_request", "path": p}
-            if len((w.get("content") or "").encode()) > GRENZEN["file_bytes"]:
-                return 413, {"error": "A saved file can be 24 KB at most.", "code": "file_too_large", "path": p}
+            if mis := _keur_tekst(w.get("content") or ""):
+                if not weg:
+                    return mis[0], {"error": mis[1], "code": mis[2], "path": p}
+                geweigerd[p] = mis[1]
+        gebroken = {stapel.pop(p).get("group") for p in geweigerd} - {None}
         if _onder_een_bestand(stapel):
             return 400, {"error": "A file and a folder cannot have the same name.", "code": "bad_request"}
         heeft = lambda p: k["rijen"].get(p, {"rev": 0})["rev"]
@@ -414,14 +429,13 @@ class Wereld:
         def botsingen():
             anders = [p for p, w in stapel.items() if heeft(p) != w["rev"] and not (w["kind"] is None and p not in k["rijen"])]
             return anders or _onder_een_bestand(na())
-        weg = lichaam.get("leaving", False)                 # de pagina gaat dicht of uit beeld, dus er is niemand om iets te vragen
         for p, w in stapel.items() if weg else ():
-            w["rev"] = heeft(p) if heeft(p) in (0, eigen) else w["rev"]
-        botst, extra = botsingen(), {}
+            w["rev"] = -1 if heeft(p) and w.get("group") in gebroken else heeft(p) if heeft(p) in (0, eigen) else w["rev"]
+        botst, extra = botsingen(), {"refused": geweigerd} if geweigerd else {}
         if botst and not weg:
             return 409, {"error": "This changed on another device.", "code": "conflict", "paths": botst}
         if botst:
-            wijkt, extra = {}, {"beside": {}}
+            wijkt, extra["beside"] = {}, {}
             while eruit := {q for p in botsingen() for q in ([p] if p in stapel else _boven(p)) if q in stapel and (q == p or stapel[q]["kind"] == "text")}:
                 wijkt |= {q: w for q in eruit if (w := stapel.pop(q))["kind"] == "text"}
             for p, w in sorted(wijkt.items()):
