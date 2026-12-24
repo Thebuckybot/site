@@ -543,7 +543,9 @@ export function createVirtualFilesystem(username, bus, options = {}) {
     function copy(from, to) {
         const node = get(from);
         if (!node) return fail("copy", `No such file or directory '${from}'`);
-        if (`${normalize(to)}/`.startsWith(`${normalize(from)}/`)) return fail("copy", "a folder cannot be copied into itself");
+        const source = normalize(from);
+        // Everything is inside the root, which has no name to give to the copy.
+        if (source === "/" || `${normalize(to)}/`.startsWith(`${source}/`)) return fail("copy", "a folder cannot be copied into itself");
         return graft(to, cloneNode(node, user));
     }
 

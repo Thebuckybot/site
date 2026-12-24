@@ -556,5 +556,40 @@ await test("Tab vult aan wat zeker is, en laat anders zien wat er kan", () => {
     }
 });
 
+await test("Undo in een oude melding doet niets met wat al terug op zijn plek staat (review V-2, K1)", () => {
+    const { fs, doen, H, zet } = wereld();
+    zet("a.txt", "x"); zet("b.txt", "y");
+    const heen = doen.verplaats([H("a.txt"), H("b.txt")], H("Documents"));
+    doen.verplaats([H("Documents/a.txt")], H());
+    const om = heen.ongedaan();
+    assert.deepEqual([om.ok, om.klaar.map((r) => r.pad).sort()], [true, [H("a.txt"), H("b.txt")]]);
+    assert.deepEqual([fs.read(H("a.txt")).content, fs.exists(H("a (2).txt")), fs.read(H("b.txt")).content], ["x", false, "y"]);
+    assert.equal(heen.ongedaan().ok, false, "daarna is het gedaan");
+});
+
+await test("de hele computer kopieer je niet (review V-2, K2)", () => {
+    const w = wereld();
+    const { fs, doen, H } = w;
+    const voor = foto(w);
+    for (const mis of [fs.copy("/", H("kopie")), fs.copy("//", "/projects/kopie"), doen.kopieer(["/"], H()), doen.kopieerNaar("/", "/projects/kopie")]) {
+        assert.equal(mis.ok, false);
+        assert.match(mis.error, /into itself/);
+    }
+    assert.deepEqual(foto(w), voor);
+});
+
+await test("wat halverwege niet lukt laat ook de datum van elke map staan (review V-2, K6)", () => {
+    const { fs, doen, H, zet, map } = wereld();
+    zet("a.txt", "x"); map("leeg"); map("vol/diep");
+    const mappen = [H(), H("leeg"), H("vol"), H("vol/diep")];
+    mappen.forEach((p, i) => { fs.get(p).modifiedAt = 1000 + i; });
+    const datums = () => mappen.map((p) => fs.get(p).modifiedAt);
+    const voor = datums();
+    for (const mis of [doen.verplaats([H("a.txt"), "/system"], H("leeg")), doen.kopieer([H("a.txt"), H("bestaat-niet")], H("leeg")), doen.weg([H("vol/diep"), "/system"])]) {
+        assert.equal(mis.ok, false);
+        assert.deepEqual(datums(), voor, mis.error);
+    }
+});
+
 console.log(goed.map((n) => `ok  ${n}`).join("\n"));
 console.log(`\n${goed.length} goed`);

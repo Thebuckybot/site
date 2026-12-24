@@ -28,13 +28,28 @@ export function maakHandelingen(fs, bak) {
     /** Het klembord van de VM: { knip, dingen: [{ pad, knoop }] }, of null. */
     let klem = null;
 
+    /** Onthoud de datum van elke map, ook in de prullenbak, en geef een functie die ze terugzet. Terugdraaien is geen wijziging. */
+    function datums() {
+        const mappen = [];
+        const loop = (k) => {
+            if (k.type !== "dir") return;
+            mappen.push([k, k.modifiedAt]);
+            Object.values(k.children).forEach(loop);
+        };
+        loop(fs.get("/"));
+        for (const { knoop } of bak.lijst()) loop(knoop);
+        return () => mappen.forEach(([k, datum]) => { k.modifiedAt = datum; });
+    }
+
     /** Doe het voor elk ding. Lukt er een niet, dan draaien we terug wat al gedaan was, en is er niets veranderd. */
     function samen(dingen, doe) {
         const klaar = [];
+        const zetDatums = datums();
         for (const ding of dingen) {
             const r = doe(ding);
             if (!r.ok) {
                 for (const k of klaar.reverse()) k.herstel();
+                zetDatums();
                 return { pad: typeof ding === "string" ? ding : ding.van, ...r };
             }
             klaar.push(r);
@@ -74,6 +89,7 @@ export function maakHandelingen(fs, bak) {
     }
     const terugverhuizen = (klaar) => () => samen([...klaar].reverse(), ({ van, knoop }) => {
         const nu = waar(knoop);
+        if (nu === van) return { ok: true, van, pad: van, knoop, herstel: () => {} };
         return nu ? { ...verhuis(nu, vrij(mapVan(van), basis(van), knoop)), van } : kwijt("it is not there any more");
     });
     function dupliceer(van, naar) {
