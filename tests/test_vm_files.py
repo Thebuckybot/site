@@ -447,6 +447,8 @@ def test_pijltjes_lopen_langs_de_rijen_en_tab_gaat_er_een_keer_langs(tab):
     plek(win, "Projects")
     assert win.locator(".os-files-lijst [data-pad][tabindex='0']").count() == 1
     win.locator(".os-files-naam").first.focus()
+    ruimte = win.locator(".os-files-naam").first.evaluate("e => e.firstChild.getBoundingClientRect().x - e.getBoundingClientRect().x")
+    assert ruimte >= 4, "de focusrand loopt niet over de eerste letter"
     pg.keyboard.press("ArrowDown")
     pg.keyboard.press("ArrowDown")
     assert pg.evaluate(ACTIEF) == "examples" and win.locator(".is-gekozen").inner_text().startswith("examples")
