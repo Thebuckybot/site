@@ -406,7 +406,7 @@ class Wereld:
             return 409, {"error": "This request came too late.", "code": "late"}
         weg = lichaam.get("leaving", False)                 # de pagina gaat dicht of uit beeld, dus er is niemand om iets te vragen
         if len(lichaam["changes"]) > GRENZEN["changes"]:
-            return 400, {"error": f"Send 1 to {GRENZEN['changes']} changes.", "code": "bad_request"}
+            return 400, {"error": f"Send a list of at most {GRENZEN['changes']} changes.", "code": "bad_request"}
         stapel, geweigerd = {w["path"]: dict(w) for w in lichaam["changes"]}, {}
         for p, w in stapel.items():
             mis, van = _keur_plek(p, w)
@@ -430,7 +430,8 @@ class Wereld:
             anders = [p for p, w in stapel.items() if heeft(p) != w["rev"] and not (w["kind"] is None and p not in k["rijen"])]
             return anders or _onder_een_bestand(na())
         for p, w in stapel.items() if weg else ():
-            w["rev"] = -1 if heeft(p) and w.get("group") in gebroken else heeft(p) if heeft(p) in (0, eigen) else w["rev"]
+            blijft = w.get("group") in gebroken and (w["kind"] in (None, "gone") or w.get("replaces"))
+            w["rev"] = -1 if blijft else heeft(p) if heeft(p) in (0, eigen) else w["rev"]
         botst, extra = botsingen(), {"refused": geweigerd} if geweigerd else {}
         if botst and not weg:
             return 409, {"error": "This changed on another device.", "code": "conflict", "paths": botst}
@@ -440,7 +441,7 @@ class Wereld:
                 wijkt |= {q: w for q in eruit if (w := stapel.pop(q))["kind"] == "text"}
             for p, w in sorted(wijkt.items()):
                 if k["rijen"].get(p, {}).get("content") != w["content"] and not p.startswith("trash/"):
-                    extra["beside"][p] = plek = _vrije_plek(p, k["rijen"] | na())
+                    extra["beside"][p] = plek = _vrije_plek(p, dict.fromkeys(geweigerd, {"kind": "text"}) | k["rijen"] | na())
                     stapel[plek] = w | {"path": plek, "rev": 0}
         rev = k["rev"] + 1
         straks = {p: r for p, r in k["rijen"].items() if p not in stapel}

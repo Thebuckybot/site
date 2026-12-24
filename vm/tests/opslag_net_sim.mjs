@@ -18,10 +18,10 @@ import assert from "node:assert/strict";
 import { createEventBus } from "../core/eventBus.js";
 import { maakBestanden } from "../shell/seed.js";
 import { maakKluis, maakOpslag } from "../shell/opslag.js";
-import { padFout } from "../shell/vergelijk.js";
+import { maakVergelijker, padFout } from "../shell/vergelijk.js";
 import { maakHandelingen } from "../shell/handelingen.js";
 import { maakPrullenbak } from "../shell/prullenbak.js";
-import { BEGINTEKSTEN, GRENS, HALF, alleBestanden, boom, dobbel, inApparaat, inKnoop, isHeel, maakServer, maakSpeler } from "./opslag_hulp.mjs";
+import { BEGINTEKSTEN, GRENS, HALF, alleBestanden, boom, dobbel, inApparaat, inKnoop, isHeel, maakKetting, maakServer, maakSpeler } from "./opslag_hulp.mjs";
 
 /* ---------- de klok: niets wacht echt ---------- */
 let nu = 1e12;
@@ -61,7 +61,7 @@ function maakNet(server, d, verlies) {
         if (methode === "GET") return [200, { rev: server.rev(), files: server.lijst(), used: gebruik(), limits: server.grens }];
         const r = server.bewaar(lichaam.changes, lichaam.tab, lichaam.nr, lichaam.rev, lichaam.leaving);
         tel.ernaast += Object.keys(r.beside || {}).length;
-        if (r.status === 400) return [400, r.path ? { error: "Only text can be saved.", code: "not_text", path: r.path } : { error: "Send 1 to 1360 changes.", code: "bad_request" }];
+        if (r.status === 400) return [400, r.path ? { error: "Only text can be saved.", code: "not_text", path: r.path } : { error: "Send a list of at most 1360 changes.", code: "bad_request" }];
         if (r.status !== 200) return [r.status, r.status === 409 ? { error: "This changed on another device.", code: "conflict" } : { error: "Full.", code: "storage_full", limit: "files" }];
         for (const w of lichaam.changes) for (const p of r.refused?.[w.path] ? [] : [w.path, r.beside?.[w.path]]) if (p) historie.set(p, (historie.get(p) || new Set()).add(w.kind === "text" ? w.content : w.kind));
         return [200, { rev: r.rev, used: gebruik(), ...(r.beside && { beside: r.beside }), ...(r.refused && { refused: r.refused }) }];
@@ -91,7 +91,7 @@ globalThis.fetch = (url, { method = "GET", body, signal, keepalive = false } = {
 /* ---------- een apparaat ---------- */
 let teller = 0;
 const meldingen = [];
-async function laad(d, naam, gewist, { mag = true, overal = false, half = false } = {}) {
+async function laad(d, naam, gewist, { mag = true, overal = false, half = false, ketting = false } = {}) {
     tikken = 0;
     const kluis = maakKluis({ id: naam });
     let bewaard;
@@ -112,7 +112,7 @@ async function laad(d, naam, gewist, { mag = true, overal = false, half = false 
     };
     const dit = {
         naam, fs, bak, opslag, gebeurt, anders: false, boom: () => boom(fs, bak), werk: maakHandelingen(fs, bak),
-        stap: maakSpeler(fs, bak, d, () => (d.kans() < 0.3 ? `tekst ${Math.floor(d.kans() * 4)}` : `${half && d.kans() < 0.15 ? HALF : "uniek"} ${teller += 1}`), { gewist, bus, overal }),
+        stap: (ketting ? maakKetting : maakSpeler)(fs, bak, d, () => (!ketting && d.kans() < 0.3 ? `tekst ${Math.floor(d.kans() * 4)}` : `${half && d.kans() < (ketting ? 0.3 : 0.15) ? HALF : "uniek"} ${teller += 1}`), { gewist, bus, overal }),
         zicht(aan) { doel.visibilityState = aan ? "visible" : "hidden"; gebeurt("visibilitychange"); },
         verborgen: () => doel.visibilityState === "hidden",
         /** Even naar een andere tab en weer terug. */
@@ -141,34 +141,64 @@ const alleenHier = (x) => new Set([
 
 const REEKSEN = Number(process.argv[2] || 100);
 const EERSTE = Number(process.argv[3] || 1);
-const tel = { keuzes: 0, vragen: 0, sluiten: 0, open: 0, ernaast: 0 };
+const tel = { keuzes: 0, vragen: 0, sluiten: 0, gewoon: 0, open: 0, ernaast: 0, beloften: 0 };
 const begin = performance.now();
 for (let zaad = EERSTE; zaad < EERSTE + REEKSEN; zaad += 1) {
     const d = dobbel(zaad);
     const alleen = zaad % 2 === 0;
     const gewist = new Set();
-    const server = maakServer(GRENS, (tekst) => assert.ok(gewist.has(tekst) || (!alleen && BEGINTEKSTEN.has(tekst)), `na een stapel nergens meer bij de server: ${JSON.stringify(tekst)}`));
+    // Met scripts die iets neerzetten waar niets bewaard wordt, met teksten die de server weigert, met veel hernoemen, en met weinig ruimte. Dat
+    // laatste op een apparaat: vullen er drie de opslag, dan past het laatste van de derde er bij het sluiten soms niet meer in.
+    const ketting = zaad % 5 === 3;
+    const anders = { overal: zaad % 10 < 2, half: ketting || zaad % 14 < 4, ketting };
+    const krap = alleen && zaad % 6 < 3 && { files: 4 + zaad % 5, folders: 2 + zaad % 3, bytes: 90 + (zaad % 7) * 30, gone: 4 + zaad % 4 };
+    const server = maakServer({ ...GRENS, ...krap }, (tekst) => assert.ok(gewist.has(tekst) || (!alleen && BEGINTEKSTEN.has(tekst)), `na een stapel nergens meer bij de server: ${JSON.stringify(tekst)}`));
     const sluit = zaad % 4 < 2;                        // dan gaat er onderweg niets verloren: dat is de belofte die we nakijken
-    // Met scripts die iets neerzetten waar niets bewaard wordt, en met teksten die de server weigert.
-    const anders = { overal: zaad % 10 < 2, half: zaad % 14 < 4 };
     agenda = [];
     net = maakNet(server, d, sluit ? 0 : [0, 0.04, 0.15][zaad % 3]);
     try {
         const allen = [await laad(d, "a", gewist, anders)];
         if (!alleen) allen.push(await laad(d, "b", gewist, anders));
         const kies = (x) => { tel.keuzes += 1; x.opslag.losOp(d.kans() < 0.5); };
-        /** Een handeling van de speler; `na` onthoudt hoe het er daarna uitziet. */
-        const speler = (x, doe) => { doe(); x.na = x.boom(); x.teksten = inApparaat(x.fs, x.bak); x.anders = false; };
+        /** Een handeling van de speler; `na` onthoudt hoe het er daarna uitziet, en `ooit` hoe het er ooit uitzag. */
+        const speler = (x, doe) => { doe(); x.na = x.boom(); x.ooit = new Set([...(x.ooit || []), ...x.na]); x.teksten = inApparaat(x.fs, x.bak); x.anders = false; };
         for (const x of allen) speler(x, () => {});
+        /** Wat er ooit in een bestand stond. Zegt de pagina dat het na herladen terug is, dan moet daar dan iets van te vinden zijn. */
+        const verleden = new WeakMap();
+        function onthoud(k) {
+            if (k.type === "dir") Object.values(k.children).forEach(onthoud);
+            else verleden.set(k, (verleden.get(k) || new Set()).add(k.content));
+        }
+        for (const x of allen) onthoud(x.fs.get("/"));
+        function kijkBeloften() {
+            const [{ fs, opslag }] = allen;
+            const beloofd = alleBestanden(fs).filter((p) => /After a reload it is back in/.test(opslag.reden(p)));
+            if (!beloofd.length) return;
+            const bus = createEventBus();
+            const [vers, bak] = [maakBestanden("operator", bus), maakPrullenbak(bus)];
+            maakVergelijker(vers, bak).neemOver(server.lijst());
+            const straks = inApparaat(vers, bak);
+            for (const pad of beloofd) assert.ok([...verleden.get(fs.get(pad))].some((t) => straks.has(t)), `${pad}: ${opslag.reden(pad)}`);
+            tel.beloften += beloofd.length;
+        }
+        meldingen.length = 0;
         /** Er gebeurde iets zonder de speler. */
         function kijkNa(alles = false) {
+            for (const x of allen) onthoud(x.fs.get("/"));
+            for (const zin of meldingen.splice(0)) {
+                assert.ok(!alleen || !zin.includes("another device"), `er is maar een apparaat: ${zin}`);
+                assert.ok(zin !== "Everything is saved again." || !alleen || !allen[0].opslag.rest(), "niet alles is bewaard");
+            }
             for (const x of allen) {
                 if (alleen) assert.deepEqual(x.opslag.botsingen(), [], "een botsing met jezelf");
                 if (!x.anders && !alles) continue;
                 x.anders = false;
                 const is = x.boom();
                 if (alleen) {
-                    assert.deepEqual(is, x.na, "er veranderde iets vanzelf");
+                    // Hooguit staat er iets ook onder een naam met een nummer: het stond op de oude plek van een tekst die niet mag (zegErnaast).
+                    const erbij = is.filter((r) => anders.half && !x.na.includes(r) && x.ooit.has(r.replace(/ \(\d+\)(?=(\.[^./]*)? [x-] ")/, "")));
+                    assert.deepEqual(is.filter((r) => !erbij.includes(r)), x.na, "er veranderde iets vanzelf");
+                    x.na = is;
                 } else {
                     const [heeft, daar] = [inApparaat(x.fs, x.bak), server.texten()];
                     for (const t of x.teksten) assert.ok(heeft.has(t) || daar.has(t) || gewist.has(t) || BEGINTEKSTEN.has(t), `nergens meer: ${JSON.stringify(t)}`);
@@ -220,7 +250,9 @@ for (let zaad = EERSTE; zaad < EERSTE + REEKSEN; zaad += 1) {
             if (d.kans() < 0.5) speler(x, x.stap);
             tel.sluiten += 1;
             const [open, vraagt] = [x.opslag.botsingen().length > 0, x.opslag.mist()];
-            tel.vragen += Number(vraagt && !open);
+            // Blijft er met reden iets achter, dan hoort de browser het te vragen. Verder zo min mogelijk.
+            tel.gewoon += Number(!anders.half && !krap);
+            tel.vragen += Number(vraagt && !open && !anders.half && !krap);
             tel.open += Number(open);
             const laatste = x.boom();
             await sluitTab(x, d.uit([["pagehide", "hidden"], ["hidden", "pagehide"]]));
@@ -246,6 +278,7 @@ for (let zaad = EERSTE; zaad < EERSTE + REEKSEN; zaad += 1) {
             for (const x of allen) await x.even();
             while (agenda.length) { await tik(); kijkNa(); }
             rustig();
+            if (alleen) kijkBeloften();
         }
         if (server.lijst().length > 90 || allen.some(teDiep)) continue;     // vol of te diep: dan blijft er met reden iets achter
         const vers = await laad(d, "vers");
@@ -279,6 +312,20 @@ async function tweeApparaten(grens) {
         staat: () => server.lijst().map((w) => w.path).sort().join(),
         texten: () => server.lijst().filter((w) => w.kind === "text").map((w) => [w.path.replace(/^trash\/.*/, "trash"), w.content]).sort()
     };
+}
+/**
+ * Een telefoon wisselt van app terwijl er een verzoek onderweg is. De klok van de tab staat dan stil, het tweede verzoek is langer onderweg dan het
+ * eerste, en kort na het eerste antwoord gooit de telefoon de tab weg.
+ */
+async function naarAndereApp(x, daarna = () => {}) {
+    const duur = [1000, 3000];
+    net.traag = (_methode, kant) => (kant === "heen" ? duur.shift() ?? 3000 : 5);
+    while (!agenda.some((v) => v.heen)) await tik();
+    daarna();
+    x.zicht(false); await meteen();
+    agenda = agenda.filter((v) => v.heen);
+    zet(nu + 1500, () => net.dicht.add(x.naam));
+    while (agenda.length) await tik();
 }
 {
     // Een open vraag die het andere apparaat zelf oplost: wat daarop wachtte gaat alsnog mee. Dit apparaat hoort dat omdat iets anders botst.
@@ -383,15 +430,10 @@ async function tweeApparaten(grens) {
     assert.equal(a.fs.exists(`${a.fs.homePath}/telefoon.txt`), true);
 }
 {
-    // Naar een andere app op een telefoon, terwijl er al veel onderweg is. Samen is dat te veel voor de browser, dus dan gaat het na elkaar. De
-    // klok staat dan al stil.
+    // Naar een andere app op een telefoon, terwijl er al veel onderweg is. Samen is dat te veel voor de browser, dus dan gaat het na elkaar.
     const { a, zet, texten } = await tweeApparaten({});
     for (const n of ["1", "2"]) zet(a, `${n}.txt`, n.repeat(16000));
-    while (!agenda.some((x) => x.heen)) await tik();
-    zet(a, "3.txt", "3".repeat(8000));
-    a.zicht(false); await meteen();
-    agenda = agenda.filter((x) => x.heen);
-    while (agenda.length) await tik();
+    await naarAndereApp(a, () => zet(a, "3.txt", "3".repeat(8000)));
     assert.deepEqual(texten().map(([p]) => p), ["~/1.txt", "~/2.txt", "~/3.txt"]);
 }
 {
@@ -506,6 +548,23 @@ async function tweeApparaten(grens) {
     zet(nu + 9500, () => maak(a, "a.txt", "drie"));
     while (agenda.length) { await tik(); assert.deepEqual(a.opslag.botsingen(), [], "een botsing met jezelf"); }
     assert.deepEqual([texten(), a.opslag.regel()], [[["~/a.txt", "drie"]], "Saved."]);
+}
+{
+    // Twee keer snel weg. Het antwoord op het eerste verzoek zegt niets over het tweede: dat komt later nog aan, zonder dat deze tab het hoort. Bij
+    // het derde heeft de server het te druk. Ook dat is geen ander apparaat.
+    const { a, rust, zet: maak, texten } = await tweeApparaten({});
+    maak(a, "a.txt", "een"); await rust(); nu += 3000;
+    const post = { heen: [5, 1000, 5], terug: [100, 5, 20000] };
+    net.traag = (methode, kant) => (methode === "POST" && post[kant].length ? post[kant].shift() : 5);
+    maak(a, "a.txt", "twee");
+    while (post.terug.length > 2) await tik();                     // het eerste staat bij de server, en het antwoord is nog onderweg
+    a.zicht(false); await meteen();
+    zet(nu + 200, () => { a.zicht(true); maak(a, "a.txt", "drie"); a.zicht(false); });
+    const { antwoord } = net;
+    net.antwoord = () => { net.antwoord = antwoord; return [503, {}]; };
+    zet(nu + 300, () => a.zicht(true));
+    while (agenda.length) { await tik(); assert.deepEqual(a.opslag.botsingen(), [], "een botsing met jezelf"); }
+    assert.deepEqual([post.terug, texten(), a.opslag.regel()], [[], [["~/a.txt", "drie"]], "Saved."]);
 }
 {
     // Alles gewist, opnieuw voor bewaren gekozen, en pas dan komt er een verzoek van daarvoor aan. Wat gewist is, blijft weg.
@@ -660,17 +719,14 @@ async function tweeApparaten(grens) {
     assert.deepEqual(texten(), [["~/a (2).txt", "van a"], ["~/a.txt", "van b"]]);
 }
 {
-    // Een open vraag over een groot bestand, en een ander groot bestand is al onderweg. Samen is dat te veel, dus gaat het na elkaar. De klok van
-    // de telefoon staat dan al stil, en de opslag is vol.
+    // Een open vraag over een groot bestand, en een ander groot bestand is al onderweg. Samen is dat te veel, dus gaat het na elkaar. De opslag is
+    // dan ook nog vol.
     const { a, b, rust, zet, kijk, texten } = await tweeApparaten({ files: 2 });
     zet(a, "a.txt", "een"); zet(a, "b.txt", "een"); await rust(); await kijk(b);
     zet(b, "a.txt", "van b"); await rust(); zet(a, "a.txt", "a".repeat(23000)); await rust();
     assert.equal(a.opslag.botsingen().length, 1);
     zet(a, "b.txt", "b".repeat(22000));
-    while (!agenda.some((x) => x.heen)) await tik();
-    a.zicht(false); await meteen();
-    agenda = agenda.filter((x) => x.heen);
-    while (agenda.length) await tik();
+    await naarAndereApp(a);
     assert.deepEqual(texten().map(([p, t]) => [p, t.length]), [["~/a (2).txt", 23000], ["~/a.txt", 5], ["~/b.txt", 22000]]);
 }
 {
@@ -709,5 +765,196 @@ async function tweeApparaten(grens) {
     zet(b, "a.txt", "van b"); await rust(); zet(a, "a.txt", "van a"); await rust();
     assert.equal(a.opslag.botsingen().length, 1);
 }
-assert.ok(REEKSEN < 100 || (tel.keuzes > REEKSEN / 10 && tel.vragen < tel.sluiten * 0.4 && tel.open > 0 && tel.ernaast > 0), `dit bewijst te weinig: ${JSON.stringify(tel)}`);
-console.log(`netwerk: ${REEKSEN} reeksen goed, ${tel.keuzes} keuzes bij een botsing, ${tel.sluiten} keer gesloten waarvan ${tel.vragen} met een vraag en ${tel.open} met een open botsing, ${tel.ernaast} keer ernaast gelegd, ${Math.round(performance.now() - begin)} ms`);
+/** De verbinding is weg (`aan`), of doet het weer. */
+const zonderNet = (aan) => Object.assign(net, aan ? { vlug: false, verlies: 1 } : { vlug: true, verlies: 0 });
+/** Zolang duurt het, ook als er dan niets te doen is. */
+async function wacht(ms) {
+    for (const tot = nu + ms; agenda.some((x) => x.op <= tot);) await tik();
+    nu += 1;
+}
+{
+    // Een nieuw bestand kreeg een andere naam, en op zijn oude naam staat nu iets dat niet bewaard kan worden. Dat houdt het eerste niet tegen, of
+    // dat nu al bij de server stond (`stond`) of nog nooit aankwam.
+    for (const stond of [false, true]) {
+        for (const fout of [HALF, "x".repeat(25000)]) {
+            const { a, rust, zet, thuis, texten } = await tweeApparaten({});
+            if (!stond) zonderNet(true);
+            zet(a, "config.txt", "een avond werk"); await wacht(2000);
+            zonderNet(true); a.werk.hernoem(thuis("config.txt"), thuis("config-oud.txt")); zet(a, "config.txt", fout); await wacht(3000);
+            zonderNet(false); await rust();
+            assert.deepEqual(texten(), [["~/config-oud.txt", "een avond werk"], ...(stond ? [["~/config.txt", "een avond werk"]] : [])], `stond: ${stond}`);
+            assert.deepEqual([a.opslag.reden(thuis("config-oud.txt")), a.opslag.regel()], [null, "Saved, except 1 item."]);
+            zet(a, "config.txt", "weer goed"); await rust();
+            assert.deepEqual([texten(), a.opslag.regel()], [[["~/config-oud.txt", "een avond werk"], ["~/config.txt", "weer goed"]], "Saved."]);
+        }
+    }
+}
+{
+    // Andersom: het eerste gaat naar een plek waar niets bewaard wordt. Dat het na herladen terug is op zijn oude plek, staat er alleen als het daar
+    // ook echt staat. Wat er nu op die plek staat, wacht alleen zolang dat nodig is, ook als de tab intussen even weg was.
+    for (const [heen, terug, even] of [[true, false], [false, true], [true, false, true]]) {
+        const { a, rust, zet, thuis, texten } = await tweeApparaten({});
+        const { traag } = net;
+        zonderNet(heen);
+        if (terug) net.traag = (methode, kant) => (methode === "POST" && kant === "terug" ? 9000 : 5);      // het kwam aan, en het antwoord duurt te lang
+        zet(a, "a.txt", "een avond werk"); await wacht(3000);
+        a.werk.verplaats([thuis("a.txt")], "/"); zet(a, "a.txt", "nieuw werk"); await wacht(3000);
+        if (even) { a.zicht(false); await wacht(30000); }         // binnen een minuut terug, dus dan kijkt hij niet uit zichzelf nog eens
+        Object.assign(net, { traag }); zonderNet(false);
+        if (even) a.zicht(true);
+        await rust();
+        assert.deepEqual(texten(), [["~/a.txt", terug ? "een avond werk" : "nieuw werk"]], `terug: ${terug}`);
+        assert.equal(a.opslag.reden("/a.txt"), `Files in this place are not saved.${terug ? " After a reload it is back in its old place." : ""}`);
+        assert.equal(a.opslag.reden(thuis("a.txt")), terug ? "It belongs to a change that cannot be saved." : null);
+    }
+}
+{
+    // Er loopt nog een verzoek, en de versie van de speler komt op een andere plek te staan: naast de andere omdat de tab weggaat, of in de
+    // prullenbak omdat hij die andere kiest. Het blijft dan hetzelfde bestand, ook voor het verzoek dat nog onderweg is.
+    for (const eerst of [["hidden", "pagehide"], ["pagehide"], null]) {
+        const { a, b, rust, zet, kijk, thuis, texten, dicht } = await tweeApparaten({});
+        zet(a, "notes.txt", "weken werk"); zet(a, "todo.txt", "een"); await rust(); await kijk(b);
+        zet(b, "todo.txt", "van b"); await rust(); a.werk.weg([thuis("todo.txt")]); await rust();
+        assert.equal(a.opslag.botsingen().length, 1);
+        net.traag = (methode, kant) => (methode === "POST" && kant === "terug" ? 1500 : 5);
+        a.werk.hernoem(thuis("notes.txt"), thuis("n.txt"));
+        while (!agenda.some((x) => x.heen)) await tik();
+        while (agenda.some((x) => x.heen)) await tik();                 // staat bij de server, en het antwoord is nog onderweg
+        a.werk.hernoem(thuis("n.txt"), thuis("todo.txt")); zet(a, "todo.txt", HALF);
+        if (eerst) await dicht(a, eerst);
+        else { a.opslag.losOp(false); await rust(); }
+        assert.ok(texten().some(([, t]) => t === "weken werk"), `${eerst}: ${JSON.stringify(texten())}`);
+    }
+}
+{
+    // Een bestand of map waar de VM mee begint, met een tekst erin die niet mag, en dan dicht. Het beginbestand staat nergens bij de server, dus de
+    // pagina zegt erbij dat er iets weggaat.
+    for (const [doe, plek, wil] of [
+        [(a, zet) => { a.werk.hernoem(`${a.fs.homePath}/mission.txt`, `${a.fs.homePath}/plan.txt`); zet(a, "plan.txt", HALF); }, "~/mission.txt", []],
+        [(a, zet) => { a.werk.hernoem(`${a.fs.homePath}/mission.txt`, `${a.fs.homePath}/plan.txt`); zet(a, "plan.txt", HALF); zet(a, "mission.txt", "nieuw"); }, "~/mission.txt", [["~/mission (2).txt", "nieuw"]]],
+        [(a, zet) => { zet(a, "mission.txt", HALF); a.werk.weg([`${a.fs.homePath}/mission.txt`]); }, "~/mission.txt", []],
+        [(a) => { a.werk.hernoem("/projects/examples", "/projects/mijn"); a.fs.write("/projects/mijn/args_demo.py", HALF); }, "/projects/examples/args_demo.py", null]
+    ]) {
+        const { a, b, zet, kijk, texten, dicht } = await tweeApparaten({});
+        const lees = (x) => { const r = x.fs.read(plek.replace("~", x.fs.homePath)); return r.ok && r.content; };
+        const begintekst = lees(a);
+        doe(a, zet); await dicht(a, ["hidden", "pagehide"]); await kijk(b);
+        assert.equal(lees(b), begintekst, "het beginbestand is weg");
+        if (wil) assert.deepEqual(texten(), wil);
+        else assert.equal(b.fs.exists("/projects/mijn/help_demo.py"), true, "de rest van de map ging gewoon mee");
+    }
+}
+{
+    // "Everything is saved again." staat er alleen als de server weer antwoordt en er niets achterbleef.
+    const zinnen = () => meldingen.splice(0).filter((m) => /saved again|works again/.test(m));
+    for (const heel of [true, false]) {
+        const { a, rust, zet, thuis } = await tweeApparaten({});
+        zet(a, "a.txt", "oud"); await rust();
+        zonderNet(true); zet(a, "a.txt", "nieuw"); await wacht(3000);
+        assert.equal(a.opslag.regel(), "Not saved yet. We keep trying.");
+        a.werk.verplaats([thuis("a.txt")], "/"); meldingen.length = 0; await wacht(70000);
+        assert.deepEqual(zinnen(), [], "er is nog niets verstuurd");
+        if (heel) a.werk.verplaats(["/a.txt"], a.fs.homePath); else zet(a, "b.txt");
+        await wacht(70000); zonderNet(false); await rust();
+        assert.deepEqual([zinnen(), a.opslag.regel()], heel ? [["Everything is saved again."], "Saved."] : [["Saving works again."], "Saved, except 1 item."]);
+    }
+    // De server had het te druk, en intussen maakte de speler het zelf ongedaan. Er is dan niets bewaard, dus dat staat er ook niet.
+    const { a, rust, zet, thuis } = await tweeApparaten({});
+    const { antwoord } = net;
+    net.antwoord = (methode, ...rest) => (methode === "POST" ? [429, { error: "Slow down.", code: "rate_limited" }] : antwoord(methode, ...rest));
+    zet(a, "a.txt"); await wacht(100);
+    assert.equal(a.opslag.regel(), "Not saved yet. We keep trying.");
+    a.fs.remove(thuis("a.txt")); await rust();
+    assert.deepEqual([zinnen(), a.opslag.regel()], [[], "Saved."]);
+}
+{
+    // Een nieuw bestand is onderweg, en wordt daarna te groot. De tab gaat dicht, en verder is er niets te sturen. Een leeg verzoek zou het eerste
+    // inhalen, en dan kwam dat te laat.
+    const { a, zet, dicht, texten } = await tweeApparaten({});
+    let eerste = true;
+    net.traag = () => { const ms = eerste ? 3000 : 5; eerste = false; return ms; };
+    zet(a, "a.txt", "goed"); await wacht(100);
+    zet(a, "a.txt", "x".repeat(24577)); await dicht(a);
+    assert.deepEqual(texten(), [["~/a.txt", "goed"]]);
+}
+{
+    // Drie keer snel naar een andere app en terug, op een traag netwerk. Alles wat nog onderweg is telt mee voor wat de browser toestaat, dus het derde
+    // verzoek wacht even. De klok staat dan al stil.
+    const { a, zet, texten } = await tweeApparaten({});
+    net.traag = () => 3000;
+    zet(a, "1.txt", "1".repeat(22000));
+    for (const n of ["2", "3", "4"]) {
+        zet(a, `${n}.txt`, n); a.zicht(false); await meteen();
+        if (n !== "4") { a.zicht(true); await meteen(); }
+    }
+    agenda = agenda.filter((x) => x.heen);
+    while (agenda.length) await tik();
+    assert.deepEqual(texten().map(([p]) => p), ["~/1.txt", "~/2.txt", "~/3.txt", "~/4.txt"]);
+}
+{
+    // Steeds iets anders van een map, op een traag netwerk. Wat er intussen op te ruimen valt, houdt de wijziging zelf niet op.
+    const { a, rust, zet, thuis } = await tweeApparaten({});
+    a.fs.mkdir(thuis("m0"));
+    for (let i = 0; i < 38; i += 1) zet(a, `m0/${`${i}-`.padEnd(50, "x")}`, "x");
+    await rust();
+    net.traag = () => 3000;
+    for (let i = 0; i < 4; i += 1) {
+        a.werk.hernoem(thuis(`m${i}`), thuis(`m${i + 1}`)); a.zicht(false); await meteen();
+        assert.equal(agenda.filter((x) => x.heen).length, i + 1, `m${i + 1} ging niet meteen weg`);
+        a.zicht(true); await meteen();
+    }
+}
+{
+    // Een apparaat, en een tekst die niet mag. Wat op zijn oude plek kwam gaat er dan naast staan. Dat ligt niet aan een ander apparaat.
+    const { a, rust, zet, thuis, texten } = await tweeApparaten({});
+    zet(a, "a.txt", "tekst a"); zet(a, "b.txt", "tekst b"); await rust(); meldingen.length = 0;
+    a.werk.hernoem(thuis("b.txt"), thuis("c.txt")); a.werk.hernoem(thuis("a.txt"), thuis("b.txt")); zet(a, "c.txt", HALF);
+    a.zicht(false); await meteen(); await rust(); a.zicht(true); await rust();
+    assert.equal(meldingen[1], "c.txt and 1 more are only kept in this tab. Only text can be saved. After a reload it is back in its old place.");
+    assert.equal(meldingen[0], "b.txt is saved as b (2).txt. Its own name still belongs to a file that cannot be saved.");
+    for (let i = 0; i < 2; i += 1) { a.zicht(false); await meteen(); await rust(); a.zicht(true); await rust(); }
+    assert.deepEqual(texten(), [["~/a.txt", "tekst a"], ["~/b (2).txt", "tekst a"], ["~/b.txt", "tekst b"]]);
+    assert.deepEqual([meldingen.filter((m) => m.includes("another device")), a.opslag.botsingen()], [[], []]);
+    assert.equal(a.opslag.reden(thuis("c.txt")), "Only text can be saved. After a reload it is back in its old place.");
+}
+{
+    // Vaak hernoemd zonder verbinding: van honderden plekken weet niemand of daar iets aankwam. Die opruimen mag nooit ten koste gaan van iets
+    // anders: niet van een klein nieuw bestand als de tab meteen dichtgaat, en niet van een beginmap die net terug is op zijn plek.
+    for (const [bestanden, keer, meteenDicht] of [[60, 18, true], [51, 25, false]]) {
+        const { a, b, rust, zet, thuis, kijk, texten } = await tweeApparaten({});
+        a.fs.mkdir(thuis("m0"));
+        for (let i = 0; i < bestanden; i += 1) zet(a, `m0/${i}.txt`, "x");
+        await rust();
+        zonderNet(true);
+        for (let i = 0; i < keer; i += 1) { a.werk.hernoem(thuis(`m${i}`), thuis(`m${i + 1}`)); await wacht(70000); }
+        zonderNet(false);
+        const { traag } = net;
+        net.traag = (methode, kant) => (methode === "POST" && kant === "terug" ? 9000 : 5);
+        a.werk.hernoem("/projects/examples", "/projects/even"); await wacht(70000);     // dit komt aan, en het antwoord te laat
+        net.traag = traag;
+        a.werk.hernoem("/projects/even", "/projects/examples"); zet(a, "klein.txt");
+        assert.equal(a.opslag.mist(), true, "de server antwoordde niet, dus dan vraagt de browser het");
+        a.zicht(false); await meteen();
+        const verstuurd = agenda.filter((x) => x.heen).length;
+        a.gebeurt("pagehide"); await meteen();
+        assert.equal(agenda.filter((x) => x.heen).length, verstuurd, `${keer} keer: de browser zegt het twee keer, en alles ging nog eens weg`);
+        while (!meteenDicht && agenda.some((x) => x.heen)) await tik();
+        net.dicht.add("a"); await rust(); await kijk(b);
+        assert.ok(texten().some(([p]) => p === "~/klein.txt"), `${keer} keer: het kleine bestand ging niet mee`);
+        assert.equal(b.fs.exists("/projects/examples/args_demo.py"), true, `${keer} keer: de beginmap is weg`);
+    }
+}
+{
+    // Een open vraag over een bestand waarvan het pad zo lang is dat er geen nummer meer achter past. Bij het sluiten komt jouw versie dan een map
+    // hoger te staan.
+    const { a, b, rust, zet, kijk, thuis, texten, dicht } = await tweeApparaten({});
+    const map = [..."abc"].map((c) => c.repeat(64)).join("/");
+    const pad = `${map}/${"d".repeat(58)}`;
+    a.fs.mkdir(thuis(map), { recursive: true }); zet(a, pad, "een"); await rust(); await kijk(b);
+    zet(b, pad, "van b"); await rust(); zet(a, pad, "van a"); await rust();
+    assert.equal(a.opslag.botsingen().length, 1);
+    await dicht(a);
+    assert.deepEqual(texten().map(([, t]) => t).sort(), ["van a", "van b"]);
+}
+assert.ok(REEKSEN < 100 || (tel.keuzes > REEKSEN / 10 && tel.vragen < tel.gewoon * 0.4 && tel.open > 0 && tel.ernaast > 0 && tel.beloften > 0), `dit bewijst te weinig: ${JSON.stringify(tel)}`);
+console.log(`netwerk: ${REEKSEN} reeksen goed, ${tel.keuzes} keuzes bij een botsing, ${tel.sluiten} keer gesloten (${tel.gewoon} zonder dat er iets niet mocht of paste, en dan ${tel.vragen} keer met een vraag) waarvan ${tel.open} met een open botsing, ${tel.ernaast} keer ernaast gelegd, ${tel.beloften} keer nagekeken wat er na herladen terug is, ${Math.round(performance.now() - begin)} ms`);

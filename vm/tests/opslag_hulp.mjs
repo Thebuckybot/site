@@ -87,6 +87,7 @@ export function maakServer(grens, kwijt = () => {}) {
         assert.ok(w.kind === "text" ? typeof w.content === "string" && typeof w.executable === "boolean" : !w.content && !w.executable, w.path);
         assert.ok(w.updated_at === undefined || /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(w.updated_at), `${w.path}: ${w.updated_at}`);
         assert.ok(w.group === undefined || Number.isInteger(w.group), `${w.path}: ${w.group}`);
+        assert.ok(w.replaces === undefined || (w.replaces === true && w.kind && !ding), `${w.path}: ${w.replaces}`);
     }
     return {
         grens,
@@ -106,13 +107,13 @@ export function maakServer(grens, kwijt = () => {}) {
             const stapel = new Map(mee.map((w) => [w.path, { ...w }]));
             assert.equal(stapel.size, mee.length, "een pad staat er twee keer in");
             mee.forEach(keur);
-            // Wat niet mag houdt alles tegen: de pagina laat het weg en stuurt de rest opnieuw. Wie weggaat kan dat niet meer. Dan vervalt dat ene. Van wat
-            // erbij hoort komt er wel iets bij, maar er gaat niets weg: misschien is dat juist de oude plek.
+            // Wat niet mag houdt alles tegen: de pagina laat het weg en stuurt de rest opnieuw. Wie weggaat kan dat niet meer. Dan vervalt dat ene, en in de
+            // groep waar het bij hoort gaat er niets weg en niets over een andere plek heen: misschien is dat juist de plek waar het vandaan komt.
             const fout = mee.filter((w) => w.kind === "text" && !isHeel(w.content));
             if (fout.length && !weg) return { status: 400, path: fout[0].path };
             const refused = Object.fromEntries(fout.map((w) => [w.path, "Only text can be saved."]));
             for (const p of Object.keys(refused)) stapel.delete(p);
-            const vast = (w) => w.group !== undefined && fout.some((f) => f.group === w.group);
+            const blijft = (w) => (!w.kind || w.kind === "gone" || w.replaces) && w.group !== undefined && fout.some((f) => f.group === w.group);
             assert.deepEqual(onderEenBestand(stapel), [], "een bestand en een map met dezelfde naam in een stapel");
             const na = () => new Map([...new Map([...rijen, ...stapel])].filter(([, r]) => r.kind));
             // Onder een bestand staat niets. Komt dat door een rij die dit apparaat nog niet kende, dan is het ook een botsing.
@@ -121,7 +122,11 @@ export function maakServer(grens, kwijt = () => {}) {
                 return anders.length ? anders : onderEenBestand(na());
             };
             // Wie weggaat hoorde misschien niet meer dat zijn vorige verzoek aankwam. Wat die pagina zelf schreef is geen botsing, en waar niets meer staat valt niets te bewaken.
-            if (weg) for (const w of stapel.values()) if (!rijen.has(w.path) || rijen.get(w.path).rev === eigen || vast(w)) w.rev = rijen.has(w.path) && vast(w) ? -1 : rijen.get(w.path)?.rev || 0;
+            for (const w of weg ? stapel.values() : []) {
+                const staat = rijen.get(w.path)?.rev || 0;
+                if (blijft(w)) w.rev = -1;
+                else if (!staat || staat === eigen) w.rev = staat;
+            }
             const beside = {};
             const gebotst = botst().length > 0;
             if (gebotst && !weg) return { status: 409 };
@@ -138,7 +143,8 @@ export function maakServer(grens, kwijt = () => {}) {
                 for (const [p, w] of [...wijkt].sort(([x], [y]) => (x < y ? -1 : 1))) {
                     if (rijen.get(p)?.content === w.content) continue;             // precies hetzelfde staat er al
                     assert.ok(!p.startsWith("trash/"), `${p} lag al in de prullenbak, met iets anders erin`);
-                    beside[p] = vrijePlek(p, new Map([...rijen, ...na()]));      // ook niet op de plek van iets dat deze pagina net weghaalt
+                    // Ook niet op de plek van iets dat deze pagina net weghaalt, of onder de naam van een tekst die niet mocht: die heeft zij nog.
+                    beside[p] = vrijePlek(p, new Map([...fout.map((f) => [f.path, f]), ...rijen, ...na()]));
                     stapel.set(beside[p], { ...w, path: beside[p], rev: 0 });
                 }
                 assert.deepEqual(botst(), []);
@@ -172,7 +178,7 @@ export function speel({ requests }) {
     const [server, revs, nrs] = [maakServer(GRENS), [0], {}];
     const uit = requests.map(({ tab, leaving, changes }) => {
         nrs[tab] = (nrs[tab] || 0) + 1;
-        const mee = changes.map(([path, kind, content, gezien, van, group]) => ({ path, kind, rev: revs[gezien], ...(kind === "text" && { content, executable: false }), ...(van && { original_path: van }), ...(group && { group }) }));
+        const mee = changes.map(([path, kind, content, gezien, van, group, replaces]) => ({ path, kind, rev: revs[gezien], ...(kind === "text" && { content, executable: false }), ...(van && { original_path: van }), ...(group && { group }), ...(replaces && { replaces }) }));
         const r = server.bewaar(mee, tab, nrs[tab], server.rev(), leaving);
         revs.push(r.rev || 0);
         return r;
@@ -190,6 +196,46 @@ const alleMappen = (fs, map = "/") => fs.list(map).filter((k) => k.type === "dir
 export const inKnoop = (k) => (k.type === "dir" ? Object.values(k.children).flatMap(inKnoop) : [k.content]);
 /** Elke tekst die op dit apparaat staat, ook in de prullenbak. */
 export const inApparaat = (fs, bak) => new Set([...inKnoop(fs.get("/")), ...bak.lijst().flatMap(({ knoop }) => inKnoop(knoop))]);
+
+/**
+ * Een speler met weinig namen, die veel hernoemt: van a naar b, van b naar c, iets nieuws op a, en soms naar een plek waar niets bewaard wordt.
+ * `tekst` geeft vaak iets dat de server weigert. Wat zo'n tekst verving hoort bij de server te blijven staan, dus dat komt pas in `gewist` als er
+ * weer een goede tekst voor in de plaats komt, of als het bestand voorgoed weggaat.
+ */
+export function maakKetting(fs, bak, d, tekst, { gewist = new Set() }) {
+    const werk = maakHandelingen(fs, bak);
+    const NAMEN = ["a.txt", "b.txt", "c.txt", "d.txt", "mission.txt"].map((n) => plak(fs.homePath, n));
+    const NERGENS = ["/a.txt", "/b.txt"];
+    /** Wat er in een bestand stond voor er iets in kwam dat niet mag. */
+    const eronder = new WeakMap();
+    function weg(knoop) {
+        for (const t of [knoop.content, ...(eronder.get(knoop) || [])]) gewist.add(t);
+        eronder.delete(knoop);
+    }
+    function schrijf(p, nieuw) {
+        const knoop = fs.get(p);
+        if (knoop && isHeel(nieuw)) weg(knoop);
+        else if (knoop && isHeel(knoop.content)) eronder.set(knoop, [...(eronder.get(knoop) || []), knoop.content]);
+        fs.write(p, nieuw, { create: true });
+    }
+    return () => {
+        const er = [...NAMEN, ...NERGENS].filter((p) => fs.exists(p));
+        const vrij = NAMEN.filter((p) => !fs.exists(p));
+        const k = d.kans();
+        if (k < 0.4 || !er.length) schrijf(d.uit(d.kans() < 0.6 && er.length ? er : NAMEN), tekst());
+        else if (k < 0.7 && vrij.length) werk.hernoem(d.uit(er), d.uit(vrij));
+        else if (k < 0.8) werk.weg([d.uit(er)]);
+        else if (k < 0.9 && bak.lijst().length) werk.terug([d.uit(bak.lijst()).id]);
+        else if (k < 0.93 && bak.lijst().length) {
+            const ding = d.uit(bak.lijst());
+            weg(ding.knoop);
+            werk.wis([ding.id]);
+        } else {
+            const plek = NERGENS.find((p) => !fs.exists(p));
+            if (plek) werk.hernoem(d.uit(er), plek);
+        }
+    };
+}
 
 /**
  * Geeft een functie die een willekeurige handeling doet, zoals Files, de terminal en scripts dat doen. `tekst` geeft wat er in een bestand

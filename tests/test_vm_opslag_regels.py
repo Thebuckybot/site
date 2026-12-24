@@ -58,8 +58,8 @@ def speel(geval):
     kluis.update(sinds="2026-12-24T03:00:00Z", leeftijd=True)
     for v in geval["requests"]:
         nrs[v["tab"]] = nrs.get(v["tab"], 0) + 1
-        mee = [{"path": pad, "kind": soort, "rev": revs[gezien], "content": tekst if soort == "text" else None, "original_path": van, "group": groep}
-               for pad, soort, tekst, gezien, van, groep in ([*w, None, None][:6] for w in v["changes"])]
+        mee = [{"path": pad, "kind": soort, "rev": revs[gezien], "content": tekst if soort == "text" else None, "original_path": van, "group": groep, "replaces": bool(over)}
+               for pad, soort, tekst, gezien, van, groep, over in ([*w, None, None, None][:7] for w in v["changes"])]
         uit.append(server._opslag("POST", "files", {}, {"tab": v["tab"], "nr": nrs[v["tab"]], "rev": kluis["rev"], "changes": mee, "leaving": v["leaving"]}, data.NOVA))
         revs.append(uit[-1][1].get("rev", 0))
     laatst = uit[-1][1]

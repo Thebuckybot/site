@@ -39,6 +39,8 @@ function hoger(p) {
 }
 /** Het ding waar deze rij bij hoort: `trash/<nummer>`. */
 const dingVan = (p) => p.split("/", 2).join("/");
+/** Wat in de prullenbak ligt komt en gaat in zijn geheel, al het andere rij voor rij. */
+const geheel = (p) => (inBak(p) ? dingVan(p) : p);
 const datum = (ms) => `${new Date(ms).toISOString().slice(0, 19)}Z`;
 /** Andersom, voor wat van de server komt. */
 const tijd = (iso) => Date.parse(iso) || Date.now();
@@ -101,25 +103,39 @@ export function maakVergelijker(fs, bak) {
      * we bij de server staan, een beginbestand zolang het ding waar het in zat hier in de prullenbak ligt.
      */
     const vreemd = new Set();
-    /** De speler koos zijn eigen versie. De andere (deze knoop) ligt in de prullenbak, en stond bij de server op dit pad. */
-    const vervangen = new WeakMap();
-    /** Onder welk pad de server een knoop heeft. Een knoop houdt zijn plek in het geheugen als hij verhuist, dus zo is te zien waarheen. */
-    let bekend = new WeakMap();
-    const vanBegin = new WeakMap([...begin].map(([p, { knoop }]) => [knoop, p]));
-    const vandaan = (knoop) => bekend.get(knoop) ?? vanBegin.get(knoop);
-    /** De server heeft deze knoop nu op dit pad. Voor welke versie hij ooit moest wijken, doet er dan niet meer toe. */
-    const staatOp = (knoop, p) => {
-        bekend.set(knoop, p);
-        vervangen.delete(knoop);
-    };
-    /** Een kopie die naar de prullenbak gaat in plaats van het origineel. Voor de server is het hetzelfde ding, dat verhuist. */
-    function erf(van, naar) {
-        for (const m of [bekend, vanBegin]) if (m.has(van)) m.set(naar, m.get(van));
-        for (const w of [...onbekend.values()].flat()) if (knoopVan.get(w) === van) knoopVan.set(w, naar);
-        if (van.type === "dir") for (const k of Object.values(van.children)) erf(k, naar.children[k.name]);
+    /**
+     * Wie een bestand of map is. Een knoop houdt zijn plek in het geheugen als hij verhuist, dus zo is te zien waarheen. Alleen als er een andere
+     * versie voor in de plaats komt, gaat hier een kopie verder. Voor alles hieronder is die kopie dan hetzelfde ding, ook voor een verzoek dat nog
+     * onderweg is.
+     */
+    const namen = new WeakMap();
+    function wie(knoop) {
+        if (!namen.has(knoop)) namen.set(knoop, {});
+        return namen.get(knoop);
     }
-    /** Bij een stapel van `verschil`: welke knoop er in een wijziging zit, en waar elke knoop staat als de server de stapel aanneemt. */
-    const knoopVan = new WeakMap();
+    /** De speler koos zijn eigen versie. De andere (dit ding) ligt in de prullenbak, en stond bij de server op dit pad. */
+    const vervangen = new WeakMap();
+    /** Waar de server een ding heeft: [pad, rev]. Een beginbestand zonder rij heeft rev 0. */
+    let bekend = new WeakMap();
+    const vanBegin = new WeakMap([...begin].map(([p, { knoop }]) => [wie(knoop), p]));
+    /** De server heeft dit ding nu op dit pad. Voor welke versie het ooit moest wijken, doet er dan niet meer toe. */
+    const staatOp = (ding, p) => {
+        bekend.set(ding, [p, daar.get(p)?.rev ?? 0]);
+        vervangen.delete(ding);
+    };
+    /** Staat dit beginbestand er bij de server nog zoals het begon? */
+    const nogBegin = (p) => begin.has(p) && !daar.has(p) && !hoger(p).some((m) => geenMap(daar.get(m)));
+    /** Waar dit ding na herladen staat, of undefined. Kwam er op die plek intussen iets anders, dan staat het daar niet meer. */
+    function plekBij(ding) {
+        const [p, rev] = bekend.get(ding) ?? [vanBegin.get(ding), 0];
+        return (rev ? daar.get(p)?.rev === rev : nogBegin(p)) ? p : undefined;
+    }
+    /**
+     * Bij een wijziging uit `verschil`: wat er daarna bij de server staat, ding -> pad. Dat is het bestand dat erin zit. Haalt de wijziging een
+     * "gone" weg, dan is het elk beginbestand dat daarmee terug is, want dat staat zelf niet in de stapel.
+     */
+    const dingIn = new WeakMap();
+    /** Bij een hele stapel: waar elk ding staat als de server hem aanneemt. */
     const naBewaren = new WeakMap();
 
     /** `alles`: wat er in de VM en in de prullenbak staat. `wil`: de rijen die er bij de server horen te staan. */
@@ -145,139 +161,180 @@ export function maakVergelijker(fs, bak) {
     /**
      * Wat er naar de server moet (`mee`), en wat alleen in deze tab kan staan met de reden (`niet`: pad, of `trash/<nummer>`).
      *
-     * Elke rij die moet veranderen is een stap. Verhuisde er iets, dan horen de stap op de oude en op de nieuwe plek bij elkaar, en gaan ze
-     * samen mee of samen niet. Een ding in de prullenbak is ook een geheel: van een map waar een deel van ontbreekt, is niet te zien wat. Wat bij
-     * elkaar hoort heeft in `mee` hetzelfde nummer (`group`), zodat ook de server het niet uit elkaar haalt.
+     * Elke rij die moet veranderen is een stap. Wat de oude plek van iets leegmaakt of overschrijft, mag pas mee als dat ding op zijn nieuwe plek
+     * ook mee kan. Andersom niet: blijft de oude plek vol, dan staat het er alleen dubbel. Een ding in de prullenbak is een geheel: van een map
+     * waar een deel van ontbreekt, is niet te zien wat. Wat aan elkaar vastzit heeft in `mee` hetzelfde nummer (`group`), en wat er een oude plek
+     * overneemt `replaces`. Dan kan ook de server er iets uit weglaten zonder dat er iets verdwijnt.
+     *
+     * Plekken waar misschien nog iets van ons aankwam en waar nu niets hoort te staan, ruimen we op zolang dat past, ook in `ruimte` bytes.
      */
-    function verschil(grens) {
+    function verschil(grens, ruimte = Infinity) {
         const { alles, wil } = gewenst();
         const stappen = new Map();
-        const stap = (p, v) => {
-            const s = { p, v, d: daar.get(p), was: null };
-            s.groep = { stappen: [s] };
-            stappen.set(p, s);
-        };
+        const stap = (p, v) => stappen.set(p, { p, v, d: daar.get(p), eist: [], voor: [], reden: undefined, door: null });
         const laatStaan = (p) => vreemd.has(dingVan(p)) || (vreemd.has(p) && alles.has(dingVan(p)));
         for (const p of new Set([...daar.keys(), ...onbekend.keys()])) if (!wil.has(p) && !botst.has(p) && !laatStaan(p)) stap(p, null);
         for (const [p, v] of wil) if (!zelfde(daar.get(p), v) || onbekend.has(p)) stap(p, v);
 
-        function samen(a, b) {
-            const [groot, klein] = a.groep.stappen.length < b.groep.stappen.length ? [b.groep, a.groep] : [a.groep, b.groep];
-            if (groot === klein) return;
-            for (const s of klein.stappen) s.groep = groot;
-            groot.stappen.push(...klein.stappen);
+        /** `s` mag alleen mee als `van` ook mee kan. */
+        function eis(s, van) {
+            s.eist.push(van);
+            van.voor.push(s);
         }
         const dingen = new Map();
         for (const s of stappen.values()) {
-            const ding = inBak(s.p) && dingVan(s.p);
-            if (dingen.has(ding)) samen(dingen.get(ding), s);
-            else if (ding) dingen.set(ding, s);
+            if (!inBak(s.p)) continue;
+            const top = dingen.get(dingVan(s.p));
+            if (top) {
+                eis(s, top);
+                eis(top, s);
+            } else dingen.set(dingVan(s.p), s);
         }
-        /** Waar een knoop misschien ook staat: elke plek waar we hem heen stuurden zonder antwoord. */
+        /** `u` gaat over de plek heen waar nu nog staat wat hier in `s` zit. Komt daar een map, dan doet alles wat daarin komt dat ook. */
+        function gaatOver(u, s) {
+            if (!u || u === s) return;
+            u.vervangt = true;
+            const erin = u.v?.kind === "dir" ? [...stappen.values()].filter((x) => x.v && x !== s && x.p.startsWith(`${u.p}/`)) : [];
+            for (const x of [u, ...erin]) eis(x, s);
+        }
+        /** Waar iets misschien ook staat: elke plek waar we het heen stuurden zonder antwoord. */
         const gestuurd = new Map();
-        for (const [p, versies] of onbekend) for (const k of versies.map((w) => knoopVan.get(w)).filter(Boolean)) gestuurd.set(k, [...(gestuurd.get(k) || []), p]);
+        for (const w of [...onbekend.values()].flat()) for (const [ding, p] of dingIn.get(w)) gestuurd.set(ding, [...(gestuurd.get(ding) || []), p]);
         for (const [p, { knoop }] of alles) {
-            if (!stappen.has(p)) continue;
+            const s = stappen.get(p);
+            if (!s) continue;
+            const ding = wie(knoop);
             // Jouw versie gaat pas over de andere heen als die andere ook echt in de prullenbak past.
-            const over = stappen.get(vervangen.get(knoop));
-            if (over) samen(stappen.get(p), over);
-            const was = vandaan(knoop);
-            const opZijnPlek = alles.get(was);
-            const kopie = opZijnPlek && vandaan(opZijnPlek.knoop) === was;          // daar staat een ander, dus van die plek verhuisde niets
-            for (const plek of [...(gestuurd.get(knoop) || []), ...(was === undefined || kopie ? [] : [was])]) {
-                if (plek === p) continue;
+            gaatOver(stappen.get(vervangen.get(ding)), s);
+            for (const plek of [...(gestuurd.get(ding) || []), plekBij(ding)].filter(Boolean)) {
                 // De stap die de oude plek leegmaakt: die rij zelf, of een beginmap erboven die nu weg is of een bestand werd.
-                const uit = [plek, ...hoger(plek)].find((q) => stappen.has(q) && !botst.has(q) && (q === plek || (geenMap(stappen.get(q).v) && !geenMap(daar.get(q)))));
-                if (!uit) continue;
-                stappen.get(p).was = uit;
-                samen(stappen.get(p), stappen.get(uit));
+                const maaktLeeg = (q) => stappen.has(q) && (q === plek || geenMap(stappen.get(q).v));
+                gaatOver(stappen.get([plek, ...hoger(plek)].find(maaktLeeg)), s);
             }
         }
-        const groepen = [...new Set([...stappen.values()].map((s) => s.groep))];
-        groepen.filter((g) => g.stappen.length > 1).forEach((g, i) => { g.nummer = i + 1; });
 
-        /** Waarom een stap niet kan. Leeg: hij wacht op een keuze van de speler, en daar staat al een vraag over. */
-        function reden({ p, v }) {
-            if (botst.has(p)) return "";
-            if (!v) return undefined;
+        const kan = (s) => s.reden === undefined;
+        const kanNiet = (s, reden, door = s) => Object.assign(s, { reden, door });
+        /** Deze stappen kunnen niet. Wat een ervan nodig heeft, kan dan ook niet. */
+        function geefDoor(rij) {
+            for (const s of rij) for (const x of s.voor) if (kan(x)) rij.push(kanNiet(x, s.reden, s.door));
+        }
+        /** Waarom dit op deze plek niet kan, los van al het andere. */
+        function eigenReden({ p, v }) {
             const eerder = geweigerd.get(p);
-            return padFout(v.oud ?? p) || (teGroot(v.content, grens.file_bytes) && `A saved file can be ${grens.file_bytes / 1024} KB at most.`)
-                || (eerder && eerder.inhoud === v.content && eerder.reden) || undefined;
+            return v && (padFout(v.oud ?? p) || (teGroot(v.content, grens.file_bytes) && `A saved file can be ${grens.file_bytes / 1024} KB at most.`)
+                || (eerder && eerder.inhoud === v.content && eerder.reden));
         }
-        for (const g of groepen) {
-            for (const s of g.stappen) {
-                if (g.reden) break;
-                g.reden = reden(s) ?? g.reden;
-                if (g.reden) g.door = s;
-            }
-            if (g.reden !== undefined) continue;
-            g.erbij = Object.fromEntries(TELT.map((k) => [k, 0]));
-            for (const { v, d } of g.stappen) for (const [r, keer] of [[v, 1], [d, -1]]) for (const [k, n] of Object.entries(maat(r))) g.erbij[k] += keer * n;
-        }
+        // Zonder reden: dit wacht op een keuze van de speler, en daar staat al een vraag over.
+        const wacht = [...botst].filter((p) => stappen.has(p)).map((p) => kanNiet(stappen.get(p), ""));
+        geefDoor([...stappen.values()].filter((s) => kan(s) && eigenReden(s)).map((s) => kanNiet(s, eigenReden(s))));
+        geefDoor(wacht);
 
-        const open = (p) => Boolean(stappen.get(p)?.v) && stappen.get(p).groep.reden === undefined;
         /** Onder een bestand kan niets staan: de server weigert dan alles tegelijk. Blijft er zo'n rij staan, dan wacht wat ermee botst ook. */
         function pas() {
             const na = new Map(daar);
-            for (const { p, v, groep } of stappen.values()) {
-                if (groep.reden !== undefined) continue;
-                if (v) na.set(p, v);
-                else na.delete(p);
+            for (const s of stappen.values()) {
+                if (!kan(s)) continue;
+                if (s.v) na.set(s.p, s.v);
+                else na.delete(s.p);
             }
+            const open = (p) => Boolean(stappen.get(p)?.v) && kan(stappen.get(p));
             for (const [p, r] of na) {
                 for (const b of r.kind === "gone" ? [] : hoger(p)) {
                     if (na.get(b)?.kind !== "text") continue;
-                    const [wacht, om] = open(p) ? [p, b] : [b, p];
-                    if (open(wacht)) stappen.get(wacht).groep.reden = stappen.get(om)?.groep.reden || "";
+                    const [een, ander] = open(p) ? [p, b] : [b, p];
+                    if (open(een)) geefDoor([kanNiet(stappen.get(een), stappen.get(ander)?.reden || "")]);
                 }
             }
         }
-        // Wat plek vrijmaakt gaat eerst, dan wat al bewaard was of verhuist, dan pas wat nieuw is. Wat er al te veel was, mag blijven zolang het niet groeit.
-        const rang = (g) => (!g.erbij || TELT.every((k) => g.erbij[k] <= 0) ? 0 : g.stappen.length > 1 || g.stappen[0].d ? 1 : 2);
-        const volgorde = groepen.map((g) => [rang(g), g]).sort(([a], [b]) => a - b).map(([, g]) => g);
+        /** Wat nog kan, in groepen van stappen die aan elkaar vastzitten. */
+        function groepen() {
+            const uit = [];
+            const gehad = new Set();
+            for (const eerste of stappen.values()) {
+                if (!kan(eerste) || gehad.has(eerste)) continue;
+                const groep = new Set([eerste]);
+                for (const s of groep) for (const x of [...s.eist, ...s.voor]) if (kan(x)) groep.add(x);
+                for (const s of groep) gehad.add(s);
+                uit.push([...groep]);
+            }
+            return uit;
+        }
+        /** Wat een stap erbij zet, per grens. Uitrekenen kost tijd bij veel tekst, dus hooguit een keer. */
+        function erbij(s) {
+            if (!s.erbij) {
+                const [v, d] = [maat(s.v), maat(s.d)];
+                s.erbij = Object.fromEntries(TELT.map((k) => [k, v[k] - d[k]]));
+            }
+            return s.erbij;
+        }
         const al = Object.fromEntries(TELT.map((k) => [k, 0]));
         for (const d of daar.values()) for (const [k, n] of Object.entries(maat(d))) al[k] += n;
         const vol = (te) => `${te === "gone" ? "Too many start files were removed." : `Your storage is full (${te === "bytes" ? `${grens.bytes / 1024} KB` : `${grens[te]} ${te}`}).`}${bak.lijst().length ? " Emptying the Trash gives room." : ""}`;
+        /** Een groep past, of past niet. Wat plek vrijmaakt gaat eerst, dan wat al bewaard was of verhuist, dan pas wat nieuw is. */
+        function verdeel() {
+            const tel = { ...al };
+            const rij = groepen().map((g) => {
+                const bij = Object.fromEntries(TELT.map((k) => [k, g.reduce((n, s) => n + erbij(s)[k], 0)]));
+                return { g, bij, rang: TELT.every((k) => bij[k] <= 0) ? 0 : g.length > 1 || g[0].d ? 1 : 2 };
+            });
+            for (const { g, bij } of rij.sort((a, b) => a.rang - b.rang)) {
+                // Wat er al te veel was, mag blijven zolang het niet groeit.
+                const te = TELT.find((k) => bij[k] > 0 && tel[k] + bij[k] > grens[k]);
+                if (te) for (const s of g) kanNiet(s, vol(te), s.v?.kind === "gone" && g.length > 1 ? null : s);
+                else for (const k of TELT) tel[k] += bij[k];
+            }
+        }
         for (let dicht = -1, nu = 0; nu !== dicht;) {
             dicht = nu;
             pas();
-            const tel = { ...al };
-            for (const g of volgorde) {
-                if (g.reden !== undefined) continue;
-                const te = TELT.find((k) => g.erbij[k] > 0 && tel[k] + g.erbij[k] > grens[k]);
-                if (te) g.reden = vol(te);
-                else for (const k of TELT) tel[k] += g.erbij[k];
-            }
-            nu = groepen.filter((g) => g.reden !== undefined).length;
+            verdeel();
+            nu = [...stappen.values()].filter((s) => !kan(s)).length;
         }
 
         const mee = [];
-        /** Plekken waar misschien nog iets van ons aankwam, en waar niets hoort te staan. Is er veel anders, dan gaan die een volgende keer mee. */
-        const opruimen = [];
-        const niet = new Map();
-        for (const s of stappen.values()) {
-            const { p, v, d, was, groep } = s;
-            if (groep.reden === undefined) {
-                const w = v ? { path: p, kind: v.kind, content: v.content, executable: v.executable, rev: d ? d.rev : 0, ...(v.original_path && { original_path: v.original_path }), ...(v.knoop && { updated_at: datum(v.op) }) }
-                    : { path: p, kind: null, rev: d ? d.rev : 0 };
-                if (groep.nummer) w.group = groep.nummer;
-                if (v) knoopVan.set(w, v.knoop);
-                (v || d ? mee : opruimen).push(w);
-            } else if (groep.reden && v && (v.kind !== "gone" || groep.stappen.length === 1)) {
-                const wat = inBak(p) ? dingVan(p) : lang(p);
-                const zin = !groep.door || groep.door === s || inBak(p) ? groep.reden : "It belongs to a change that cannot be saved.";
-                if (was || !niet.has(wat)) niet.set(wat, `${zin}${was ? ` After a reload it is back in ${inBak(was) ? "the Trash" : "its old place"}.` : ""}`);
-            }
+        const opruimen = new Map();
+        groepen().filter((g) => g.length > 1).forEach((g, i) => g.forEach((s) => { s.nummer = i + 1; }));
+        for (const { p, v, d, nummer, vervangt } of [...stappen.values()].filter(kan)) {
+            const w = v ? { path: p, kind: v.kind, content: v.content, executable: v.executable, rev: d ? d.rev : 0, ...(v.original_path && { original_path: v.original_path }), ...(v.knoop && { updated_at: datum(v.op) }) }
+                : { path: p, kind: null, rev: d ? d.rev : 0 };
+            if (nummer) w.group = nummer;
+            if (vervangt && v && v.kind !== "gone") w.replaces = true;
+            const terug = v || !begin.has(p) ? [] : [...alles].filter(([q]) => !wil.has(q) && (q === p || q.startsWith(`${p}/`)));
+            dingIn.set(w, new Map((v?.knoop ? [[p, v]] : terug).map(([q, { knoop }]) => [wie(knoop), q])));
+            if (v || d || alles.has(p)) mee.push(w);
+            else opruimen.set(geheel(p), [...(opruimen.get(geheel(p)) || []), w]);
         }
-        mee.push(...opruimen.slice(0, Math.max(0, grens.changes - mee.length)));
-        naBewaren.set(mee, [...alles].filter(([p]) => !stappen.has(p) || stappen.get(p).groep.reden === undefined).map(([p, { knoop }]) => [knoop, p]));
+        // Van het laatste is de kans het grootst dat het er staat, dus dat gaat voor.
+        const groot = (rijen) => (ruimte < Infinity ? bytes(JSON.stringify(rijen)) : 0);
+        let vrij = ruimte - groot(mee);
+        for (const rijen of [...opruimen.values()].reverse()) {
+            vrij -= groot(rijen);
+            if (vrij < 0 || mee.length + rijen.length > grens.changes) break;
+            mee.push(...rijen);
+        }
+        naBewaren.set(mee, [...alles].filter(([p]) => !stappen.has(p) || kan(stappen.get(p))).map(([p, { knoop }]) => [wie(knoop), p]));
+
+        const niet = new Map();
+        const blijft = [...stappen.values()].filter((s) => s.reden && s.v && (s.v.kind !== "gone" || s.door === s));
+        // Wat zelf niet kan eerst: van de rest is dat de reden.
+        for (const { p, reden, door } of blijft.sort((a, b) => Number(b.door === b) - Number(a.door === a))) {
+            const wat = geheel(p);
+            if (niet.has(lang(wat))) continue;
+            const oud = alles.has(wat) && plekBij(wie(alles.get(wat).knoop));
+            niet.set(lang(wat), `${door?.p === p || inBak(p) ? reden : "It belongs to a change that cannot be saved."}${oud && oud !== wat ? ` After a reload it is back in ${inBak(oud) ? "the Trash" : "its old place"}.` : ""}`);
+        }
         return { mee, niet };
     }
 
+    /** Wat we ooit zonder antwoord naar deze plek stuurden, en wat er bij de server nu echt staat: kwam het aan, of kwam een later verzoek met hetzelfde aan? */
+    function herkenGestuurd(p) {
+        for (const w of onbekend.get(p) || []) for (const [ding, q] of dingIn.get(w)) if (w.kind ? zelfde(daar.get(p), w) : nogBegin(q)) staatOp(ding, q);
+    }
     /** Onthoud waar de server alles heeft wat hier en daar hetzelfde is. */
     function herken() {
         const { alles, wil } = gewenst();
-        for (const [p, { knoop }] of alles) if (zelfde(daar.get(p), wil.get(p))) staatOp(knoop, p);
+        for (const [p, { knoop }] of alles) if (zelfde(daar.get(p), wil.get(p))) staatOp(wie(knoop), p);
     }
 
     /** Doe iets op dit pad zonder dat de map erboven daardoor vandaag veranderd lijkt. */
@@ -306,8 +363,7 @@ export function maakVergelijker(fs, bak) {
      * false als er iets in de weg staat dat moet blijven.
      */
     function zetNeer(p, rij, houd = () => false) {
-        const heeftRij = (q) => daar.has(q) || hoger(q).some((m) => geenMap(daar.get(m)));
-        const wordt = rij ? [[p, rij]] : [...begin].filter(([q]) => (q === p || q.startsWith(`${p}/`)) && !heeftRij(q));
+        const wordt = rij ? [[p, rij]] : [...begin].filter(([q]) => (q === p || q.startsWith(`${p}/`)) && nogBegin(q));
         if (!wordt.length || wordt[0][1].kind === "gone") {
             if (fs.exists(lang(p))) ruim(lang(p), houd);
             return true;
@@ -331,6 +387,13 @@ export function maakVergelijker(fs, bak) {
         });
     }
 
+    /** Elke knoop van een map, met die op dezelfde plek in de kopie ervan. */
+    const naastElkaar = (was, wordt) => [[was, wordt], ...(was.type === "dir" ? Object.values(was.children).flatMap((k) => naastElkaar(k, wordt.children[k.name])) : [])];
+    /** Een vrije plek naast dit pad. Wordt dat te lang om te bewaren, dan een map hoger, net als bij de server. */
+    function plekNaast(pad, isMap, map = mapVan(pad)) {
+        const vrij = plak(map, vrijeNaam(fs, map, basis(pad), isMap));
+        return kort(vrij).length > MAX_PAD ? plekNaast(pad, isMap, mapVan(map)) : vrij;
+    }
     const maakLos = (pad, rij, r = rij) => looseNode(basis(pad), rij.kind === "dir" ? null : rij.content, { owner: fs.username, executable: rij.executable, modifiedAt: tijd(r.updated_at) });
     /**
      * Een ding uit de prullenbak van de server, met alles erin. Een beginbestand dat deze versie van de site niet meer heeft, slaan we over: daar
@@ -401,7 +464,7 @@ export function maakVergelijker(fs, bak) {
         neemBakOver(oud, vanOns);
         // Wat vanaf een oudere stand vertrok, komt niet meer aan, op `komtNog` na. Staat er later toch hetzelfde, dan is dat werk van een ander apparaat.
         for (const [p, versies] of [...onbekend]) {
-            for (const w of versies) if (w.kind && knoopVan.get(w) && zelfde(daar.get(p), w)) staatOp(knoopVan.get(w), p);
+            herkenGestuurd(p);
             const nog = zeker ? [] : versies.filter((w) => w.rev === rev(daar, p) || komtNog.has(w));
             if (nog.length) onbekend.set(p, nog);
             else onbekend.delete(p);
@@ -415,18 +478,23 @@ export function maakVergelijker(fs, bak) {
         /** De server heeft deze wijzigingen aangenomen. */
         bevestigd(mee, rev) {
             for (const { path, kind, content, executable } of mee) {
-                onbekend.delete(path);
                 if (kind) daar.set(path, { path, kind, content, executable, rev });
                 else daar.delete(path);
             }
-            for (const [knoop, p] of naBewaren.get(mee) || []) staatOp(knoop, p);
+            for (const { path } of mee) {
+                herkenGestuurd(path);
+                onbekend.delete(path);
+            }
+            for (const [ding, p] of naBewaren.get(mee) || []) staatOp(ding, p);
         },
+        /** Kwam er ooit iets niet aan, voor zover we weten, en staat dat nog open? */
+        twijfelt: () => onbekend.size > 0,
         /** Er kwam geen antwoord: misschien staat het er, misschien niet. `weg`: dit ging mee toen de pagina uit beeld ging. */
         zonderAntwoord(mee, weg = false) {
             for (const w of mee) {
                 const eerder = onbekend.get(w.path) || [];
                 const al = eerder.find((x) => x.rev === w.rev && zelfde(x, w));
-                if (al) knoopVan.set(al, knoopVan.get(w));          // dezelfde tekst, en misschien nu van een ander bestand
+                if (al) dingIn.set(al, new Map([...dingIn.get(al), ...dingIn.get(w)]));      // dezelfde tekst, en misschien nu van een ander bestand
                 else onbekend.set(w.path, [...eerder, w]);
                 if (weg) komtNog.add(al || w);
             }
@@ -449,7 +517,7 @@ export function maakVergelijker(fs, bak) {
                 if (mijn) {
                     if (d?.kind !== "text") continue;
                     const ander = maakLos(lang(p), d);
-                    vervangen.set(ander, p);
+                    vervangen.set(wie(ander), p);
                     bak.leg(lang(p), ander);
                     continue;
                 }
@@ -458,12 +526,16 @@ export function maakVergelijker(fs, bak) {
                 const pad = [p, ...(komt ? hoger(p) : [])].map(lang).find((q) => fs.exists(q) && (q === lang(p) || !fs.isDir(q)));
                 const mijne = pad && fs.get(pad);
                 const kopie = mijne && cloneNode(mijne, fs.username);
-                if (kopie) erf(mijne, kopie);
+                const paren = kopie ? naastElkaar(mijne, kopie) : [];
                 const past = zetNeer(p, d);
                 // Past het hier niet, dan blijft de vraag staan: anders lijkt het straks alsof de speler het weggooide.
                 if (!past) botst.add(p);
                 if (!kopie || (!past && fs.get(pad) === mijne)) continue;
-                const naast = mijn === null && fs.graft(plak(mapVan(pad), vrijeNaam(fs, mapVan(pad), basis(pad), mijne.type === "dir")), kopie);
+                for (const [was, wordt] of paren) {
+                    namen.set(wordt, wie(was));
+                    namen.delete(was);                          // hier staat nu de andere versie in
+                }
+                const naast = mijn === null && fs.graft(plekNaast(pad, mijne.type === "dir"), kopie);
                 if (naast && naast.ok) ernaast[kort(pad)] = kort(naast.path);
                 else bak.leg(pad, kopie);
             }

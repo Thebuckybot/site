@@ -316,7 +316,7 @@ function apparaten(n, grens = GRENS) {
             const r = createRuntime({ filesystem: maakSchijf(a.fs, a.bus, werk), cwd: a.fs.homePath, snapshot: { online: false } }).run(`from bucky import files\n${bron}`, { argv: [] });
             assert.ok(r.ok, r.error);
         };
-        return { ...a, thuis, werk, script, zet: (naam, tekst = naam) => a.fs.write(thuis(naam), tekst, { create: true }), kijk: () => a.ververs(() => assert.fail("hier valt niets te kiezen")) };
+        return { ...a, server, thuis, werk, script, zet: (naam, tekst = naam) => a.fs.write(thuis(naam), tekst, { create: true }), kijk: () => a.ververs(() => assert.fail("hier valt niets te kiezen")) };
     })];
 }
 const paden = (server) => server.lijst().map((r) => r.path.replace(/^trash\/[a-z0-9]{8}/, "trash/*")).sort();
@@ -524,8 +524,8 @@ function later(rijen) {
     assert.deepEqual([na.bak.lijst(), na.mee().filter(([p]) => p.startsWith("trash/"))], [[], []]);
 }
 {
-    // De opslag is vol, en twee apparaten veranderden hetzelfde bestand. Je kiest je eigen versie. De andere past niet in de prullenbak, dus
-    // die blijft bij de server staan tot er plek is, en dat staat erbij.
+    // De opslag is vol, en twee apparaten veranderden hetzelfde bestand. Je kiest je eigen versie. Past de andere niet in de prullenbak, dan
+    // blijft die bij de server staan tot er plek is, en dat staat erbij. Verhuisde de jouwe, dan kan de andere wel vast naar de prullenbak.
     const vol = { ...GRENS, files: 2 };
     for (const weg of [false, true]) {
         const [server, a, b] = apparaten(2, vol);
@@ -535,7 +535,7 @@ function later(rijen) {
         a.bewaar(() => true);
         assert.ok(server.texten().has("van b"), "de andere versie staat nergens meer bij de server");
         const niet = a.v.verschil(vol).niet;
-        assert.ok(niet.has(`trash/${a.bak.lijst()[0].id}`) && [...niet.values()].every((z) => z.startsWith("Your storage is full (2 files). Emptying the Trash gives room.")), JSON.stringify([...niet]));
+        assert.deepEqual([...niet], (weg ? ["/projects/a.txt"] : [a.thuis("a.txt"), `trash/${a.bak.lijst()[0].id}`]).map((p) => [p, "Your storage is full (2 files). Emptying the Trash gives room."]));
         a.werk.weg([a.thuis("b.txt")]); a.werk.wis([a.bak.lijst().find((x) => x.van === a.thuis("b.txt")).id]); a.bewaar();
         assert.deepEqual(server.lijst().map((r) => [r.original_path ?? r.path, r.content]).sort(), [[weg ? "/projects/a.txt" : "~/a.txt", weg ? "een" : "van a"], ["~/a.txt", "van b"]].sort());
         assert.equal(a.v.verschil(vol).niet.size, 0);
@@ -569,18 +569,60 @@ function later(rijen) {
 {
     // Hetzelfde voor een versie die naast die van een ander apparaat kwam te staan: dat is hier een kopie, en bij de server nog steeds dat bestand.
     const [server, a, b] = apparaten(2);
-    const vol = [..."abc"].map((c) => c.repeat(64)).join("/") + `/${"d".repeat(58)}`;        // met een nummer erachter is dit pad te lang
-    const maak = (x) => x.fs.mkdir(x.thuis(vol.slice(0, vol.lastIndexOf("/"))), { recursive: true });
-    a.zet("a.txt", "mijn werk"); a.bewaar(); b.kijk(); maak(b); b.zet(vol, "van b"); b.bewaar();
+    a.zet("a.txt", "mijn werk"); a.bewaar(); b.kijk(); b.zet("z.txt", "van b"); b.bewaar();
     a.werk.hernoem(a.thuis("a.txt"), a.thuis("p.txt"));
     const { mee } = a.v.verschil(GRENS);
     a.v.zonderAntwoord(mee, true);                 // dit ging weg toen de tab uit beeld raakte, en komt straks pas aan
-    maak(a); a.fs.move(a.thuis("p.txt"), a.thuis(vol));
+    a.fs.move(a.thuis("p.txt"), a.thuis("z.txt")); a.zet("z.txt", "x".repeat(24577));
     a.ververs(() => null);
     assert.equal(server.bewaar(mee, undefined, 0, server.rev(), true).status, 200);
     a.bewaar(() => null);
     assert.ok(server.texten().has("mijn werk"), "het enige bewaarde exemplaar is weg bij de server");
-    assert.deepEqual([...a.v.verschil(GRENS).niet.values()], ["Its path is too long. After a reload it is back in its old place."]);
+    assert.deepEqual([...a.v.verschil(GRENS).niet], [[a.thuis("z (2).txt"), "A saved file can be 24 KB at most. After a reload it is back in its old place."]]);
+}
+{
+    // Een beginbestand komt terug uit de prullenbak, zelf of met zijn map, en niemand weet of dat aankwam. Gaat het dan naar een plek waar niets bewaard
+    // wordt, dan blijft het bij de server waar het misschien al terug was. Ook als er intussen nog een verzoek zonder antwoord bleef.
+    const BESTAND = "/projects/examples/args_demo.py";
+    for (const ding of [BESTAND, "/projects/examples"]) {
+        for (const kwijt of [[true], [false], [true, false], [false, true]]) {
+            const [server, a] = apparaten(1);
+            const tekst = a.fs.read(BESTAND).content;
+            a.werk.weg([ding]); a.bewaar();
+            a.werk.terug([a.bak.lijst()[0].id]);
+            for (const [i, komtAan] of kwijt.entries()) {
+                if (i) { a.fs.mkdir("/eigen"); a.fs.move(BESTAND, "/eigen/a.py"); }
+                const { mee } = a.v.verschil(GRENS);
+                if (komtAan) assert.equal(server.bewaar(mee).status, 200);
+                a.v.zonderAntwoord(mee);
+            }
+            if (kwijt.length < 2) { a.fs.mkdir("/eigen"); a.fs.move(BESTAND, "/eigen/a.py"); }
+            a.bewaar();
+            assert.ok(server.texten().has(tekst), `${ding} ${kwijt}: het beginbestand is weg bij de server`);
+            a.kijk(); a.zet("los.txt"); a.bewaar();
+            assert.ok(server.texten().has(tekst), `${ding} ${kwijt}: en daarna alsnog`);
+            assert.match(a.v.verschil(GRENS).niet.get("/eigen/a.py"), /^Files in this place are not saved. After a reload it is back in (the Trash|its old place)[.]$/);
+        }
+    }
+    // Gaat de map daarna nog een keer weg en sluit de tab, dan weet niemand of die map er bij de server stond. Zonder het bestand gaat ze niet.
+    for (const komtAan of [true, false]) {
+        const [server, a] = apparaten(1);
+        const tekst = a.fs.read(BESTAND).content;
+        a.werk.weg(["/projects/examples"]); a.bewaar(); a.werk.terug([a.bak.lijst()[0].id]);
+        const { mee } = a.v.verschil(GRENS);
+        if (komtAan) assert.equal(server.bewaar(mee).status, 200);
+        a.v.zonderAntwoord(mee);
+        a.fs.mkdir("/eigen"); a.fs.move(BESTAND, "/eigen/a.py"); a.werk.weg(["/projects/examples"]);
+        assert.equal(server.bewaar(a.v.verschil(GRENS).mee, undefined, 0, server.rev(), true).status, 200);
+        assert.ok(server.texten().has(tekst), `${komtAan}: het beginbestand is weg bij de server`);
+    }
+    // Wat er verder in die map staat en zelf niet mee kon, stond daar bij de server nooit. Een ander bestand op die plek wacht er dus niet op.
+    const [, a] = apparaten(1);
+    const nieuw = (tekst) => a.fs.write("/projects/examples/n.txt", tekst, { create: true });
+    a.werk.weg(["/projects/examples"]); a.bewaar(); a.werk.terug([a.bak.lijst()[0].id]);
+    nieuw("x".repeat(24577)); a.v.zonderAntwoord(a.v.verschil(GRENS).mee);
+    a.fs.mkdir("/eigen"); a.fs.move("/projects/examples/n.txt", "/eigen/n.txt"); nieuw("goed");
+    assert.ok(a.v.verschil(GRENS).mee.some((w) => w.content === "goed"), "een goed bestand wacht voor niets");
 }
 {
     // Een script zette een beginbestand op een plek waar niets bewaard wordt. Gaat de beginmap waar het uit komt daarna weg, of wordt die zelf een
@@ -627,6 +669,67 @@ function later(rijen) {
     a.zet("p (2).txt", "x".repeat(24577)); a.zet("p.txt", "nieuw werk"); a.bewaar();
     assert.ok(server.texten().has("nieuw werk"), "p.txt wacht op een ander bestand");
     assert.deepEqual([...a.v.verschil(GRENS).niet], [[a.thuis("p (2).txt"), "A saved file can be 24 KB at most."]]);
+}
+{
+    // Waar iets bij de server staat, weet hij ook als dit apparaat het daar niet zelf neerzette: na het laden, en na een keuze voor de andere versie.
+    // Gaat het dan naar een plek waar niets bewaard wordt, dan blijft het bij de server.
+    const naarNergens = (x, naam) => {
+        x.fs.mkdir("/eigen"); assert.ok(x.fs.move(plak(x.fs.homePath, naam), `/eigen/${naam}`).ok); x.bewaar();
+        return x.v.verschil(GRENS).niet.get(`/eigen/${naam}`);
+    };
+    const [server, a, b] = apparaten(2);
+    a.zet("a.txt", "werk"); a.zet("b.txt", "een"); a.bewaar(); b.kijk();
+    assert.equal(naarNergens(maakApparaat(server, dobbel(9), GRENS), "a.txt"), "Files in this place are not saved. After a reload it is back in its old place.");
+    b.zet("b.txt", "van b"); b.bewaar(); a.zet("b.txt", "van a"); a.ververs(() => false);
+    assert.equal(naarNergens(a, "b.txt"), "Files in this place are not saved. After a reload it is back in its old place.");
+    assert.deepEqual(["werk", "van b"].filter((t) => !server.texten().has(t)), [], "weg bij de server");
+    // Gooide een ander apparaat een beginbestand weg, dan is het na herladen niet terug op zijn plek. Dat staat er dan ook niet.
+    b.werk.weg([b.thuis("mission.txt")]); b.bewaar();
+    assert.equal(naarNergens(a, "mission.txt"), "Files in this place are not saved. After a reload it is back in its old place.");
+    a.ververs(() => true);
+    assert.equal(a.v.verschil(GRENS).niet.get("/eigen/mission.txt"), "Files in this place are not saved.");
+}
+{
+    // Een beginbestand staat alleen nog op een plek waar niets bewaard wordt, en op zijn oude plek kwam een map. Die wacht dan, met alles erin.
+    const [server, a] = apparaten(1);
+    a.fs.mkdir("/eigen"); a.fs.move(a.thuis("mission.txt"), "/eigen/mission.txt");
+    a.fs.mkdir(a.thuis("mission.txt")); a.zet("mission.txt/in.txt"); a.zet("los.txt"); a.bewaar();
+    assert.deepEqual([paden(server), a.v.verschil(GRENS).niet.get(a.thuis("mission.txt/in.txt"))], [["~/los.txt"], "It belongs to a change that cannot be saved."]);
+    a.fs.move("/eigen/mission.txt", a.thuis("m.txt")); a.bewaar();
+    assert.deepEqual(paden(server), ["~/los.txt", "~/m.txt", "~/mission.txt", "~/mission.txt/in.txt"]);
+}
+{
+    // Iets is te groot, en wacht ook nog op een keuze van de speler. Dan staat er gewoon bij waarom het zelf niet kan.
+    const [, a, b] = apparaten(2);
+    a.zet("b.txt", "een"); a.bewaar(); b.kijk(); b.zet("c.txt", "van b"); b.bewaar();
+    a.werk.hernoem(a.thuis("b.txt"), a.thuis("c.txt")); a.zet("b.txt", "x".repeat(24577));
+    a.v.neemOver(b.server.lijst());
+    assert.deepEqual([a.v.botsingen(), [...a.v.verschil(GRENS).niet]], [[a.thuis("c.txt")], [[a.thuis("b.txt"), "A saved file can be 24 KB at most."]]]);
+}
+{
+    // Bijna vol, en misschien is dit het laatste verzoek. Wat plek geeft gaat dan voor, ook als het later in de lijst staat, en wat er al stond gaat
+    // voor iets nieuws.
+    const krap = { ...GRENS, bytes: 200 };
+    for (const [was, wordt, nieuw, mee] of [[180, 10, 150, ["/downloads/a.txt", "~/b.txt"]], [100, 190, 80, ["~/b.txt"]]]) {
+        const [, a] = apparaten(1, krap);
+        a.zet("b.txt", "b".repeat(was)); a.bewaar();
+        a.zet("b.txt", "b".repeat(wordt)); a.fs.write("/downloads/a.txt", "a".repeat(nieuw), { create: true });
+        assert.deepEqual(a.v.verschil(krap).mee.map((w) => w.path), mee);
+    }
+}
+{
+    // Zonder antwoord weet niemand wat er aankwam. Is er weinig ruimte om op te ruimen, dan gaat het laatste voor, en iets uit de prullenbak gaat in
+    // zijn geheel mee of niet.
+    const [, a] = apparaten(1);
+    const kwijt = () => a.v.zonderAntwoord(a.v.verschil(GRENS).mee);
+    const [groot, kaal] = [(mee) => JSON.stringify(mee).length, () => a.v.verschil(GRENS, 0).mee];
+    const erbij = (ruimte) => a.v.verschil(GRENS, groot(kaal()) + ruimte).mee.slice(kaal().length).map((w) => w.path.replace(/^trash\/[a-z0-9]{8}/, "trash/*"));
+    a.zet("a.txt"); kwijt();
+    for (const [van, naar] of ["ab", "bc"]) { a.werk.hernoem(a.thuis(`${van}.txt`), a.thuis(`${naar}.txt`)); kwijt(); }
+    assert.deepEqual([erbij(0), erbij(60), erbij(100)], [[], ["~/b.txt"], ["~/b.txt", "~/a.txt"]]);
+    a.fs.mkdir(a.thuis("map")); a.zet("map/x.txt"); a.zet("map/y.txt"); a.werk.weg([a.thuis("map")]); kwijt();
+    a.werk.terug([a.bak.lijst()[0].id]);
+    assert.deepEqual([erbij(120), erbij(200)], [[], ["trash/*", "trash/*/x.txt", "trash/*/y.txt"]]);
 }
 {
     // Na herladen zijn de datums zoals ze waren: hernoemen is geen wijziging, en een beginmap lijkt niet ineens van vandaag.

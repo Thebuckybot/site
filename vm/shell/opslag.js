@@ -20,7 +20,7 @@ const TUSSEN_MS = 2000;
 /** Zolang de server niet antwoordt: na zoveel tijd weer, de laatste steeds opnieuw. */
 const OPNIEUW_MS = [5000, 15000, 60000];
 const VERVERS_MS = 60000;
-/** Een verzoek mag de tab overleven als het klein is; de browser staat 64 KB toe voor alles samen. */
+/** Een verzoek mag de tab overleven als het klein is; de browser staat 64 KB toe voor alles wat er tegelijk onderweg is, en weigert de rest. */
 const MAX_KEEPALIVE = 60000;
 const STIL = "Bucky did not answer. Try again in a minute.";
 
@@ -32,21 +32,29 @@ const zin = (r) => (typeof r.body.error === "string" ? r.body.error : STIL);
  * het verzoek, en komt het werk van de een nooit bij de ander terecht (scope="self" in backend/api/route_policy.py).
  */
 export function maakKluis(user) {
+    /** Hoeveel bytes er nu onderweg zijn in verzoeken die de tab overleven. */
+    let los = 0;
     /** Geeft { ok, status, body }; status 0 als er geen bruikbaar antwoord kwam. */
     async function vraag(methode, pad, lichaam) {
         const lading = lichaam && inBytes(lichaam);
+        const telt = lading && los + lading.length < MAX_KEEPALIVE ? lading.length : 0;
+        los += telt;
         try {
             const res = await fetchMetDeadline(`${API_URL}/api/vm/${pad}?user_id=${encodeURIComponent(user.id)}`, {
                 method: methode, credentials: "include",
-                ...(lading && { body: lading, headers: { "Content-Type": "application/json" }, keepalive: lading.length < MAX_KEEPALIVE })
+                ...(lading && { body: lading, headers: { "Content-Type": "application/json" }, keepalive: telt > 0 })
             });
             return { ok: res.ok, status: res.status, body: (await res.json()) || {} };
         } catch (_e) {
             return { ok: false, status: 0, body: {} };
+        } finally {
+            los -= telt;
         }
     }
     return {
         vraag,
+        /** Zoveel bytes aan wijzigingen kunnen er nu nog mee in een verzoek dat de tab overleeft. */
+        vrij: () => MAX_KEEPALIVE - 200 - los,
         /** Staat bewaren aan, en mag het? `null` als de server daar nu geen antwoord op heeft. */
         async keuze() {
             const r = await vraag("GET", "storage");
@@ -98,14 +106,17 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
     let niet = new Map();
     /** De server antwoordt niet, en er is iets dat hij nog moet krijgen. */
     let stil = false;
+    /** Nam de server iets aan sinds deze keer bewaren begon? */
+    let nam = false;
     let pogingen = 0;
     let timer = 0;
     let laatst = 0;
     let lopend = null;
     /** De hoeveelste keer bewaren nu loopt. Gaat de pagina weg, dan begint er meteen een nieuwe, en telt een antwoord op de vorige niet meer. */
     let beurt = 0;
-    /** De wijzigingen die nu op weg zijn naar de server, en of daar bij stond dat de pagina weggaat. */
-    let onderweg = { mee: [], weg: false };
+    /** De wijzigingen die nu op weg zijn naar de server, of daar bij stond dat de pagina weggaat, en hoeveel bytes het hooguit mochten zijn. */
+    const NIETS = { mee: [], weg: false, plaats: Infinity };
+    let onderweg = NIETS;
     /** Instellingen gaan een voor een: anders wint bij snel wisselen soms de vorige keuze. */
     let rij = Promise.resolve();
     /** De nieuwste stand van de server die we kennen (`rev` telt per speler alleen maar op, ook over een wissing heen). */
@@ -124,7 +135,7 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
     const zeg = () => { for (const v of [...volgers]) v(); };
     const schrijft = () => stand === "aan" && !dicht;
     /** Wat er nog weg moet (`mee`), en wat alleen in deze tab kan staan (`niet`). Een gast weet al dat alles weggaat. */
-    const over = () => (stand === "gast" || dicht ? { mee: [], niet: new Map() } : boek.verschil(ruim && uitBeeld ? dubbel() : grens));
+    const over = (plaats) => (stand === "gast" || dicht ? { mee: [], niet: new Map() } : boek.verschil(ruim && uitBeeld ? dubbel() : grens, plaats));
     const dubbel = () => ({ ...grens, ...Object.fromEntries(["files", "folders", "bytes", "gone"].map((k) => [k, 2 * grens[k]])) });
     const open = () => (schrijft() ? over().mee : []);
     /** Hier en op een ander apparaat veranderd: wacht op de speler. */
@@ -177,13 +188,22 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
         meld(`${weg ? `${basis(weg.van)} in the Trash` : basis(p)}${vers.length > 1 ? ` and ${vers.length - 1} more are` : " is"} only kept in this tab. ${reden}`);
     }
 
-    /** Een ander apparaat veranderde hetzelfde, en er was niemand om te kiezen. `ernaast`: per bestand waar onze versie nu staat. */
-    function zegErnaast(ernaast) {
-        const paren = Object.entries(ernaast);
-        if (!paren.length) return;
-        const [[was, nu]] = paren;
-        meld(paren.length > 1 ? `${paren.length} files changed on another device too. Your versions are next to them, with a number behind the name.`
-            : `${basis(was)} changed on another device too. Your version is ${basis(nu)}.`);
+    /**
+     * Er was niemand om te kiezen, en `ernaast` zegt per bestand waar onze versie nu staat. Een ander apparaat veranderde hetzelfde. Of het stond in
+     * `mee` op de oude plek van een tekst die niet mag (`refused`): dan staat die daar bij de server nog.
+     */
+    function zegErnaast(ernaast, mee = [], refused = {}) {
+        const gebroken = new Set(mee.filter((w) => w.group && refused[w.path]).map((w) => w.group));
+        const bezet = new Set(mee.filter((w) => w.replaces && gebroken.has(w.group)).map((w) => w.path));
+        const [zelf, ander] = [true, false].map((x) => Object.entries(ernaast).filter(([p]) => bezet.has(p) === x));
+        if (ander.length) {
+            meld(ander.length > 1 ? `${ander.length} files changed on another device too. Your versions are next to them, with a number behind the name.`
+                : `${basis(ander[0][0])} changed on another device too. Your version is ${basis(ander[0][1])}.`);
+        }
+        if (zelf.length) {
+            meld(zelf.length > 1 ? `${zelf.length} files are saved with a number behind the name. Their own names still belong to files that cannot be saved.`
+                : `${basis(zelf[0][0])} is saved as ${basis(zelf[0][1])}. Its own name still belongs to a file that cannot be saved.`);
+        }
     }
     /** Uit beeld kan niemand kiezen. Van een open vraag blijven dan allebei de versies, naast elkaar. */
     function legErnaast() {
@@ -222,33 +242,37 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
      * dan bij een botsing allebei de versies (`beside`), en laat alleen weg wat niet mag (`refused`): misschien is dit de laatste keer.
      */
     async function stuur(mijn) {
+        nam = false;
         for (let botste = 0; schrijft() && mijn === beurt;) {
-            const { mee, niet: blijft } = over();
+            const [weg, overDeGrens, plaats] = [uitBeeld, uitBeeld && ruim, uitBeeld ? kluis.vrij() : Infinity];
+            const { mee, niet: blijft } = over(plaats);
             toonNiet(blijft);
-            if (!mee.length) return true;
-            const [weg, overDeGrens] = [uitBeeld, uitBeeld && ruim];
-            onderweg = { mee, weg };
+            // Misschien kwam er ooit iets aan zonder dat we het hoorden, en wacht hier iets anders daarop. Een leeg verzoek is genoeg: neemt de
+            // server dat aan, dan komt er van daarvoor niets meer bij. Wie weggaat kijkt niet meer, en laat zo'n eerder verzoek gewoon aankomen.
+            if (!mee.length && (weg || !boek.twijfelt())) return true;
+            onderweg = { mee, weg, plaats };
             const r = await kluis.vraag("POST", "files", { tab, nr: nr += 1, rev: gezien, changes: mee, ...(weg && { leaving: true }) });
             if (mijn !== beurt) return false;
-            onderweg = { mee: [], weg: false };
+            onderweg = NIETS;
             const { beside = {}, refused = {} } = r.body;
             if (r.ok) {
+                nam = true;
                 boek.aangenomen();
                 if (overDeGrens) ruim = false;
                 if (!r.body.beside && !r.body.refused) {
                     gezien = r.body.rev;
                     gebruik = r.body.used;
                     boek.bevestigd(mee, r.body.rev);
-                    return true;
+                    if (!boek.twijfelt()) return true;
                 }
             }
-            if (r.ok || !r.status || r.status >= 500) boek.zonderAntwoord(mee, weg && !r.ok);
+            if (r.ok ? r.body.beside || r.body.refused : !r.status || r.status >= 500) boek.zonderAntwoord(mee, weg && !r.ok);
             if (!schrijft()) return true;
             if (r.ok) {
-                // Er botste iets of er mocht iets niet, en de server loste het op. Haal op hoe het er nu bij staat.
+                // Er botste iets, er mocht iets niet, of we wisten van eerder nog iets niet. Haal op hoe het er nu bij staat.
                 for (const w of mee) if (refused[w.path]) boek.weiger(w, refused[w.path]);
                 if (!(await ververs(mijn, beside, true)) && schrijft()) return false;
-                zegErnaast(beside);
+                zegErnaast(beside, mee, refused);
                 continue;
             }
             const mis = mee.find((w) => w.path === r.body.path);
@@ -282,10 +306,10 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
             lopend = null;
             if (!schrijft()) return;
             if (goed) {
-                if (stil) meld("Everything is saved again.");
+                const { mee, niet: blijft } = over();           // intussen veranderd
+                if (stil && nam) meld(mee.length + blijft.size + botsingen().length ? "Saving works again." : "Everything is saved again.");
                 stil = false;
                 pogingen = 0;
-                const { mee, niet: blijft } = over();           // intussen veranderd
                 toonNiet(blijft);
                 if (mee.length) plan();
                 if (!gekeken) ververs();
@@ -306,8 +330,8 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
         await lopend;
         await bewaar();
     }
-    /** Is het te veel om de tab te overleven, samen met wat er al onderweg is? */
-    const teVeel = () => inBytes([over().mee, onderweg.mee]).length + 200 >= MAX_KEEPALIVE;
+    /** Overleeft niet alles wat er weg moet de tab, ook zonder op te ruimen? */
+    const teVeel = () => inBytes(over(0).mee).length > kluis.vrij();
     /**
      * De pagina gaat dicht of raakt uit beeld. Alles moet dus nu mee. Loopt er al een verzoek, dan hoort misschien niemand hoe dat afliep. Alles
      * gaat dan nog een keer; wat de server al heeft, verandert daar niet van. Komt de pagina terug, dan gaat het gewoon verder met dat laatste
@@ -318,7 +342,7 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
         legErnaast();
         if (lopend) {
             // Een browser zegt het vaak twee keer: uit beeld, en dan dicht. Ging alles de eerste keer al mee, dan is het klaar.
-            if (onderweg.weg && JSON.stringify(over().mee) === JSON.stringify(onderweg.mee)) return;
+            if (onderweg.weg && JSON.stringify(over(onderweg.plaats).mee) === JSON.stringify(onderweg.mee)) return;
             boek.zonderAntwoord(onderweg.mee, onderweg.weg);
             lopend = null;
         }
@@ -347,8 +371,12 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
 
     function wissel() {
         uitBeeld = document.visibilityState === "hidden";
-        if (uitBeeld) verberg();
-        else if (stand !== "gast" && !dicht && Date.now() - gekeken > VERVERS_MS) {
+        if (uitBeeld) {
+            verberg();
+            return;
+        }
+        if (boek.twijfelt()) plan();
+        if (stand !== "gast" && !dicht && Date.now() - gekeken > VERVERS_MS) {
             if (lopend) gekeken = 0;                            // dan kijken we zodra dat klaar is
             else ververs();
         }
