@@ -70,7 +70,7 @@ def menu(win, naam):
 # --------------------------------------------------------------------------- #
 def test_de_rekenkant_klopt():
     r = subprocess.run(["node", "vm/tests/files_sim.mjs"], cwd=SITE, capture_output=True, text=True, encoding="utf-8", timeout=120)
-    assert r.returncode == 0 and "15 goed" in r.stdout, r.stdout + r.stderr
+    assert r.returncode == 0 and "16 goed" in r.stdout, r.stdout + r.stderr
 
 
 # --------------------------------------------------------------------------- #
@@ -185,9 +185,13 @@ def test_zoeken_vindt_namen_en_tekst_in_alles_eronder(tab):
     t = tab()
     pg = t.binnen()
     t.app("Terminal")
-    t.term("mkdir ~/Documents/case/deep", "echo 'the needle is in line two' > ~/Documents/case/deep/notes.txt", "touch ~/Documents/needle.md")
+    t.term("mkdir ~/Documents/case/deep", "echo 'the needle is in line two' > ~/Documents/case/deep/notes.txt", "touch ~/Documents/needle.md",
+           "echo 'İİ is before the thread' > ~/Documents/turkish.txt")
     win = t.app("Files")
     veld = win.get_by_role("searchbox", name="Search this folder")
+    veld.fill("thread")
+    win.get_by_text("1 result.").wait_for()
+    assert win.locator("mark").inner_text() == "thread", "review V-1, K4: na een Turkse İ schoof het gemerkte stuk op"
     veld.fill("NEEDLE")
     win.get_by_text("2 results.").wait_for()
     assert namen(win) == ["needle.md", "notes.txt"], "eerst wat zo heet, dan wat het erin heeft staan"

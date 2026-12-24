@@ -11,6 +11,7 @@ import { h } from "../dom.js";
 import { icoon } from "../icons.js";
 import { grootte, wanneer } from "../status.js";
 import { KOLOMMEN, beeld, gewijzigd, soort } from "./soorten.js";
+import { vind } from "./zoeken.js";
 
 export const aantal = (n) => `${n} ${n === 1 ? "item" : "items"}`;
 /** Hoe groot een bestand is, of hoeveel er in een map zit. */
@@ -25,7 +26,7 @@ const zet = (el, tekst) => { if (el.textContent !== tekst) el.textContent = teks
 
 /** De regel waar het woord in staat, met dat woord erin gemerkt. */
 function metMerk(regel, q) {
-    const i = regel.toLowerCase().indexOf(q.toLowerCase());
+    const i = vind(regel, q);
     return i < 0 ? [regel] : [regel.slice(0, i), h("mark", { text: regel.slice(i, i + q.length) }), regel.slice(i + q.length)];
 }
 

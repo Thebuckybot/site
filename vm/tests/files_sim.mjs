@@ -8,7 +8,7 @@ import { isRunnable, runtimeForName } from "../core/execution.js";
 import { createVirtualFilesystem } from "../core/filesystem.js";
 import { verplaats, verwijder } from "../shell/bestanden.js";
 import { FILTERS, VOLGORDES, gewijzigd, ordenen, past, soort, volgende } from "../shell/files/soorten.js";
-import { MAX_TREFFERS, zoekIn } from "../shell/files/zoeken.js";
+import { MAX_TREFFERS, vind, zoekIn } from "../shell/files/zoeken.js";
 import { springIn } from "../shell/leesbaar.js";
 import { boom } from "./opslag_hulp.mjs";
 
@@ -188,6 +188,15 @@ await test("een woord op de naad van twee stukken wordt gevonden, met zijn eigen
         const { treffers } = await zoek(fs, "/projects", "NEEDLE");
         assert.deepEqual(treffers.map((k) => [k.name, k.regel]), [["groot.txt", "needle here"]], String(plek));
     }
+});
+
+await test("een letter die als kleine letter langer wordt schuift niets op (review V-1, K4)", async () => {
+    const fs = nieuw();
+    assert.equal(vind("İİ naald", "NAALD"), 3);
+    assert.equal(vind("de İstanbul", "istanbul"), 3);
+    fs.write("/projects/tr.txt", `${"İ".repeat(400)}\nhier ligt de naald\n${"x\n".repeat(400)}`, { create: true });
+    const { treffers } = await zoek(fs, "/projects", "naald");
+    assert.deepEqual(treffers.map((k) => k.regel), ["hier ligt de naald"]);
 });
 
 await test("er komen er hooguit honderd, en dat staat erbij", async () => {

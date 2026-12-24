@@ -9,6 +9,11 @@ const STUK = 200000;
 const BEURT_MS = 8;
 const TUSSEN_MS = 150;
 
+/** Kleine letters, met elk teken op zijn eigen plek. De Turkse İ is de enige letter die als kleine letter twee tekens wordt. */
+const klein = (tekst) => tekst.replaceAll("İ", "i").toLowerCase();
+/** Waar `q` in de tekst staat, of -1. Hoofdletters maken niet uit. */
+export const vind = (tekst, q) => klein(tekst).indexOf(klein(q));
+
 /** De regel waar plek `p` in staat, met genoeg eromheen om hem te herkennen. */
 function regelBij(tekst, p) {
     const van = Math.max(tekst.lastIndexOf("\n", p) + 1, p - 30);
@@ -21,13 +26,12 @@ function regelBij(tekst, p) {
  * heeft staan (met `regel`); dichtbij gaat voor. `keur` zegt of iets mee mag doen (het filter). Geeft een functie die het zoeken stopt.
  */
 export function zoekIn(fs, map, vraag, keur, bij) {
-    const q = vraag.toLowerCase();
     const opNaam = [];
     const opTekst = [];
 
     function* plek(tekst) {
         for (let i = 0; i < tekst.length; i += STUK) {
-            const j = tekst.slice(i, i + STUK + q.length).toLowerCase().indexOf(q);
+            const j = vind(tekst.slice(i, i + STUK + vraag.length), vraag);
             if (j >= 0) return i + j;
             yield;
         }
@@ -39,7 +43,7 @@ export function zoekIn(fs, map, vraag, keur, bij) {
             for (const k of fs.list(m)) {
                 if (k.type === "dir") mappen.push(k.path);
                 if (!keur(k)) continue;
-                if (k.name.toLowerCase().includes(q)) opNaam.push(k);
+                if (vind(k.name, vraag) >= 0) opNaam.push(k);
                 else if (k.type === "file" && !k.name.endsWith(".link")) {
                     const p = yield* plek(k.node.content);
                     if (p >= 0) opTekst.push({ ...k, regel: regelBij(k.node.content, p) });
