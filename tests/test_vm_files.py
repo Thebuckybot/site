@@ -719,6 +719,13 @@ def test_een_naam_uit_javascript_is_gewoon_een_naam(tab):
 # Veel bestanden
 # --------------------------------------------------------------------------- #
 STIL = "() => { window.__stil = 0; let v = performance.now(); window.__klok = setInterval(() => { const n = performance.now(); window.__stil = Math.max(window.__stil, n - v); v = n; }, 5); }"
+#: Een vast stuk werk in dezelfde pagina: 850 rijen neerzetten en opmeten. Op een rustige laptop kost dat 75 ms. Is de laptop druk, dan duurt dit
+#: net zo goed langer.
+IJK = """() => { const t = performance.now(); const d = document.createElement('div'); d.style.cssText = 'position:fixed;top:0;left:-2000px;width:900px';
+  for (let i = 0; i < 850; i += 1) {
+    const r = d.appendChild(document.createElement('div')); r.style.cssText = 'display:grid;grid-template-columns:3fr 1fr 1fr 1fr';
+    for (const x of [`note-${i}.txt`, '120 B', 'Text', '24 Dec 2026']) r.appendChild(document.createElement('span')).textContent = x; }
+  document.body.append(d); d.getBoundingClientRect(); d.remove(); return performance.now() - t; }"""
 
 
 #: Hoeveel rijen er per keer in de lijst komen. Dat hangt niet af van hoe druk de laptop is.
@@ -845,8 +852,10 @@ def test_een_map_met_850_bestanden_blijft_vlot(tab):
     pg = t.binnen()
     win = map_met(t, 850)
     assert namen(win)[:4] == ["note-0.txt", "note-1.txt", "note-2.txt", "note-3.txt"], "note-2 voor note-10"
-    stil = []
+    ijk = lambda: min(pg.evaluate(IJK) for _ in range(3))
+    keer = []
     for _ in range(3):      # een enkele meting zegt op een drukke laptop niets: echt traag is elke keer traag
+        voor = ijk()
         pg.evaluate(STIL)
         kies(win, "Sort by", "Size")
         kies(win, "View", "Tiles")
@@ -854,10 +863,11 @@ def test_een_map_met_850_bestanden_blijft_vlot(tab):
         win.get_by_text("11 results.").wait_for()
         pg.keyboard.press("Escape")
         pg.wait_for_timeout(100)
-        stil.append(round(pg.evaluate("() => { clearInterval(window.__klok); return window.__stil; }")))
+        stil = pg.evaluate("() => { clearInterval(window.__klok); return window.__stil; }")
+        keer.append(round(2 * stil / (voor + ijk()), 1))
         kies(win, "View", "Details")
         kies(win, "Sort by", "Name")
-    assert min(stil) < 1000, f"zo lang stond de pagina stil (ms): {stil}"
+    assert min(keer) < 12, f"zo lang stond de pagina stil, in keren het vaste stuk werk (12 is op een rustige laptop 900 ms): {keer}"
 
 
 # --------------------------------------------------------------------------- #
