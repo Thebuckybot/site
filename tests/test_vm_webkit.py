@@ -125,6 +125,7 @@ def test_verplaatsen_en_de_prullenbak_werken_in_webkit(tab, breedte, hoogte):
     else:
         veld.press("Tab")
     expect(veld).to_have_value("cat mission.txt ")
+    expect(veld).to_be_focused()                 # anders klapt het toetsenbord van een telefoon dicht
     veld.fill("")
     win = t.app("Files")
     knop = lambda n: win.get_by_role("group", name="Folder tools").get_by_role("button", name=n, exact=True)
