@@ -571,7 +571,7 @@ def test_een_andere_naam_is_geen_andere_datum(tab):
     win.get_by_role("textbox", name="Name").fill("tools")
     pg.keyboard.press("Enter")
     assert datum("tools") == "01 Dec"
-    win.get_by_role("button", name="README.md", exact=True).focus()
+    win.get_by_role("button", name="README.md", exact=True).click()
     pg.keyboard.press("Delete")
     pg.locator(".os-toast", has_text="Moved README.md to the Trash.").get_by_role("button", name="Undo").click()
     win.get_by_role("button", name="README.md", exact=True).wait_for()
