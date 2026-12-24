@@ -194,6 +194,22 @@ await test("terugzetten: op zijn plek, met een nummer, of in Documents", () => {
     assert.deepEqual([r.ok, r.voorgoed, fs.exists(H("f")), Boolean(bak.geef(f))], [false, true, false, true]);
 });
 
+await test("wat samen weggaat ging op hetzelfde moment weg, en staat in de prullenbak dus op naam", () => {
+    const { bak, doen, zet, H } = wereld();
+    const echt = Date.now;
+    let klok = 1e12;
+    Date.now = () => (klok += 5);
+    try {
+        for (const n of ["a", "b", "c", "later"]) zet(n);
+        doen.weg([H("b"), H("a"), H("c")]);
+        doen.weg([H("later")]);
+    } finally {
+        Date.now = echt;
+    }
+    const op = Object.fromEntries(bak.lijst().map((x) => [basis(x.van), x.op]));
+    assert.ok(op.a === op.b && op.b === op.c && op.c < op.later, JSON.stringify(op));
+});
+
 await test("Undo: tot twintig keer, van wat nu waar staat, en maar een keer", () => {
     const { fs, doen, H, zet, map, bak } = wereld();
     zet("a.txt", "x"); map("m"); map("n");

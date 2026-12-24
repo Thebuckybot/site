@@ -158,6 +158,18 @@ assert.ok(REEKSEN < 100 || (botsingen > REEKSEN / 4 && achter < REEKSEN / 10), `
 
 /* ---------- losse gevallen ---------- */
 {
+    // Een beginmap ging weg, en op de plek van een beginbestand daarin stond nog een map met werk. Gaat die ook weg, dan komt het beginbestand
+    // niet ineens tevoorschijn in een map die er niet hoort te zijn.
+    const MAP = "/projects/examples";
+    const fs = maakBestanden("operator", { emit() {} });
+    const v = maakVergelijker(fs, maakPrullenbak({ emit() {} }));
+    const weg = { path: MAP, kind: "gone", content: "", executable: false, rev: 5 };
+    v.neemOver([weg, { path: `${MAP}/args_demo.py`, kind: "dir", content: "", executable: false, rev: 6 }, { path: `${MAP}/args_demo.py/werk.txt`, kind: "text", content: "werk", executable: false, rev: 6 }]);
+    assert.deepEqual([fs.list(MAP).map((k) => k.name), fs.read(`${MAP}/args_demo.py/werk.txt`).content], [["args_demo.py"], "werk"]);
+    v.neemOver([weg]);
+    assert.deepEqual(fs.list(MAP), []);
+}
+{
     const server = maakServer(GRENS);
     const d = dobbel(7);
     const a = maakApparaat(server, d, GRENS);

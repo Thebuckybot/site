@@ -271,17 +271,16 @@ async function tweeApparaten(grens) {
     };
 }
 {
-    // Een script werkt door in een tab die uit beeld is, en daar komt een vraag van. Lost het andere apparaat die zelf op, dan gaat wat daarop
-    // wachtte alsnog mee zodra de tab terug is, zonder dat hier iets gebeurt.
+    // Een open vraag die het andere apparaat zelf oplost: wat daarop wachtte gaat alsnog mee. Dit apparaat hoort dat omdat iets anders botst.
     const { a, b, rust, zet, kijk, staat } = await tweeApparaten({});
     a.fs.mkdir(`${a.fs.homePath}/map`); zet(a, "map/x.txt"); await rust(); await kijk(b);
-    a.zicht(false); await rust();
     zet(b, "map/x.txt", "van b"); await rust();
     a.fs.remove(`${a.fs.homePath}/map`, { recursive: true }); zet(a, "map", "nu een bestand"); await rust();
     assert.equal(a.opslag.botsingen().length, 1);
     assert.equal(a.opslag.regel(), "Waiting for your choice.");
-    b.fs.remove(`${b.fs.homePath}/map/x.txt`); await rust(); nu += 61000; a.zicht(true); await rust();
-    assert.deepEqual([a.opslag.botsingen(), a.opslag.regel(), staat()], [[], "Saved.", "~/map"]);
+    b.fs.remove(`${b.fs.homePath}/map/x.txt`); zet(b, "ook.txt", "hetzelfde"); await rust();
+    zet(a, "ook.txt", "hetzelfde"); await rust();
+    assert.deepEqual([a.opslag.botsingen(), a.opslag.regel(), staat()], [[], "Saved.", "~/map,~/ook.txt"]);
     await kijk(b);
     assert.equal(b.fs.read(`${b.fs.homePath}/map`).content, "nu een bestand");
 }
@@ -298,7 +297,7 @@ async function tweeApparaten(grens) {
         if (terug) { b.fs.remove(IN, { recursive: true }); b.fs.write(IN, begin, { create: true }); } else b.fs.remove(MAP, { recursive: true });
         await rust();
         a.fs.write(`${IN}/werk.txt`, "werk", { create: true }); await rust();
-        for (let i = 0; i < 3; i += 1) for (const x of [a, b]) await kijk(x);
+        for (let i = 0; i < 3; i += 1) for (const x of [a, b]) { await kijk(x); assert.deepEqual(x.opslag.botsingen(), [], "hier valt niets te kiezen"); }
         assert.deepEqual(texten(), [[`${IN}/werk.txt`, "werk"]], `terug: ${terug}`);
         for (const x of [a, b]) {
             assert.deepEqual([x.opslag.botsingen(), x.opslag.regel(), x.fs.read(`${IN}/werk.txt`).content], [[], "Saved.", "werk"], `${x.naam}, terug: ${terug}`);
@@ -367,6 +366,25 @@ async function tweeApparaten(grens) {
     assert.equal(staat(), "~/laptop.txt,~/telefoon.txt");
 }
 {
+    // Terug in deze tab terwijl het laatste nog onderweg is. Zodra dat klaar is, kijkt hij alsnog wat er elders gebeurde.
+    const { a, b, rust, zet, kijk } = await tweeApparaten({});
+    zet(b, "telefoon.txt"); await rust();
+    zet(a, "laptop.txt"); await kijk(a);
+    assert.equal(a.fs.exists(`${a.fs.homePath}/telefoon.txt`), true);
+}
+{
+    // Naar een andere app op een telefoon, terwijl er al veel onderweg is. Samen is dat te veel voor de browser, dus dan gaat het na elkaar. De
+    // klok staat dan al stil.
+    const { a, zet, texten } = await tweeApparaten({});
+    for (const n of ["1", "2"]) zet(a, `${n}.txt`, n.repeat(16000));
+    while (!agenda.some((x) => x.heen)) await tik();
+    zet(a, "3.txt", "3".repeat(8000));
+    a.zicht(false); await meteen();
+    agenda = agenda.filter((x) => x.heen);
+    while (agenda.length) await tik();
+    assert.deepEqual(texten().map(([p]) => p), ["~/1.txt", "~/2.txt", "~/3.txt"]);
+}
+{
     // En is het hetzelfde bestand, dan kan niemand meer kiezen: de tab is weg. Allebei blijven ze dan staan, naast elkaar. Ook als het verzoek
     // al onderweg was toen de tab dichtging, en ook op een telefoon, waar de pagina eerst uit beeld gaat.
     for (const onderweg of [false, true]) {
@@ -403,6 +421,15 @@ async function tweeApparaten(grens) {
     await kijk(b);
     for (const x of [a, b]) assert.deepEqual(["a.txt", "a (2).txt"].map((n) => x.fs.read(`${x.fs.homePath}/${n}`).content), ["van b", "van a"], x.naam);
     assert.deepEqual(texten(), [["~/a (2).txt", "van a"], ["~/a.txt", "van b"]]);
+}
+{
+    // Een script werkt door in een tab die uit beeld is. Ook wat dat bewaart, botst zonder vraag: de tab kan elk moment weg zijn.
+    const { a, b, rust, zet, kijk, texten } = await tweeApparaten({});
+    zet(a, "a.txt", "een"); await rust(); await kijk(b);
+    a.zicht(false); await rust();
+    zet(b, "a.txt", "van b"); await rust();
+    zet(a, "a.txt", "van het script"); await rust();
+    assert.deepEqual([a.opslag.botsingen(), texten()], [[], [["~/a (2).txt", "van het script"], ["~/a.txt", "van b"]]]);
 }
 {
     // Er stond nog een vraag open toen de tab dichtging, of toen een telefoon hem weggooide zonder iets te zeggen. Wie niet kiest, houdt ze
@@ -530,5 +557,5 @@ async function tweeApparaten(grens) {
     assert.equal(staat(), "~/2.txt,~/3.txt");
     assert.deepEqual([a.opslag.regel(), a.opslag.mist(), a.opslag.rest()], ["Saved.", false, false]);
 }
-assert.ok(REEKSEN < 100 || (tel.keuzes > REEKSEN / 10 && tel.vragen > 0 && tel.vragen < tel.sluiten * 0.8 && tel.open > 0 && tel.ernaast > 0), `dit bewijst te weinig: ${JSON.stringify(tel)}`);
+assert.ok(REEKSEN < 100 || (tel.keuzes > REEKSEN / 10 && tel.vragen < tel.sluiten * 0.2 && tel.open > 0 && tel.ernaast > 0), `dit bewijst te weinig: ${JSON.stringify(tel)}`);
 console.log(`netwerk: ${REEKSEN} reeksen goed, ${tel.keuzes} keuzes bij een botsing, ${tel.sluiten} keer gesloten waarvan ${tel.vragen} met een vraag en ${tel.open} met een open botsing, ${tel.ernaast} keer ernaast gelegd, ${Math.round(performance.now() - begin)} ms`);

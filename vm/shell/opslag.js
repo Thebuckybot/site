@@ -116,6 +116,8 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
     /** Er mag nu niets naar de server: we zijn aan het wissen, of dit bureaublad is weg. */
     let dicht = false;
     let gekeken = Date.now();
+    /** Een andere tab of een andere app is voor. Een telefoon kan deze tab dan elk moment weggooien, zonder iets te zeggen. */
+    let uitBeeld = document.visibilityState === "hidden";
 
     const zeg = () => { for (const v of [...volgers]) v(); };
     const schrijft = () => stand === "aan" && !dicht;
@@ -203,16 +205,17 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
     }
 
     /**
-     * Stuur wat er veranderd is. Geeft `false` als het later nog eens moet. Met `weg` is de pagina niet in beeld, en houdt de server bij een
-     * botsing allebei de versies. Bij de server mag dat een keer over de grens; met `ruim` rekenen wij daar ook mee.
+     * Stuur wat er veranderd is. Geeft `false` als het later nog eens moet. Gaat de pagina dicht (`weg`) of is hij uit beeld, dan houdt de server
+     * bij een botsing allebei de versies. Bij de server mag dat een keer over de grens; met `ruim` rekenen wij daar ook mee.
      */
     async function stuur(mijn, weg, ruim) {
         for (let botste = 0; schrijft() && mijn === beurt; weg = ruim = false) {
             const { mee, niet: blijft } = boek.verschil(ruim ? { ...grens, ...Object.fromEntries(["files", "folders", "bytes", "gone"].map((k) => [k, 2 * grens[k]])) } : grens);
             toonNiet(blijft);
             if (!mee.length) return true;
-            onderweg = { mee, weg };
-            const r = await kluis.vraag("POST", "files", { tab, nr: nr += 1, rev: gezien, changes: mee, ...(weg && { leaving: true }) });
+            onderweg = { mee, weg: weg || uitBeeld };
+            const { weg: gaat } = onderweg;
+            const r = await kluis.vraag("POST", "files", { tab, nr: nr += 1, rev: gezien, changes: mee, ...(gaat && { leaving: true }) });
             if (mijn !== beurt) return false;
             onderweg = { mee: [], weg: false };
             if (r.ok) boek.aangenomen();
@@ -222,7 +225,7 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
                 boek.bevestigd(mee, r.body.rev);
                 return true;
             }
-            if (r.ok || !r.status || r.status >= 500) boek.zonderAntwoord(mee, weg && !r.ok);
+            if (r.ok || !r.status || r.status >= 500) boek.zonderAntwoord(mee, gaat && !r.ok);
             if (!schrijft()) return true;
             if (r.ok) {
                 // Er botste iets, en de server heeft het opgelost. Haal op hoe het er nu bij staat.
@@ -286,9 +289,9 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
     /** Is het te veel om de tab te overleven, samen met wat er al onderweg is? */
     const teVeel = () => inBytes([over().mee, onderweg.mee]).length + 200 >= MAX_KEEPALIVE;
     /**
-     * De pagina gaat dicht, of is uit beeld: een telefoon kan hem daarna zonder iets te zeggen weggooien. Alles moet dus nu mee. Een vraag die
-     * nog openstond kan niemand meer beantwoorden, en loopt er al een verzoek, dan hoort misschien niemand hoe dat afliep. Alles gaat dan nog
-     * een keer; wat de server al heeft, verandert daar niet van. Komt de pagina terug, dan gaat het gewoon verder met dat laatste verzoek.
+     * De pagina gaat dicht of raakt uit beeld. Alles moet dus nu mee. Een vraag die nog openstond kan niemand meer beantwoorden, en loopt er al
+     * een verzoek, dan hoort misschien niemand hoe dat afliep. Alles gaat dan nog een keer; wat de server al heeft, verandert daar niet van.
+     * Komt de pagina terug, dan gaat het gewoon verder met dat laatste verzoek.
      */
     function vertrek() {
         if (!schrijft()) return;
@@ -303,9 +306,9 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
         bewaar(true, Object.keys(ernaast).length > 0);
     }
     /** Past het niet samen met wat er al onderweg is, dan weigert de browser het tweede. Zolang de pagina er nog is, gaan ze dan na elkaar. */
-    async function uitBeeld() {
+    async function verberg() {
         if (teVeel()) await lopend;
-        if (document.visibilityState === "hidden") vertrek();
+        if (uitBeeld) vertrek();
     }
     /** Een keuze die bij het account hoort. Bij een gast geldt hij tot de tab dichtgaat, en gaat hij mee als die alsnog wil bewaren. */
     async function instelling(sleutel, waarde) {
@@ -316,15 +319,16 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
         if (!r.ok && schrijft()) meld("That setting is not saved. It lasts until you close this tab.");
     }
 
-    function inBeeld() {
-        if (document.visibilityState === "hidden") uitBeeld();
+    function wissel() {
+        uitBeeld = document.visibilityState === "hidden";
+        if (uitBeeld) verberg();
         else if (stand !== "gast" && !dicht && Date.now() - gekeken > VERVERS_MS) {
             if (lopend) gekeken = 0;                            // dan kijken we zodra dat klaar is
             else ververs();
         }
     }
     const verbinding = () => { if (stil) bewaar(); };
-    document.addEventListener("visibilitychange", inBeeld);
+    document.addEventListener("visibilitychange", wissel);
     window.addEventListener("pagehide", vertrek);
     window.addEventListener("online", verbinding);
 
@@ -418,7 +422,7 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
             dicht = true;
             stopKlok();
             volgers.clear();
-            document.removeEventListener("visibilitychange", inBeeld);
+            document.removeEventListener("visibilitychange", wissel);
             window.removeEventListener("pagehide", vertrek);
             window.removeEventListener("online", verbinding);
         }
