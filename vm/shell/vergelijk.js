@@ -530,7 +530,7 @@ export function maakVergelijker(fs, bak) {
                 const past = zetNeer(p, d);
                 // Past het hier niet, dan blijft de vraag staan: anders lijkt het straks alsof de speler het weggooide.
                 if (!past) botst.add(p);
-                if (!kopie || (!past && fs.get(pad) === mijne)) continue;
+                if (!kopie) continue;
                 for (const [was, wordt] of paren) {
                     namen.set(wordt, wie(was));
                     namen.delete(was);                          // hier staat nu de andere versie in

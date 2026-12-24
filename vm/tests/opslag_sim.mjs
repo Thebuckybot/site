@@ -659,7 +659,7 @@ function later(rijen) {
     a.ververs(() => false);
     assert.ok(inApparaat(a.fs, a.bak).has("mijn werk"));
     assert.deepEqual(a.v.botsingen(), ["/projects/reports/r.txt"], "de vraag staat er nog");
-    assert.equal(a.bak.lijst().length, 1, "alleen de map die de speler weggooide ligt in de prullenbak");
+    assert.equal(a.bak.lijst().length, 2, "jouw versie ligt nu naast de map die je zelf weggooide");
 }
 {
     // Je koos je eigen versie, en dat is bewaard. Daarna heeft het bestand uit de prullenbak er niets meer mee te maken.
