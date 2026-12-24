@@ -106,6 +106,21 @@ function makeFile(name, content, owner, source) {
     };
 }
 
+/** A node that is in no tree yet, made from saved data. `content` null makes a folder. Put it somewhere with `graft`. */
+export function looseNode(name, content, { owner, modifiedAt = now(), executable = false } = {}) {
+    const node = content === null ? makeDir(name, owner, "saved") : makeFile(name, content, owner, "saved");
+    node.modifiedAt = modifiedAt;
+    if (executable) node.flags.executable = true;
+    return node;
+}
+
+/** A copy that shares nothing with the original. It is new, has the content and the dates of the original, and is never protected. */
+export function cloneNode(node, owner) {
+    const copy = looseNode(node.name, node.type === "dir" ? null : node.content, { owner, modifiedAt: node.modifiedAt, executable: Boolean(node.flags && node.flags.executable) });
+    if (node.type === "dir") Object.values(node.children).forEach((child) => { copy.children[child.name] = cloneNode(child, owner); });
+    return copy;
+}
+
 /** Recursively convert a plain seed literal into node objects. */
 function literalToNode(name, value, owner) {
     if (typeof value === "string") {
@@ -482,9 +497,11 @@ export function createVirtualFilesystem(username, bus, options = {}) {
     /**
      * Move or rename a file or a folder. Everything in it comes along with its
      * own dates and flags: it is the same node in another place. All or nothing.
+     * With `replace` a file takes the place of the file that is at `to`; what was
+     * in that one is gone, and it counts as an update of `to`.
      * Emits fs:node-moved { from, to } before the created and deleted events.
      */
-    function move(from, to) {
+    function move(from, to, { replace = false } = {}) {
         const source = normalize(from);
         const { parent, name, parentPath } = parentOf(source);
         const node = parent && parent.children ? parent.children[name] : null;
@@ -492,17 +509,26 @@ export function createVirtualFilesystem(username, bus, options = {}) {
         if (node.flags && (node.flags.readonly || node.flags.system || node.flags.locked)) return fail("move", `'${from}' is protected`);
         if (`${normalize(to)}/`.startsWith(`${source}/`)) return fail("move", "a folder cannot move into itself");
 
+        const old = replace && node.type === "file" ? nodeAt(normalize(to)) : null;
+        const over = Boolean(old) && old.type === "file";
+        if (over) {
+            // There was a file here, so there is room for this one: attach() does not fail.
+            const spot = parentOf(normalize(to));
+            delete spot.parent.children[spot.name];
+            nodes -= 1;
+        }
         const result = attach("move", to, node);
         if (!result.ok) return result;
         delete parent.children[name];
         parent.modifiedAt = now();
         emit("fs:node-moved", { from: source, to: result.path, node });
-        announce(result.path, result.parentPath, node);
+        if (over) emit("fs:node-updated", { path: result.path, parentPath: result.parentPath, node });
+        else announce(result.path, result.parentPath, node);
         emit("fs:node-deleted", { path: source, parentPath, node });
         return { ok: true, path: result.path, node };
     }
 
-    /** Put back a node that was removed before, with everything in it, as it was. All or nothing, also when the disk is full. */
+    /** Put a node that is in no tree at `path`, with everything in it, as it is. All or nothing, also when the disk is full. */
     function graft(path, node) {
         const extra = countNodes(node);
         if (nodes + extra > MAX_NODES) return fail("graft", "the disk is full");
@@ -511,6 +537,14 @@ export function createVirtualFilesystem(username, bus, options = {}) {
         nodes += extra;
         announce(result.path, result.parentPath, node);
         return { ok: true, path: result.path, node };
+    }
+
+    /** Copy a file or a folder with everything in it. All or nothing; what is already there is never replaced. */
+    function copy(from, to) {
+        const node = get(from);
+        if (!node) return fail("copy", `No such file or directory '${from}'`);
+        if (`${normalize(to)}/`.startsWith(`${normalize(from)}/`)) return fail("copy", "a folder cannot be copied into itself");
+        return graft(to, cloneNode(node, user));
     }
 
     /**
@@ -553,6 +587,7 @@ export function createVirtualFilesystem(username, bus, options = {}) {
         write,
         remove,
         move,
+        copy,
         graft,
         setFlag
     };
