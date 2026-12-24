@@ -394,6 +394,37 @@ def test_hoogstens_tien_vastgezet_en_een_gast_neemt_ze_mee(tab):
 # --------------------------------------------------------------------------- #
 # Telefoon
 # --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("breed", [320, 390])
+def test_een_melding_op_de_telefoon_laat_de_balk_van_files_vrij(tab, breed):
+    """Review V-2, K5: de melding met Undo lag 14 seconden over de titel en het pad."""
+    t = tab(breed, 844, touch=True)
+    pg = t.binnen()
+    t.app("Terminal")
+    t.term("touch ~/a.txt")
+    win = t.app("Files")
+    rij(win, "a.txt").get_by_role("button", name="More for a.txt").tap()
+    pg.get_by_role("menuitem", name="Move to Trash").tap()
+    melding = pg.locator(".os-toast", has_text="Moved a.txt to the Trash.")
+    melding.wait_for(timeout=4000)
+
+    def vak(plek):
+        b = plek.bounding_box()
+        return b["y"], b["y"] + b["height"]
+
+    boven, onder = vak(melding)
+    assert boven > vak(win.get_by_role("group", name="Folder tools"))[1], "onder de balken van Files"
+    assert onder <= vak(pg.get_by_role("navigation", name="Workstation"))[0], "boven de tabs"
+    win.get_by_role("button", name="Locations").tap(timeout=2000)
+    assert melding.is_visible()
+    win.get_by_role("button", name="Locations").tap(timeout=2000)
+    # Een paneel schuift van onderen in: dan gaat de melding weer naar boven, en ligt niet over de knoppen.
+    rij(win, "Documents").get_by_role("button", name="More for Documents").tap()
+    pg.get_by_role("menuitem", name="Move to...").tap()
+    paneel = pg.get_by_role("dialog", name=re.compile("^Move"))
+    paneel.wait_for(timeout=3000)
+    assert vak(melding)[1] <= vak(paneel)[0]
+
+
 def test_op_een_telefoon_met_vinkjes(tab):
     t = tab(390, 844, touch=True)
     pg = t.binnen()
