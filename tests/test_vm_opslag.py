@@ -852,24 +852,55 @@ def test_een_antwoord_dat_onderweg_kwijtraakt_is_geen_botsing(tab):
     assert pg.locator(".os-botsing").is_hidden() and lees(t, "~/a.txt") == "twee"
 
 
-def test_dichtdoen_terwijl_het_vorige_nog_onderweg_is(tab):
-    """Wat al onderweg is komt aan, dus dan geen vraag. Wat daarna veranderde kan niet meer mee, en dan wel."""
+@pytest.mark.parametrize("wacht_op_de_server", [(2, 2), (3, 0)])
+def test_dichtdoen_terwijl_het_vorige_nog_onderweg_is(tab, wacht_op_de_server):
+    """Wat al onderweg is komt aan, en wat daarna veranderde gaat bij het sluiten in een eigen verzoek mee. Er gaat dus niets weg, en dan vraagt
+    de browser niets. Komt het eerste verzoek als laatste aan, dan zet het niets terug."""
     t = tab()
     pg = t.bewaar()
-    vragen = []
-    pg.on("dialog", lambda d: (vragen.append(d.type), d.dismiss()))
-    _om(t, ("POST", "files"), lambda echt: (time.sleep(3), echt())[1])
+    vragen, traag = [], list(wacht_op_de_server)
+    pg.on("dialog", lambda d: (vragen.append(d.type), d.accept()))
+    _om(t, ("POST", "files"), lambda echt: (time.sleep(traag.pop(0) if traag else 0), echt())[1])
     schrijf(t, "~/a.txt", "onderweg")
     wacht(t, lambda: ("POST", "/api/vm/files") in t.stand.log)
-    schrijf(t, "~/b.txt", "nog niet")
-    with pytest.raises(Exception):
-        pg.reload(timeout=1500)
-    assert vragen == ["beforeunload"]
-    wacht(t, lambda: set(bewaard(t)) == {"~/a.txt", "~/b.txt"}, 12)
-    aantal = t.stand.log.count(("POST", "/api/vm/files"))
-    pg.wait_for_timeout(500)
     schrijf(t, "~/a.txt", "de laatste")
-    wacht(t, lambda: t.stand.log.count(("POST", "/api/vm/files")) > aantal)
+    schrijf(t, "~/b.txt", "ook nog")
     pg.goto("about:blank")
-    assert vragen == ["beforeunload"]
-    wacht(t, lambda: bewaard(t)["~/a.txt"] == "de laatste")
+    assert vragen == []
+    alles = {"~/a.txt": "de laatste", "~/b.txt": "ook nog"}
+    wacht(t, lambda: bewaard(t) == alles, 8)
+    pg.wait_for_timeout(3200)
+    assert bewaard(t) == alles
+
+
+ZICHT = """(aan) => {
+    for (const [wat, is] of [["visibilityState", aan ? "visible" : "hidden"], ["hidden", !aan]]) Object.defineProperty(document, wat, { configurable: true, get: () => is });
+    document.dispatchEvent(new Event("visibilitychange"));
+}"""
+
+
+def test_een_open_vraag_is_opgelost_als_je_naar_een_andere_tab_gaat(tab):
+    """Een telefoon gooit een tab die uit beeld is soms weg, zonder iets te zeggen. Een vraag die nog openstond kost dan niets: allebei de versies
+    blijven. De melding daarover wacht tot je terug bent."""
+    t = tab()
+    t.pg.clock.install()
+    pg = t.bewaar()
+    schrijf(t, "~/plan.txt", "samen")
+    wacht(t, lambda: bewaard(t))
+    kluis = t.stand.wereld.kluis(data.OPERATOR)
+    kluis["rijen"]["~/plan.txt"] = {**kluis["rijen"]["~/plan.txt"], "content": "van daar", "rev": 1500}
+    schrijf(t, "~/plan.txt", "van hier")
+    pg.locator(".os-botsing").wait_for()
+    pg.evaluate(ZICHT, False)
+    wacht(t, lambda: bewaard(t) == {"~/plan.txt": "van daar", "~/plan (2).txt": "van hier"})
+    pg.locator(".os-botsing").wait_for(state="hidden")
+    melding = pg.locator(".os-toast", has_text="plan.txt changed on another device too. Your version is plan (2).txt.")
+    for _ in range(3):
+        pg.clock.fast_forward(8000)
+        assert melding.is_visible()
+    pg.evaluate(ZICHT, True)
+    pg.clock.fast_forward(5000)
+    assert melding.is_visible(), "de tijd gaat pas in als je terug bent"
+    pg.clock.fast_forward(5000)
+    melding.wait_for(state="detached")
+    assert (lees(t, "~/plan.txt"), lees(t, "'~/plan (2).txt'")) == ("van daar", "van hier")

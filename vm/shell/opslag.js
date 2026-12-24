@@ -215,13 +215,14 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
             const r = await kluis.vraag("POST", "files", { tab, nr: nr += 1, rev: gezien, changes: mee, ...(weg && { leaving: true }) });
             if (mijn !== beurt) return false;
             onderweg = { mee: [], weg: false };
+            if (r.ok) boek.aangenomen();
             if (r.ok && !r.body.beside) {
                 gezien = r.body.rev;
                 gebruik = r.body.used;
                 boek.bevestigd(mee, r.body.rev);
                 return true;
             }
-            if (r.ok || !r.status || r.status >= 500) boek.zonderAntwoord(mee);
+            if (r.ok || !r.status || r.status >= 500) boek.zonderAntwoord(mee, weg && !r.ok);
             if (!schrijft()) return true;
             if (r.ok) {
                 // Er botste iets, en de server heeft het opgelost. Haal op hoe het er nu bij staat.
@@ -296,7 +297,7 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
         if (lopend) {
             // Een browser zegt het vaak twee keer: uit beeld, en dan dicht. Ging alles de eerste keer al mee, dan is het klaar.
             if (onderweg.weg && JSON.stringify(over().mee) === JSON.stringify(onderweg.mee)) return;
-            boek.zonderAntwoord(onderweg.mee);
+            boek.zonderAntwoord(onderweg.mee, onderweg.weg);
             lopend = null;
         }
         bewaar(true, Object.keys(ernaast).length > 0);

@@ -23,7 +23,7 @@ export function dobbel(zaad) {
     return { kans, uit: (lijst) => lijst[Math.floor(kans() * lijst.length)] };
 }
 
-const alleBestanden = (fs, map = "/") => fs.list(map).filter((k) => k.path !== "/system").flatMap((k) => (k.type === "dir" ? alleBestanden(fs, k.path) : [k.path]));
+export const alleBestanden = (fs, map = "/") => fs.list(map).filter((k) => k.path !== "/system").flatMap((k) => (k.type === "dir" ? alleBestanden(fs, k.path) : [k.path]));
 const boven = (p) => p.split("/").map((_n, i, delen) => delen.slice(0, i).join("/")).filter((q) => q && q !== "~");
 /** De bestanden waar de VM mee begint: kort pad -> tekst. Die staan in de code van de site. */
 const BEGIN = (() => {

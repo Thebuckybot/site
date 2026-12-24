@@ -20,7 +20,7 @@ import { maakKluis, maakOpslag } from "../shell/opslag.js";
 import { padFout } from "../shell/vergelijk.js";
 import { maakHandelingen } from "../shell/handelingen.js";
 import { maakPrullenbak } from "../shell/prullenbak.js";
-import { BEGINTEKSTEN, GRENS, boom, dobbel, inApparaat, maakServer, maakSpeler } from "./opslag_hulp.mjs";
+import { BEGINTEKSTEN, GRENS, alleBestanden, boom, dobbel, inApparaat, maakServer, maakSpeler } from "./opslag_hulp.mjs";
 
 /* ---------- de klok: niets wacht echt ---------- */
 let nu = 1e12;
@@ -195,6 +195,16 @@ for (let zaad = EERSTE; zaad < EERSTE + REEKSEN; zaad += 1) {
         if (sluit) {
             const x = d.uit(allen);
             if (x.verborgen()) x.zicht(true);
+            if (!alleen && d.kans() < 0.4) {
+                // Een vraag die openstaat op het moment van sluiten komt uit zichzelf bijna niet voor. Daarom schrijven ze hier allebei in hetzelfde.
+                const ander = allen.find((y) => y !== x);
+                if (ander.verborgen()) ander.zicht(true);
+                const pad = d.uit(alleBestanden(ander.fs));
+                for (const y of [ander, x]) {
+                    speler(y, () => { if (y.fs.exists(pad) && !y.fs.isDir(pad)) gewist.add(y.fs.read(pad).content); y.fs.write(pad, `uniek ${teller += 1}`, { create: true }); });
+                    while (agenda.length) { await tik(); kijkNa(); }
+                }
+            }
             speler(x, x.stap);
             for (let n = Math.floor(d.kans() * 4); n > 0 && agenda.length; n -= 1) { await tik(); kijkNa(); }
             if (d.kans() < 0.5) speler(x, x.stap);
@@ -261,17 +271,51 @@ async function tweeApparaten(grens) {
     };
 }
 {
-    // Een open vraag die het andere apparaat zelf oplost: wat daarop wachtte gaat alsnog mee, zonder dat hier iets gebeurt.
+    // Een script werkt door in een tab die uit beeld is, en daar komt een vraag van. Lost het andere apparaat die zelf op, dan gaat wat daarop
+    // wachtte alsnog mee zodra de tab terug is, zonder dat hier iets gebeurt.
     const { a, b, rust, zet, kijk, staat } = await tweeApparaten({});
     a.fs.mkdir(`${a.fs.homePath}/map`); zet(a, "map/x.txt"); await rust(); await kijk(b);
+    a.zicht(false); await rust();
     zet(b, "map/x.txt", "van b"); await rust();
     a.fs.remove(`${a.fs.homePath}/map`, { recursive: true }); zet(a, "map", "nu een bestand"); await rust();
     assert.equal(a.opslag.botsingen().length, 1);
     assert.equal(a.opslag.regel(), "Waiting for your choice.");
-    b.fs.remove(`${b.fs.homePath}/map/x.txt`); await rust(); await kijk(a);
+    b.fs.remove(`${b.fs.homePath}/map/x.txt`); await rust(); nu += 61000; a.zicht(true); await rust();
     assert.deepEqual([a.opslag.botsingen(), a.opslag.regel(), staat()], [[], "Saved.", "~/map"]);
     await kijk(b);
     assert.equal(b.fs.read(`${b.fs.homePath}/map`).content, "nu een bestand");
+}
+{
+    // Op de plek van een beginbestand staat hier een map. Een ander apparaat gooit de map daarboven weg, of zet het beginbestand terug, net voor
+    // hier iets in die map komt. Dat is dan al bewaard, en blijft dus staan, op alle twee.
+    const MAP = "/projects/examples";
+    const IN = `${MAP}/args_demo.py`;
+    for (const terug of [false, true]) {
+        const { a, b, rust, kijk, texten } = await tweeApparaten({});
+        const begin = a.fs.read(IN).content;
+        a.fs.remove(IN); a.fs.mkdir(IN); await rust(); await kijk(b);
+        assert.equal(b.fs.isDir(IN), true);
+        if (terug) { b.fs.remove(IN, { recursive: true }); b.fs.write(IN, begin, { create: true }); } else b.fs.remove(MAP, { recursive: true });
+        await rust();
+        a.fs.write(`${IN}/werk.txt`, "werk", { create: true }); await rust();
+        for (let i = 0; i < 3; i += 1) for (const x of [a, b]) await kijk(x);
+        assert.deepEqual(texten(), [[`${IN}/werk.txt`, "werk"]], `terug: ${terug}`);
+        for (const x of [a, b]) {
+            assert.deepEqual([x.opslag.botsingen(), x.opslag.regel(), x.fs.read(`${IN}/werk.txt`).content], [[], "Saved.", "werk"], `${x.naam}, terug: ${terug}`);
+            assert.equal(x.fs.exists(`${MAP}/leaks_demo.py`), terug, `${x.naam}, terug: ${terug}`);
+        }
+    }
+}
+{
+    // Een map waar de VM mee begint ging weg, en kwam leeg terug. Een apparaat dat dat laat hoort, zet er niet alles weer in.
+    const { a, b, rust, kijk, staat } = await tweeApparaten({});
+    a.fs.remove("/projects/examples", { recursive: true }); await rust(); await kijk(b);
+    assert.equal(b.fs.exists("/projects/examples"), false);
+    a.fs.mkdir("/projects/examples"); a.fs.write("/projects/examples/eigen.txt", "van mij", { create: true }); await rust();
+    const was = staat();
+    await kijk(b); await kijk(a);
+    for (const x of [a, b]) assert.deepEqual(x.fs.list("/projects/examples").map((k) => k.name), ["eigen.txt"], x.naam);
+    assert.equal(staat(), was);
 }
 {
     // Weggooien, en terugzetten of verder typen terwijl dat nog onderweg is. Ook wie dan sluit, vindt het straks terug zoals het was. Welk van
@@ -410,6 +454,21 @@ async function tweeApparaten(grens) {
     zet(nu + 8100, () => { a.fs.remove(`${a.fs.homePath}/a.txt`); a.zicht(false); });
     await rust();
     assert.deepEqual([staat(), a.opslag.regel()], ["", "Saved."]);
+}
+{
+    // Even naar een andere tab terwijl er nog een verzoek liep. Het laatste verzoek van toen komt pas aan als je alweer terug bent en de lijst van
+    // daarvoor hebt gezien. Ook dat is geen ander apparaat.
+    const { a, rust, zet: maak, texten } = await tweeApparaten({});
+    maak(a, "a.txt", "een"); await rust(); nu += 61000;
+    const post = { heen: [5, 9000], terug: [3000] };
+    net.traag = (methode, kant) => (methode === "POST" && post[kant].length ? post[kant].shift() : 5);
+    maak(a, "a.txt", "twee");
+    while (post.terug.length) await tik();                         // staat bij de server, en het antwoord is nog onderweg
+    a.zicht(false);
+    zet(nu + 8100, () => a.zicht(true));
+    zet(nu + 9500, () => maak(a, "a.txt", "drie"));
+    while (agenda.length) { await tik(); assert.deepEqual(a.opslag.botsingen(), [], "een botsing met jezelf"); }
+    assert.deepEqual([texten(), a.opslag.regel()], [[["~/a.txt", "drie"]], "Saved."]);
 }
 {
     // Alles gewist, opnieuw voor bewaren gekozen, en pas dan komt er een verzoek van daarvoor aan. Wat gewist is, blijft weg.

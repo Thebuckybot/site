@@ -90,6 +90,11 @@ export function maakVergelijker(fs, bak) {
      */
     const onbekend = new Map();
     /**
+     * Versies uit een verzoek dat de server ook vanaf een oudere stand aanneemt: dat van een pagina die uit beeld ging. Zo'n verzoek kan nog
+     * aankomen tot de server een later verzoek heeft aangenomen.
+     */
+    let komtNog = new WeakSet();
+    /**
      * Rijen in de prullenbak waar deze versie van de site niets van kan maken: een beginbestand dat er niet meer is, of een heel ding. Die laten
      * we bij de server staan, een beginbestand zolang het ding waar het in zat hier in de prullenbak ligt.
      */
@@ -268,27 +273,38 @@ export function maakVergelijker(fs, bak) {
         if (map) map.modifiedAt = Math.max(was, fs.get(pad)?.modifiedAt || 0);
         return uit;
     }
-    /** Haal weg wat hier staat, behalve wat `houd` wil houden en de mappen waar dat in zit. */
-    function ruim(pad, houd) {
-        for (const k of fs.list(pad)) ruim(k.path, houd);
-        if (!houd(kort(pad)) && !fs.list(pad).length) metDatum(pad, () => fs.remove(pad));
-    }
-
     /** Staat hier iets bij de server? */
     const staat = (p) => daar.has(p) && daar.get(p).kind !== "gone";
-    /** Maak dat het hier zo staat. Zonder rij: zoals de VM begint. Geeft false als er iets in de weg staat dat moet blijven. */
+    /**
+     * Haal weg wat hier staat. Wat `houd` wil houden blijft, en dan is het antwoord false. Ook wat de server hieronder heeft blijft: een ander
+     * apparaat gooide deze map dan weg zonder te weten dat er intussen iets bij kwam. De mappen waar dat in zit, blijven ook.
+     */
+    function ruim(pad, houd, boven = true) {
+        let kon = true;
+        for (const k of fs.list(pad)) kon = ruim(k.path, houd, false) && kon;
+        if (houd(kort(pad))) return false;
+        if ((boven || !staat(kort(pad))) && !fs.list(pad).length) metDatum(pad, () => fs.remove(pad));
+        return kon;
+    }
+    /**
+     * Maak dat het hier zo staat. Zonder rij is dat zoals de VM begint, behalve wat zelf een rij heeft en wat in iets zit dat weg is. Geeft
+     * false als er iets in de weg staat dat moet blijven.
+     */
     function zetNeer(p, rij, houd = () => false) {
-        const wordt = rij ? [[p, rij]] : [...begin].filter(([q]) => q === p || q.startsWith(`${p}/`));
+        const heeftRij = (q) => daar.has(q) || hoger(q).some((m) => ["gone", "text"].includes(daar.get(m)?.kind));
+        const wordt = rij ? [[p, rij]] : [...begin].filter(([q]) => (q === p || q.startsWith(`${p}/`)) && !heeftRij(q));
         if (!wordt.length || wordt[0][1].kind === "gone") {
-            // Gooide een ander apparaat deze map weg zonder te weten dat er intussen iets bij kwam? Dan blijft dat staan, in een map met dezelfde naam.
-            if (fs.exists(lang(p))) ruim(lang(p), (q) => houd(q) || staat(q));
+            if (fs.exists(lang(p))) ruim(lang(p), houd);
             return true;
         }
         return wordt.every(([q, v]) => {
             const pad = lang(q);
             const isMap = v.kind === "dir";
             for (let m = mapVan(pad); m !== "/"; m = mapVan(m)) if (fs.exists(m) && !fs.isDir(m)) ruim(m, houd);
-            if (fs.exists(pad) && fs.isDir(pad) !== isMap) ruim(pad, houd);
+            if (fs.exists(pad) && fs.isDir(pad) !== isMap) {
+                const kon = ruim(pad, houd);
+                if (fs.exists(pad)) return kon;             // de server heeft er iets in staan, dus daar is dit ook een map
+            }
             return metDatum(pad, () => {
                 if (!fs.mkdir(isMap ? pad : mapVan(pad), { recursive: true }).ok) return false;
                 const r = isMap ? { ok: true, node: fs.get(pad) } : fs.write(pad, v.content, { create: true });
@@ -367,10 +383,10 @@ export function maakVergelijker(fs, bak) {
         anders.filter((p) => !staat(p)).reverse().forEach(doe);
         anders.filter(staat).forEach(doe);
         neemBakOver(oud, vanOns);
-        // Wat vanaf een oudere stand vertrok, komt niet meer aan. Staat er later toch hetzelfde, dan is dat werk van een ander apparaat.
+        // Wat vanaf een oudere stand vertrok, komt niet meer aan, op `komtNog` na. Staat er later toch hetzelfde, dan is dat werk van een ander apparaat.
         for (const [p, versies] of [...onbekend]) {
             for (const w of versies) if (w.kind && knoopVan.get(w) && zelfde(daar.get(p), w)) staatOp(knoopVan.get(w), p);
-            const nog = versies.filter((w) => w.rev === rev(daar, p));
+            const nog = versies.filter((w) => w.rev === rev(daar, p) || komtNog.has(w));
             if (nog.length) onbekend.set(p, nog);
             else onbekend.delete(p);
         }
@@ -389,13 +405,17 @@ export function maakVergelijker(fs, bak) {
             }
             for (const [knoop, p] of naBewaren.get(mee) || []) staatOp(knoop, p);
         },
-        /** Er kwam geen antwoord: misschien staat het er, misschien niet. */
-        zonderAntwoord(mee) {
+        /** Er kwam geen antwoord: misschien staat het er, misschien niet. `weg`: dit ging mee toen de pagina uit beeld ging. */
+        zonderAntwoord(mee, weg = false) {
             for (const w of mee) {
                 const eerder = onbekend.get(w.path) || [];
-                if (!eerder.some((x) => x.rev === w.rev && zelfde(x, w))) onbekend.set(w.path, [...eerder, w]);
+                const al = eerder.find((x) => x.rev === w.rev && zelfde(x, w));
+                if (!al) onbekend.set(w.path, [...eerder, w]);
+                if (weg) komtNog.add(al || w);
             }
         },
+        /** De server nam een verzoek aan. Wat eerder wegging en nog onderweg is, komt nu te laat. */
+        aangenomen() { komtNog = new WeakSet(); },
         weiger(wijziging, reden) { geweigerd.set(wijziging.path, { inhoud: wijziging.content, reden }); },
         botsingen: () => [...botst].map(lang),
         /**
