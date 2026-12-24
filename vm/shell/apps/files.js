@@ -508,7 +508,7 @@ export const filesApp = {
         function plekken() {
             const wortel = fs.list("/").filter((k) => k.type === "dir" && k.name !== "users").sort((a, b) => (a.name === "system") - (b.name === "system"));
             const eigen = [["Home", "home", fs.homePath], ["Desktop", "desktop", fs.desktopPath], ["Documents", "folder", plak(fs.homePath, "Documents")]].filter(([, , doel]) => fs.isDir(doel));
-            const vm = [...wortel.map((k) => [k.name.charAt(0).toUpperCase() + k.name.slice(1), WORTEL[k.name] || "folder", k.path]), ["Bucky VM", "files", "/"]];
+            const vm = [...wortel.map((k) => [k.name.charAt(0).toUpperCase() + k.name.slice(1), Object.hasOwn(WORTEL, k.name) ? WORTEL[k.name] : "folder", k.path]), ["Bucky VM", "files", "/"]];
             const vaste = new Set([...eigen, ...vm].map(([, , doel]) => doel));
             const net = laatst.filter((p) => p !== tab.map && !vaste.has(p) && fs.isDir(p)).slice(0, MAX_LAATST).map((p) => [basis(p), "folder", p]);
             return [["Recent", net, "is-smal"], ["Quick access", eigen], ["This VM", vm]].filter(([, rij]) => rij.length);

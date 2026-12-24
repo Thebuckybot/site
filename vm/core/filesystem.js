@@ -50,7 +50,7 @@ function countNodes(node) {
 
 function inferMime(name) {
     const extension = String(name).split(".").pop().toLowerCase();
-    return MIME_BY_EXTENSION[extension] || "text/plain";
+    return Object.hasOwn(MIME_BY_EXTENSION, extension) ? MIME_BY_EXTENSION[extension] : "text/plain"; // a player can name a file `a.constructor`
 }
 
 function safeUserName(username) {

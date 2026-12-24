@@ -42,7 +42,7 @@ const RUNTIME_BY_EXTENSION = { py: "python" };
 /** Resolve a filename to a runtime id, or null when it is not runnable. */
 export function runtimeForName(name) {
     const extension = String(name || "").split(".").pop().toLowerCase();
-    return RUNTIME_BY_EXTENSION[extension] || null;
+    return Object.hasOwn(RUNTIME_BY_EXTENSION, extension) ? RUNTIME_BY_EXTENSION[extension] : null; // a player can name a file `a.constructor`
 }
 
 /** True when a filename is script-capable (a known runtime can run it). */

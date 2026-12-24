@@ -85,7 +85,7 @@ function zetStijl(el, tekst) {
         const naam = deel.slice(0, i).trim().toLowerCase();
         const waarde = deel.slice(i + 1).trim();
         if (i < 1 || !waarde) continue;
-        const regel = STIJL[naam];
+        const regel = Object.hasOwn(STIJL, naam) && STIJL[naam];
         if (regel === "beeld") {
             const m = /^url\((['"]?)(.*)\1\)$/.exec(waarde);
             const adres = m && beeldAdres(m[2]);

@@ -4,6 +4,7 @@
  * Draaien: node vm/tests/files_sim.mjs. Zoeken wordt vergeleken met een gewone rechttoe-rechtaan versie, op willekeurige mappen.
  */
 import assert from "node:assert/strict";
+import { isRunnable, runtimeForName } from "../core/execution.js";
 import { createVirtualFilesystem } from "../core/filesystem.js";
 import { FILTERS, VOLGORDES, gewijzigd, ordenen, past, soort, volgende } from "../shell/files/soorten.js";
 import { MAX_TREFFERS, zoekIn } from "../shell/files/zoeken.js";
@@ -20,12 +21,28 @@ const nieuw = () => createVirtualFilesystem("nova", { on() {}, emit() {} });
 const bestand = (naam, extra = {}) => ({ name: naam, type: "file", path: `/${naam}`, node: { type: "file", modifiedAt: NU, size: 1, content: "", ...extra } });
 const map = (naam, kinderen = {}, modifiedAt = NU) => ({ name: naam, type: "dir", path: `/${naam}`, node: { type: "dir", modifiedAt, children: kinderen } });
 const namen = (lijst) => lijst.map((k) => k.name);
+/** Namen die op elk gewoon object van JavaScript al iets zijn. Voor een speler zijn het namen als alle andere. */
+const VAN_JS = ["constructor", "toString", "valueOf", "hasOwnProperty", "__proto__", "__defineGetter__"];
 
 await test("een soort komt uit de lijst, en nooit uit een eigenschap van JavaScript zelf", () => {
     const paren = { "a.md": "Markdown", "A.MD": "Markdown", "run.py": "Script", "x.json": "JSON", "x.csv": "CSV", "x.log": "Log", "mail.link": "Shortcut", "x.txt": "Text",
         "x.constructor": "File", "x.__proto__": "File", txt: "File", "x.": "File", "a.b.toString": "File" };
     for (const [naam, wat] of Object.entries(paren)) assert.equal(soort(bestand(naam)), wat, naam);
     assert.equal(soort(map("x.txt")), "Folder");
+});
+
+await test("een bestand dat heet zoals iets van JavaScript is een gewoon bestand (review V-1, K1)", () => {
+    const fs = nieuw();
+    for (const naam of VAN_JS.flatMap((n) => [n, `a.${n}`])) {
+        const r = fs.write(`/projects/${naam}`, "x", { create: true });
+        assert.equal(r.node.mime, "text/plain", naam);
+        assert.equal(runtimeForName(naam), null, naam);
+        assert.equal(isRunnable(naam), false, naam);
+        assert.equal(fs.read(`/projects/${naam}`).content, "x", naam);
+    }
+    assert.equal(fs.list("/projects").filter((k) => k.node.content === "x").length, 2 * VAN_JS.length);
+    assert.equal(fs.write("/projects/a.json", "{}", { create: true }).node.mime, "application/json");
+    assert.equal(runtimeForName("a.py"), "python");
 });
 
 await test("mappen staan altijd vooraan en namen tellen zoals een mens", () => {

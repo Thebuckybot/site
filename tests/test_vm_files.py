@@ -70,7 +70,7 @@ def menu(win, naam):
 # --------------------------------------------------------------------------- #
 def test_de_rekenkant_klopt():
     r = subprocess.run(["node", "vm/tests/files_sim.mjs"], cwd=SITE, capture_output=True, text=True, encoding="utf-8", timeout=120)
-    assert r.returncode == 0 and "12 goed" in r.stdout, r.stdout + r.stderr
+    assert r.returncode == 0 and "13 goed" in r.stdout, r.stdout + r.stderr
 
 
 # --------------------------------------------------------------------------- #
@@ -606,6 +606,41 @@ def test_een_naam_of_een_bestand_wordt_nooit_opmaak(tab):
     pg.get_by_role("menuitem", name="Delete").click()
     pg.wait_for_timeout(200)
     assert pg.evaluate("() => [window.__raak, document.querySelectorAll('.os-files img, .os-toast img, .os-paneel img, .os-files a[href^=javascript]').length]") == [0, 0]
+
+
+#: Namen die op elk gewoon object van JavaScript al iets zijn. Zoekt de VM een naam van de speler op in zo'n object, dan gaat het mis.
+VAN_JS = ("constructor", "toString", "valueOf", "hasOwnProperty", "__proto__", "__defineGetter__")
+
+
+def test_een_naam_uit_javascript_is_gewoon_een_naam(tab):
+    """Review V-1, K1: na een map met de naam constructor tekende Files niets meer, en kon je hem ook niet meer openen."""
+    t = tab()
+    pg = t.binnen()
+    t.app("Terminal")
+    t.term(*[f"mkdir /{n} ~/Documents/{n}" for n in VAN_JS], *[f"echo {n} > ~/Documents/a.{n}" for n in VAN_JS])
+    win = t.app("Files")
+    plekken = [k.strip() for k in win.get_by_role("navigation", name="Places").get_by_role("button").all_inner_texts()]
+    for n in VAN_JS:
+        naam = n[0].upper() + n[1:]
+        assert naam in plekken
+        plek(win, naam)
+        assert win.locator(".os-kruimels").inner_text().split() == ["Bucky", "VM", n] and namen(win) == []
+    plek(win, "Documents")
+    assert set(VAN_JS) | {f"a.{n}" for n in VAN_JS} | {"shortcuts.txt"} == set(namen(win))
+    for vorm in ("Tiles", "List", "Details"):
+        kies(win, "View", vorm)
+    for n in VAN_JS:
+        assert menu(win, f"a.{n}") == ["Open", "Preview", "Rename", "Delete", "Copy path", "Properties"], "geen script, dus geen Run"
+        pg.get_by_role("menuitem", name="Properties").click()
+        assert "Type File" in " ".join(pg.get_by_role("dialog", name=f"Properties of a.{n}").inner_text().split())
+        pg.keyboard.press("Escape")
+        win.get_by_role("button", name=f"a.{n}", exact=True).click()
+        assert win.get_by_role("group", name="Contents").inner_text().strip() == n
+        assert menu(win, n)[0] == "Open"
+        pg.get_by_role("menuitem", name="Open", exact=True).click()
+        assert win.locator(".os-kruimels").inner_text().split()[-1] == n
+        plek(win, "Documents")
+    assert "command not found" in t.term(*VAN_JS), "ook als opdracht is het geen bestaande"
 
 
 # --------------------------------------------------------------------------- #
