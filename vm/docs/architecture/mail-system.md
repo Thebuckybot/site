@@ -13,7 +13,7 @@
 > and the Phase 5.0 product brief differ, **the Phase 5.0 brief governs the
 > implemented system**:
 >
-> - **Addressing is DOT-form** (`example_user@bucky.net`, `security@bucky.net`),
+> - **Addressing is DOT-form** (`_.robin___@bucky.net`, `security@bucky.net`),
 >   not the comma-form of §2. The dot-form parser/validator is
 >   `site/vm/core/mail/mailAddress.js`; it is the authority for the implemented
 >   scheme. (§2's comma rule is retained here as historical design intent.)
@@ -56,7 +56,7 @@ name@host,net
 The separator before the TLD is a **comma**, not a dot. This is intentional and mandatory. Examples:
 
 ```
-owner@bucky,net
+robin@bucky,net
 inteldesk@bucky,net
 breach-alerts@bucky,net
 ```
@@ -75,7 +75,7 @@ The default mail host is `bucky,net`. Other in-universe hosts may appear (`bucky
 
 | Field | Meaning |
 |-------|---------|
-| `local` | The part before `@` (`owner`, `inteldesk`, `breach-alerts`). |
+| `local` | The part before `@` (`robin`, `inteldesk`, `breach-alerts`). |
 | `host` | The comma-domain (`bucky,net`). |
 | `display` | Optional display name (`Bucky Intel Desk`). |
 | `accountRef` | Optional link to a VM account / Discord-linked identity (§7). |

@@ -147,7 +147,7 @@ export const HELP = {
             "render(rows[, columns])": "Print and return an aligned table from dicts/lists.",
             "format(rows[, columns])": "Return the rendered table text without printing."
         },
-        example: "table.render([{'name':'Owner','level':57}])"
+        example: "table.render([{'name':'Robin','level':57}])"
     },
     form: {
         description: "Interactive prompts (need the interactive Terminal).",
@@ -218,7 +218,7 @@ export const HELP = {
             "clear([category])": "Clear all (or one category).",
             "check()": "Cross-reference the watchlist against the live leak archive."
         },
-        example: "watchlist.add_operator('Owner')\nprint(watchlist.check())"
+        example: "watchlist.add_operator('Robin')\nprint(watchlist.check())"
     },
     search: {
         description: "Global query across leaks / organisations / players.",
