@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en" class="v3">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https://cdn.discordapp.com; connect-src 'self' https://api.buckybot.app; base-uri 'self'; form-action 'none'; object-src 'none'" />
+  <meta name="robots" content="noindex" />
+  <!-- Only for the tests (tests/test_v3_componenten.py) and for looking at the components; nothing links here. -->
+  <script src="../js/thema.js"></script>
+  <title>Buckyverse v3 components (test page)</title>
+  <link rel="stylesheet" href="../v3/css/v3-basis.css" />
+  <link rel="stylesheet" href="../css/thema.css" />
+  <noscript><link rel="stylesheet" href="../v3/css/geen-js.css" /></noscript>
+  <script type="module" src="../v3/js/v3-kop.js"></script>
+  <script type="module" src="../v3/js/v3-componenten.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="logoB" viewBox="0 0 200 260"><path fill="#E8102E" fill-rule="evenodd" d="M20 20 150 0 190 45V100L160 130 195 160V215L150 255 20 240ZM65 62 125 54 140 72V90L65 100ZM65 150 135 142 150 166V196L65 210Z"/><path d="M20 20 150 0 100 60 20 100ZM102.5 57 100 60 65 77.5 65 62Z" fill="#fff" fill-rule="evenodd" opacity=".25"/><path d="M20 240 150 255 100 190 20 160ZM109.7 202.6 100 190 65 176.9 65 210Z" fill="#000" fill-rule="evenodd" opacity=".25"/></symbol>
+      <linearGradient id="wvFootBack" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="46"><stop offset="0" class="wfb1"/><stop offset="1" class="wfb2"/></linearGradient>
+      <linearGradient id="wvFootMid" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="50"><stop offset="0" class="wfm1"/><stop offset="1" class="wfm2"/></linearGradient>
+      <linearGradient id="wvFootFront" gradientUnits="userSpaceOnUse" x1="410" y1="0" x2="1024" y2="0"><stop offset="0" class="wff1"/><stop offset="1" class="wff2"/></linearGradient>
+    </defs>
+  </svg>
+
+  <header class="nav" data-nav>
+    <div class="wrap nav-bar">
+      <a class="brand" href="#top" aria-label="Buckyverse, home">
+        <svg class="brand-mark" viewBox="0 0 200 260" aria-hidden="true"><use href="#logoB"/></svg>
+        <span class="brand-word">Buckyverse</span>
+      </a>
+
+      <nav class="nav-menu" id="nav-menu" aria-label="Main">
+        <ul class="nav-links">
+          <li><a href="#features">Features</a></li>
+          <!-- Ook uitgelogd, zoals in het ontwerp: de arcade vraagt zelf om in te loggen. -->
+          <li><a href="../arcade.html">Arcade</a></li>
+          <li><a href="../v2/organisations.html">Organisations</a></li>
+          <li><a href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener">Community <span class="sr-only">(opens in a new tab)</span></a></li>
+        </ul>
+        <div class="nav-sheet-extra">
+          <a href="https://api.buckybot.app/login" data-auth-uit data-auth-login>Log in</a>
+          <a href="../dashboard.html" data-auth-in hidden>Dashboard</a>
+        </div>
+      </nav>
+
+      <div class="nav-right">
+        <button type="button" class="thema-knop" data-thema-knop aria-label="Theme">
+          <svg class="ic-auto" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path class="vol" d="M12 4a8 8 0 0 1 0 16z"/></svg>
+          <svg class="ic-licht" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          <svg class="ic-donker" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 7 7 0 1 0 20 14.5z"/></svg>
+        </button>
+        <a class="nav-login" href="https://api.buckybot.app/login" data-auth-uit data-auth-login>Log in</a>
+        <a class="nav-login" href="../dashboard.html" data-auth-in hidden>Dashboard</a>
+        <a class="btn btn-red btn-nav" href="https://discord.com/oauth2/authorize?client_id=907664862493167680&amp;scope=bot%20applications.commands&amp;permissions=8">Get Started <span aria-hidden="true">&rarr;</span></a>
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-menu">
+          <span class="sr-only">Menu</span>
+          <span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="ui-pagehead" aria-labelledby="page-title">
+      <svg class="ui-pagehead-wave" viewBox="0 0 1024 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <path class="a" d="M0 70C170 30 330 100 512 72S850 20 1024 48V120H0Z"/><path class="b" d="M0 100C200 60 380 120 600 90S900 60 1024 82V120H0Z"/>
+      </svg>
+      <div class="ui-page">
+        <div>
+          <p class="ui-eyebrow">Components</p>
+          <h1 class="ui-display" id="page-title">Choose a <em>server.</em></h1>
+          <p class="ui-lead">Every shared component of v3 on one page, in the light and the dark theme.</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="ui-page">
+      <section class="ui-section" aria-labelledby="h-buttons">
+        <h2 class="ui-h2" id="h-buttons">Buttons and links</h2>
+        <div class="ui-row">
+          <button type="button" class="btn btn--page btn-red">Add to server</button>
+          <button type="button" class="btn btn--page btn-line">Secondary</button>
+          <button type="button" class="btn btn--page btn-red" disabled>Disabled</button>
+          <button type="button" class="ui-icon-btn" aria-label="Refresh servers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/></svg></button>
+          <a class="btn btn--page btn-line" href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener">Support server <span class="sr-only">(opens in a new tab)</span></a>
+        </div>
+      </section>
+
+      <section class="ui-section" aria-labelledby="h-profile">
+        <h2 class="ui-h2" id="h-profile">Profile and user menu</h2>
+        <div class="ui-row">
+          <div class="ui-card ui-profile">
+            <h3 class="ui-h3">Your Profile</h3>
+            <div class="ui-profile-body">
+              <img class="ui-avatar" src="../v3/img/bucky-mark-96.webp" alt="" width="56" height="56" />
+              <div><span class="ui-profile-name">example.user</span><span class="ui-badge ui-badge--warn">Premium</span></div>
+            </div>
+          </div>
+          <div class="ui-usermenu" data-usermenu>
+            <button type="button" class="ui-usermenu-btn" aria-expanded="false" aria-controls="user-panel"><span class="ui-avatar" aria-hidden="true">EU</span>example.user</button>
+            <ul class="ui-usermenu-panel" id="user-panel" hidden>
+              <li><a href="#h-profile">My cards</a></li>
+              <li><button type="button">Log out</button></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="ui-section" id="servers" aria-labelledby="h-servers">
+        <h2 class="ui-h2" id="h-servers">Server picker</h2>
+        <div class="ui-toolbar">
+          <label class="ui-search"><span class="sr-only">Search servers</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg><input type="search" placeholder="Search servers..." autocomplete="off" /></label>
+          <p class="ui-count" role="status">3 servers</p>
+        </div>
+        <ul class="ui-grid">
+          <li><a class="ui-card" href="#servers"><span class="ui-avatar" aria-hidden="true">ND</span>
+            <span class="ui-card-main"><span class="ui-card-title">Null Division</span><span class="ui-card-sub"><i class="ui-dot" aria-hidden="true"></i>Bucky is here</span></span>
+            <svg class="ui-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a></li>
+          <li><a class="ui-card" href="#servers"><span class="ui-avatar" aria-hidden="true">VC</span>
+            <span class="ui-card-main"><span class="ui-card-title">Vanta Collective</span><span class="ui-card-sub"><i class="ui-dot" aria-hidden="true"></i>Bucky is here</span></span>
+            <svg class="ui-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a></li>
+          <li><a class="ui-card" href="#servers"><span class="ui-avatar" aria-hidden="true">AS</span>
+            <span class="ui-card-main"><span class="ui-card-title">A server with a very long name that has to wrap inside the card</span><span class="ui-card-sub"><i class="ui-dot" aria-hidden="true"></i>Bucky is here</span></span>
+            <svg class="ui-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a></li>
+        </ul>
+      </section>
+
+      <section class="ui-section" aria-labelledby="h-fields">
+        <h2 class="ui-h2" id="h-fields">Fields</h2>
+        <div class="ui-stack">
+          <div class="ui-field"><label class="ui-label" for="f-name">Display name</label><input class="ui-input" id="f-name" placeholder="Your name" /></div>
+          <div class="ui-field"><label class="ui-label" for="f-mail">Invite code</label><input class="ui-input" id="f-mail" aria-invalid="true" aria-describedby="f-mail-err" value="abc" /><p class="ui-field-error" id="f-mail-err">That code is not known. Check the spelling.</p></div>
+          <div class="ui-field"><label class="ui-label" for="f-sel">Sort by</label><select class="ui-select" id="f-sel"><option>Name</option><option>Newest</option></select></div>
+          <label class="ui-switch"><input type="checkbox" role="switch" checked /> Show my card</label>
+          <label class="ui-switch"><input type="checkbox" role="switch" /> Send reminders</label>
+        </div>
+      </section>
+
+      <section class="ui-section" aria-labelledby="h-badges">
+        <h2 class="ui-h2" id="h-badges">Badges and chips</h2>
+        <div class="ui-row">
+          <span class="ui-badge">Member</span><span class="ui-badge ui-badge--ok">Online</span><span class="ui-badge ui-badge--warn">Benefactor</span><span class="ui-badge ui-badge--danger">Failed</span><span class="ui-badge ui-badge--info">New</span>
+          <button type="button" class="ui-chip" aria-pressed="true">All</button><button type="button" class="ui-chip" aria-pressed="false">Fixes</button>
+        </div>
+      </section>
+
+      <section class="ui-section" aria-labelledby="h-table">
+        <h2 class="ui-h2" id="h-table">Table</h2>
+        <table class="ui-table">
+          <caption>Example rows</caption>
+          <thead><tr><th scope="col">Feature</th><th scope="col">Free</th><th scope="col">Premium</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Server Center</th><td data-label="Free">Yes</td><td data-label="Premium">Yes</td></tr>
+            <tr><th scope="row">Custom card</th><td data-label="Free">No</td><td data-label="Premium">Yes</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="ui-section" aria-labelledby="h-states">
+        <h2 class="ui-h2" id="h-states">States</h2>
+        <div class="ui-stack">
+          <ul class="ui-grid" aria-hidden="true"><li class="ui-skeleton"></li><li class="ui-skeleton"></li></ul>
+          <div class="ui-empty"><p class="ui-h3">No manageable servers yet</p><p>You need Administrator on a server that has Bucky.</p><button type="button" class="btn btn--page btn-red">Refresh</button></div>
+          <div class="ui-error"><p>Could not update the list. The servers below are from before.</p><button type="button" class="btn btn--page btn-line">Retry</button></div>
+          <div class="ui-row">
+            <button type="button" class="btn btn--page btn-line" data-dialog-open="demo-dialog">Open dialog</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="ui-section" aria-labelledby="h-prose">
+        <h2 class="ui-h2" id="h-prose">Prose</h2>
+        <nav class="ui-toc" aria-label="On this page"><a href="#p-one">What is stored</a></nav>
+        <div class="ui-prose">
+          <h3 id="p-one">What is stored</h3>
+          <p>Readable text stays narrow. A link looks like <a href="#p-one">this one</a>.</p>
+          <ul><li>One thing</li><li>Another thing</li></ul>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <dialog class="ui-dialog" id="demo-dialog" aria-labelledby="demo-title">
+    <h2 class="ui-h2" id="demo-title">Remove this card?</h2>
+    <p>This cannot be undone.</p>
+    <div class="ui-row"><button type="button" class="btn btn--page btn-line" data-dialog-close autofocus>Cancel</button><button type="button" class="btn btn--page btn-red" data-dialog-close>Remove</button></div>
+  </dialog>
+
+  <div class="ui-toasts"><div data-toasts role="status"></div><div data-alerts role="alert"></div></div>
+
+  <footer class="foot">
+    <svg class="wave wave-foot" data-wave="foot" viewBox="0 0 1024 64" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <path class="w-back" d="M0 35.7C75 35.7 150 15.8 225 15.8C296.7 15.8 368.3 37.1 440 37.1C526.7 37.1 613.3 34.1 700 34.1C783 34.1 866 10.8 949 10.8C974 10.8 999 11.1 1024 11.1L1024 66L0 66Z"/><path class="w-mid" d="M0 5.7C81.7 5.7 163.3 43.8 245 43.8C295.3 43.8 345.7 5.1 396 5.1C464 5.1 532 34.1 600 34.1C673.3 34.1 746.7 48.8 820 48.8C888 48.8 956 30.1 1024 30.1L1024 66L0 66Z"/><path class="w-front" d="M0 45.1C45.7 45.1 91.3 29.2 137 29.2C168.7 29.2 200.3 38.1 232 38.1C261.7 38.1 291.3 33 321 33C362 33 403 46.9 444 46.9C507.7 46.9 571.3 8.1 635 8.1C696.3 8.1 757.7 46.9 819 46.9C887.3 46.9 955.7 21.9 1024 21.9L1024 70L0 70Z"/>
+    </svg>
+    <div class="wrap">
+      <div class="fgrid">
+        <div class="fcol-brand">
+          <a class="fb" href="#top"><svg viewBox="0 0 200 260" aria-hidden="true"><use href="#logoB"/></svg>Buckyverse</a>
+          <p class="tag">Build. Play. Organise. Together.</p>
+          <!-- Discord-logo: Font Awesome Free 6 (brands, "discord"), CC BY 4.0, https://fontawesome.com/license/free -->
+          <a class="soc" href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener" aria-label="Buckyverse on Discord, support server (opens in a new tab)">
+            <svg viewBox="-6 0 600 448" width="22" height="22" aria-hidden="true" focusable="false"><path fill="currentColor" d="M499.4 38Q498.4 37 498.4 37Q440.4 11 378.4 0Q377.4 0 376.4 1Q368.4 16 361.4 32Q294.4 21 227.4 32Q220.4 16 212.4 1Q211.4 0 210.4 0Q148.4 11 90.4 37Q90.4 37 89.4 38Q33.4 123 13.4 207Q-5.6 290 2.4 372Q3.4 373 3.4 374Q70.4 423 150.4 448Q151.4 448 152.4 447Q169.4 424 182.4 398Q182.4 398 182.4 397Q182.4 396 181.4 396Q157.4 387 135.4 374Q134.4 373 134.4 372Q134.4 371 135.4 371Q140.4 367 144.4 364Q145.4 363 146.4 363Q219.4 396 294.4 396Q370.4 396 442.4 363Q443.4 363 443.4 364Q448.4 367 453.4 371Q453.4 371 453.4 372Q453.4 373 452.4 374Q430.4 387 407.4 396Q406.4 396 405.4 397Q405.4 398 406.4 398Q419.4 424 436.4 447Q436.4 448 438.4 448Q517.4 423 585.4 374Q585.4 373 585.4 372Q601.4 183 499.4 38ZM196.4 306Q174.4 305 159.4 288Q144.4 271 144.4 246Q144.4 221 159.4 204Q174.4 188 196.4 187Q219.4 188 234.4 205Q249.4 221 249.4 246Q249.4 271 234.4 288Q219.4 305 196.4 306ZM392.4 306Q370.4 305 355.4 288Q340.4 271 339.4 246Q340.4 221 354.4 204Q369.4 188 392.4 187Q415.4 188 430.4 205Q444.4 221 445.4 246Q444.4 271 429.4 288Q415.4 305 392.4 306Z"/></svg>
+          </a>
+        </div>
+        <nav aria-label="Product"><h2 class="fh">Product</h2>
+          <ul><li><a href="#features">Features</a></li><li data-auth-in hidden><a href="../arcade.html">Arcade</a></li><li><a href="../v2/organisations.html">Organisations</a></li><li><a href="../security.html">Security</a></li></ul>
+        </nav>
+        <nav aria-label="Community"><h2 class="fh">Community</h2>
+          <ul><li><a href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener">Discord server <span class="sr-only">(opens in a new tab)</span></a></li><li><a href="https://discord.com/oauth2/authorize?client_id=907664862493167680&amp;scope=bot%20applications.commands&amp;permissions=8">Invite Bucky</a></li><li><a href="../v2/rules.html">Community rules</a></li></ul>
+        </nav>
+        <nav aria-label="Buckyverse"><h2 class="fh">Buckyverse</h2>
+          <ul><li><a href="../v2/changelog.html">Changelog</a></li><li><a href="../v2/contact.html">Contact</a></li></ul>
+        </nav>
+      </div>
+      <div class="fbot">
+        <p>&copy; 2026 Buckyverse. All rights reserved.</p>
+        <ul class="flegal"><li><a href="../v2/privacy.html">Privacy Policy</a></li><li><a href="../v2/tos.html">Terms of Service</a></li><li><a href="../v2/cookie.html">Cookie Policy</a></li></ul>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
