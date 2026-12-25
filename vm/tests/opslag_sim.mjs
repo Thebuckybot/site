@@ -303,6 +303,35 @@ assert.ok(REEKSEN < 100 || (botsingen > REEKSEN / 4 && achter < REEKSEN / 10), `
     assert.equal(fs.read(plak(fs.homePath, "a.txt")).content, "van mij");
 }
 
+// Hernoemd en meteen terug, terwijl het antwoord uitblijft. Het verzoek kwam wel aan, en een ander apparaat maakte intussen een nieuw bestand op
+// de oude plek. Dan wordt onze tekst niet stil vervangen, en gaat de enige plek bij de server niet weg zolang de speler niet koos.
+for (const daarna of ["nieuw bestand", "niets"]) {
+    const server = maakServer(GRENS);
+    const bus = createEventBus();
+    const fs = maakBestanden("operator", bus);
+    const bak = maakPrullenbak(bus);
+    const v = maakVergelijker(fs, bak);
+    const [a, c] = [plak(fs.homePath, "a.txt"), plak(fs.homePath, "c.txt")];
+    let nr = 0;
+    const stuur = () => {
+        const { mee } = v.verschil(GRENS);
+        return { mee, r: server.bewaar(mee, "laptop01", nr += 1, server.rev()) };
+    };
+    const antwoord = ({ mee, r }) => { if (r.status === 200) v.bevestigd(mee, r.rev); };
+    v.neemOver(server.lijst());
+    fs.write(a, "werk", { create: true });
+    antwoord(stuur());
+    fs.move(a, c);
+    v.zonderAntwoord(stuur().mee);
+    fs.move(c, a);
+    if (daarna === "nieuw bestand") server.bewaar([{ path: "~/a.txt", kind: "text", content: "van de telefoon", executable: false, rev: 0 }], "telefoon1", 1, server.rev());
+    v.neemOver(server.lijst());
+    assert.equal(fs.read(a).content, "werk", `${daarna}: onze tekst staat er nog`);
+    assert.deepEqual(v.botsingen(), daarna === "niets" ? [] : [a], daarna);
+    antwoord(stuur());
+    assert.ok(server.texten().has("werk"), `${daarna}: en bij de server ook`);
+}
+
 /* ---------- de prullenbak, en alles wat verhuist ---------- */
 /** Een of twee apparaten met de knoppen van de speler erbij. */
 function apparaten(n, grens = GRENS) {

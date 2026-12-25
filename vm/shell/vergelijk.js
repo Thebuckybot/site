@@ -238,6 +238,8 @@ export function maakVergelijker(fs, bak) {
                 if (s.v) na.set(s.p, s.v);
                 else na.delete(s.p);
             }
+            // Wat misschien aankwam kan er ook staan, zolang we die plek zelf niet meesturen.
+            for (const [p, ws] of onbekend) if (!(stappen.has(p) && kan(stappen.get(p))) && ws.some((w) => w.kind === "text")) na.set(p, { kind: "text" });
             const open = (p) => Boolean(stappen.get(p)?.v) && kan(stappen.get(p));
             for (const [p, r] of na) {
                 for (const b of r.kind === "gone" ? [] : hoger(p)) {
@@ -448,7 +450,10 @@ export function maakVergelijker(fs, bak) {
         const { wil } = gewenst();
         const oud = daar;
         const legdeErnaast = (p) => Object.hasOwn(ernaast, p) && (onbekend.get(p) || []).some((w) => zelfde(w, wil.get(p)));
-        const los = (p) => !zelfde(wil.get(p), oud.get(p)) && !legdeErnaast(p);
+        // Is er iets onbevestigds van ons onderweg dat anders is dan wat hier nu staat, dan kan de server al verder zijn dan wat we weten. Ook dan
+        // is het hier veranderd: anders verving een nieuw bestand van een ander stil wat de speler net heen en weer hernoemde.
+        const onderweg = (p) => (onbekend.get(p) || []).some((w) => (w.kind ? !zelfde(w, wil.get(p)) : wil.has(p)));
+        const los = (p) => (!zelfde(wil.get(p), oud.get(p)) || onderweg(p)) && !legdeErnaast(p);
         daar = new Map(rijen.map((r) => [r.path, r]));
         const rev = (m, p) => (m.has(p) ? m.get(p).rev : 0);
         const anders = [...new Set([...oud.keys(), ...daar.keys()])].filter((p) => !inBak(p) && rev(oud, p) !== rev(daar, p)).sort();

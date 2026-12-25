@@ -218,7 +218,7 @@ export function maakKetting(fs, bak, d, tekst, { gewist = new Set() }) {
         else if (knoop && isHeel(knoop.content)) eronder.set(knoop, [...(eronder.get(knoop) || []), knoop.content]);
         fs.write(p, nieuw, { create: true });
     }
-    return () => {
+    const stap = () => {
         const er = [...NAMEN, ...NERGENS].filter((p) => fs.exists(p));
         const vrij = NAMEN.filter((p) => !fs.exists(p));
         const k = d.kans();
@@ -235,6 +235,7 @@ export function maakKetting(fs, bak, d, tekst, { gewist = new Set() }) {
             if (plek) werk.hernoem(d.uit(er), plek);
         }
     };
+    return Object.assign(stap, { schrijf });
 }
 
 /**

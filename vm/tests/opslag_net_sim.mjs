@@ -241,7 +241,9 @@ for (let zaad = EERSTE; zaad < EERSTE + REEKSEN; zaad += 1) {
                 if (ander.verborgen()) ander.zicht(true);
                 const pad = d.uit(alleBestanden(ander.fs));
                 for (const y of [ander, x]) {
-                    speler(y, () => { if (y.fs.exists(pad) && !y.fs.isDir(pad)) gewist.add(y.fs.read(pad).content); y.fs.write(pad, `uniek ${teller += 1}`, { create: true }); });
+                    // De kettingspeler onthoudt zelf wat er onder een geweigerde tekst stond.
+                    const schrijf = y.stap.schrijf || ((p, t) => { if (y.fs.exists(p)) gewist.add(y.fs.read(p).content); y.fs.write(p, t, { create: true }); });
+                    speler(y, () => { if (!y.fs.isDir(pad)) schrijf(pad, `uniek ${teller += 1}`); });
                     while (agenda.length) { await tik(); kijkNa(); }
                 }
             }
