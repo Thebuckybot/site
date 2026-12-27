@@ -181,6 +181,22 @@ def test_you(org):
         assert stuk in uit, stuk
 
 
+@regel("1.6.9")
+def test_you_zonder_cipher_als_premium_uit_staat(org):
+    """De server zegt `show_cipher: false` zolang premium uit staat: dan staat er geen Cipher op je kaart, de rest wel."""
+    t = org()
+
+    def zonder(route):
+        antwoord = route.fetch()
+        data = antwoord.json()
+        data["item"]["show_cipher"] = False
+        route.fulfill(response=antwoord, json=data)
+    t.pg.route("**/api/org/card", zonder)
+    uit = naar(t, "card", "Next rank: Commander")
+    assert not re.search(r"cipher|premium", uit, re.I), uit
+    assert "Officer" in uit and "Available" in uit
+
+
 @regel("1.6.10")
 @pytest.mark.parametrize("breedte", [1440, 390])
 def test_wie_geen_org_heeft_ziet_de_ranglijst_en_hoe_je_meedoet(org, breedte):
