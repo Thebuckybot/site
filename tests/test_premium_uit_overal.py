@@ -137,6 +137,22 @@ def main():
                   "met premium aan staat alles er als voorheen")
             page.close()
 
+            # ---- de voorwaarden ----------------------------------------------------------------
+            # Een verborgen link mag geen halve zin achterlaten ("listed on our  and on ...").
+            for versie, pad in (("v1", "tos.html"), ("v2", "v2/tos.html")):
+                for aan, verwacht in ((True, "listed on our Premium page and on the Discord store page"),
+                                      (False, "listed on the Discord store page")):
+                    page = nieuwe_pagina(browser)
+                    zet_vlag(page, aan)
+                    page.goto(f"{H.BASIS}/{pad}?site={versie}", wait_until="load")
+                    if aan:
+                        page.wait_for_load_state("networkidle")
+                    else:
+                        page.wait_for_selector(".legal-body p [data-feature='premium']", state="hidden", timeout=15000)
+                    zin = " ".join(page.locator("p", has_text="Know what you are buying").inner_text().split())
+                    check(verwacht in zin, f"{pad}, premium {'aan' if aan else 'uit'}: {zin[zin.find('listed'):][:70]!r}")
+                    page.close()
+
             # ---- Settings ----------------------------------------------------------------------
             page, tekst = beveiliging(browser, "settings", aan=False)
             check(not VERKOOP.search(tekst), f"settings zonder boost, uit: niets over boosts: {VERKOOP.findall(tekst)}")
