@@ -3,7 +3,8 @@ blijft zichtbaar. Met de vlag aan verandert er niets.
 
 DRAAIEN (een script, zoals de andere browsertests):
     python tests/test_premium_uit_overal.py
-Start zelf de statische server en het harnas van de regelbouwer als ze er nog niet zijn; de API is nagespeeld.
+Start zelf de statische server en het harnas van de regelbouwer, op eigen poorten: een server die al op 8899 draait kan
+een andere werkmap bedienen. De API is nagespeeld en niets gaat naar de echte.
 """
 
 from __future__ import annotations
@@ -19,6 +20,8 @@ if hasattr(sys.stdout, "reconfigure"):
 from playwright.sync_api import sync_playwright        # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.environ.setdefault("SITE_POORT", "8951")
+os.environ.setdefault("SOC_HARNAS_POORT", "8952")
 import soc_bouwer_hulp as H                             # noqa: E402
 from test_premium_boosts import _tier                   # noqa: E402
 
@@ -49,6 +52,13 @@ def _json(route, status, body):
     route.fulfill(status=status, content_type="application/json", headers=H._cors(origin), body=json.dumps(body))
 
 
+def nieuwe_pagina(browser):
+    """Een pagina waar niets de echte API bereikt; wat een test zelf naspeelt wint van deze vangroute."""
+    page = browser.new_page()
+    page.route("https://api.buckybot.app/**", lambda r: _json(r, 404, {"error": "Not found"}))
+    return page
+
+
 def zet_vlag(page, aan):
     page.route("**/api/site/features", lambda r: _json(r, 200, {"features": {
         "premium": aan, "soc": True, "security_center": True, "rule_builder": True}}))
@@ -56,7 +66,7 @@ def zet_vlag(page, aan):
 
 def beveiliging(browser, hash_, *, aan, boost=None, at_limit=False):
     """Open een pagina van het Security Center met deze vlag en boost; geef (pagina, zichtbare tekst van de inhoud)."""
-    page = browser.new_page()
+    page = nieuwe_pagina(browser)
 
     def onderschep(route, req):
         if req.url.split("?")[0].endswith("/rules/usage"):
@@ -79,7 +89,7 @@ def beveiliging(browser, hash_, *, aan, boost=None, at_limit=False):
 
 def premiumpagina(browser, *, antwoord):
     """De premiumpagina met dit antwoord op /api/premium/tiers; geef (pagina, zichtbare tekst)."""
-    page = browser.new_page()
+    page = nieuwe_pagina(browser)
     zet_vlag(page, True)
     page.route("**/api/premium/me", lambda r: _json(r, 200, {"signed_in": False}))
     page.route("**/api/premium/tiers", lambda r: _json(r, *antwoord))
@@ -168,7 +178,7 @@ def main():
                 page.close()
 
             # ---- de organisatie-app in de VM ----------------------------------------------------
-            page = browser.new_page()
+            page = nieuwe_pagina(browser)
             page.goto(f"{H.BASIS}/premium.html", wait_until="domcontentloaded")
             for toon in (False, True, None):
                 uit = page.evaluate("""async (toon) => {

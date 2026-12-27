@@ -1,6 +1,7 @@
 import { api } from "../api.js";
 import { el, badge, toast, errorState, infoTitle, info, emptyCard, formModal, fmtTime } from "../ui.js";
 import { settingDesc } from "../descriptions.js";
+import { premiumOpen } from "../../features.js";
 
 // Settings: general config + data retention + the channel/role provisioning the
 // website previously could not reach (alert channel, security logging channel,
@@ -8,7 +9,7 @@ import { settingDesc } from "../descriptions.js";
 export default {
   async render(root) {
     try {
-      const [s, perms] = await Promise.all([api.get("/settings"), api.me()]);
+      const [s, perms, verkoop] = await Promise.all([api.get("/settings"), api.me(), premiumOpen()]);
       const canEdit = !!(perms && perms.can_edit);
 
       root.appendChild(infoTitle("Settings", "General configuration, provisioning and data retention for this server."));
@@ -48,7 +49,8 @@ export default {
       // Waarom de limieten zijn wat ze zijn: wie de boost gaf, tot wanneer, of
       // dat de server in het respijt zit. Uit `s.boost` (de bot schrijft die
       // tabellen, de backend leest ze); niets hier is een aanname.
-      root.appendChild(boostCard(s.boost, s.limits));
+      const kaart = boostCard(s.boost, s.limits, verkoop);
+      if (kaart) root.appendChild(kaart);
 
       // ---- Retention -----------------------------------------------------
       // One ladder (`options`), and per server the rungs it may pick
@@ -57,7 +59,8 @@ export default {
       // ceiling. There is no "Unlimited" any more and no tier list: two states.
       const ret = s.retention || {};
       const selectable = ret.selectable || [14];
-      const options = ret.options || selectable;
+      // Premium uit: wat niet te kiezen is staat er niet, want er is niets dat het ontgrendelt.
+      const options = verkoop ? (ret.options || selectable) : (ret.options || selectable).filter((d) => selectable.includes(d));
       const sel = el("select", { class: "sec-select", disabled: !canEdit });
       options.forEach((d) => {
         const allowed = selectable.includes(d);
@@ -82,7 +85,8 @@ export default {
         // rest van deze ronde is opgeruimd.
         el("p", { class: "sec-muted", text: selectable.length > 1
           ? `This server may keep security data for up to ${ret.max || Math.max(...selectable)} days while its Security Boost runs.`
-          : "Every server keeps security data for 14 days. A Security Boost lets it keep data for up to a year." }),
+          : (verkoop ? "Every server keeps security data for 14 days. A Security Boost lets it keep data for up to a year."
+            : "Every server keeps security data for 14 days.") }),
       ]));
     } catch (err) { errorState(root, err, () => this.render(root)); }
   },
@@ -145,8 +149,11 @@ function provisionRow({ label, descKey, value, emptyMsg, field, kind, canEdit, r
  * limieten), active (wie gaf hem, tot wanneer) of grace (de boost is weg, de
  * limieten blijven tot een datum). De getallen komen uit `limits`, dus de
  * kaart kan niet iets anders beweren dan de instellingen eronder.
+ *
+ * Met `verkoop` false (premium uit) is er zonder boost geen kaart (null), en nodigt geen regel uit tot een nieuwe.
  */
-export function boostCard(boost, limits) {
+export function boostCard(boost, limits, verkoop = true) {
+  if (!verkoop && !(boost && (boost.state === "active" || boost.state === "grace"))) return null;
   const l = limits || {};
   const card = el("div", { class: "sec-card", id: "sec-boost-card", style: "margin-top:16px" }, [
     el("div", { class: "sec-page-title" }, ["Security Boost ", badge(
@@ -161,7 +168,7 @@ export function boostCard(boost, limits) {
     lines.push(`While boosted: logs kept up to ${l.retention_days} days, ${l.soc_rules} detection rules, ${l.snapshots} snapshots.`);
   } else if (boost && boost.state === "grace") {
     lines.push(`The last boost has ended. This server keeps its extended limits until ${fmtTime(boost.grace_until)}.`);
-    lines.push("Assign a new boost before then (in Discord, with +premium) and nothing changes.");
+    if (verkoop) lines.push("Assign a new boost before then (in Discord, with +premium) and nothing changes.");
   } else {
     lines.push(`No boost. Free limits: logs kept ${l.retention_days || 14} days, ${l.soc_rules || 10} detection rules, ${l.snapshots || 10} snapshots.`);
     lines.push("A member with Manage Server can give this server a Security Boost from +premium in Discord.");
