@@ -493,18 +493,19 @@ def test_every_feature_card_opens_with_a_tap(browser, server, width):
         ctx.close()
 
 
-def _wait_until_the_stack_stands_still(pg, ms=5000):
-    """The stack slides 26 px up in 0.8 s when it comes into view (v3-basis.css, .reveal-pre). Its box may only be measured
-    after that: on a busy computer the slide starts late, and a box taken after a fixed 400 ms then moved away from under
-    the mouse. Polled with evaluate, because the page's CSP blocks wait_for_function."""
-    stil = """() => { const d = document.querySelector('.deck');
-        if (d.classList.contains('reveal-pre') && !d.classList.contains('is-in')) return false;
-        return d.getAnimations().every((a) => a.playState === 'finished'); }"""
+# Nothing of the stack (the stack itself or a card) is still sliding or fading.
+AT_REST = "(d) => [d, ...d.querySelectorAll('.card')].every((e) => e.getAnimations().every((a) => a.playState === 'finished'))"
+
+
+def _poll(pg, condition, ms=5000):
+    """True as soon as `condition` (a function of the .deck) holds, False after `ms`. A fixed wait was too short on a busy
+    computer: the stack comes into view with a slide of 0.8 s that starts late there. Polled with evaluate, because the
+    page's CSP blocks wait_for_function."""
     for _ in range(ms // 50):
-        if pg.evaluate(stil):
-            return
+        if pg.evaluate(f"() => ({condition})(document.querySelector('.deck'))"):
+            return True
         pg.wait_for_timeout(50)
-    raise AssertionError("the card stack does not come to rest")
+    return False
 
 
 def test_stack_opens_over_its_whole_box_and_closes_on_leaving(browser, server):
@@ -514,7 +515,8 @@ def test_stack_opens_over_its_whole_box_and_closes_on_leaving(browser, server):
     try:
         pg.evaluate("() => document.querySelector('.deck').scrollIntoView({ block: 'center', behavior: 'instant' })")
         pg.wait_for_timeout(100)    # the observer has to see the stack come into view
-        _wait_until_the_stack_stands_still(pg)
+        # its box may only be measured when it stands still, or it moves away from under the mouse
+        assert _poll(pg, f"(d) => (!d.classList.contains('reveal-pre') || d.classList.contains('is-in')) && ({AT_REST})(d)")
         box = pg.evaluate("() => { const r = document.querySelector('.deck').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }")
         is_open = "() => document.querySelector('.deck').hasAttribute('data-open')"
         active = "() => [...document.querySelectorAll('.deck .card')].findIndex((c) => c.classList.contains('is-active'))"
@@ -551,14 +553,15 @@ def test_card_stack_keeps_its_depth_while_it_fades_in(browser, server):
         state = """() => { const d = document.querySelector('.deck'), cs = getComputedStyle(d);
             return { pre: d.classList.contains('reveal-pre'), shown: d.classList.contains('is-in'), deck: +cs.opacity, space: cs.transformStyle,
                      cards: [...d.querySelectorAll('.card')].map((c) => +getComputedStyle(c).opacity) }; }"""
+        _poll(pg, f"(d) => d.classList.contains('reveal-pre') && ({AT_REST})(d)")    # the cards fade out in 0.4 s
         before = pg.evaluate(state)
         assert before["pre"] and not before["shown"], f"the stack is not below the fold in this window: {before}"
         assert before["deck"] == 1 and before["space"] == "preserve-3d" and before["cards"] == [0, 0, 0, 0], before
         pg.evaluate("() => document.querySelector('.deck').scrollIntoView({ block: 'center', behavior: 'instant' })")
-        pg.wait_for_timeout(150)
+        _poll(pg, "(d) => d.classList.contains('is-in')")
         during = pg.evaluate(state)
         assert during["shown"] and during["deck"] == 1, during                      # the stack itself never goes see-through
-        pg.wait_for_timeout(1200)
+        _poll(pg, AT_REST)
         after = pg.evaluate(state)
         assert after["deck"] == 1 and after["cards"] == [1, 1, 1, 1], after        # see-through cards show the card behind them
     finally:

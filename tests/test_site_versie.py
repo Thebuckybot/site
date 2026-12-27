@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import functools
 import http.server
+import datetime
 import json
 import pathlib
 import re
@@ -510,13 +511,16 @@ def test_een_api_die_op_tijd_is_wint_van_het_bestand(opstelling):
 
 
 def test_bestand_en_oude_keuze_eens_beslist_zonder_op_de_api_te_wachten(opstelling):
+    """De timers van de pagina staan stil (page.clock), dus de deadline van 1,2 s vuurt nooit: de pagina wordt alleen
+    zichtbaar als ze beslist zonder te wachten. Een tijdgrens zag dat niet op een drukke machine, waar alleen het
+    laden al langer duurde."""
     oud = json.dumps({"v": "v2", "at": int(time.time() * 1000) - 60 * 60 * 1000})
-    o = opstelling(("traag", 4, stand("v2")), bestand={"version": "v2"},
+    o = opstelling(("traag", 60, stand("v2")), bestand={"version": "v2"},
                    opslag={"bucky.site.version": oud})
-    begin = time.monotonic()
+    o.page.clock.install()
+    o.page.clock.pause_at(datetime.datetime.now() + datetime.timedelta(seconds=1))
     o.open("/")
     assert o.versie == "v2"
-    assert time.monotonic() - begin < 1.5
 
 
 @pytest.mark.parametrize("bestand", [404, "afbreken", {"version": "v9"}, {"iets": 1}])
