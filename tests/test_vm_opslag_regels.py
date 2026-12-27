@@ -34,7 +34,8 @@ met_backend = pytest.mark.skipif(BACKEND is None, reason="geen backend met de op
 def sim(*args, naam="opslag_sim"):
     node = shutil.which("node")
     assert node, "node ontbreekt: dan is niet bewezen dat bewaren geen werk kost"
-    r = subprocess.run([node, str(SITE / "vm" / "tests" / f"{naam}.mjs"), *map(str, args)], capture_output=True, text=True, encoding="utf-8", timeout=120)
+    r = subprocess.run([node, str(SITE / "vm" / "tests" / f"{naam}.mjs"), *map(str, args)], capture_output=True, text=True, encoding="utf-8",
+                       timeout=120 * float(os.environ.get("VM_GEDULD") or 1))          # zie vm_hulp.GEDULD
     assert r.returncode == 0, r.stderr[-2000:]
     return r.stdout
 

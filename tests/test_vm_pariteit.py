@@ -100,8 +100,7 @@ def test_het_bureaublad_is_de_map_desktop(tab):
     assert "intel" in files.locator(".os-kruimels").inner_text()
     files.get_by_role("button", name="Close").first.click()
     icons.get_by_role("button", name="notes.txt", exact=True).dblclick()
-    t.win("buckycode").wait_for()
-    assert "notes.txt" in t.win("buckycode").locator(".os-title").inner_text()
+    t.win("buckycode").locator(".os-title", has_text="notes.txt").wait_for()          # het venster staat er even eerder dan de naam
 
 
 @regel("1.1.5")

@@ -18,7 +18,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import contrast_meting as cm  # noqa: E402
 from test_vm_bestanden import antwoord as uit  # noqa: E402
 from test_vm_files import ACTIEF, menu, namen, plek, script, wacht  # noqa: E402
-from vm_hulp import SITE, browser, doelen_te_klein, geen_overloop, tab  # noqa: E402,F401
+from vm_hulp import GEDULD, SITE, browser, doelen_te_klein, geen_overloop, tab  # noqa: E402,F401
 
 APPARAAT = "bucky.vm.device.v1"
 
@@ -54,7 +54,7 @@ def bak(t):
 # Rekenen
 # --------------------------------------------------------------------------- #
 def test_de_dienst_erachter_klopt():
-    r = subprocess.run(["node", "vm/tests/handelingen_sim.mjs"], cwd=SITE, capture_output=True, text=True, encoding="utf-8", timeout=120)
+    r = subprocess.run(["node", "vm/tests/handelingen_sim.mjs"], cwd=SITE, capture_output=True, text=True, encoding="utf-8", timeout=120 * GEDULD)
     assert r.returncode == 0 and r.stdout.rstrip().endswith("goed"), r.stdout + r.stderr
 
 

@@ -17,7 +17,7 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import contrast_meting as cm  # noqa: E402
-from vm_hulp import SITE, browser, doelen_te_klein, geen_overloop, tab  # noqa: E402,F401
+from vm_hulp import GEDULD, SITE, browser, doelen_te_klein, geen_overloop, tab  # noqa: E402,F401
 
 APPARAAT = "bucky.vm.device.v1"
 ACTIEF = "() => { const a = document.activeElement; return a.getAttribute('aria-label') || a.textContent.trim(); }"
@@ -69,7 +69,7 @@ def menu(win, naam):
 # Rekenen
 # --------------------------------------------------------------------------- #
 def test_de_rekenkant_klopt():
-    r = subprocess.run(["node", "vm/tests/files_sim.mjs"], cwd=SITE, capture_output=True, text=True, encoding="utf-8", timeout=120)
+    r = subprocess.run(["node", "vm/tests/files_sim.mjs"], cwd=SITE, capture_output=True, text=True, encoding="utf-8", timeout=120 * GEDULD)
     assert r.returncode == 0 and "16 goed" in r.stdout, r.stdout + r.stderr
 
 

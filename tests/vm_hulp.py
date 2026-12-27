@@ -41,6 +41,10 @@ document.addEventListener("securitypolicyviolation", (e) => window.__csp.push(e.
 """
 
 
+#: Hoeveel keer zo lang een test op de pagina wacht. Op een volle laptop: VM_GEDULD=3. Wat fout is, blijft fout; het duurt dan alleen langer.
+GEDULD = float(os.environ.get("VM_GEDULD") or 1)
+playwright_api.expect.set_options(timeout=5000 * GEDULD)          # 5 seconden is ook wat Playwright zelf neemt
+
 #: De knop waarmee je naar binnen gaat zonder iets te kiezen: wie bewaart, en wie dat (nog) niet doet.
 BINNEN = re.compile("^(Enter workstation|Use as guest)$")
 
@@ -71,7 +75,7 @@ class Tab:
         self.gecrasht = False
         ctx.add_init_script(LUISTER)
         self.pg = ctx.new_page()
-        self.pg.set_default_timeout(8000)
+        self.pg.set_default_timeout(8000 * GEDULD)
         self.pg.on("console", lambda m: self.fouten.append(m.text) if m.type == "error" else None)
         self.pg.on("pageerror", lambda e: self.fouten.append(f"pageerror: {e}"))
         # De browser kan alleen 127.0.0.1 vinden (zie `browser`); elke poging naar buiten schrijven we op.
@@ -119,7 +123,7 @@ class Tab:
         return self.pg
 
     def rust(self):
-        self.pg.wait_for_function("() => document.getAnimations().every(a => a.playState !== 'running' || a.effect.getTiming().iterations === Infinity)", timeout=5000)
+        self.pg.wait_for_function("() => document.getAnimations().every(a => a.playState !== 'running' || a.effect.getTiming().iterations === Infinity)", timeout=5000 * GEDULD)
 
     @property
     def pocket(self):

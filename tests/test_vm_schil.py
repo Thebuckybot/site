@@ -41,7 +41,7 @@ def test_zonder_vlag_is_er_niets(tab, geval):
     t = tab()
     t.stand.features = UIT[geval]
     pg = t.open()
-    pg.wait_for_selector("#vm-gate:not([hidden])", timeout=8000)
+    pg.wait_for_selector("#vm-gate:not([hidden])")
     assert pg.title() == "Bucky"
     assert pg.locator("#os").count() == 0
     tekst = pg.locator("body").inner_text()
@@ -57,7 +57,7 @@ def test_een_onbereikbare_server_telt_als_uit(tab):
     t = tab()
     t.pg.route("**/api/site/features", lambda r: r.abort())
     pg = t.open()
-    pg.wait_for_selector("#vm-gate:not([hidden])", timeout=8000)
+    pg.wait_for_selector("#vm-gate:not([hidden])")
     assert pg.locator("#os").count() == 0
 
 
