@@ -120,6 +120,9 @@ def main():
                 check(not VERKOOP.search(tekst), f"premium.html, {naam}: geen premium, Cipher of boost in beeld: {VERKOOP.findall(tekst)}")
                 check(not VERKOOP.search(page.title()), f"premium.html, {naam}: ook niet in de tabtitel ({page.title()!r})")
                 check(page.locator("#premium-link").count() == 0, f"premium.html, {naam}: geen Premium-link")
+                over = page.evaluate("""() => [...document.querySelector('#pr-main').children]
+                    .filter((k) => k.offsetParent !== null && !k.matches('h1.pr-title, #pr-status')).map((k) => k.className)""")
+                check(over == [], f"premium.html, {naam}: ook geen beeld zonder tekst, zoals de tierbadges ({over})")
                 page.close()
 
             page, tekst = premiumpagina(browser, antwoord=(503, {"error": "premium catalogue unavailable"}))
@@ -128,6 +131,7 @@ def main():
 
             page, tekst = premiumpagina(browser, antwoord=(200, {"available": True, "tiers": [
                 _tier("bucky_plus", 1, "Bucky+", "$4.99 / month"), _tier("elite", 3, "Elite", "$14.99 / month")]}))
+            check(page.locator(".pr-held").is_visible(), "met premium aan staan de tierbadges er")
             check("Bucky Premium" in tekst and page.locator("#pr-grid .pr-card").count() == 2 and page.title() == "Bucky Premium",
                   "met premium aan staat alles er als voorheen")
             page.close()
