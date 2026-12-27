@@ -71,8 +71,9 @@ def beveiliging(browser, hash_, *, aan, boost=None, at_limit=False):
     def onderschep(route, req):
         if req.url.split("?")[0].endswith("/rules/usage"):
             gebruikt = 10 if at_limit else 2
-            _json(route, 200, {"ok": True, "data": {"used": gebruikt, "limit": 10, "at_limit": at_limit, "unlimited": False,
-                                                    "boosted": False, "enabled": gebruikt}})
+            # de SOC-routes geven kale JSON terug, zonder {ok, data} eromheen
+            _json(route, 200, {"used": gebruikt, "limit": 10, "at_limit": at_limit, "unlimited": False,
+                               "boosted": False, "enabled": gebruikt})
             return True
         return False
     H.installeer_routes(page, onderschep=onderschep)
