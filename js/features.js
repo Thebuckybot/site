@@ -45,6 +45,14 @@ export async function haalFeatures() {
 }
 
 /**
+ * Of er premium te koop is (sitevlag `premium`). Bij twijfel ja, net als hierboven: de server weigert zelf wat uit staat.
+ * Voor teksten die tot kopen uitnodigen en niet als één element te markeren zijn (27 december 2026).
+ */
+export async function premiumOpen() {
+    return (await haalFeatures()).premium !== false;
+}
+
+/**
  * Verbergt elk element met een `data-feature` dat uit staat.
  *
  * `hidden` én `display: none`, want een klasseregel die zelf een `display` zet

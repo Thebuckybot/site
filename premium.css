@@ -583,6 +583,8 @@ body.dv2-premium::after { left: 0; right: 0; bottom: 0; height: 36vh; opacity: v
    Lichte WebP's uit assets/images/premium/, met vaste maten (width/height in de
    HTML, en hier nog eens), zodat er tijdens het laden niets verspringt. Achter
    elk beeld een zachte rode gloed, zoals de gloed van de pagina zelf. */
+/* `hidden` wint altijd op deze pagina: een eigen `display` (zoals van .pr-held hieronder) zette het anders opzij. */
+.dv2-premium .pr-main > [hidden] { display: none; }
 .dv2-premium .pr-held { position: relative; display: flex; justify-content: center; align-items: flex-end; gap: 10px;
   height: 112px; margin: 0 auto 18px; }
 .dv2-premium .pr-held::before { content: ""; position: absolute; left: 50%; top: 56%; width: min(420px, 100%); height: 140px; transform: translate(-50%, -50%);

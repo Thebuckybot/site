@@ -1617,7 +1617,7 @@ function renderCard(s) {
                     ? `Next rank: ${escapeHtml(RANK_LABEL[orde[idx + 1]] || orde[idx + 1])}`
                     : "Highest rank."}</p>
             </section>
-            ${renderCipher(d)}
+            ${d.show_cipher === false ? "" : renderCipher(d)}
         </div>
         <div class="og-col og-col-side">
             ${renderRate(d.interest || {}, "Your bank interest")}

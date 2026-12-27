@@ -35,6 +35,7 @@ import { CARDS, ANY_OPTIONS, STEPS } from "../soc_stappen_data.js";
 import { createBlockTools } from "./soc_blok_scherm.js";
 import { createDirectory, pickerControl } from "../soc_kiezer.js";
 import { conflicts } from "../soc_botsing.js";
+import { premiumOpen } from "../../features.js";
 
 const ariaBool = (b) => (b ? "true" : "false");
 const VIEW_KEY = "bucky_soc_view";
@@ -147,9 +148,9 @@ export default {
     root.appendChild(pageHeader("Rule Builder", "Build a SOC rule from conditions, test it on a sample, and let it run as Log only before you enforce it."));
 
     // ---- load the contract --------------------------------------------------------
-    let registry, usage = null, rules = [], me = { can_edit: false };
+    let registry, usage = null, rules = [], me = { can_edit: false }, verkoop = true;
     try {
-      [me, usage] = await Promise.all([api.me().catch(() => ({ can_edit: false })), soc.get("/rules/usage").catch(() => null)]);
+      [me, usage, verkoop] = await Promise.all([api.me().catch(() => ({ can_edit: false })), soc.get("/rules/usage").catch(() => null), premiumOpen()]);
       registry = await soc.registryV2();
       if (!registry || registry.version !== 2 || !Array.isArray(registry.conditions)) throw Object.assign(new Error("v1"), { status: 404 });
     } catch (err) {
@@ -549,10 +550,10 @@ export default {
         ui.usage.appendChild(el("p", { class: "rb2-usage", id: "rb2-ocr-budget", text: u.ocr_enabled ? `Image scanning budget: ${u.ocr_used_today} of ${u.ocr_daily_budget} today (provisional)` : "Image scanning budget: not active yet" }));
       }
       if (u.at_limit && !S.ruleId && canEdit) {
-        const line = u.boosted
-          ? `This server is using all ${u.limit} of its rules. Disable or delete one to add another.`
-          : `You are using all ${u.limit} rules this server may hold. A Security Boost raises the cap.`;
-        ui.premium.appendChild(alertBox({ kind: "premium", title: "Maximum rules reached", icon: el("span", { text: "★" }), message: el("div", {}, [el("p", { class: "sec-muted", text: line })]) }));
+        const line = !u.boosted && verkoop                  // alleen dan is er iets dat de limiet verhoogt
+          ? `You are using all ${u.limit} rules this server may hold. A Security Boost raises the cap.`
+          : `This server is using all ${u.limit} of its rules. Disable or delete one to add another.`;
+        ui.premium.appendChild(alertBox({ kind: verkoop ? "premium" : "warn", title: "Maximum rules reached", icon: el("span", { text: verkoop ? "★" : "⚠" }), message: el("div", {}, [el("p", { class: "sec-muted", text: line })]) }));
       }
     }
 
