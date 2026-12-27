@@ -331,6 +331,38 @@ for (const daarna of ["nieuw bestand", "niets"]) {
     antwoord(stuur());
     assert.ok(server.texten().has("werk"), `${daarna}: en bij de server ook`);
 }
+// Hetzelfde voor een plek die we niet leegmaakten maar overschreven: "werk" werd "half", het antwoord bleef uit, en de speler zette "werk" terug.
+// Hier staat dan wat de pagina als laatste van de server wist, en toch mag een ander er niet stil overheen.
+for (const daarna of ["iets anders", "niets"]) {
+    const server = maakServer(GRENS);
+    const bus = createEventBus();
+    const fs = maakBestanden("operator", bus);
+    const v = maakVergelijker(fs, maakPrullenbak(bus));
+    const a = plak(fs.homePath, "a.txt");
+    let nr = 0;
+    const stuur = () => {
+        const { mee } = v.verschil(GRENS);
+        return { mee, r: server.bewaar(mee, "laptop01", nr += 1, server.rev()) };
+    };
+    const antwoord = ({ mee, r }) => { if (r.status === 200) v.bevestigd(mee, r.rev); };
+    v.neemOver(server.lijst());
+    fs.write(a, "werk", { create: true });
+    antwoord(stuur());
+    fs.write(a, "half");
+    const { mee, r } = stuur();
+    assert.equal(r.status, 200);
+    v.zonderAntwoord(mee);
+    fs.write(a, "werk");
+    const { rev } = server.lijst().find((w) => w.path === "~/a.txt");
+    if (daarna === "iets anders") assert.equal(server.bewaar([{ path: "~/a.txt", kind: "text", content: "van de telefoon", executable: false, rev }], "telefoon1", 1, server.rev()).status, 200);
+    v.neemOver(server.lijst());
+    assert.equal(fs.read(a).content, "werk", `${daarna}: onze tekst staat er nog`);
+    assert.deepEqual(v.botsingen(), daarna === "niets" ? [] : [a], daarna);
+    if (daarna === "niets") {
+        antwoord(stuur());
+        assert.ok(server.texten().has("werk"), "en komt bij de server");
+    }
+}
 
 /* ---------- de prullenbak, en alles wat verhuist ---------- */
 /** Een of twee apparaten met de knoppen van de speler erbij. */

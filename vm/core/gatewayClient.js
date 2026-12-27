@@ -464,11 +464,16 @@ function submitCodingAnswer(answer) {
     });
 }
 
-function fetchMailInbox(address) {
-    return request("/api/vm/mail/inbox" + _qs({ address }), { credentials: "include" });
+/** One page of a box. `page` is optional: { limit, before }, with `before` the `next` of the page before it. */
+function fetchMailInbox(address, page) {
+    return request("/api/vm/mail/inbox" + _qs({ address, ...page }), { credentials: "include" });
 }
-function fetchMailSent(address) {
-    return request("/api/vm/mail/sent" + _qs({ address }), { credentials: "include" });
+function fetchMailSent(address, page) {
+    return request("/api/vm/mail/sent" + _qs({ address, ...page }), { credentials: "include" });
+}
+/** What the player deleted from either box less than 30 days ago (27 December 2026). */
+function fetchMailDeleted(address, page) {
+    return request("/api/vm/mail/deleted" + _qs({ address, ...page }), { credentials: "include" });
 }
 function fetchMailMessage(messageId, address) {
     return request(
@@ -487,6 +492,19 @@ function markMailRead(messageId, read, address) {
         "/api/vm/mail/message/" + encodeURIComponent(String(messageId)) + "/read",
         { method: "POST", body: { read: read !== false, address }, credentials: "include" }
     );
+}
+
+/** `move`: "delete", "restore" or "erase". `box`: "inbox" or "sent", which of the player's own copies. */
+function moveMail(messageId, move, box, address) {
+    return request("/api/vm/mail/message/" + encodeURIComponent(String(messageId)) + "/" + encodeURIComponent(move),
+        { method: "POST", body: { box, address }, credentials: "include" });
+}
+function emptyDeletedMail(address) {
+    return request("/api/vm/mail/deleted/empty", { method: "POST", body: { address }, credentials: "include" });
+}
+/** A POST, so the words are not in an address that ends up in a log. The server opens many mails for it: it may take longer. */
+function searchMail(box, query, before, address) {
+    return request("/api/vm/mail/search", { method: "POST", body: { box, query, before, address }, credentials: "include", timeout: 20000 });
 }
 
 /**
@@ -538,6 +556,10 @@ export const gatewayClient = {
     // Phase 5.0A - Mail Platform (authenticated reads + writes)
     fetchMailInbox,
     fetchMailSent,
+    fetchMailDeleted,
+    moveMail,
+    emptyDeletedMail,
+    searchMail,
     fetchMailMessage,
     fetchMailAttachment,
     sendMail,

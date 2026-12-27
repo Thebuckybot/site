@@ -18,7 +18,9 @@ OPERATOR = {"id": "100000000000000001", "username": "operator", "discriminator":
 NOVA = {"id": "100000000000000002", "username": "nova", "discriminator": "0", "avatar": None}
 ACCOUNTS = {"operator": OPERATOR, "nova": NOVA}
 
-SEND_LIMIT, SEND_WINDOW, MAX_RECIPIENTS, LIJST = 10, 60, 20, 10
+SEND_LIMIT, SEND_WINDOW, MAX_RECIPIENTS, LIJST, BLAD = 10, 60, 20, 10, 25
+#: Mail, zoals backend/services/mail_service.py: zo lang blijft iets in Deleted, zoveel berichten bekijkt een zoekvraag, en onder deze namen schrijft Bucky zelf.
+MAIL_WEG, MAIL_ZOEK, MAIL_BUCKY = 30 * 86400, 200, {f"{n}@bucky.net" for n in ("bucky", "deleted-user", "operator", "security", "support", "system", "unknown")}
 #: Gelijk aan services/vm_storage.py (tests/test_vm_opslag_regels.py vergelijkt ze).
 TEKSTVERSIE = "2026-12-24"
 GRENZEN = {"file_bytes": 24 * 1024, "files": 100, "folders": 40, "bytes": 256 * 1024, "gone": 200, "depth": 6, "name": 64, "path": 255, "changes": 1360}
@@ -330,12 +332,22 @@ def _ranglijst(kind, n):
 # ---------------------------------------------------------------------------
 # Wat er te onthouden valt: post, de feed en de opgave van vandaag
 # ---------------------------------------------------------------------------
+def kap(regel, lang=90):
+    return regel if len(regel) <= lang else regel[:lang - 1] + "\u2026"
+
+
+def mail_adres(naam):
+    """Wie op Discord een naam van Bucky zelf heeft, krijgt er iets achter (backend/services/osint_identity.py)."""
+    return f"{naam}{'-player' if f'{naam.lower()}@bucky.net' in MAIL_BUCKY else ''}@bucky.net"
+
+
 class Wereld:
     def __init__(self):
         self.klok = time.time
         self.berichten: list[dict] = []
         self.bijlagen: dict[int, dict] = {}
         self.verstuurd: dict[str, list[float]] = {}
+        self.gezocht: dict[str, list[float]] = {}
         self.feed = [
             {"id": 1, "author_id": "100000000000000777", "author_rank": "leader", "reply_to": None, "body": "The relay is ours for another week. Who takes the night shift on Thursday?", "created_at": _geleden(hours=20), "reports": 0},
             {"id": 2, "author_id": "100000000000000431", "author_rank": "council", "reply_to": 1, "body": "I can do until 03:00.", "created_at": _geleden(hours=19), "reports": 0},
@@ -463,54 +475,95 @@ class Wereld:
     # ----- mail -----
     def _begin_post(self):
         def van(naam, adres, aan, onderwerp, tekst, minuten, prio="normal", bijlagen=(), gelezen=False):
-            self._bewaar({"id": None, "adres": adres}, naam, {"subject": onderwerp, "body": tekst, "priority": prio, "to": [aan], "attachments": list(bijlagen)}, self.klok() - minuten * 60, gelezen)
-        op, nova = "operator@bucky.net", "nova@bucky.net"
-        van("Bucky Operations", "ops@bucky.net", op, "Your workstation is ready", "Welcome back.\n\nIf you save your workstation, your files are where you left them. Mail always stays.\n\nBucky Operations", 60 * 24 * 3, gelezen=True)
+            self._bewaar({"id": None, "adres": adres, "bucky": adres in MAIL_BUCKY}, naam, {"subject": onderwerp, "body": tekst, "priority": prio, "to": [aan], "attachments": list(bijlagen)}, self.klok() - minuten * 60, gelezen)
+        op, nova = mail_adres("operator"), mail_adres("nova")
+        van("Bucky Operations", "bucky@bucky.net", op, "Your workstation is ready", "Welcome back.\n\nIf you save your workstation, your files are where you left them. Mail always stays.\n\nBucky Operations", 60 * 24 * 3, gelezen=True)
         van("CyTek Industries", "relay@cytek.net", op, "Relay 7 is quiet again", "The certificate was renewed at 04:10. Nothing else needs doing.\n\nThe short version for the log is attached.", 60 * 26, bijlagen=[{"filename": "relay-7.txt", "mime_type": "text/plain", "content": "04:02  relay 7 answers\n04:10  certificate renewed\n04:11  route through sector 9 open\n"}])
         van("nova", nova, op, "A little counter", "Run this and tell me what it prints. It only counts.", 95, bijlagen=[{"filename": "counter.py", "mime_type": "text/plain", "content": "# counts the even numbers up to twenty\ntotal = 0\nfor n in range(1, 21):\n    if n % 2 == 0:\n        total += n\nprint(\"even numbers add up to\", total)\n"}])
-        van("Grid Security", "alerts@bucky.net", op, "An attack is rolling out", "Null Division is working through your organization. Five of fourteen members have been reached.\n\nChange your bank code the moment you are hit.", 12, "high")
+        van("Bucky Security", "security@bucky.net", op, "An attack is rolling out", "Null Division is working through your organization. Five of fourteen members have been reached.\n\nChange your bank code the moment you are hit.", 12, "high")
         van("operator", op, nova, "Thursday", "Can you take the first half of the night?", 300)
-        van("Bucky Operations", "ops@bucky.net", nova, "Your workstation is ready", "Welcome. Pick an organization in Discord when you are ready.", 60 * 24)
+        van("Bucky Operations", "bucky@bucky.net", nova, "Your workstation is ready", "Welcome. Pick an organization in Discord when you are ready.", 60 * 24)
 
     def _bewaar(self, afzender, naam, lichaam, wanneer, gelezen=False):
         id_ = len(self.berichten) + 1
-        ontvangers = [{"adres": str(a.get("email") if isinstance(a, dict) else a).strip(), "soort": s, "gelezen": gelezen} for s, veld in (("TO", "to"), ("CC", "cc"), ("BCC", "bcc")) for a in (lichaam.get(veld) or [])]
+        ontvangers = [{"adres": str(a.get("email") if isinstance(a, dict) else a).strip(), "soort": s, "gelezen": gelezen, "weg": None} for s, veld in (("TO", "to"), ("CC", "cc"), ("BCC", "bcc")) for a in (lichaam.get(veld) or [])]
         bij = []
         for a in lichaam.get("attachments") or []:
             nr = len(self.bijlagen) + 1
             self.bijlagen[nr] = {"id": nr, "message_id": id_, "filename": a.get("filename") or "attachment.txt", "mime_type": a.get("mime_type") or "text/plain", "original_size": len(str(a.get("content") or "").encode()), "content": a.get("content") or ""}
             bij.append(nr)
         self.berichten.append({"id": id_, "van_id": afzender["id"], "van": afzender["adres"], "naam": naam, "onderwerp": lichaam.get("subject") or "", "tekst": lichaam.get("body") or "", "prio": lichaam.get("priority") or "normal",
-                               "wanneer": wanneer, "ontvangers": ontvangers, "bijlagen": bij})
+                               "wanneer": wanneer, "ontvangers": ontvangers, "bijlagen": bij, "weg": None, "bucky": afzender.get("bucky", False), "antwoord_op": lichaam.get("reply_to")})
         return id_
 
-    def _rij(self, m, gelezen, soort=None):
-        rij = {"message_id": m["id"], "from_email": m["van"], "subject": m["onderwerp"], "preview": " ".join(m["tekst"].split())[:90], "is_read": gelezen, "has_attachments": bool(m["bijlagen"]),
-               "attachment_count": len(m["bijlagen"]), "priority": m["prio"], "source": "composed", "created_at": format_datetime(dt.datetime.fromtimestamp(int(m["wanneer"]), dt.timezone.utc), usegmt=True)}
-        return {**rij, "from_display": m["naam"], "recipient_type": soort} if soort else rij
+    def _rij(self, m, vak, k, weg=False):
+        """Een rij van een map. `k` is het exemplaar van wie kijkt: zijn regel bij de ontvangers, of het bericht zelf bij de afzender."""
+        tijd = lambda s: format_datetime(dt.datetime.fromtimestamp(int(s), dt.timezone.utc), usegmt=True)
+        op = dt.datetime.fromtimestamp(int(k["weg"] if weg else m["wanneer"]), dt.timezone.utc)
+        rij = {"box": vak, "cursor": f"{op:%Y%m%d%H%M%S}.{int(vak == 'sent')}.{m['id']}", "message_id": m["id"], "from_email": m["van"], "subject": m["onderwerp"], "preview": kap(" ".join(m["tekst"].split())),
+               "is_read": vak == "sent" or k["gelezen"], "has_attachments": bool(m["bijlagen"]), "attachment_count": len(m["bijlagen"]), "priority": m["prio"] if m["bucky"] else "normal", "source": "composed",
+               "system": m["bucky"], "created_at": tijd(m["wanneer"])}
+        naar = {v: [o["adres"] for o in m["ontvangers"] if o["soort"] == v.upper()] for v in ("to", "cc", "bcc")}
+        return {**rij, **({"deleted_at": tijd(k["weg"])} if weg else {}), **(naar if vak == "sent" else {"from_display": m["naam"], "recipient_type": k["soort"]})}
 
-    def _mail(self, methode, rest, lichaam, wie):
-        adres = f"{wie['username']}@bucky.net"
+    def _mail(self, methode, rest, vraag, lichaam, wie):
+        adres = mail_adres(wie["username"])
         mijn = lambda m: next((o for o in m["ontvangers"] if o["adres"].lower() == adres), None)
-        zie = lambda m: m["van"].lower() == adres or mijn(m)
-        nieuwste = sorted(self.berichten, key=lambda m: (-m["wanneer"], -m["id"]))
-        if methode == "GET" and rest == ["inbox"]:
-            return 200, {"available": True, "address": adres, "messages": [self._rij(m, mijn(m)["gelezen"], mijn(m)["soort"]) for m in nieuwste if mijn(m)][:LIJST]}
-        if methode == "GET" and rest == ["sent"]:
-            return 200, {"available": True, "address": adres, "messages": [self._rij(m, True) for m in nieuwste if m["van"].lower() == adres][:LIJST]}
+
+        def kopie(m, vak):
+            """Mijn exemplaar in deze map, of None als dat er niet is, of niet meer."""
+            k = mijn(m) if vak == "inbox" else m if m["van"].lower() == adres else None
+            return k if k and (k["weg"] is None or self.klok() - k["weg"] < MAIL_WEG) else None
+        zie = lambda m: kopie(m, "inbox") or kopie(m, "sent")
+        plek = lambda cursor: (lambda op, rang, nr: (-int(op), int(rang), -int(nr)))(*cursor.split("."))
+
+        def map_(naam, voor):
+            weg = naam == "deleted"
+            rijen = [(self._rij(m, v, k, weg), m) for m in self.berichten for v in (("inbox", "sent") if weg else (naam,)) if (k := kopie(m, v)) and (k["weg"] is not None) == weg]
+            return [(r, m) for r, m in sorted(rijen, key=lambda x: plek(x[0]["cursor"])) if not voor or plek(r["cursor"]) > plek(voor)]
+        if methode == "GET" and rest[0] in ("inbox", "sent", "deleted"):
+            hoeveel = max(1, min(BLAD, int(vraag.get("limit") or LIJST)))
+            rijen = map_(rest[0], vraag.get("before"))
+            return 200, {"available": True, "address": adres, "messages": [r for r, _ in rijen[:hoeveel]], "next": rijen[hoeveel - 1][0]["cursor"] if len(rijen) > hoeveel else None,
+                         "unread": sum(1 for r, _ in map_("inbox", None) if not r["is_read"]), "can_delete": True, "keep_days": MAIL_WEG // 86400}
+        if methode == "POST" and rest == ["deleted", "empty"]:
+            weg = map_("deleted", None)
+            for r, m in weg:
+                kopie(m, r["box"])["weg"] = 0
+            return 200, {"ok": True, "erased": len(weg)}
+        if methode == "POST" and rest == ["search"]:
+            keer = [t for t in self.gezocht.get(wie["id"], []) if self.klok() - t < SEND_WINDOW]
+            if len(keer) >= 30:
+                return 429, {"ok": False, "error": "that is a lot of searching in a short time - wait a minute and try again"}
+            self.gezocht[wie["id"]] = keer + [self.klok()]
+            woorden, rijen, raak = str(lichaam.get("query")).lower().split(), map_(lichaam.get("box"), lichaam.get("before")), []
+            for i, (r, m) in enumerate(rijen[:MAIL_ZOEK]):
+                tekst = " ".join([m["naam"], m["van"], m["onderwerp"], m["tekst"], *(r.get("to") or []), *(self.bijlagen[b]["filename"] for b in m["bijlagen"])]).lower()
+                raak += [r] if all(w in tekst for w in woorden) else []
+                if len(raak) == BLAD:
+                    break
+            return 200, {"ok": True, "messages": raak, "next": rijen[i][0]["cursor"] if rijen and i + 1 < len(rijen) else None}
         if rest[0] == "message" and len(rest) > 1:
             m = next((m for m in self.berichten if str(m["id"]) == rest[1]), None)
             if not m or not zie(m):
                 return 404, {"error": "not_found"}
+            if methode == "POST" and rest[2:] and rest[2] in ("delete", "restore", "erase"):
+                if lichaam.get("box") not in ("inbox", "sent"):
+                    return 400, {"ok": False, "error": "say which copy: inbox or sent"}
+                k = kopie(m, lichaam["box"])
+                if not k or (rest[2] == "erase" and k["weg"] is None):
+                    return 404, {"error": "not_found"}
+                k["weg"] = {"delete": k["weg"] or self.klok(), "restore": None, "erase": 0}[rest[2]]
+                return 200, {"ok": True}
             if methode == "POST":
                 if mijn(m):
                     mijn(m)["gelezen"] = lichaam.get("read", True) is not False
                 return 200, {"ok": bool(mijn(m))}
             if mijn(m):
                 mijn(m)["gelezen"] = True
-            rij = self._rij(m, True)
-            return 200, {"message": {"id": m["id"], "sender_user_id": m["van_id"], "sender_email": m["van"], "sender_display": m["naam"], "subject": m["onderwerp"], "body": m["tekst"], "source": "composed", "priority": m["prio"],
-                                     "created_at": rij["created_at"], "to": [o["adres"] for o in m["ontvangers"] if o["soort"] == "TO"], "cc": [o["adres"] for o in m["ontvangers"] if o["soort"] == "CC"],
+            rij = self._rij(m, "sent", m)
+            return 200, {"message": {"id": m["id"], "sender_user_id": m["van_id"], "sender_email": m["van"], "sender_display": m["naam"], "subject": m["onderwerp"], "body": m["tekst"], "source": "composed", "priority": rij["priority"], "system": m["bucky"],
+                                     "created_at": rij["created_at"], "to": rij["to"], "cc": rij["cc"], **({"bcc": rij["bcc"]} if m["van"].lower() == adres else {}),
                                      "attachments": [{k: self.bijlagen[b][k] for k in ("id", "filename", "mime_type", "original_size")} for b in m["bijlagen"]]}}
         if rest[0] == "attachment" and len(rest) > 1:
             b = self.bijlagen.get(int(rest[1])) if rest[1].isdigit() else None
@@ -521,6 +574,11 @@ class Wereld:
             n = sum(len(lichaam.get(v) or []) for v in ("to", "cc", "bcc"))
             if n > MAX_RECIPIENTS:
                 return 400, {"ok": False, "error": f"too many recipients ({n}); the limit is {MAX_RECIPIENTS} per message"}
+            for a in (str(a.get("email") if isinstance(a, dict) else a).strip() for v in ("to", "cc", "bcc") for a in (lichaam.get(v) or [])):
+                if not a.lower().endswith("@bucky.net"):
+                    return 400, {"ok": False, "error": f'mail only goes to addresses that end in @bucky.net, and "{a[:80]}" does not'}
+                if a.lower() in MAIL_BUCKY:
+                    return 400, {"ok": False, "error": f"{a[:80]} is Bucky itself, and that does not read mail"}
             keer = [t for t in self.verstuurd.get(wie["id"], []) if self.klok() - t < SEND_WINDOW]
             if len(keer) >= SEND_LIMIT:
                 return 429, {"ok": False, "error": "too many messages - please slow down and try again shortly"}
@@ -607,7 +665,7 @@ class Wereld:
             return None
         n = int(vraag.get("limit") or 25) if str(vraag.get("limit") or 25).isdigit() else 25
         if deel[0] == "vm" and deel[1:2] == ["mail"]:
-            return self._mail(methode, deel[2:] or [""], lichaam, wie) if wie else NIET_INGELOGD
+            return self._mail(methode, deel[2:] or [""], vraag, lichaam, wie) if wie else NIET_INGELOGD
         if deel[0] == "vm" and deel[1:2] and deel[1] in ("storage", "files", "settings"):
             return self._opslag(methode, "/".join(deel[1:]), vraag, lichaam, wie) if wie else NIET_INGELOGD
         if deel[0] == "org":

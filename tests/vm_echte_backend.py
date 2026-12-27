@@ -92,7 +92,7 @@ class Backend:
 
     def stop(self):
         self._p.stdin.close()
-        self._p.wait(20)
+        self._p.wait(90)                                 # op een volle laptop duurt het weggooien van het schema lang
 
 
 # --------------------------------------------------------------------------- #
@@ -137,8 +137,10 @@ def _bouw(connector, schema):
     from tests.mysql_sandbox import _MINIMAAL, migraties_vanaf
     con = connector.connect(user="root", password="", autocommit=True, charset="utf8mb4", collation="utf8mb4_unicode_ci")
     cur = con.cursor()
-    cur.execute("SHOW DATABASES LIKE 'vm\\_mail\\_%'")
-    for (oud,) in cur.fetchall():                      # van een eerdere run die is afgebroken; deze server is alleen van deze test
+    # Van een eerdere run die is afgebroken. Zolang een backend draait, heeft hij een verbinding met zijn eigen schema.
+    cur.execute("SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME LIKE 'vm\\_mail\\_%' AND SCHEMA_NAME NOT IN "
+                "(SELECT DB FROM information_schema.PROCESSLIST WHERE DB IS NOT NULL)")
+    for (oud,) in cur.fetchall():
         cur.execute(f"DROP DATABASE `{oud}`")
     cur.execute(f"CREATE DATABASE `{schema}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
     cur.execute(f"USE `{schema}`")
@@ -191,7 +193,7 @@ def _server():
                 uid = 900000000000000000 + secrets.randbelow(10**15)
                 mensen[uid] = {"id": str(uid), "username": o["naam"], "global_name": o["naam"].title(), "discriminator": "0", "avatar": None}
                 token = sessions.create(user_id=uid, client="web", user_agent="test", ip=None, discord_token="made-up", discord_expires_in=3600, identity=mensen[uid])
-                zeg(id=str(uid), naam=o["naam"], adres=f"{o['naam']}@bucky.net", token=token)
+                zeg(id=str(uid), naam=o["naam"], adres=mail_service.adres_van_gebruikersnaam(o["naam"]), token=token)
             elif o["doe"] == "rijen":
                 assert o["vraag"].lstrip().upper().startswith("SELECT")
                 zeg(rijen=db_pool.query_all(o["vraag"], tuple(o["waarden"])))

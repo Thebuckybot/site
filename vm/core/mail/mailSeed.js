@@ -32,7 +32,7 @@ export function buildSeed(operatorAddress) {
                 "Operator,\n\n" +
                 "An intrusion attempt was detected and blocked by your active firewall.\n\n" +
                 "Threat Level:  High\n" +
-                "Source IP:  195.22.134.76\n" +
+                "Source IP:  203.0.113.76\n" +
                 "Action Taken:  Connection Blocked\n" +
                 "Firewall:  Firewall III\n" +
                 "Timestamp:  2025-05-23 13:31:02\n\n" +
@@ -42,10 +42,10 @@ export function buildSeed(operatorAddress) {
             attachments: [{
                 filename: "firewall_log_20250523_133102.txt", mime: "text/plain",
                 content:
-                    "[2025-05-23 13:31:02] BLOCK src=195.22.134.76 dst=10.0.0.4 proto=TCP dport=22 flags=SYN\n" +
+                    "[2025-05-23 13:31:02] BLOCK src=203.0.113.76 dst=10.0.0.4 proto=TCP dport=22 flags=SYN\n" +
                     "[2025-05-23 13:31:02] RULE firewall-iii/deny-bruteforce matched (threshold 12/min)\n" +
-                    "[2025-05-23 13:31:03] BLOCK src=195.22.134.76 dst=10.0.0.4 proto=TCP dport=22 flags=SYN\n" +
-                    "[2025-05-23 13:31:04] GEOIP src=195.22.134.76 cc=?? asn=AS-UNKNOWN\n" +
+                    "[2025-05-23 13:31:03] BLOCK src=203.0.113.76 dst=10.0.0.4 proto=TCP dport=22 flags=SYN\n" +
+                    "[2025-05-23 13:31:04] GEOIP src=203.0.113.76 cc=?? asn=AS-UNKNOWN\n" +
                     "[2025-05-23 13:31:05] SUMMARY blocked=37 window=60s action=connection-dropped\n"
             }]
         },

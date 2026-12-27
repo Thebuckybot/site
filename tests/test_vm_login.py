@@ -21,7 +21,7 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import vm_preview_data as data  # noqa: E402
-from vm_hulp import BINNEN, browser, regel, tab  # noqa: E402,F401
+from vm_hulp import BINNEN, GEDULD, browser, regel, tab  # noqa: E402,F401
 
 #: Zo ziet een 401 van /api/me eruit als alleen Discord even niet antwoordt (backend/api/auth.py). De sessie is dan goed.
 HAPERING = (401, json.dumps({"logged_in": False, "error": "Could not fetch user data"}))
@@ -209,7 +209,7 @@ def test_een_antwoord_dat_halverwege_stopt_laat_de_pagina_niet_hangen(tab, pad, 
     t.haast()
     t.stand.half.add(pad)
     pg = t.open()
-    pg.get_by_text(tekst).wait_for(timeout=4000)
+    pg.get_by_text(tekst).wait_for(timeout=4000 * GEDULD)
 
 
 # --------------------------------------------------------------------------- #
@@ -384,7 +384,7 @@ def _niets_van_operator(t):
     mail = t.app("Mail")
     mail.locator(".os-mail-rij").first.wait_for()
     aan = lambda adres: {m["onderwerp"] for m in t.stand.wereld.berichten if any(o["adres"] == adres for o in m["ontvangers"])}  # noqa: E731
-    van_operator = aan("operator@bucky.net") - aan("nova@bucky.net")
+    van_operator = aan("operator-player@bucky.net") - aan("nova@bucky.net")
     assert len(van_operator) == 3
     assert [o for o in van_operator if o in mail.inner_text()] == [], "post van de vorige"
     org = t.app("Organization")

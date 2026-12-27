@@ -551,7 +551,7 @@ print("report:", len(bucky.files.list("/projects/reports")))""", "report: "),
 print("ui:", len(dir(bucky.ui)))""", "ui: 6"),
     "events": ("""print("events:", len(bucky.events.list()) > 0)""", "events: True"),
     "schedule": ("""print("schedule:", len(bucky.schedule.cadences()))""", "schedule: 4"),
-    "mail": ("""print("mail:", bucky.mail.identity(), bucky.mail.unread_count())""", "mail: operator@bucky.net 3"),
+    "mail": ("""print("mail:", bucky.mail.identity(), bucky.mail.unread_count())""", "mail: operator-player@bucky.net 3"),
 }
 #: Bestaan al als naam, maar doen nog niets; en wat met geld te maken heeft kan een script alleen lezen.
 NOG_NIET = ["bucky.database.tables()", "bucky.missions.list()", "bucky.economy.transfer('nova', 5)", "bucky.hackbank.run('nova')", "bucky.mail.send('nova@bucky.net', 'hi', 'there')",

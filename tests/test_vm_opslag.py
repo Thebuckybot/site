@@ -786,6 +786,38 @@ def test_de_vraag_bij_een_botsing_ligt_niet_over_het_werk(tab, breedte, hoogte):
     assert icoon["x"] + icoon["width"] <= tekst["x"] and tekst["y"] <= icoon["y"] + icoon["height"] / 2 <= tekst["y"] + tekst["height"], "het driehoekje staat los van de tekst"
 
 
+@pytest.mark.parametrize("app", ["Files", "Mail"])
+@pytest.mark.parametrize("breedte, hoogte", [(320, 640), (390, 844), (844, 390)])
+def test_op_een_telefoon_ligt_een_melding_niet_over_de_keuze(tab, breedte, hoogte, app):
+    """Herreview V-2, N1: de vraag staat daar onderaan, en een melding van Files lag er precies overheen."""
+    t = tab(breedte, hoogte, touch=True)
+    t.bewaar()
+    schrijf(t, "~/plan.txt", "samen")
+    schrijf(t, "~/weg.txt", "mag weg")
+    wacht(t, lambda: set(bewaard(t)) == {"~/plan.txt", "~/weg.txt"})
+    kluis = t.stand.wereld.kluis(data.OPERATOR)
+    kluis["rijen"]["~/plan.txt"] = {**kluis["rijen"]["~/plan.txt"], "content": "van daar", "rev": 1500}
+    schrijf(t, "~/plan.txt", "van hier")
+    balk = t.pg.locator(".os-botsing")
+    balk.wait_for()
+    w = t.app(app)
+    if app == "Files":
+        w.get_by_role("button", name="weg.txt", exact=True).click(button="right")
+        t.pg.get_by_role("menuitem", name="Move to Trash").click()
+    else:
+        w.locator(".os-mail-rij", has_text="A little counter").click()
+        w.get_by_role("button", name="Delete", exact=True).click()
+    melding = t.pg.locator(".os-toast").last
+    melding.wait_for()
+    t.rust()
+    m = melding.bounding_box()
+    for naam in ("Keep mine", "Use the other"):
+        k = balk.get_by_role("button", name=naam).bounding_box()
+        assert m["y"] + m["height"] <= k["y"] or k["y"] + k["height"] <= m["y"], (naam, k, m)
+    balk.get_by_role("button", name="Keep mine").click()          # Playwright klikt alleen als er niets overheen ligt
+    balk.wait_for(state="hidden")
+
+
 @pytest.mark.parametrize("breedte, hoogte", [(1440, 900), (390, 844), (320, 568)])
 def test_een_melding_met_een_lange_knop_houdt_plaats_voor_zijn_tekst(tab, breedte, hoogte):
     t = tab(breedte, hoogte)

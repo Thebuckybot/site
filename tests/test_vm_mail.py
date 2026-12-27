@@ -2,6 +2,7 @@
 
 De echte weg, met de backend en een database, staat in test_vm_mail_echt.py. Hier
 gaat het om de app: wat je ziet, wat hij verstuurt, en wat hij doet als het misgaat.
+Antwoorden, doorsturen, weggooien, zoeken en bladeren staan in test_vm_mail_nieuw.py.
 
 DRAAIEN:  python -m pytest tests/test_vm_mail.py
 """
@@ -12,6 +13,7 @@ import pathlib
 import re
 import sys
 import time
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -31,7 +33,7 @@ def mail(tab):
     return open_
 
 
-def stop_in_bus(t, naam, onderwerp, tekst="", bijlagen=(), minuten=1, van="stranger@bucky.net", aan="operator@bucky.net"):
+def stop_in_bus(t, naam, onderwerp, tekst="", bijlagen=(), minuten=1, van="stranger@bucky.net", aan="operator-player@bucky.net"):
     """Een bericht van een ander in de postbus van de voorbeeldserver."""
     return t.stand.wereld._bewaar({"id": None, "adres": van}, naam, {"subject": onderwerp, "body": tekst, "to": [aan], "attachments": [{"filename": f, "mime_type": "text/plain", "content": c} for f, c in bijlagen]}, time.time() - minuten * 60)
 
@@ -43,7 +45,9 @@ def verstuurd(t):
 def vul(t, aan="", cc="", bcc="", onderwerp="", tekst=""):
     m = t.m
     m.get_by_role("button", name="New message").click()
-    for naam, waarde in (("To", aan), ("Cc", cc), ("Bcc", bcc), ("Subject", onderwerp), ("Message", tekst)):
+    if cc or bcc:
+        m.get_by_role("button", name="Cc and Bcc").click()
+    for naam, waarde in (("To", aan), ("Subject", onderwerp), ("Message", tekst), *((("Cc", cc), ("Bcc", bcc)) if cc or bcc else ())):
         m.get_by_role("textbox", name=naam, exact=True).fill(waarde)
 
 
@@ -72,10 +76,12 @@ def test_inbox_en_sent_per_dag_met_een_teller(mail):
     m = t.m
     vakken = m.get_by_role("navigation", name="Mailboxes")
     assert re.search(r"Inbox\s*3", vakken.inner_text())
-    assert m.locator(".os-mail-rijen h4").all_inner_texts()[-1] == "Earlier" and m.locator(".os-mail-rij").count() == 4
+    # Vandaag en gisteren op dag, daarvoor op maand.
+    oudste, nu = datetime.now() - timedelta(days=3), datetime.now()
+    assert m.locator(".os-mail-rijen h4").all_inner_texts()[-1] == f"{oudste:%B}" + (f" {oudste.year}" if oudste.year != nu.year else "") and m.locator(".os-mail-rij").count() == 4
     assert m.locator(".os-mail-rij.is-nieuw").count() == 3
     vakken.get_by_role("button", name="Sent").click()
-    assert m.locator(".os-mail-rij").count() == 1 and "Thursday" in m.locator(".os-mail-rij").inner_text()
+    assert m.locator(".os-mail-rij").count() == 1 and all(x in m.locator(".os-mail-rij").inner_text() for x in ("Thursday", "To nova@bucky.net"))
     # Een lege map zegt dat hij leeg is.
     t.stand.wereld.berichten.clear()
     m.get_by_role("button", name="Refresh").click()
@@ -138,9 +144,9 @@ def test_versturen_met_cc_bcc_onderwerp_en_tekst(mail):
     t = mail()
     vul(t, "nova@bucky.net; ops@bucky.net", "alerts@bucky.net", "secret@bucky.net", "Night shift", "First line\n\nSecond line with ünicode")
     t.m.get_by_role("button", name="Send", exact=True).click()
-    t.pg.locator(".os-toast", has_text="Sent to nova@bucky.net").wait_for()
+    t.pg.locator(".os-toast", has_text="Sent to 4 people.").wait_for()
     b = t.stand.wereld.berichten[-1]
-    assert (b["van"], b["onderwerp"], b["tekst"]) == ("operator@bucky.net", "Night shift", "First line\n\nSecond line with ünicode")
+    assert (b["van"], b["onderwerp"], b["tekst"]) == ("operator-player@bucky.net", "Night shift", "First line\n\nSecond line with ünicode")
     assert [(o["adres"], o["soort"]) for o in b["ontvangers"]] == [("nova@bucky.net", "TO"), ("ops@bucky.net", "TO"), ("alerts@bucky.net", "CC"), ("secret@bucky.net", "BCC")]
     # Daarna staat hij open in Sent, met wat de server ervan maakte.
     assert t.m.get_by_role("navigation", name="Mailboxes").locator("[aria-current=true]").inner_text().startswith("Sent")
@@ -203,7 +209,8 @@ def test_een_kladje_gaat_niet_verloren(mail):
     t = mail()
     vul(t, "nova@bucky.net", onderwerp="Later", tekst="half a sen")
     t.m.locator(".os-mail-rij").first.click()                       # iets anders lezen
-    t.m.get_by_role("button", name="New message").click()
+    t.m.get_by_role("navigation", name="Mailboxes").get_by_role("button", name="Drafts").click()
+    t.m.locator(".os-mail-rij", has_text="Later").click()
     assert t.m.get_by_role("textbox", name="Message", exact=True).input_value() == "half a sen"
     t.m.get_by_role("button", name="Discard").click()
     t.pg.locator(".os-toast", has_text="Draft thrown away.").get_by_role("button", name="Undo").click()
@@ -220,15 +227,19 @@ def test_een_kladje_gaat_niet_verloren(mail):
 def test_een_bijlage_uit_de_vm_toevoegen_en_weghalen(mail):
     t = mail()
     vul(t, "nova@bucky.net", onderwerp="Files", tekst="two of them")
-    pad = t.m.get_by_role("textbox", name="Attach", exact=True)
     bij = t.m.get_by_role("list", name="Attached files")
-    for p, mis in (("", "Which file?"), ("~/nope.txt", "There is no file at ~/nope.txt."), ("~/Desktop", "is a folder")):
-        pad.fill(p)
-        t.m.get_by_role("button", name="Attach", exact=True).click()
-        assert mis in t.m.locator(".os-mail-schrijf .os-fout").inner_text()
-    for p in ("~/readme.txt", "/projects/scripts/menu.py", "~/mission.txt"):
-        pad.fill(p)
-        pad.press("Enter")
+    t.m.get_by_role("button", name="Attach files").click()
+    kies = t.pg.get_by_role("dialog", name="Attach files")
+    kies.get_by_label("readme.txt").check()
+    kies.get_by_role("searchbox", name="Find a file").fill("menu")
+    kies.get_by_label("menu.py").check()
+    # Een pad typen mag ook, zoals in de Mail van de arcade.
+    kies.get_by_role("searchbox", name="Find a file").fill("~/nope.txt")
+    assert "No file by that name." in kies.inner_text()
+    kies.get_by_role("searchbox", name="Find a file").fill("~/mission.txt")
+    assert kies.get_by_role("checkbox").count() == 1
+    kies.get_by_label("mission.txt").check()
+    kies.get_by_role("button", name="Attach 3 files").click()
     assert bij.get_by_role("listitem").count() == 3
     t.m.get_by_role("button", name="Remove mission.txt").click()
     assert bij.get_by_role("listitem").count() == 2
@@ -338,7 +349,7 @@ def test_de_run_knop_houdt_kwade_scripts_tegen(mail):
 
 def test_je_eigen_adres_staat_in_mail(mail):
     t = mail()
-    assert "operator@bucky.net" in t.m.get_by_role("navigation", name="Mailboxes").inner_text()
+    assert "Your address\noperator-player@bucky.net" in t.m.locator(".os-mail-onder").inner_text()
 
 
 # --------------------------------------------------------------------------- #

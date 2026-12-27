@@ -29,17 +29,27 @@ const ADDRESS_RE = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
 // `Display Name <local@host.tld>` form, used by some seed senders.
 const DISPLAY_RE = /^\s*(.*?)\s*<\s*([^\s<>@]+@[^\s<>@]+\.[A-Za-z]{2,})\s*>\s*$/;
 
+/** The names Bucky itself writes under, and what is left of an account that is gone. The same list as RESERVED_NAMES in backend/services/osint_identity.py. */
+const RESERVED = new Set(["bucky", "deleted-user", "operator", "security", "support", "system", "unknown"]);
+
+/** Is this an address of Bucky itself? A player cannot have it, and nobody reads what is sent to it. */
+export function isReserved(address) {
+    const parsed = parse(address);
+    return Boolean(parsed) && parsed.host.toLowerCase() === DEFAULT_HOST && RESERVED.has(parsed.local.toLowerCase());
+}
+
 /**
  * Derive the operator's `<handle>@bucky.net` address from a Discord username.
  * Whitespace is stripped and any stray '@' removed; dots/underscores are kept
- * so `_.robin___` round-trips to `_.robin___@bucky.net`.
+ * so `_.robin___` round-trips to `_.robin___@bucky.net`. Somebody who is called
+ * `security` on Discord gets `security-player@bucky.net`: the server does the same.
  */
 export function fromUsername(username, host = DEFAULT_HOST) {
     const handle = String(username == null ? "" : username)
         .trim()
         .replace(/\s+/g, "")
         .replace(/@/g, "");
-    return `${handle || "operator"}@${host}`;
+    return `${handle || "operator"}${RESERVED.has(handle.toLowerCase()) ? "-player" : ""}@${host}`;
 }
 
 /** True when `address` is a valid dot-form Bucky Mail address. */

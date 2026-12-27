@@ -41,6 +41,14 @@ REGELS = {
     "1.2.8": "Run op een .py-bijlage, zonder toegang tot iets",
     "1.2.9": "Voorbeeldmail, en werken zonder verbinding",
     "1.2.10": "Mail die via beheer gepland is komt aan",
+    # Wat de nieuwe Mail erbij kreeg (etappe 1, 27-12-2026).
+    "1.2.11": "Reply en Reply all, met de tekst eronder en nooit naar Bucky zelf",
+    "1.2.12": "Forward, met de bijlagen",
+    "1.2.13": "Weggooien met Undo, 30 dagen Deleted, terughalen, voorgoed weg",
+    "1.2.14": "Bladeren door alle post, zonder gat en zonder dubbelen",
+    "1.2.15": "Zoeken in namen, onderwerp, tekst en bestandsnamen",
+    "1.2.16": "Bestanden kiezen uit mappen voor een bijlage",
+    "1.2.17": "Kladjes: een antwoord schrijft nooit over een ander bericht heen",
     # 1.3 Files
     "1.3.1": "Zijbalk, kruimelpad, map omhoog, tegels",
     "1.3.2": "Voorbeeld van een bestand, ook markdown, met eigenaar en lengte",

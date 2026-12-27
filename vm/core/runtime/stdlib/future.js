@@ -12,6 +12,7 @@
  * today; sending and inbox transport still raise NotImplemented until the Mail
  * Relay lands (Phase 5.2). No data, no transport, no write path here by design.
  */
+import { fromUsername } from "../../mail/mailAddress.js";
 import { mod, def, defEx, notImplemented, raise } from "./kit.js";
 
 const MAIL_MSG = "Mail is not available in this run: the MailService was not threaded into the runtime context.";
@@ -21,9 +22,7 @@ const MISSION_MSG = "missions are not built yet, so bucky.missions only has name
 
 /** Derive the bucky.net mail handle from the operator's Discord username. */
 function mailHandle(ctx) {
-    const raw = String((ctx && ctx.user && (ctx.user.username || ctx.user.name)) || "operator");
-    const handle = raw.trim().replace(/\s+/g, "").replace(/@/g, "") || "operator";
-    return handle + "@bucky.net";
+    return fromUsername((ctx && ctx.user && (ctx.user.username || ctx.user.name)) || "");
 }
 
 /**
