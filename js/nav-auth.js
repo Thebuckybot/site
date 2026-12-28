@@ -3,8 +3,8 @@ import { API_URL } from "./config.js";
 // sessie.js, zonder bijwerkingen, zodat v2 en de arcade hem kunnen gebruiken
 // zonder deze balk te tekenen. Hier is hij precies wat hij was.
 import { clearUserData, fetchMetDeadline, haalLogin, uitloggen } from "./sessie.js";
-// "My cards" staat er alleen als de vlag kaart_editor aan staat (kaart-ingang.js: bij twijfel verborgen).
-import { kaartEditorAan } from "./kaart-ingang.js";
+// "My cards" (of "My Profile") staat er alleen als de site dat meldt (kaart-ingang.js: bij twijfel verborgen).
+import { toonIngangen } from "./kaart-ingang.js";
 
 const navMenu = document.getElementById("nav-menu");
 
@@ -79,7 +79,7 @@ function renderNav(loggedIn, user = null) {
     kaartLi.hidden = true;
     kaartLi.setAttribute("data-kaart-ingang", "");
     navMenu.appendChild(kaartLi);
-    kaartEditorAan().then((aan) => { if (aan) kaartLi.hidden = false; });
+    toonIngangen(navMenu);
 
     // Logout knop
     const logoutLi = document.createElement("li");

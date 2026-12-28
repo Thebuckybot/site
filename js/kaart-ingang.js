@@ -8,33 +8,55 @@
  *
  * De server beslist ook zelf: met de vlag uit geven de routes 503, dus een verborgen ingang is geen beveiliging maar een
  * uitnodiging die er niet is zolang er niets te doen valt.
+ *
+ * MY PROFILE (VM-stap 1c). Staat de vlag `my_profile` aan, dan heet dezelfde ingang "My Profile" en wijst hij naar
+ * profile.html, waar de kaarteditor een onderdeel van is; hij verschijnt dan ook als alleen die vlag aan staat.
  */
 import { API_URL } from "./config.js";
 
+const PROFIEL = new URL("../profile.html", import.meta.url).href;
+
 let belofte = null;
 
-/** True als en alleen als de site meldt dat de kaarteditor aan staat. Nooit een uitzondering. */
-export function kaartEditorAan() {
+/** De vlaggen van de site; bij twijfel niets aan. Nooit een uitzondering. */
+function vlaggen() {
     if (!belofte) {
         belofte = (async () => {
             try {
                 const res = await fetch(`${API_URL}/api/site/features`, { credentials: "include" });
-                if (!res.ok) return false;
+                if (!res.ok) return {};
                 const body = await res.json();
-                return !!body && !!body.features && body.features.kaart_editor === true;
+                return (body && body.features) || {};
             } catch (_e) {
-                return false;
+                return {};
             }
         })();
     }
     return belofte;
 }
 
-/** Maak elke ingang zichtbaar als de vlag aan staat. Geeft het aantal getoonde ingangen terug. */
+/** True als en alleen als de site meldt dat de kaarteditor aan staat. */
+export async function kaartEditorAan() {
+    return (await vlaggen()).kaart_editor === true;
+}
+
+/** "My cards" wordt "My Profile": de tekst, of bij een knop met alleen een icoon de naam ervan. */
+function naarProfiel(e) {
+    const a = e.matches("a") ? e : e.querySelector("a");
+    if (!a) return;
+    a.setAttribute("href", PROFIEL);
+    if (a.hasAttribute("aria-label")) a.setAttribute("aria-label", "Open My Profile");
+    else a.textContent = "My Profile";
+}
+
+/** Maak elke ingang zichtbaar als een van de vlaggen aan staat. Geeft het aantal getoonde ingangen terug. */
 export async function toonIngangen(wortel = document) {
-    if (!(await kaartEditorAan())) return 0;
+    const stand = await vlaggen();
+    const profiel = stand.my_profile === true;
+    if (!profiel && stand.kaart_editor !== true) return 0;
     let n = 0;
     for (const e of wortel.querySelectorAll("[data-kaart-ingang]")) {
+        if (profiel) naarProfiel(e);
         e.hidden = false;
         e.removeAttribute("aria-hidden");
         n += 1;

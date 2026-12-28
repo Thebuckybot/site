@@ -1,0 +1,52 @@
+/* profile.html, "My Profile" (VM-stap 1c). Loaded after v3-basis.css and v3-dashboard.css (the header of the signed-in
+   pages). Colours come from tokens only (tests/test_v3_basis.py). */
+
+.v3 .mp { display: block; padding-bottom: var(--space-7); }
+.v3 .mp-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-5); }
+.v3 .mp-tabs .ui-chip[aria-selected="true"] { border-color: var(--accent); background: var(--pill-active); color: var(--accent-text); font-weight: var(--fw-semi); }
+.v3 .mp-paneel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-content: start; }
+.v3 .mp-paneel:focus-visible { outline-offset: 6px; }
+.v3 .mp-paneel .ui-card { display: grid; gap: var(--space-4); }
+.v3 .mp-wie.ui-card { display: flex; align-items: center; }
+.v3 .mp-wie .ui-avatar { width: 72px; height: 72px; }
+.v3 .mp-wie div { min-width: 0; overflow-wrap: anywhere; }
+
+.v3 .mp-dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+@media (min-width: 640px) { .v3 .mp-dl { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); } }
+.v3 .mp-dl > div { min-width: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-s); background: var(--surface-2); }
+.v3 .mp-dl dt { font-size: var(--fs-label); color: var(--muted); }
+.v3 .mp-dl dd { font-size: var(--fs-h3); font-weight: var(--fw-bold); color: var(--ink); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.v3 .mp-klein { font-size: var(--fs-small); color: var(--muted); }
+
+/* ---- cards ----------------------------------------------------------------- */
+.v3 .mp-draagt { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: var(--space-2) var(--space-4); font-size: var(--fs-small); }
+.v3 .mp-draagt dt { color: var(--muted); }
+.v3 .mp-draagt dd { color: var(--ink); font-weight: var(--fw-semi); overflow-wrap: anywhere; }
+.v3 .mp summary { display: flex; align-items: center; min-height: var(--hit); cursor: pointer; font-size: var(--fs-small); font-weight: var(--fw-semi); color: var(--accent-text); }
+.v3 .mp-nog { display: grid; gap: var(--space-2); font-size: var(--fs-small); }
+.v3 .mp-nog li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--line-soft); }
+.v3 .mp-nog strong { color: var(--ink); }
+.v3 .mp-nog span:not(.ui-badge) { flex: 1; color: var(--muted); }
+
+/* ---- the VM settings form -------------------------------------------------- */
+.v3 .mp-vorm { display: grid; gap: var(--space-5); justify-items: start; min-width: 0; width: 100%; }
+.v3 .mp-groep { width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; }
+.v3 .mp-groep legend { padding: 0; margin-bottom: var(--space-2); }
+.v3 .mp-keuzes { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.v3 .mp-radio { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--hit); padding: 0 var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); font-size: var(--fs-small); cursor: pointer; }
+.v3 .mp-radio input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.v3 .mp-radio:has(input:checked) { border-color: var(--accent); background: var(--pill-active); color: var(--accent-text); font-weight: var(--fw-semi); }
+.v3 .mp-radio:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.v3 .mp-stip { flex: none; width: 16px; height: 16px; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--sw, var(--accent)); }
+.v3 .mp-twee { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-bottom: var(--space-2); }
+.v3 .mp-twee .ui-field { flex: 1 1 10rem; }
+
+/* ---- the question of the VM (vm/shell/keuze.js) ---------------------------- */
+.v3 .os-keuze { display: grid; gap: var(--space-4); justify-items: start; }
+.v3 .os-keuze ul { display: grid; gap: var(--space-2); padding-left: var(--space-5); list-style: disc; max-width: 60ch; }
+.v3 .os-vink { display: inline-flex; align-items: center; gap: var(--space-3); min-height: var(--hit); cursor: pointer; }
+.v3 .os-vink input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.v3 .os-vink i { display: none; }
+.v3 .os-keuze-knoppen { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.v3 .os-keuze-knop { display: inline-flex; align-items: center; min-height: var(--hit); padding: var(--space-3) var(--space-5); border: 1px solid transparent; border-radius: var(--radius-pill); background: var(--accent); color: var(--on-accent); font: inherit; font-size: var(--fs-small); font-weight: var(--fw-semi); cursor: pointer; }
+.v3 .os-fout { min-height: 1.5em; color: var(--danger-text); font-size: var(--fs-small); }
