@@ -48,7 +48,7 @@ async function overzicht() {
     const r = await vraag("/api/player/me");
     if (r.status === 401) return void uitgelogd();
     const item = r.ok ? r.body.item : null;
-    const eerste = r.ok && r.body.first_run === true;
+    const eerste = r.ok && r.body.first_run === true && r.body.available !== false;
     fout.hidden = Boolean(item) || eerste;
     $("[data-eerste]").hidden = !eerste;
     $("[data-cijfers]").hidden = !item;
@@ -122,7 +122,8 @@ function tabs() {
             kies(TABS[naar], { focus: true });
         });
     }
-    window.addEventListener("hashchange", () => kies(uitHash()));
+    // "#main" (skip link) and "#top" are not tabs: stay where you are.
+    window.addEventListener("hashchange", () => { if (TABS.includes(location.hash.slice(1))) kies(uitHash()); });
 }
 
 /* ---- start ----------------------------------------------------------------- */

@@ -584,6 +584,150 @@ def test_een_verlopen_sessie_tijdens_het_bewaren_vraagt_opnieuw_in_te_loggen(pag
     staat(pg, "uitgelogd")
 
 
+# ---- geen antwoord is niet hetzelfde als niets bewaard (M1 uit de review) ------
+NIET_GEKEKEN = "Could not check what Bucky keeps for your VM."
+STORINGEN = {
+    "503": lambda a: setattr(a, "opslag", (503, {"error": "Bucky is restarting."})),
+    "429": lambda a: setattr(a, "opslag", (429, {"error": "Too many requests."})),
+    "geen_verbinding": lambda a: a.fail.add("/api/vm/storage"),
+    "onleesbaar": lambda a: setattr(a, "opslag", (200, {})),
+}
+
+
+@pytest.mark.parametrize("storing", sorted(STORINGEN))
+def test_bij_een_storing_zegt_privacy_dat_het_niet_kon_kijken(pagina, storing):
+    pg, api = pagina(voor=STORINGEN[storing])
+    staat(pg, "open")
+    for naam in ("Privacy", "VM"):
+        tab(pg, naam)
+        blok = pg.locator(f"#panel-{naam.lower()} [data-gegevens]")
+        expect(blok).to_contain_text(NIET_GEKEKEN)
+        expect(blok).not_to_contain_text("keeps nothing")
+        expect(blok.get_by_role("button", name="Retry")).to_be_visible()
+    # de server is terug: Retry op Privacy brengt de knoppen terug
+    tab(pg, "Privacy")
+    api.fail.clear()
+    api.bewaar_aan()
+    blok = pg.locator("#panel-privacy [data-gegevens]")
+    blok.get_by_role("button", name="Retry").click()
+    expect(blok.get_by_role("button", name="Download my VM data")).to_be_visible()
+    expect(blok.get_by_role("button", name="Delete my VM data")).to_be_visible()
+    assert pg.errors == []
+
+
+def test_lukt_het_kijken_na_het_aanzetten_niet_dan_staat_er_niet_dat_er_niets_is(pagina):
+    pg, api = pagina()
+    staat(pg, "open")
+    tab(pg, "VM")
+    vak = pg.locator("#panel-vm")
+    vak.get_by_role("checkbox", name="I am 16 or older").check()
+
+    def get_weg(r):
+        return r.abort() if r.request.method == "GET" else api.route(r)
+
+    pg.route("**/api/vm/storage**", get_weg)
+    vak.get_by_role("button", name="Save my workstation").click()
+    expect(vak.locator("[data-gegevens]")).to_contain_text(NIET_GEKEKEN)
+    expect(vak.locator("[data-gegevens]")).not_to_contain_text("keeps nothing")
+
+
+# ---- de kleine punten uit de review --------------------------------------------
+def test_een_anker_dat_geen_tab_is_laat_de_tab_staan(pagina):
+    pg, _ = pagina(PAGE + "#vm")
+    staat(pg, "open")
+    for anker in ("main", "top"):
+        pg.evaluate("a => { location.hash = a; }", anker)
+        pg.wait_for_timeout(150)
+        expect(pg.locator("#panel-vm")).to_be_visible()
+        expect(pg.locator("#panel-overview")).to_be_hidden()
+    pg.evaluate("location.hash = 'privacy'")
+    expect(pg.locator("#panel-privacy")).to_be_visible()
+
+
+def test_de_balance_card_toont_de_profielbanner_niet(pagina):
+    per_kaart = {**STAAT["per_kaart"], "saldo": {"gekozen": {}, "getoond": {"banner": "banner_standaard"}, "ongeldig": []}}
+    pg, _ = pagina(voor=lambda a: setattr(a, "staat", (200, {"ok": True, "data": {**STAAT, "per_kaart": per_kaart}})))
+    staat(pg, "open")
+    tab(pg, "Cards")
+    saldo = pg.locator("#panel-cards [data-kaart='saldo']")
+    expect(saldo).to_be_visible()
+    expect(saldo).not_to_contain_text("Banner")
+    expect(pg.locator("#panel-cards [data-kaart='profiel'] [data-draagt]")).to_contain_text("Banner")
+
+
+def test_wissen_haalt_ook_de_instellingen_van_dit_apparaat_weg(pagina):
+    pg, _ = _vm(pagina)
+    pg.evaluate("localStorage.setItem('bucky.vm.device.v1', JSON.stringify({v: 1, s: {'personalisation.text_size': 'l'}}))")
+    pg.locator("#panel-vm").get_by_role("button", name="Delete my VM data").click()
+    pg.get_by_role("dialog").get_by_role("button", name="Delete it all").click()
+    expect(pg.locator("[data-toasts]")).to_contain_text("deleted")
+    assert pg.evaluate("localStorage.getItem('bucky.vm.device.v1')") is None
+
+
+def test_privacy_noemt_alles_wat_bewaard_wordt_en_wat_de_termijn_telt(pagina):
+    pg, _ = _vm(pagina)
+    tab(pg, "Privacy")
+    vak = pg.locator("#panel-privacy")
+    expect(vak).to_contain_text("That you said you are 16 or older")
+    expect(vak).to_contain_text("When you last opened the VM")
+    expect(vak).to_contain_text("12 months without opening the VM")
+
+
+def test_kan_de_server_je_profiel_niet_lezen_dan_ben_je_geen_nieuwe_speler(pagina):
+    pg, _ = pagina(voor=lambda a: setattr(a, "speler", (200, {"available": False, "first_run": True, "item": None})))
+    staat(pg, "open")
+    vak = pg.locator("#panel-overview")
+    expect(vak.locator("[role='alert']")).to_contain_text("Could not load")
+    expect(vak.locator("[data-eerste]")).to_be_hidden()
+
+
+def test_een_andere_login_in_een_ander_tabblad_wordt_uitgelegd(pagina):
+    pg, api = _vm(pagina)
+    api.patch = (400, {"error": "This works on your own account; 'user_id' can only point to you."})
+    vak = pg.locator("#panel-vm")
+    vak.get_by_role("radio", name="Light").check()
+    vak.get_by_role("button", name="Save changes").click()
+    expect(vak.locator("[role='alert']")).to_have_text("You are signed in as someone else. Reload the page.")
+
+
+def test_na_toestemmen_en_herstellen_staat_de_focus_op_de_kop(pagina):
+    pg, api = pagina()
+    staat(pg, "open")
+    tab(pg, "VM")
+    vak = pg.locator("#panel-vm")
+    vak.get_by_role("checkbox", name="I am 16 or older").check()
+    vak.get_by_role("button", name="Save my workstation").click()
+    expect(pg.locator("#h-vm")).to_be_focused()
+    api.instellingen = {"v": 1, "saving": True, "s": {"personalisation.accent": "moss"}}
+    pg.reload()
+    staat(pg, "open")
+    vak.get_by_role("button", name="Reset settings").click()
+    pg.get_by_role("dialog").get_by_role("button", name="Reset settings").click()
+    expect(pg.locator("#h-vm")).to_be_focused()
+
+
+@pytest.mark.parametrize("naam", ["VM", "Privacy"])
+def test_na_wissen_staat_de_focus_op_de_kop_van_het_blok(pagina, naam):
+    pg, _ = _vm(pagina)
+    tab(pg, naam)
+    blok = pg.locator(f"#panel-{naam.lower()} [data-gegevens]")
+    blok.get_by_role("button", name="Delete my VM data").click()
+    pg.get_by_role("dialog").get_by_role("button", name="Delete it all").click()
+    expect(blok.get_by_role("heading", name="Your VM data")).to_be_focused()
+
+
+def test_still_to_unlock_heeft_een_pijltje_dat_meedraait(pagina):
+    pg, _ = pagina()
+    staat(pg, "open")
+    tab(pg, "Cards")
+    kop = pg.locator("#panel-cards [data-kaart='profiel'] summary")
+    pijl = "e => { const s = getComputedStyle(e, '::after'); return [s.content, s.transform]; }"
+    dicht = kop.evaluate(pijl)
+    assert dicht[0] != "none", "geen pijltje"
+    kop.click()
+    assert kop.evaluate(pijl)[1] != dicht[1], "het pijltje draait niet"
+
+
 # ---- tabs, breedtes, netheid --------------------------------------------------
 def test_de_tabs_werken_met_het_toetsenbord_en_de_hash(pagina):
     pg, _ = pagina(PAGE + "#vm")

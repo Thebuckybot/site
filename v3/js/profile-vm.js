@@ -42,6 +42,8 @@ export function maakVm({ features, user, uitgelogd, bevestig }) {
     async function api(pad, opties) {
         const r = await vraag(`/api/vm/${pad}?user_id=${encodeURIComponent(user.id)}`, opties);
         if (r.status === 401) uitgelogd();
+        // Another tab signed in as someone else: the server's sentence names a field nobody sees.
+        if (r.status === 400 && /can only point to you/.test(r.body.error)) r.body.error = "You are signed in as someone else. Reload the page.";
         return r;
     }
 
@@ -63,6 +65,12 @@ export function maakVm({ features, user, uitgelogd, bevestig }) {
         }
     }
 
+    /** The button that was pressed is gone after a redraw: put the keyboard on the heading of its block. */
+    function opKop(kop) {
+        kop.tabIndex = -1;
+        kop.focus();
+    }
+
     /* ---- the buttons for your data, the same on the VM and the Privacy tab -------------------------------------- */
     async function download() {
         const r = await api("storage/export");
@@ -71,7 +79,7 @@ export function maakVm({ features, user, uitgelogd, bevestig }) {
         bewaarBestand("bucky-vm-data.json", { ...r.body, this_device: apparaat() });
     }
 
-    async function wis() {
+    async function wis(blok) {
         const ja = await bevestig({
             titel: "Delete your VM data?",
             tekst: "Delete every file, folder and setting that Bucky keeps for your VM, and what is in the Trash? There is no way back.",
@@ -82,8 +90,11 @@ export function maakVm({ features, user, uitgelogd, bevestig }) {
         const r = await api("storage", { methode: "DELETE" });
         if (r.status === 401) return;
         if (!r.ok) return void toast(zin(r), { error: true });
+        // K3: the settings of this device go too, as the VM itself does.
+        try { window.localStorage.removeItem(APPARAAT); } catch (_e) { /* no storage: nothing to clear */ }
         toast("Your VM data is deleted.");
         await laad();
+        opKop(blok.querySelector("h3"));
     }
 
     function tekenGegevens() {
@@ -91,12 +102,15 @@ export function maakVm({ features, user, uitgelogd, bevestig }) {
             const kop = h("h3", { class: "ui-h3", text: "Your VM data" });
             if (features.vm_pagina !== true) {
                 blok.replaceChildren(kop, h("p", { class: "mp-klein", text: "The VM is not open yet, so there is nothing to download or delete." }));
-            } else if (!opslag || !opslag.saving) {
+            } else if (!opslag) {
+                blok.replaceChildren(kop, h("p", { class: "mp-klein", text: "Could not check what Bucky keeps for your VM." }),
+                    h("button", { type: "button", class: "btn btn--page btn-line", onclick: (e) => bezig(e.currentTarget, laad) }, "Retry"));
+            } else if (!opslag.saving) {
                 blok.replaceChildren(kop, h("p", { class: "mp-klein", text: "Bucky keeps nothing for your VM right now." }));
             } else {
                 blok.replaceChildren(kop, h("div", { class: "ui-row" },
                     h("button", { type: "button", class: "btn btn--page btn-line", onclick: (e) => bezig(e.currentTarget, download) }, "Download my VM data"),
-                    h("button", { type: "button", class: "btn btn--page btn-line", onclick: (e) => bezig(e.currentTarget, wis) }, "Delete my VM data")));
+                    h("button", { type: "button", class: "btn btn--page btn-line", onclick: (e) => bezig(e.currentTarget, () => wis(blok)) }, "Delete my VM data")));
             }
         }
     }
@@ -180,6 +194,7 @@ export function maakVm({ features, user, uitgelogd, bevestig }) {
             if (!r.ok) return void (fout.textContent = zin(r));
             toast("Your settings are standard again.");
             vorm(data, r.body.s || {});
+            opKop(document.getElementById("h-vm"));
         }
 
         const formulier = h("form", { class: "mp-vorm", novalidate: true }, achtergrond.veld, modus.groep, accent.groep, computer, fout,
@@ -212,6 +227,7 @@ export function maakVm({ features, user, uitgelogd, bevestig }) {
                     if (!r.ok) return zin(r);
                     toast("Saving is on.");
                     await laad();
+                    opKop(document.getElementById("h-vm"));
                     return null;
                 },
             }));
@@ -226,7 +242,8 @@ export function maakVm({ features, user, uitgelogd, bevestig }) {
         inhoud.replaceChildren(wacht());
         const r = await api("storage");
         if (r.status === 401) return;
-        if (!r.ok) {
+        if (!r.ok || typeof r.body.saving !== "boolean") {
+            opslag = null;
             tekenGegevens();
             return void mislukt("Could not check what is saved for you.", laad);
         }

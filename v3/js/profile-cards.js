@@ -36,7 +36,7 @@ const premiumItem = (item, status) => status === "locked_tier" || (item.prijs ||
 function kaart(sleutel, titel, items, staat, premium) {
     const naam = new Map([...items, ...(staat.verborgen_bezit || [])].map((x) => [x.id, x.naam]));
     const getoond = ((staat.per_kaart || {})[sleutel] || {}).getoond || {};
-    const draagt = Object.entries(getoond).filter(([cat]) => CAT_NAAM[cat]);
+    const draagt = Object.entries(getoond).filter(([cat]) => CAT_NAAM[cat] && !(sleutel === "saldo" && cat === "banner"));
     const nog = items.filter((x) => Array.isArray(x.kaarten) && x.kaarten.includes(sleutel) && !x.id.endsWith("_standaard")
         && getoond[x.categorie] !== x.id && WACHT.includes((staat.items || {})[x.id])
         && (premium || !premiumItem(x, staat.items[x.id])));
