@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import functools
 import http.server
+import datetime
 import json
 import pathlib
 import re
@@ -249,13 +250,27 @@ def test_config_op_v2_toont_v2(opstelling):
     assert o.pad == "/v2/"
 
 
+def test_config_op_v3_toont_de_v3_voorpagina(opstelling):
+    """v3 (Bold Editorial, fase 1) heeft alleen een voorpagina."""
+    o = opstelling(stand("v3")).open("/")
+    assert o.versie == "v3"
+    assert o.pad == "/v3/"
+
+
+def test_een_pagina_zonder_v3_gedraagt_zich_als_v2_als_de_config_v3_is(opstelling):
+    """De v1-privacypagina heeft geen v3: onder config v3 gaat hij naar v2, niet naar een kapotte v3-URL."""
+    o = opstelling(stand("v3")).open("/privacy.html")
+    assert o.versie == "v2"
+    assert o.pad == "/v2/privacy.html"
+
+
 def test_een_hash_en_query_gaan_mee_naar_de_andere_versie(opstelling):
     o = opstelling(stand("v2")).open("/?utm=x#security")
     assert o.pad == "/v2/"
     assert o.page.url.endswith("?utm=x#security")
 
 
-@pytest.mark.parametrize("waarde", ["v3", "V2", "", None, 2])
+@pytest.mark.parametrize("waarde", ["v4", "V2", "", None, 2])
 def test_een_ongeldige_waarde_valt_terug_op_v1(opstelling, waarde):
     o = opstelling({"features": {}, "site": {"version": waarde}}).open("/")
     assert o.versie == "v1"
@@ -496,13 +511,16 @@ def test_een_api_die_op_tijd_is_wint_van_het_bestand(opstelling):
 
 
 def test_bestand_en_oude_keuze_eens_beslist_zonder_op_de_api_te_wachten(opstelling):
+    """De timers van de pagina staan stil (page.clock), dus de deadline van 1,2 s vuurt nooit: de pagina wordt alleen
+    zichtbaar als ze beslist zonder te wachten. Een tijdgrens zag dat niet op een drukke machine, waar alleen het
+    laden al langer duurde."""
     oud = json.dumps({"v": "v2", "at": int(time.time() * 1000) - 60 * 60 * 1000})
-    o = opstelling(("traag", 4, stand("v2")), bestand={"version": "v2"},
+    o = opstelling(("traag", 60, stand("v2")), bestand={"version": "v2"},
                    opslag={"bucky.site.version": oud})
-    begin = time.monotonic()
+    o.page.clock.install()
+    o.page.clock.pause_at(datetime.datetime.now() + datetime.timedelta(seconds=1))
     o.open("/")
     assert o.versie == "v2"
-    assert time.monotonic() - begin < 1.5
 
 
 @pytest.mark.parametrize("bestand", [404, "afbreken", {"version": "v9"}, {"iets": 1}])
@@ -594,3 +612,100 @@ def test_elke_pagina_met_de_schakelaar_mag_het_eigen_bestand_ophalen():
         assert csp, p.name
         connect = re.search(r"connect-src ([^;]*)", csp.group(1))
         assert connect and "'self'" in connect.group(1).split(), (p.name, connect and connect.group(1))
+
+
+# --------------------------------------------------------------------------- #
+# A shared page with a v3 counterpart (data-page="beide" data-v3=...), step 2a.
+# No real page carries it yet (the dashboard follows in 2b), so these serve
+# their own pages next to the real site.
+# --------------------------------------------------------------------------- #
+def _pagina_met(o, pad, attributen):
+    html = ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
+            f'<script src="js/site-version.js" {attributen}></script><title>x</title></head><body>x</body></html>')
+    o.page.route(f"{o.server}{pad}*", lambda r: r.fulfill(status=200, content_type="text/html", body=html))
+
+
+def _gedeeld(opstelling, antwoord, attributen='data-page="beide" data-v3="v3/"', **kw):
+    o = opstelling(antwoord, **kw)
+    _pagina_met(o, "/_gedeeld.html", attributen)
+    return o
+
+
+def test_een_gedeelde_pagina_met_v3_springt_alleen_onder_v3(opstelling):
+    o = _gedeeld(opstelling, stand("v3")).open("/_gedeeld.html")
+    assert o.pad == "/v3/"
+    assert o.versie == "v3"
+
+
+@pytest.mark.parametrize("versie", ["v1", "v2"])
+def test_een_gedeelde_pagina_met_v3_blijft_staan_onder_v1_en_v2(opstelling, versie):
+    o = _gedeeld(opstelling, stand(versie)).open("/_gedeeld.html")
+    assert o.pad == "/_gedeeld.html"
+    assert o.page.get_attribute("html", "data-site-versie") == versie
+
+
+def test_de_preview_v3_neemt_hash_en_query_mee_vanaf_een_gedeelde_pagina(opstelling):
+    o = _gedeeld(opstelling, stand("v2")).open("/_gedeeld.html?site=v3&a=1#features")
+    assert o.pad == "/v3/"
+    assert o.page.url.endswith("/v3/?site=v3&a=1#features")
+
+
+def test_een_gedeelde_pagina_zonder_data_v3_doet_onder_v3_wat_hij_onder_v2_deed(opstelling):
+    o = _gedeeld(opstelling, stand("v3"), 'data-page="beide"').open("/_gedeeld.html")
+    assert o.pad == "/_gedeeld.html"
+    assert o.page.get_attribute("html", "data-site-versie") == "v2"
+
+
+def test_de_login_poort_van_een_gedeelde_pagina_met_v3_blijft_onder_v2(opstelling):
+    o = _gedeeld(opstelling, stand("v2"), 'data-page="beide" data-v3="v3/" data-gate="login"')
+    gezien = []
+    o.page.on("request", lambda r: gezien.append(r.url))
+    o.page.route(f"{API}/api/me", lambda r: r.fulfill(
+        status=401, content_type="application/json", body="{}",
+        headers={"access-control-allow-origin": o.server, "access-control-allow-credentials": "true"}))
+    o.page.goto(o.server + "/_gedeeld.html", wait_until="commit")
+    eind = time.monotonic() + 6
+    while time.monotonic() < eind and not any(u.startswith(API + "/login?") for u in gezien):
+        o.page.wait_for_timeout(50)
+    assert any(u.startswith(API + "/login?redirect=_gedeeld.html") for u in gezien), gezien
+
+
+@pytest.mark.parametrize("ingelogd", [False, True], ids=["uitgelogd", "ingelogd"])
+def test_de_login_poort_van_een_gedeelde_pagina_geldt_ook_onder_v3(opstelling, ingelogd):
+    o = _gedeeld(opstelling, stand("v3"), 'data-page="beide" data-v3="v3/" data-gate="login"')
+    gezien = []
+    o.page.on("request", lambda r: gezien.append(r.url))
+    body = '{"logged_in": true, "user": {"id": "1", "username": "x"}}' if ingelogd else "{}"
+    o.page.route(f"{API}/api/me", lambda r: r.fulfill(
+        status=200 if ingelogd else 401, content_type="application/json", body=body,
+        headers={"access-control-allow-origin": o.server, "access-control-allow-credentials": "true"}))
+    o.page.goto(o.server + "/_gedeeld.html", wait_until="commit")
+    eind = time.monotonic() + 6
+    klaar = lambda: (o.pad == "/v3/") if ingelogd else any(u.startswith(API + "/login?") for u in gezien)
+    while time.monotonic() < eind and not klaar():
+        o.page.wait_for_timeout(50)
+    if ingelogd:
+        assert o.pad == "/v3/", gezien
+        assert not any(u.startswith(API + "/login?") for u in gezien), gezien
+    else:
+        assert any(u.startswith(API + "/login?redirect=_gedeeld.html") for u in gezien), gezien
+        assert not any(u.startswith(o.server + "/v3/") for u in gezien), gezien
+
+
+def test_een_v3_pagina_gaat_onder_v2_naar_de_gedeelde_pagina_en_daar_blijft_hij(opstelling):
+    o = _gedeeld(opstelling, stand("v2"), 'data-page="beide" data-v3="_v3.html"')
+    _pagina_met(o, "/_v3.html", 'data-page="v3" data-v1="_gedeeld.html" data-v2="_gedeeld.html"')
+    o.open("/_v3.html")
+    assert o.pad == "/_gedeeld.html"
+    o.page.wait_for_timeout(300)
+    assert o.pad == "/_gedeeld.html"
+
+
+def test_geen_lus_als_een_gedeelde_pagina_en_zijn_v3_het_oneens_zijn(opstelling):
+    """The v3 page just sent the visitor here; if this page then decides v3, it stays instead of bouncing."""
+    o = _gedeeld(opstelling, stand("v3"))
+    o.ctx.add_init_script("sessionStorage.setItem('bucky.site.hop', JSON.stringify("
+                          "{naar: 'v2', pad: '/_gedeeld.html', at: Date.now()}))")
+    o.open("/_gedeeld.html")
+    o.page.wait_for_timeout(300)
+    assert o.pad == "/_gedeeld.html"

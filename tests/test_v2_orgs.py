@@ -287,6 +287,12 @@ def tab(browser, server):
         t.sluit()
 
 
+def _wacht_op_arcade(t, patroon):
+    """De test gaat over WAAR de pagina heen gaat. Op het volledig laden van arcade.html (de VM) wachten was op een
+    drukke machine langer dan 8 s; "commit" is het moment dat de navigatie er is."""
+    t.page.wait_for_url(patroon, wait_until="commit", timeout=8000)
+
+
 # ---- de route kiezen --------------------------------------------------------
 def test_uitgelogd_eerst_naar_discord_en_daarna_verder(tab):
     t = tab(ingelogd=False).open()
@@ -298,14 +304,14 @@ def test_uitgelogd_eerst_naar_discord_en_daarna_verder(tab):
 def test_terug_van_de_login_op_een_groot_scherm_gaat_vanzelf_naar_de_vm(tab):
     t = tab(ingelogd=True, breedte=1280)
     t.page.goto(f"{t.server}/v2/organisations.html?flow=org", wait_until="commit")
-    t.page.wait_for_url("**/arcade.html?app=org&maximize=1#the-vm", timeout=8000)
+    _wacht_op_arcade(t, "**/arcade.html?app=org&maximize=1#the-vm")
     assert t.dm_verzoeken == []
 
 
 def test_ingelogd_op_768_breed_naar_de_vm(tab):
     t = tab(ingelogd=True, breedte=768, hoogte=1024).open()
     t.klik()
-    t.page.wait_for_url("**/arcade.html?app=org&maximize=1#the-vm", timeout=8000)
+    _wacht_op_arcade(t, "**/arcade.html?app=org&maximize=1#the-vm")
 
 
 def test_ingelogd_op_een_telefoon_een_dm(tab):
@@ -468,7 +474,7 @@ def test_de_fallback_haalt_ook_aa(tab):
 def test_onder_v1_naar_de_vm(tab):
     t = tab(versie="v1")
     t.page.goto(f"{t.server}/v2/organisations.html", wait_until="commit")
-    t.page.wait_for_url("**/arcade.html#the-vm", timeout=8000)
+    _wacht_op_arcade(t, "**/arcade.html#the-vm")
 
 
 def test_de_nav_toont_de_login(tab):

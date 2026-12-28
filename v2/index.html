@@ -6,7 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https://cdn.discordapp.com; connect-src 'self' https://api.buckybot.app; base-uri 'self'; form-action 'none'; object-src 'none'" />
   <!-- De versieschakelaar v1/v2: zie ../js/site-version.js. Staat dit niet op v2
        en is er geen preview (?site=v2), dan gaat deze pagina terug naar v1. -->
-  <script src="../js/site-version.js" data-page="v2" data-v1="../"></script>
+  <script src="../js/site-version.js" data-page="v2" data-v1="../" data-v3="../v3/"></script>
   <!-- Licht/donker: blokkerend, vóór de stylesheets: geen flits (../js/thema.js). -->
   <script src="../js/thema.js"></script>
   <title>Bucky - More than a bot. A universe.</title>
@@ -46,7 +46,11 @@
   <link rel="stylesheet" href="css/v2.css" />
   <link rel="stylesheet" href="../css/thema.css" />
 
-  <link rel="icon" type="image/webp" href="img/bucky-mark-96.webp" />
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+  <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <script type="module" src="js/v2.js"></script>
   <script type="module" src="../js/kaart-ingang.js"></script>
 </head>

@@ -22,6 +22,7 @@ import os
 import pathlib
 import re
 import sys
+import time
 
 from playwright.sync_api import sync_playwright
 
@@ -98,6 +99,17 @@ def _staat(page):
               opslag, icoon: k ? [...k.querySelectorAll('svg')].filter(s => getComputedStyle(s).display !== 'none').map(s => s.getAttribute('class')) : null}; }""")
 
 
+def _wacht_thema(page, thema, ms=5000):
+    """Wacht tot de pagina dit thema draagt en geef de stand terug, ook als het niet lukt: de eis daarna zegt wat er
+    stond. Een vaste wachttijd (100 ms) was te kort op een drukke machine: omschakelen duurde daar 140 tot 480 ms."""
+    eind = time.monotonic() + ms / 1000
+    stand = _staat(page)
+    while stand["thema"] != thema and time.monotonic() < eind:
+        page.wait_for_timeout(50)
+        stand = _staat(page)
+    return stand
+
+
 def geen_flits(browser, naam):
     for kleur, thema, verwacht in (("light", "donker", "donker"), ("dark", "licht", "licht"), ("dark", None, "donker"), ("light", None, "licht")):
         page, fouten = tp.OPENERS.get(naam, tp.OPENERS["kiezer"])(browser, "desktop", thema, kleur=kleur) if naam in tp.OPENERS else (None, None)
@@ -165,12 +177,11 @@ def apparaat_wisselt(browser, naam):
     page, _ = tp.OPENERS[naam](browser, "desktop", None)
     tp.ga(page, BASIS)
     page.emulate_media(color_scheme="dark")
-    page.wait_for_timeout(100)
-    s = _staat(page)
+    s = _wacht_thema(page, "donker")
     eis(s["thema"] == "donker" and "now dark" in (s["label"] or ""), f"{naam}: auto volgt het apparaat naar donker ({s})")
     page.emulate_media(color_scheme="light")
-    page.wait_for_timeout(100)
-    eis(_staat(page)["thema"] == "licht", f"{naam}: en weer terug naar licht")
+    s = _wacht_thema(page, "licht")
+    eis(s["thema"] == "licht", f"{naam}: en weer terug naar licht ({s})")
     page.locator("[data-thema-knop]").first.click()          # auto -> licht (vast)
     page.emulate_media(color_scheme="dark")
     page.wait_for_timeout(100)
@@ -186,8 +197,7 @@ def twee_tabbladen(browser, naam):
     tp.ga(tweede, BASIS)
     page.locator("[data-thema-knop]").first.click()
     page.locator("[data-thema-knop]").first.click()          # -> donker
-    tweede.wait_for_timeout(200)
-    s = _staat(tweede)
+    s = _wacht_thema(tweede, "donker")
     eis(s["thema"] == "donker" and s["keuze"] == "donker" and s["icoon"] == ["ic-donker"], f"{naam}: het andere tabblad volgt ({s})")
     page.context.close()
 

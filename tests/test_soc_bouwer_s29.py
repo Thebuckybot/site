@@ -234,6 +234,8 @@ def test_toetsenbord_op_het_veld(browser, tag):
 
 
 # ---- A5 ----------------------------------------------------------------------------------------------------
+# Not the "channel to skip" picker under the exceptions.
+KNOP = "button.rb2-pick-btn:not(#rb2-exc-pick)"
 ROLREGEL = {"name": "Rol", "event_type": "message_create", "run_state": "log_only",
             "conditions": g("AND", {"type": "user_has_role", "role_id": WEG}), "actions": [{"action": "delete_message"}]}
 
@@ -244,7 +246,7 @@ def test_keuzelijst(browser, tag, venster, thema):
     H.reset(rules=[ROLREGEL])
     gezien, dir_gezien = [], []
     open_bouwer(page, "rulebuilder2/1", gezien=gezien, gezien_dir=dir_gezien)
-    knop = page.locator("button.rb2-pick-btn")
+    knop = page.locator(KNOP)
     knop.wait_for(timeout=8000)
     warn = page.locator(".rb2-pick-warn")
     check(f"{tag} A5 een verdwenen rol geeft een waarschuwing", warn.inner_text() == "Warning: this role no longer exists on this server.")
@@ -255,7 +257,7 @@ def test_keuzelijst(browser, tag, venster, thema):
     page.wait_for_selector(".sec-toast", timeout=8000)
     check(f"{tag} A5 opslaan met het verdwenen id lukt", any(m == "PUT" and b["conditions"]["conditions"][0]["role_id"] == WEG for m, _, b in gezien), str(gezien[-3:]))
 
-    page.wait_for_selector("button.rb2-pick-btn", timeout=8000)
+    page.wait_for_selector(KNOP, timeout=8000)
     knop.tap() if touch else knop.click()
     opties = page.locator(".rb2-pick-list [role=option]")
     namen = page.locator(".rb2-pick-list .rb2-pick-name").all_inner_texts()
@@ -321,9 +323,9 @@ def test_terugval_en_kanaal(browser, tag):
         H.reset(rules=[ROLREGEL])
         open_bouwer(page, "rulebuilder2/1", modus=modus)
         page.wait_for_selector(".rb2-pick-why", timeout=8000)
-        veld = page.locator(".rb2-pick input")
+        veld = page.locator(".rb2-pick input:not(#rb2-exc-pick)")
         check(f"{tag} A5 {modus}: een plakveld met het opgeslagen id en een uitleg", veld.input_value() == WEG
-              and woord in page.locator(".rb2-pick-why").inner_text() and page.locator(".rb2-pick-warn").count() == 0)
+              and woord in page.locator(".rb2-pick:not(:has(#rb2-exc-pick)) .rb2-pick-why").inner_text() and page.locator(".rb2-pick-warn").count() == 0)
         veld.fill(MOD_B)
         check(f"{tag} A5 {modus}: plakken werkt", MOD_B in page.locator("#rb2-reads").inner_text())
         page.context.close()
@@ -332,7 +334,7 @@ def test_terugval_en_kanaal(browser, tag):
     H.reset()
     open_bouwer(page)
     r = voeg_rij(page, "Channel")
-    knop = r.locator("button.rb2-pick-btn")
+    knop = r.locator(KNOP)
     knop.wait_for(timeout=8000)
     check(f"{tag} A2 een kanaal dat nog niet gekozen is: aria-invalid en een hint", knop.get_attribute("aria-invalid") == "true"
           and r.locator(".rb2-halfhint").inner_text() == "Incomplete: choose a channel.")
@@ -356,10 +358,10 @@ def test_volle_pagina(browser, tag):
         stuur(route, 200, {"kind": "role", "items": [i for i in veel if zoek in i["name"]][:50], "stale": False, "as_of": "2026-12-07T20:00:00+00:00"})
     page.route(re.compile(rf".*/api/security/{GID}/directory\?.*"), vol)
     page.reload(wait_until="domcontentloaded")
-    knop = page.locator("button.rb2-pick-btn")
+    knop = page.locator(KNOP)
     knop.wait_for(timeout=20000)
     check(f"{tag} A5 volle pagina: geen 'no longer exists'", page.locator(".rb2-pick-warn").count() == 0
-          and "not among the first 50" in page.locator(".rb2-pick-why").inner_text())
+          and "not among the first 50" in page.locator(".rb2-pick:not(:has(#rb2-exc-pick)) .rb2-pick-why").inner_text())
     knop.click()
     check(f"{tag} A5 volle pagina: de lijst zegt dat er meer is", page.locator(".rb2-pick-note").inner_text() == "Showing the first 50. Type a name to find others.")
     page.keyboard.type("role55")

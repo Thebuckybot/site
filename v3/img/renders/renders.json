@@ -1,0 +1,10 @@
+{
+  "_comment": "De wisselbare plekken van het heldenbeeld (v3/js/v3.js, deel B). Zet bij een plek de bestandsnaam ZONDER extensie van een render in deze map (er worden .avif, .webp en .png gezocht), bijvoorbeeld \"cloud\": \"cloud\". Een lege plek (null) houdt wat er staat: b, castle, bucky, isle en slab staan al in de HTML; cloud en gem tonen de SVG tot er een render is. De sleutels zijn de data-slot-namen in v3/index.html: b (kristal-B), castle (kasteel op het eiland), bucky (Bucky), isle (klein eiland), slab (kristalsteen onder Bucky), cloud (wolk), gem (kristalscherven). De golven en de binaire kolommen zijn nog geen plek: die staan als SVG. Let op: b, bucky, castle, isle en slab hebben ook een smalle variant voor telefoons (b-600, bucky-480, castle-400, isle-200, slab-560, avif en webp); vervang je zo'n render onder dezelfde naam, maak dan ook die variant opnieuw (tests/test_v3_rustig.py controleert dat).",
+  "b": null,
+  "castle": null,
+  "bucky": null,
+  "isle": null,
+  "slab": null,
+  "cloud": null,
+  "gem": null
+}
