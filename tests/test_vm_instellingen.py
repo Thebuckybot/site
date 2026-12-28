@@ -383,6 +383,25 @@ def test_sessies_en_overal_uitloggen(tab):
     assert attr(pg, "data-wp") is None and attr(pg, "data-beweging") is None, "het slot van een uitgelogde speler is weer gewoon"
 
 
+def test_overal_uitloggen_met_een_mailkladje_vraagt_het_eerst(tab):
+    """Het kladje van Mail leeft alleen in deze tab; ook "Sign out everywhere" mag het niet zomaar weggooien (MAIL-herstel, K5)."""
+    t = tab()
+    pg = t.binnen()
+    post = t.app("Mail")
+    post.get_by_text("Checked at").wait_for()
+    post.get_by_role("button", name="New message").click()
+    post.get_by_role("textbox", name="Subject", exact=True).fill("Half written")
+    win = t.settings("security")
+    win.get_by_role("button", name="Sign out everywhere").click()
+    win.get_by_role("button", name="Sign out everywhere").click()
+    door = pg.get_by_role("button", name="Sign out anyway")
+    door.wait_for()
+    assert not any(p == "/api/v1/auth/logout-all" for _, p in t.stand.log) and attr(pg, "data-stand") == "desk"
+    door.click()
+    pg.wait_for_selector("#os[data-stand=lock]")
+    assert ("POST", "/api/v1/auth/logout-all") in t.stand.log
+
+
 def test_markdown_opent_in_files_tot_je_anders_kiest(tab):
     t = tab()
     pg = t.binnen()
