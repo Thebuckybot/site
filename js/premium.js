@@ -208,14 +208,70 @@ function say(text) {
   status.hidden = false;
 }
 
+// PREMIUM STAAT UIT (24-11-2026, aangescherpt 27-12-2026). Twee gevallen: de sitevlag `premium` uit (503 met
+// `{"feature": "premium"}`) en een catalogus die niet gepubliceerd is (404 of leeg). Dan is er niets te koop en is hier
+// niets van premium te zien: geen titel, geen uitleg, geen link. Een kapotte catalogus (503 zonder die sleutel) is iets
+// anders en houdt de gewone foutmelding.
+const NIET_BESCHIKBAAR = "This page is not available right now.";
+let nietBeschikbaar = false;
+
+async function premiumUit(res) {
+  if (res.status === 404) return true;
+  if (res.status !== 503) return false;
+  try {
+    const body = await res.clone().json();
+    return Boolean(body) && body.feature === "premium";
+  } catch (err) {
+    return false;
+  }
+}
+
+/** Verberg alles behalve de kop en de statusregel, zet de neutrale mededeling neer en haal de navigatielink weg. */
+function toonNietBeschikbaar() {
+  nietBeschikbaar = true;
+  const main = document.getElementById("pr-main");
+  if (main) {
+    for (const kind of main.children) {
+      if (kind.matches("h1.pr-title") || kind.id === "pr-status") continue;
+      kind.hidden = true;
+    }
+    const kop = main.querySelector("h1.pr-title");
+    if (kop) kop.textContent = "Not available";
+  }
+  document.title = "Bucky";
+  grid.replaceChildren();
+  say(NIET_BESCHIKBAAR);
+  const link = document.getElementById("premium-link");
+  if (link) (link.closest("li") || link).remove();
+}
+
+/**
+ * Wie al op de pagina is als premium uitgaat (of weer aangaat): elke minuut kijken we opnieuw, alleen in een zichtbaar
+ * tabblad. Uit: de mededeling; weer aan: de pagina laadt opnieuw. window.PREMIUM_HERCONTROLE_MS is er voor de test.
+ */
+function bewaakBeschikbaarheid() {
+  const elke = Number(window.PREMIUM_HERCONTROLE_MS) || 60000;
+  setInterval(async () => {
+    if (document.hidden) return;
+    try {
+      const res = await fetchMetDeadline(`${API_URL}/api/premium/tiers`, { credentials: "include" });
+      const uit = await premiumUit(res);
+      if (uit && !nietBeschikbaar) toonNietBeschikbaar();
+      else if (!uit && res.ok && nietBeschikbaar) location.reload();
+    } catch (err) {
+      /* even onbereikbaar: de stand blijft zoals hij was */
+    }
+  }, elke);
+}
+
 async function load() {
   let tiers = [];
   try {
     const res = await fetchMetDeadline(`${API_URL}/api/premium/tiers`, {
       credentials: "include",
     });
-    if (res.status === 404) {
-      say("Premium isn't open yet. Check back soon.");
+    if (await premiumUit(res)) {
+      toonNietBeschikbaar();
       return;
     }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -239,7 +295,7 @@ async function load() {
   tiers = tiers.filter((r) => !r || (r.kind !== "boost" && r.kind !== "cipher"));
 
   if (!tiers.length && !boosts.length && !cipher.length) {
-    say("Premium isn't open yet. Check back soon.");
+    toonNietBeschikbaar();
     return;
   }
 
@@ -488,3 +544,4 @@ function renderVergelijk(tiers, mine) {
 // Klaar met laden (gelukt of niet): de noot en de uitleg mogen erbij. Zie
 // premium.css "niets springt terwijl de tiers laden".
 load().finally(() => document.body.classList.remove("pr-laden"));
+bewaakBeschikbaarheid();

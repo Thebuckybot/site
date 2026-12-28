@@ -1,0 +1,708 @@
+/* =========================================================================
+   buckybot.app v3 ("Bold Editorial"): the shared layer of every v3 page.
+
+   Fonts, design tokens (light and dark), base rules, buttons, header, footer, the red
+   banner and the reveal. A page loads this file first and then its own stylesheet
+   (the homepage: v3-home.css). Change shared choices here, not in a page file.
+   v1 and v2 load nothing of this.
+
+   SIZE: on wide screens (>= 861 px) header, footer and banner keep the proportions of the
+   mockup: one design unit `--u` is 1/1024 of the page width (at most 1680 px). The width
+   comes from a container (body), not from vw, so a scrollbar pushes nothing out of view.
+   Light and dark hang on html[data-thema=...] (js/thema.js), never on a media query.
+   Fonts: Inter, local (fonts/), SIL Open Font License 1.1, see fonts/OFL-Inter.txt.
+
+   BREAKPOINTS (tests/test_v3_basis.py allows no others): below 600 is a phone, below 861 everything
+   stacks, from 981 the header menu is open, below 360 the smallest phones; 640, 1100 and 1200 are
+   for tables and grids of the page stylesheets.
+   ========================================================================= */
+
+/* ---- Letters, lokaal (geen verzoek naar Google) ------------------------- */
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400; font-display: swap; src: url("../fonts/inter-400.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 600; font-display: swap; src: url("../fonts/inter-600.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 800; font-display: swap; src: url("../fonts/inter-800.woff2") format("woff2"); }
+@font-face { font-family: "Inter Slant"; font-style: normal; font-weight: 400; font-display: swap; src: url("../fonts/inter-400.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: italic; font-weight: 800; font-display: swap; src: url("../fonts/inter-800-italic.woff2") format("woff2"); }
+
+/* ---- A. Gedeelde ontwerpkeuzes ------------------------------------------ */
+html.v3 {
+  /* maat (zie de kop): u = 1/1024 van de breedte, tu = gedempte tekstmaat */
+  --u: calc(min(100cqw, 1680px) / 1024);
+  --tu: calc((var(--u) + 1px) / 2);
+
+  /* kleur: het merk (uit het ontwerp gemeten) */
+  --accent: #DA0A1F;          /* vlakken, grote letters, knoppen (wit erop: 5,2:1) */
+  --accent-deep: #8A0A1E;
+  --accent-text: #C70D27;     /* rood als kleine tekst op licht (5,4:1 op crème) */
+  --accent-big: #DA0A1F;      /* grote rode cijfers */
+  --on-accent: #FFFFFF;
+
+  /* kleur: het thema (licht = crème tot roze) */
+  --bg: #FDEEE8;
+  --bg-2: #F9E2DB;
+  --ink: #111110;             /* koppen */
+  --text: #1E1C1B;            /* lopende tekst */
+  --muted: #3A3534;           /* bijtekst (11:1 op crème; het ontwerp zet het bijna zwart) */
+  --line: #B9B4B0;
+  --focus: #111110;
+  --glow: rgba(240, 70, 80, 0.20);
+  --btn-line: #2B2625;
+  --sun-a: #EF6168; --sun-b: #F9CFC9;
+  --cloud-shade: #E9A8A4; --cloud-top: #FFF6F2; --cloud-low: #F7D5CF;
+  --hole: #FBD9D4;
+  --bin: #E4121C;
+  --fog: rgba(250, 215, 208, .55);
+  --glow-1: rgba(255, 120, 125, .30);
+  --glow-2: rgba(255, 255, 255, .5);
+
+  /* de kaarten (glas): bijna dicht, zodat een kaart erachter niet als tweede vlak doorschijnt */
+  --glass-tint-a: rgba(251, 212, 206, .95);
+  --glass-tint-b: rgba(240, 150, 148, .95);
+  --glass-tint-c: rgba(240, 146, 145, .95);
+  --glass-tint-d: rgba(231, 184, 173, .95);
+  --glass-tint-e: rgba(236, 198, 187, .95);
+  --glass-rim: rgba(255, 255, 255, .95);
+  --glass-edge: rgba(255, 238, 234, .9);     /* de zijkant van het glas */
+  --glass-side: rgba(232, 118, 118, .55);    /* de schaduwkant daarvan */
+  --glass-glow: rgba(240, 24, 42, .5);       /* de gloed van de rode kaart */
+  --glass-shadow: rgba(190, 50, 60, .42);
+  --card-ic: #FFFFFF;
+  --card-pale-ink: #B00A20;
+  --card-chip: rgba(255, 255, 255, .9);      /* plaatje onder een kaarttitel op een breed aanraakscherm */
+  --card-chip-ink: #A0081C;
+  --card-ink: #1E1C1B;        /* kleine kaarttekst op het bleke glas (smal) */
+
+  /* de golven: voor, midden, achter */
+  --wave-line: #E8465A;
+  --foot-bg: #5E0A15;
+  --foot-bg-2: #570913;
+  --foot-bg-r: #740C1B;
+  --foot-wave: #B91729;
+  --foot-glow: #EE4650;
+  --foot-text: #F6E3E4;
+  --foot-line: #8B1D29;
+  --banner: linear-gradient(100deg, #5E0713 0%, #640A15 36%, #7A0C19 56%, #940F1E 70%, #B31B29 82%, #CB2030 100%);
+  --banner-low: rgba(208, 32, 48, .8);
+
+  /* vorm */
+  --radius-s: 8px;
+  --radius-m: 16px;
+  --radius-l: 28px;
+  --shadow-btn: 0 8px 20px rgba(218, 10, 31, 0.28);
+
+  /* letters */
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
+  --gutter: clamp(20px, 5vw, 40px);
+
+  /* ---- tokens for the other v3 pages (2a). Surfaces and status colours are sampled from the dashboard
+     mockup; every text pair is at least 4.5:1 and every dot or field border at least 3:1
+     (tests/test_v3_basis.py measures them, light and dark). ---- */
+
+  /* surfaces */
+  --surface: #FFF8F6;          /* cards and panels */
+  --surface-2: #FAEDEA;        /* search field, quiet fills */
+  --surface-raised: #FFFFFF;   /* dropdown, modal, toast */
+  --line-soft: #EDD8D5;        /* hairline around a surface (decoration only) */
+  --line-strong: #93807D;      /* a border that carries meaning (3:1) */
+  --scrim: rgba(20, 0, 5, .5);
+  --pill-active: #FBDFDC;      /* the current page in the header */
+
+  /* status: the plain colour is for a dot or an icon, -text for words, -bg for a soft fill */
+  --ok: #1C8A33;      --ok-text: #14692A;      --ok-bg: #E2F3E5;
+  --warn: #9A6108;    --warn-text: #7A4A00;    --warn-bg: #FEE5BD;
+  --danger: #C70D27;  --danger-text: #A5081E;  --danger-bg: #FDE0E0;
+  --info: #2B5DA8;    --info-text: #1F4A8A;    --info-bg: #E3ECFA;
+
+  /* type scale: rem plus a little viewport, so zoom keeps working */
+  --fs-display: clamp(2.5rem, 1rem + 6vw, 5.25rem);
+  --fs-h1: clamp(2rem, .9rem + 4vw, 3.5rem);
+  --fs-h2: clamp(1.375rem, 1rem + 1.4vw, 1.875rem);
+  --fs-h3: 1.125rem;
+  --fs-body: 1rem;
+  --fs-small: .875rem;
+  --fs-label: .8125rem;
+  --lh-tight: 1.05;
+  --lh-body: 1.5;
+  --ls-display: -.045em;
+  --ls-label: .04em;
+  --fw-regular: 400;
+  --fw-semi: 600;
+  --fw-bold: 800;
+
+  /* space (4 px base) and page width */
+  --space-1: 4px;  --space-2: 8px;  --space-3: 12px; --space-4: 16px;
+  --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 64px;
+  --page-max: 1200px;
+  --page-pad: var(--gutter);
+
+  /* shape and shadow */
+  --radius-pill: 999px;
+  --radius-card: var(--radius-m);
+  --shadow-card: 0 1px 2px rgba(80, 20, 25, .06), 0 10px 24px -16px rgba(80, 20, 25, .24);
+  --shadow-pop: 0 24px 50px -24px rgba(20, 0, 5, .45);
+  --shadow-inset: inset 0 1px 2px rgba(80, 20, 25, .08);
+
+  /* form fields */
+  --field-bg: #FFFFFF;
+  --field-line: #93807D;
+  --field-line-focus: var(--ink);
+  --field-placeholder: #655B59;
+  --field-invalid: var(--danger);
+
+  /* tables */
+  --row-hover: #FBE7E3;
+  --row-stripe: #FCF0ED;
+  --head-bg: #F9E2DB;
+
+  /* motion. Under reduced motion transitions are off (none), not merely short */
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 400ms;
+
+  /* layers */
+  --z-nav: 20;
+  --z-pop: 30;
+  --z-modal: 100;
+  --z-toast: 110;
+  --z-skip: 200;
+
+  /* touch target */
+  --hit: 44px;
+
+  /* the pale waves under a page header (the dashboard mockup) */
+  --wave-soft-1: #FBE3DF;
+  --wave-soft-2: #F7D2CE;
+  --wave-soft-3: #F9B4B3;
+  --wave-soft-4: #F58D93;
+  --wave-rim: #FFE9E6;         /* the thin light on top of a hill */
+  /* the waves at the bottom of the dashboard, also from that mockup: pale hills, and the red one in front (its crest, its
+     dark side and the lit ends) */
+  --wave-low-1: #F9D5D1;
+  --wave-low-2: #F8B4B3;
+  --wave-red: #D90B29;
+  --wave-red-deep: #A1061B;
+  --wave-red-lit: #D02138;
+  --art-shade: #3A0008;        /* the shadow under Bucky */
+  --art-lift: #C01A30;         /* the darkest a facet of the crystal gets */
+}
+
+html.v3[data-thema="donker"] {
+  --bg: #0C0909;
+  --bg-2: #1A080B;
+  --ink: #FFF4F1;
+  --text: #EADCD9;
+  --muted: #C9B3AF;
+  --line: #4A3235;
+  --focus: #FFFFFF;
+  --accent-text: #FF5468;     /* 6,4:1 op bijna zwart */
+  --accent-big: #FF3B50;      /* het merkrood haalt op donker maar 3,2:1 */
+  --glow: rgba(232, 16, 46, 0.26);
+  --btn-line: #E9DAD7;
+  --sun-a: #6A1520; --sun-b: #3A0C13;
+  --cloud-shade: #14080A; --cloud-top: #53202A; --cloud-low: #32121A;
+  --hole: #2A1215;
+  --bin: #FF5468;
+  --fog: rgba(120, 20, 34, .38);
+  --glow-1: rgba(232, 16, 46, .22);
+  --glow-2: rgba(232, 16, 46, .10);
+  --glass-tint-a: rgba(84, 22, 32, .96);
+  --glass-tint-b: rgba(122, 18, 34, .96);
+  --glass-tint-c: rgba(116, 16, 32, .96);
+  --glass-tint-d: rgba(92, 15, 28, .96);
+  --glass-tint-e: rgba(72, 14, 25, .96);
+  --glass-rim: rgba(255, 140, 150, .75);
+  --glass-edge: rgba(190, 58, 74, .8);
+  --glass-side: rgba(120, 14, 30, .8);
+  --glass-glow: rgba(240, 24, 48, .42);
+  --glass-shadow: rgba(0, 0, 0, .55);
+  --card-ic: #FFD9DD;
+  --card-pale-ink: #FFC2CA;   /* kaarttitel (smal): 2,9:1 met #FF8E9A, nu hoger */
+  --card-chip: rgba(22, 6, 9, .82);
+  --card-chip-ink: #FFE3E6;
+  --card-ink: #FFF4F1;        /* kaarttekst (smal): 4,1:1 met #EADCD9, nu hoger */
+  --wave-line: #FF5468;
+  --foot-bg: #3B050F;
+  --foot-bg-2: #2E040C;
+  --foot-bg-r: #4A0813;
+  --foot-wave: #6E0A1A;
+  --foot-glow: #8E1226;
+  --foot-text: #E7BEC3;
+  --foot-line: #5E1A24;
+  --banner: linear-gradient(100deg, #3F040D 0%, #560917 40%, #760D1D 68%, #A3182A 100%);
+  --banner-low: rgba(168, 20, 36, .7);
+  --surface: #161012;
+  --surface-2: #1F1518;
+  --surface-raised: #221719;
+  --line-soft: #3A2629;
+  --line-strong: #8A6E72;
+  --scrim: rgba(0, 0, 0, .66);
+  --pill-active: #3A121A;
+  --ok: #3FC15A;      --ok-text: #7FE095;      --ok-bg: #0F2A17;
+  --warn: #E0A23A;    --warn-text: #F5C876;    --warn-bg: #33230A;
+  --danger: #FF5468;  --danger-text: #FF8A96;  --danger-bg: #3A0D15;
+  --info: #6EA8FF;    --info-text: #A8CBFF;    --info-bg: #101F38;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, .4), 0 10px 24px -16px rgba(0, 0, 0, .7);
+  --shadow-pop: 0 24px 50px -24px rgba(0, 0, 0, .8);
+  --shadow-inset: inset 0 1px 2px rgba(0, 0, 0, .5);
+  --field-bg: #1F1518;
+  --field-line: #8A6E72;
+  --field-placeholder: #B39C99;
+  --row-hover: #24161A;
+  --row-stripe: #1A1113;
+  --head-bg: #221719;
+  --wave-soft-1: #1E0A0E;
+  --wave-soft-2: #2A0D13;
+  --wave-soft-3: #4A111C;
+  --wave-soft-4: #6B1624;
+  --wave-rim: #A2404F;
+  --wave-low-1: #4D1420;
+  --wave-low-2: #94303F;
+  --wave-red: #CB0D28;
+  --wave-red-deep: #8A0518;
+  --wave-red-lit: #C21F34;
+  --art-shade: #1C0004;
+  --art-lift: #2A0006;
+}
+
+/* ---- B. Basis ------------------------------------------------------------ */
+html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+.v3 *, .v3 *::before, .v3 *::after { box-sizing: border-box; }
+.v3 body {
+  margin: 0; font-family: var(--font); font-size: 15px; line-height: 1.5;
+  color: var(--text); overflow-x: hidden; container-type: inline-size;
+  background: linear-gradient(180deg, var(--bg) 0%, var(--bg) 55%, var(--bg-2) 100%);
+  background-color: var(--bg);
+}
+.v3 h1, .v3 h2, .v3 h3, .v3 p, .v3 ul, .v3 dl, .v3 dd { margin: 0; padding: 0; }
+.v3 ul { list-style: none; }
+.v3 a { color: inherit; text-decoration: none; }
+.v3 svg { display: block; }
+.v3 .wrap { width: 100%; max-width: calc(1024 * var(--u)); margin: 0 auto; padding: 0 calc(48 * var(--u)) 0 calc(54 * var(--u)); }
+.v3 .defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.v3 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.v3 .skip { position: absolute; left: 12px; top: -60px; z-index: var(--z-skip); padding: 10px 16px; border-radius: var(--radius-s); background: var(--ink); color: var(--bg); font-weight: 600; }
+.v3 .skip:focus { top: 12px; }
+.v3 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
+.v3 :focus:not(:focus-visible) { outline: none; }
+.v3 [hidden] { display: none !important; }
+
+/* ---- C. Knoppen ----------------------------------------------------------- */
+.v3 .btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 12px 20px;
+  border-radius: var(--radius-s); border: 1px solid transparent; font: 600 14px/1 var(--font);
+  cursor: pointer; white-space: nowrap; transition: transform .2s, box-shadow .2s, background-color .2s;
+}
+.v3 .btn:hover { transform: translateY(-2px); box-shadow: var(--shadow-btn); }
+.v3 .btn-red { background: var(--accent); color: var(--on-accent); }
+.v3 .btn-red:hover { background: #EA1429; }
+.v3 .btn-line { border-color: var(--btn-line); color: var(--ink); }
+.v3 .btn-white { background: #fff; color: #B00A20; }
+.v3 .banner :focus-visible, .v3 .foot :focus-visible { outline-color: #fff; }
+
+/* ---- D. Kop --------------------------------------------------------------- */
+.v3 .nav { position: relative; z-index: var(--z-nav); }
+.v3 .nav-bar { display: flex; align-items: center; justify-content: space-between; gap: 24px; height: 64px; }
+.v3 .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 23px; letter-spacing: -.04em; color: var(--ink); }
+.v3 .brand-mark { width: 26px; height: 34px; }
+.v3 .nav-menu { display: none; }
+.v3 .nav-links { display: flex; gap: 34px; font-weight: 600; font-size: 14px; color: var(--ink); }
+.v3 .nav-links a, .v3 .nav-login { padding: 8px 2px; border-bottom: 2px solid transparent; transition: border-color .2s, color .2s; }
+.v3 .nav-links a:hover, .v3 .nav-login:hover { border-bottom-color: var(--accent); }
+.v3 .nav-right { display: flex; align-items: center; gap: 14px; font-weight: 600; font-size: 14px; color: var(--ink); }
+.v3 .nav-login { display: none; }
+.v3 .btn-nav { display: none; }
+.v3 .thema-knop { --thema-knop-kleur: var(--ink); --thema-knop-rand: var(--line); --thema-knop-focus: var(--focus); }
+.v3 .nav-toggle { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; }
+.v3 .bars { display: grid; gap: 4px; }
+.v3 .bars i { display: block; width: 18px; height: 2px; background: currentColor; border-radius: 2px; transition: transform .2s, opacity .2s; }
+.v3 .nav.is-open .bars i:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+.v3 .nav.is-open .bars i:nth-child(2) { opacity: 0; }
+.v3 .nav.is-open .bars i:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+/* smal: het menu klapt onder de kop uit */
+.v3 .nav.is-open .nav-menu {
+  display: block; position: absolute; left: var(--gutter); right: var(--gutter); top: 100%;
+  padding: 10px 20px 16px; border: 1px solid var(--line); border-radius: var(--radius-m);
+  background: var(--bg); box-shadow: 0 24px 50px -24px rgba(20, 0, 5, .45);
+}
+.v3 .nav.is-open .nav-links { flex-direction: column; gap: 0; }
+.v3 .nav.is-open .nav-links a, .v3 .nav-sheet-extra a { display: block; padding: 13px 2px; border-bottom: 1px solid var(--line); font-weight: 600; color: var(--ink); }
+/* geen losse lijn onder het laatste zichtbare item (Dashboard is uitgelogd verborgen): de lijn staat tussen twee items */
+.v3 .nav-sheet-extra a { border-bottom: 0; }
+.v3 .nav-sheet-extra a:not([hidden]) ~ a:not([hidden]) { border-top: 1px solid var(--line); }
+
+/* breathing (Bucky in the hero and in the banner) and the shade cut out of a render */
+.v3 .breathe { position: relative; width: 100%; height: 100%; }
+.v3 .sh { display: none; position: absolute; inset: 0; pointer-events: none; -webkit-mask: var(--mask) center / contain no-repeat; mask: var(--mask) center / contain no-repeat; }
+.v3 .sh.is-masked { display: block; }
+.v3 .breathe { transform-origin: 50% 96%; animation: breathe 5.5s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.014, 1.022); } }
+
+/* waves: the paths stand in the HTML; the footer wave is used on every page */
+.v3 .wave { display: block; width: 100%; overflow: visible; }
+.v3 .wave path { transition: none; }
+.v3 .wave-foot .w-back { fill: url(#wvFootBack); }
+.v3 .wave-foot .w-mid { fill: url(#wvFootMid); }
+.v3 .wave-foot .w-front { fill: url(#wvFootFront); }
+
+/* ---- I. De rode banner ------------------------------------------------------
+   Een blok met drie lagen: de achtergrond (.banner-bg, afgerond en afgesneden), het beeld (.banner-art: Bucky, kristallen en
+   de punt van de sokkel; alles wordt langs de afgeronde rand van het blok afgesneden, ook Bucky's kop, zoals in het ontwerp) en de tekst. Bucky is gespiegeld
+   zodat hij naar de tekst en de knop kijkt. Alleen het beeld is gespiegeld (.flip); de originele highlight zit linksboven en
+   komt zo rechtsboven te staan, dus twee schaduwkopieen (zelfde render, gemaskeerd) dempen die en zetten het licht weer
+   linksboven. De hele banner is klikbaar via de knop (uitgerekte ::after): een link in de HTML, een grote klikvlak. */
+.v3 .banner { position: relative; isolation: isolate; display: block; border-radius: var(--radius-l); color: #fff; box-shadow: 0 26px 50px -30px rgba(138, 10, 30, .7); transition: box-shadow .3s; }
+.v3 .banner:hover { box-shadow: 0 30px 56px -28px rgba(138, 10, 30, .85); }
+/* naar onderen loopt het rood op, het lichtst onder de tekst; de hoeken blijven donker */
+.v3 .banner-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; background: radial-gradient(38% 78% at 50% 118%, var(--banner-low), transparent), var(--banner); }
+.v3 .banner-bg::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(34% 70% at 96% 2%, rgba(255, 150, 160, .16), transparent 72%); }
+.v3 .banner-swoosh { position: absolute; right: 0; bottom: 0; width: 58%; height: 100%; overflow: visible; pointer-events: none; }
+.v3 .banner-art { position: absolute; inset: 0; pointer-events: none; }
+.v3 .b-bucky { position: absolute; }
+.v3 .b-bucky .flip { position: relative; transform: scaleX(-1); }
+.v3 .b-bucky picture, .v3 .b-bucky img { display: block; width: 100%; height: auto; }
+/* in de banner ademt Bucky kleiner: zijn kruin staat vlak onder de bovenrand en mag daar niet tegenaan komen */
+.v3 .b-bucky .breathe { height: auto; transform-origin: 50% 100%; animation-name: breathe-banner; }
+@keyframes breathe-banner { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.008, 1.012); } }
+/* alleen een zachte schaduw aan de kant van de donkere hoek (het beeld is gespiegeld: 100% is hier links op het scherm) */
+.v3 .sh-banner { background: radial-gradient(ellipse 60% 70% at 100% 86%, rgba(70, 0, 12, .42), transparent 72%); }
+.v3 .b-slab { position: absolute; }
+.v3 .b-gem { position: absolute; }
+.v3 .banner-body { position: static; }
+.v3 .banner h2 { font-weight: 800; letter-spacing: -.02em; }
+.v3 .banner p { color: #FFE2E5; }
+.v3 .banner .btn-white { position: static; }
+.v3 .banner .btn-white::after { content: ""; position: absolute; inset: 0; border-radius: inherit; cursor: pointer; }
+.v3 .banner .btn-white:hover { transform: none; background: #FFF1F2; box-shadow: 0 10px 24px rgba(60, 0, 10, .35); }
+.v3 .banner:hover .btn-white { background: #FFF1F2; box-shadow: 0 10px 24px rgba(60, 0, 10, .35); }
+.v3 .banner:hover .b-bucky .breathe { animation-duration: 3.2s; }
+.v3 .banner .btn-white:focus-visible { outline: 3px solid #fff; outline-offset: 4px; box-shadow: 0 0 0 7px rgba(255, 255, 255, .28); }
+.v3 .banner .btn-white:focus-visible::after { display: none; }
+
+/* ---- J. Voet ------------------------------------------------------------------ */
+.v3 .foot { position: relative; color: #fff; }
+.v3 .foot::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; top: calc(60 * var(--u)); background: linear-gradient(90deg, rgba(0, 0, 0, 0) 40%, var(--foot-bg-r) 100%), linear-gradient(180deg, var(--foot-bg) 0%, var(--foot-bg-2) 100%); }
+.v3 .wave-foot { position: absolute; left: 0; top: 0; z-index: 0; height: calc(64 * var(--u)); }
+.v3 .foot .wrap { position: relative; z-index: 1; }
+.v3 .fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
+.v3 .fcol-brand { grid-column: 1 / -1; }
+.v3 .fb { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: -.04em; }
+.v3 .fb svg { width: 26px; height: 34px; }
+.v3 .tag { color: var(--foot-text); }
+.v3 .soc { display: inline-grid; place-items: center; width: 44px; height: 44px; color: #fff; }
+.v3 .soc:hover { color: var(--foot-text); }
+.v3 .fh { font-weight: 700; color: #fff; }
+.v3 .fgrid li a { display: inline-block; color: var(--foot-text); }
+.v3 .fgrid li a:hover, .v3 .flegal a:hover { color: #fff; text-decoration: underline; }
+.v3 .fbot { display: flex; flex-wrap: wrap; justify-content: space-between; color: var(--foot-text); }
+.v3 .flegal { display: flex; flex-wrap: wrap; }
+.v3 .flegal a { display: inline-block; }
+
+/* ---- K2. Onthulling bij het scrollen (alleen wat onder de vouw staat) -------- */
+.v3 .reveal-pre { opacity: 0; transform: translateY(26px); }
+.v3 .reveal-pre.is-in { opacity: 1; transform: none; transition: opacity .8s ease, transform .8s cubic-bezier(.2, .8, .2, 1); }
+
+/* =========================================================================
+   L. WIDE (>= 861 px): the fixed proportions of the mockup
+   ========================================================================= */
+@media (min-width: 861px) {
+  .v3 .nav-bar { height: calc(60 * var(--u)); gap: 0; }
+  .v3 .brand { gap: calc(8 * var(--u)); font-size: calc(22.5 * var(--u)); }
+  .v3 .brand-mark { width: calc(27 * var(--u)); height: calc(35 * var(--u)); }
+  .v3 .nav-links { gap: calc(40 * var(--u)); font-size: max(12px, calc(13.5 * var(--tu))); letter-spacing: -.015em; }
+  .v3 .nav-right { gap: calc(22 * var(--u)); font-size: max(12px, calc(13.5 * var(--tu))); letter-spacing: -.015em; }
+  .v3 .nav-right .thema-knop { margin-right: calc(-9 * var(--u)); }
+  .v3 .btn { min-height: 0; }
+  .v3 .btn { height: calc(36 * var(--u)); padding: 0 calc(20 * var(--u)); border-radius: calc(8 * var(--u)); font-size: max(12px, calc(13.5 * var(--tu))); gap: calc(7 * var(--u)); }
+  .v3 .btn-nav { height: calc(33 * var(--u)); padding: 0 calc(12 * var(--u)); border-radius: calc(7 * var(--u)); font-size: max(12px, calc(13 * var(--tu))); min-width: calc(119 * var(--u)); }
+
+  /* banner: 1075 -> 1268 */
+  .v3 .cta { padding: calc(15 * var(--u)) 0 0; }
+  .v3 .cta .wrap { padding: 0 calc(33 * var(--u)); }
+  .v3 .banner { height: calc(190 * var(--u)); border-radius: calc(28 * var(--u)); }
+  .v3 .banner-art { clip-path: inset(0 round calc(28 * var(--u))); }
+  /* Bucky staat binnen het vak (kop 10 onder de bovenrand), zoals in het ontwerp; de sokkel ligt laag voor hem */
+  .v3 .b-bucky { left: calc(39 * var(--u)); top: calc(4 * var(--u)); width: min(calc(273 * var(--u)), 448px); }
+  .v3 .b-slab { left: calc(6 * var(--u)); bottom: 0; width: calc(360 * var(--u)); height: calc(52 * var(--u)); }
+  .v3 .b-gem1 { left: calc(299 * var(--u)); top: calc(15 * var(--u)); width: calc(28 * var(--u)); height: calc(47 * var(--u)); }
+  .v3 .b-gem2 { left: calc(22 * var(--u)); top: calc(57 * var(--u)); width: calc(43 * var(--u)); height: calc(71 * var(--u)); }
+  .v3 .b-gem3 { left: calc(332 * var(--u)); top: calc(85 * var(--u)); width: calc(25 * var(--u)); height: calc(40 * var(--u)); }
+  .v3 .banner-body { padding: calc(18 * var(--u)) 0 0 calc(382 * var(--u)); }
+  .v3 .banner h2 { margin-bottom: calc(7 * var(--u)); font-size: calc(31 * var(--u)); line-height: .98; letter-spacing: -.012em; }
+  .v3 .banner p { max-width: calc(260 * var(--u)); margin-bottom: calc(11 * var(--u)); font-size: calc(14.5 * var(--tu)); line-height: 1.3; }
+  .v3 .btn-white { width: calc(153 * var(--u)); height: calc(34 * var(--u)); }
+
+  /* voet: begint op y = 1283 (de golf), inhoud vanaf 1348 */
+  .v3 .foot { margin-top: calc(18 * var(--u)); padding-top: calc(64 * var(--u)); }
+  .v3 .fgrid { grid-template-columns: calc(240 * var(--u)) calc(218 * var(--u)) calc(175 * var(--u)) 1fr; gap: 0; padding: 0 0 calc(23 * var(--u)); border-bottom: 1px solid var(--foot-line); }
+  .v3 .fcol-brand { grid-column: auto; padding-left: calc(9 * var(--u)); margin-top: calc(-5 * var(--u)); }
+  .v3 .fgrid > nav { padding-top: calc(3 * var(--u)); }
+  .v3 .fb { margin-bottom: calc(8 * var(--u)); gap: calc(8 * var(--u)); font-size: calc(24 * var(--u)); }
+  .v3 .fb svg { width: calc(28 * var(--u)); height: calc(36 * var(--u)); }
+  .v3 .tag { font-size: max(12px, calc(13.5 * var(--tu))); }
+  .v3 .soc { width: calc(32 * var(--u)); height: calc(32 * var(--u)); margin: calc(14 * var(--u)) 0 0 calc(-6 * var(--u)); }
+  .v3 .soc svg { width: calc(22 * var(--u)); height: calc(22 * var(--u)); }
+  .v3 .fgrid > nav:nth-child(2) { position: relative; padding-left: calc(57 * var(--u)); }
+  .v3 .fgrid > nav:nth-child(2)::before { content: ""; position: absolute; left: 0; top: 0; width: 1px; height: calc(93 * var(--u)); background: var(--foot-line); }
+  .v3 .fh { margin-bottom: calc(4 * var(--u)); font-size: calc(13.5 * var(--tu)); letter-spacing: -.015em; }
+  /* de regelhoogte staat op de li: anders bepaalt de regelhoogte van de pagina (22,5 px) de afstand tussen de links */
+  .v3 .fgrid li { font-size: max(12px, calc(12.5 * var(--tu))); line-height: 1.2; letter-spacing: -.012em; }
+  .v3 .fgrid li a { padding: calc(1.7 * var(--u)) 0; }
+  .v3 .fbot { align-items: center; padding: calc(13 * var(--u)) 0 calc(18 * var(--u)); font-size: max(12px, calc(12.5 * var(--tu))); }
+  .v3 .flegal { gap: 0 calc(30 * var(--u)); }
+  .v3 .flegal a { padding: calc(4 * var(--u)) 0; }
+}
+
+/* =========================================================================
+   M. NARROW (< 861 px): everything stacked
+   ========================================================================= */
+@media (max-width: 860px) {
+  .v3 .wrap { padding: 0 var(--gutter); }
+  .v3 .nav-bar { height: 64px; }
+  .v3 .skip { display: flex; align-items: center; min-height: 44px; }
+  .v3 .brand { min-height: 44px; }
+  .v3 .thema-knop { --thema-knop-maat: 44px; }
+  .v3 .cta { padding: 32px 0 0; }
+  .v3 .banner { display: grid; grid-template-columns: 1fr; margin-top: 34px; }
+  .v3 .banner-art { position: relative; inset: auto; height: 212px; clip-path: inset(0 round 28px 28px 0 0); }
+  /* Bucky past heel in het vak (224 breed = 187 hoog, plus ademen) en staat op een zachte schaduw */
+  .v3 .b-bucky { left: 50%; top: 8px; width: 224px; margin-left: -112px; }
+  .v3 .b-bucky::before { content: ""; position: absolute; left: 2%; right: 2%; bottom: -13px; height: 32px; border-radius: 50%; background: radial-gradient(closest-side, rgba(28, 0, 5, .78), rgba(28, 0, 5, .42) 58%, transparent); }
+  .v3 .b-slab { display: none; }
+  .v3 .b-gem1 { left: calc(50% + 118px); top: 14px; width: 24px; height: 40px; }
+  .v3 .b-gem2 { left: calc(50% - 158px); top: 56px; width: 32px; height: 54px; }
+  .v3 .b-gem3 { left: calc(50% + 134px); top: 96px; width: 16px; height: 27px; }
+  .v3 .banner-body { padding: 8px 24px 28px; }
+  .v3 .banner h2 { margin-bottom: 10px; font-size: clamp(23px, 7.2vw, 40px); line-height: 1; }
+  .v3 .banner p { max-width: 320px; margin-bottom: 20px; font-size: 16px; }
+  .v3 .banner-swoosh { width: 100%; opacity: .26; }
+  /* de lichte gloed rechtsboven blijft bij het beeld; onder de tekst blijft het vlak donker genoeg (witte tekst, 4,5:1 of beter) */
+  .v3 .banner-bg::after { background: radial-gradient(70% 34% at 92% 0%, rgba(255, 170, 178, .34), transparent 74%); }
+  .v3 .banner p { color: #fff; }
+  .v3 .btn-white { height: 46px; }
+  .v3 .foot { margin-top: 56px; padding-top: calc(64 * var(--u)); }
+  .v3 .foot::before { top: calc(56 * var(--u)); }
+  .v3 .fgrid { padding: 26px 0 30px; border-bottom: 1px solid var(--foot-line); }
+  .v3 .fb { min-height: 44px; margin-bottom: 4px; font-size: 24px; }
+  .v3 .tag { font-size: 14px; }
+  .v3 .soc { margin: 12px 0 0 -10px; }
+  .v3 .fh { margin-bottom: 10px; font-size: 14px; }
+  .v3 .fgrid li a { display: inline-flex; align-items: center; min-height: 44px; padding: 0; font-size: 13px; }
+  .v3 .fbot { align-items: center; gap: 10px 26px; padding: 22px 0 30px; font-size: 12.5px; }
+  .v3 .flegal { gap: 0 24px; }
+  .v3 .flegal a { display: inline-flex; align-items: center; min-height: 44px; padding: 0; }
+}
+/* TABLET (600 tot 860 px): zoals in de blauwdruk staat Bucky naast de tekst en heeft de voet vier kolommen */
+@media (min-width: 600px) and (max-width: 860px) {
+  .v3 .banner { grid-template-columns: 43% 1fr; align-items: center; min-height: clamp(214px, 32cqw, 268px); }
+  .v3 .banner-art { position: absolute; inset: 0; height: auto; clip-path: inset(0 round 28px); }
+  .v3 .b-bucky { left: 5%; top: auto; bottom: 20px; width: 34%; margin-left: 0; }
+  .v3 .b-gem1 { left: 37.6%; top: 12%; width: 21px; height: 35px; }
+  .v3 .b-gem2 { left: 2%; top: 30%; width: 28px; height: 47px; }
+  .v3 .b-gem3 { left: 39.3%; top: 50%; width: 13px; height: 22px; }
+  .v3 .banner-body { grid-column: 2; padding: 22px 16px 24px 0; }
+  .v3 .banner h2 { font-size: clamp(25px, 4.5cqw, 37px); }
+  .v3 .banner p { margin-bottom: 16px; }
+  /* laag en rechts, zodat de lichtstreep onder de tekst door loopt en niet erdoorheen */
+  .v3 .banner-swoosh { width: 46%; height: 52%; opacity: 1; }
+  .v3 .banner-bg::after { background: none; }
+  .v3 .fgrid { grid-template-columns: 1.55fr 1fr 1.25fr 1fr; gap: 0 18px; padding: 14px 0 20px; }
+  .v3 .fcol-brand { grid-column: auto; }
+  .v3 .fgrid > nav { padding-top: 13px; }
+  .v3 .fh { margin-bottom: 6px; }
+  .v3 .soc { margin-top: 6px; }
+  .v3 .fbot { padding: 12px 0 18px; }
+}
+/* met een muis hoeven de links niet 44 px hoog te zijn */
+@media (min-width: 600px) and (max-width: 860px) and (hover: hover) and (pointer: fine) {
+  .v3 .fgrid li a, .v3 .flegal a { min-height: 28px; }
+}
+/* Smalste telefoons (320 tot 359 px) */
+@media (max-width: 359px) {
+  .v3 .banner-body { padding: 8px 20px 28px; }
+}
+@media (min-width: 981px) {
+  .v3 .nav-menu { display: block; }
+  .v3 .nav-toggle { display: none; }
+  .v3 .nav-login { display: inline-block; }
+  .v3 .btn-nav { display: inline-flex; }
+  .v3 .nav-sheet-extra { display: none; }
+  /* de vier links beginnen waar ze in het ontwerp beginnen (x = 299 op 1024) */
+  .v3 .nav-bar { display: grid; grid-template-columns: minmax(auto, calc(245 * var(--u))) 1fr auto; }
+  .v3 .nav-menu { justify-self: start; }
+  /* elke link op zijn plek uit het ontwerp: x = 299, 390, 472 en 593 op 1024 */
+  .v3 .nav-links { gap: 0; }
+  .v3 .nav-links li:nth-child(1) { width: calc(91 * var(--u)); }
+  .v3 .nav-links li:nth-child(2) { width: calc(82 * var(--u)); }
+  .v3 .nav-links li:nth-child(3) { width: calc(121 * var(--u)); }
+}
+/* touch screen in the wide layout (iPad): everything you tap is at least 44 px high */
+@media (min-width: 861px) and (pointer: coarse) {
+  .v3 .brand, .v3 .nav-links a, .v3 .nav-login, .v3 .fgrid li a, .v3 .flegal a, .v3 .fb { display: inline-flex; align-items: center; min-height: 44px; }
+  .v3 .btn, .v3 .btn-nav, .v3 .btn-white { min-height: 44px; }
+  .v3 .nav-login { justify-content: center; min-width: 44px; }
+  .v3 .thema-knop { --thema-knop-maat: 44px; }
+  .v3 .soc { width: 44px; height: 44px; }
+  .v3 .fgrid li a { padding: 0; }
+  .v3 .fgrid > nav:nth-child(2)::before { height: 100%; }
+  /* De banner heeft een vaste ontwerphoogte en een knop erin: een knop van 44 px past daar niet altijd in, dus hij groeit
+     hier mee. (Het features-blok groeit in elke brede opmaak al mee met zijn tekst.) */
+  .v3 .banner { height: auto; min-height: calc(190 * var(--u)); }
+  .v3 .banner-body { padding-bottom: calc(14 * var(--u)); }
+}
+
+/* ---- N. Beweging: wie dat liever niet heeft, krijgt alles stil en klaar ------- */
+@media (prefers-reduced-motion: reduce) {
+  .v3 *, .v3 *::before, .v3 *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  html.v3 { scroll-behavior: auto; }   /* de regel hierboven raakt html zelf niet (html.v3 is geen kind van .v3) */
+  .v3 .reveal-pre { opacity: 1; transform: none; }
+}
+
+/* ---- O. Wave colours of the footer (dark overrides them with variables) ---- */
+.v3 .wfb1 { stop-color: var(--wfb1, #E2283B); }
+.v3 .wfb2 { stop-color: var(--wfb2, #FBCDC7); }
+.v3 .wfm1 { stop-color: var(--wfm1, #A81226); }
+.v3 .wfm2 { stop-color: var(--wfm2, #DB2C3D); }
+/* hetzelfde verloop als het vlak eronder (.foot::before), anders zie je rechts een naad */
+.v3 .wff1 { stop-color: var(--foot-bg); }
+.v3 .wff2 { stop-color: var(--foot-bg-r); }
+html.v3[data-thema="donker"] {
+  --wfb1: #A3182A; --wfb2: #C4525C; --wfm1: #6E0C1B; --wfm2: #9A1A2C;
+}
+
+/* =========================================================================
+   P. COMPONENTS (step 2a), for the v3 pages that follow. Prefix ui-, so nothing meets a homepage class.
+   Colours come from tokens only (tests/test_v3_basis.py). Sizes are in rem, not in design units: these
+   pages hold text and forms, and zoom must work. Every control is at least --hit (44 px) high.
+   Shown together in tests/v3_componenten.html.
+   ========================================================================= */
+.v3 .ui-page { width: 100%; max-width: var(--page-max); margin: 0 auto; padding: 0 var(--page-pad); }
+.v3 .ui-section { padding: var(--space-6) 0; }
+.v3 .ui-section > .ui-h2 { margin-bottom: var(--space-4); }
+.v3 .ui-stack { display: grid; gap: var(--space-4); justify-items: start; }
+.v3 .ui-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+
+/* buttons outside the homepage: fixed sizes instead of the design units of the mockup */
+.v3 .btn.btn--page { height: auto; min-height: var(--hit); padding: var(--space-3) var(--space-5); border-radius: var(--radius-pill); font-size: var(--fs-small); gap: var(--space-2); width: auto; }
+.v3 button.btn-line { background: transparent; }
+.v3 .btn:disabled { opacity: .55; cursor: default; transform: none; box-shadow: none; }
+.v3 .ui-icon-btn { display: inline-grid; place-items: center; flex: none; width: var(--hit); height: var(--hit); padding: 0; border: 1px solid var(--line-soft); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); cursor: pointer; font: inherit; box-shadow: var(--shadow-card); }
+.v3 .ui-icon-btn:disabled { opacity: .55; cursor: default; }
+.v3 .ui-icon-btn svg, .v3 .ui-search svg, .v3 .ui-arrow { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* page header: eyebrow, display, lead, optional art and a soft wave (both decoration) */
+.v3 .ui-pagehead { position: relative; overflow: hidden; padding: var(--space-6) 0 var(--space-7); }
+.v3 .ui-pagehead .ui-page { position: relative; z-index: 1; display: grid; gap: var(--space-4); }
+.v3 .ui-eyebrow { font-size: var(--fs-label); font-weight: var(--fw-bold); letter-spacing: var(--ls-label); text-transform: uppercase; color: var(--accent-text); }
+.v3 .ui-display { margin: var(--space-2) 0 var(--space-3); font-size: var(--fs-display); line-height: var(--lh-tight); letter-spacing: var(--ls-display); font-weight: var(--fw-bold); color: var(--ink); }
+.v3 .ui-display em { font-style: normal; color: var(--accent); }
+.v3 .ui-lead { max-width: 46ch; font-size: var(--fs-body); line-height: var(--lh-body); color: var(--muted); }
+.v3 .ui-pagehead-art { justify-self: center; max-width: 320px; width: 100%; height: auto; }
+.v3 .ui-pagehead-wave { position: absolute; left: 0; bottom: 0; width: 100%; height: 45%; z-index: 0; pointer-events: none; }
+.v3 .ui-pagehead-wave .a { fill: var(--wave-soft-1); }
+.v3 .ui-pagehead-wave .b { fill: var(--wave-soft-2); opacity: .5; }
+.v3 .ui-h2 { font-size: var(--fs-h2); line-height: 1.2; letter-spacing: -.02em; font-weight: var(--fw-bold); color: var(--ink); }
+.v3 .ui-h3 { font-size: var(--fs-h3); line-height: 1.3; font-weight: var(--fw-bold); color: var(--ink); }
+
+/* cards: flat, or one link as a whole (the name is its text, the arrow is decoration) */
+.v3 .ui-card { display: block; min-width: 0; padding: var(--space-5); border: 1px solid var(--line-soft); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-card); color: var(--text); }
+.v3 a.ui-card { display: flex; align-items: center; gap: var(--space-4); min-height: 72px; transition: transform var(--dur-2) var(--ease), border-color var(--dur-2); }
+.v3 a.ui-card:hover { transform: translateY(-2px); border-color: var(--line-strong); }
+.v3 .ui-card-main { display: block; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.v3 .ui-card-title { display: block; font-weight: var(--fw-bold); color: var(--ink); }
+.v3 .ui-card-sub { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-small); color: var(--muted); }
+.v3 .ui-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--ok); }
+.v3 .ui-avatar { display: grid; place-items: center; flex: none; width: 56px; height: 56px; border-radius: 50%; object-fit: cover; background: var(--surface-2); color: var(--ink); font-weight: var(--fw-bold); }
+
+/* lists of cards: a real <ul> */
+.v3 .ui-list, .v3 .ui-grid { display: grid; gap: var(--space-4); width: 100%; }
+.v3 .ui-grid { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 861px) { .v3 .ui-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .v3 .ui-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* server picker toolbar: search, count, refresh, add */
+.v3 .ui-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
+.v3 .ui-toolbar .ui-search { flex: 1 1 16rem; }
+.v3 .ui-count { font-size: var(--fs-small); color: var(--muted); }
+.v3 .ui-search { display: flex; align-items: center; min-width: 0; gap: var(--space-3); min-height: var(--hit); padding: 0 var(--space-4); border: 1px solid var(--field-line); border-radius: var(--radius-pill); background: var(--field-bg); box-shadow: var(--shadow-inset); color: var(--text); }
+.v3 .ui-search:focus-within { border-color: var(--field-line-focus); outline: 3px solid var(--focus); outline-offset: 2px; }
+.v3 .ui-search input { flex: 1; min-width: 0; min-height: var(--hit); border: 0; background: transparent; font: inherit; font-size: var(--fs-body); color: var(--text); }
+.v3 .ui-search input:focus-visible { outline: none; }
+.v3 input::placeholder, .v3 textarea::placeholder { color: var(--field-placeholder); opacity: 1; }
+
+/* profile card */
+.v3 .ui-profile { display: grid; gap: var(--space-4); }
+.v3 .ui-profile-body { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
+.v3 .ui-profile-name { display: block; font-weight: var(--fw-bold); color: var(--ink); overflow-wrap: anywhere; }
+
+/* user menu: a button with aria-expanded and a list (v3/js/v3-componenten.js) */
+.v3 .ui-usermenu { position: relative; display: inline-block; }
+.v3 .ui-usermenu-btn { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--hit); padding: var(--space-1) var(--space-4) var(--space-1) var(--space-2); border: 1px solid var(--line-soft); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-small); font-weight: var(--fw-semi); cursor: pointer; }
+.v3 .ui-usermenu-btn .ui-avatar { width: 32px; height: 32px; }
+.v3 .ui-usermenu-panel { position: absolute; right: 0; top: calc(100% + var(--space-2)); z-index: var(--z-pop); min-width: 14rem; max-width: calc(100vw - 2 * var(--space-4)); padding: var(--space-2); border: 1px solid var(--line-soft); border-radius: var(--radius-card); background: var(--surface-raised); box-shadow: var(--shadow-pop); }
+.v3 .ui-usermenu-panel a, .v3 .ui-usermenu-panel button { display: flex; align-items: center; width: 100%; min-height: var(--hit); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-s); background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-small); text-align: left; cursor: pointer; }
+.v3 .ui-usermenu-panel a:hover, .v3 .ui-usermenu-panel button:hover { background: var(--row-hover); }
+
+/* form fields, select, switch */
+.v3 .ui-field { display: grid; gap: var(--space-2); width: 100%; max-width: 28rem; }
+.v3 .ui-label { font-size: var(--fs-small); font-weight: var(--fw-semi); color: var(--ink); }
+.v3 .ui-input, .v3 .ui-select { width: 100%; min-height: var(--hit); padding: var(--space-2) var(--space-3); border: 1px solid var(--field-line); border-radius: var(--radius-s); background: var(--field-bg); color: var(--text); font: inherit; font-size: var(--fs-body); }
+.v3 .ui-input[aria-invalid="true"] { border-color: var(--field-invalid); border-width: 2px; }
+.v3 .ui-field-error { font-size: var(--fs-small); color: var(--danger-text); }
+.v3 .ui-switch { display: inline-flex; align-items: center; gap: var(--space-3); min-height: var(--hit); cursor: pointer; font-size: var(--fs-small); color: var(--ink); }
+.v3 .ui-switch input { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 46px; height: 26px; margin: 0; border: 2px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--field-bg); cursor: pointer; }
+.v3 .ui-switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--line-strong); transition: transform var(--dur-2) var(--ease); }
+.v3 .ui-switch input:checked { border-color: var(--accent); background: var(--accent); }
+.v3 .ui-switch input:checked::after { transform: translateX(20px); background: var(--on-accent); }
+
+/* table: below 640 each row stacks and every cell names itself (data-label) */
+.v3 .ui-table { width: 100%; border-collapse: collapse; font-size: var(--fs-small); background: var(--surface); }
+.v3 .ui-table caption { text-align: left; padding-bottom: var(--space-2); color: var(--muted); }
+.v3 .ui-table th, .v3 .ui-table td { padding: var(--space-3) var(--space-4); text-align: left; vertical-align: top; border-bottom: 1px solid var(--line-soft); overflow-wrap: anywhere; }
+.v3 .ui-table thead th { background: var(--head-bg); color: var(--ink); }
+.v3 .ui-table tbody tr:nth-child(even) { background: var(--row-stripe); }
+.v3 .ui-table tbody tr:hover { background: var(--row-hover); }
+@media (max-width: 639px) {
+  .v3 .ui-table, .v3 .ui-table caption, .v3 .ui-table tbody, .v3 .ui-table tr, .v3 .ui-table tbody th, .v3 .ui-table td { display: block; }
+  .v3 .ui-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .v3 .ui-table tr { padding: var(--space-2) 0; border-bottom: 1px solid var(--line-soft); }
+  .v3 .ui-table th, .v3 .ui-table td { border-bottom: 0; padding: var(--space-1) var(--space-4); }
+  .v3 .ui-table td::before { content: attr(data-label) ": "; font-weight: var(--fw-semi); color: var(--ink); }
+}
+
+/* badge and chip: always words, never colour alone */
+.v3 .ui-badge { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); background: var(--surface-2); color: var(--ink); font-size: var(--fs-label); font-weight: var(--fw-semi); }
+.v3 .ui-badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.v3 .ui-badge--ok { background: var(--ok-bg); color: var(--ok-text); }
+.v3 .ui-badge--warn { background: var(--warn-bg); color: var(--warn-text); }
+.v3 .ui-badge--danger { background: var(--danger-bg); color: var(--danger-text); }
+.v3 .ui-badge--info { background: var(--info-bg); color: var(--info-text); }
+.v3 .ui-chip { display: inline-flex; align-items: center; min-height: var(--hit); padding: 0 var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-small); cursor: pointer; }
+.v3 .ui-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--pill-active); color: var(--accent-text); font-weight: var(--fw-semi); }
+
+/* skeleton: static under reduced motion (the rule for every animation at the top of the file) */
+.v3 .ui-skeleton { display: block; min-height: 72px; border-radius: var(--radius-card); background: var(--line-soft); animation: ui-pulse 1.4s ease-in-out infinite; }
+@keyframes ui-pulse { 50% { opacity: .55; } }
+
+/* empty state and inline error */
+.v3 .ui-empty { display: grid; justify-items: center; gap: var(--space-3); padding: var(--space-7) var(--space-5); border: 1px dashed var(--line-strong); border-radius: var(--radius-card); text-align: center; color: var(--muted); }
+.v3 .ui-error { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4) var(--space-5); border: 1px solid var(--danger); border-radius: var(--radius-card); background: var(--danger-bg); color: var(--danger-text); }
+
+/* toast: the two live regions stand in the page before any text is put in them */
+.v3 .ui-toasts { position: fixed; left: var(--page-pad); right: var(--page-pad); bottom: var(--space-5); z-index: var(--z-toast); display: grid; justify-items: center; gap: var(--space-2); pointer-events: none; }
+.v3 .ui-toast { display: flex; align-items: center; gap: var(--space-3); max-width: 34rem; min-height: var(--hit); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-card); background: var(--surface-raised); box-shadow: var(--shadow-pop); color: var(--text); font-size: var(--fs-small); pointer-events: auto; }
+.v3 .ui-toast--error { border-color: var(--danger); color: var(--danger-text); }
+
+/* modal: a native <dialog>, so Escape, focus and the inert background come from the browser */
+.v3 .ui-dialog { width: min(32rem, calc(100vw - 2 * var(--space-4))); padding: var(--space-6); border: 1px solid var(--line-soft); border-radius: var(--radius-l); background: var(--surface-raised); box-shadow: var(--shadow-pop); color: var(--text); z-index: var(--z-modal); }
+.v3 .ui-dialog::backdrop { background: var(--scrim); }
+
+/* prose: readable text pages (legal, features) */
+.v3 .ui-prose { max-width: 70ch; font-size: var(--fs-body); line-height: 1.65; color: var(--text); }
+.v3 .ui-prose > * + * { margin-top: var(--space-4); }
+.v3 .ui-prose h2, .v3 .ui-prose h3 { margin-top: var(--space-6); line-height: 1.25; color: var(--ink); scroll-margin-top: var(--space-7); }
+.v3 .ui-prose ul { list-style: disc; padding-left: var(--space-5); }
+.v3 .ui-prose ol { padding-left: var(--space-5); }
+.v3 .ui-prose a { color: var(--accent-text); text-decoration: underline; }
+.v3 .ui-toc a { display: inline-flex; align-items: center; min-height: var(--hit); color: var(--accent-text); text-decoration: underline; }

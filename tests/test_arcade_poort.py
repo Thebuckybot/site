@@ -215,7 +215,7 @@ def test_v1_ingelogd_geen_extra_knop(tab):
 # --------------------------------------------------------------------------- #
 # Wat de schakelaar wel en niet laadt
 # --------------------------------------------------------------------------- #
-DASHBOARDS = ["dashboard.html", "security.html", "server.html", "soc.html", "settings.html",
+DASHBOARDS = ["security.html", "server.html", "soc.html", "settings.html",
               "premium.html", "transcript.html", "rule-builder.html"]
 
 
@@ -226,6 +226,14 @@ def test_de_dashboards_laden_de_schakelaar_niet(naam):
     if not pad.exists():
         pytest.skip(f"{naam} bestaat niet")
     assert "site-version.js" not in pad.read_text(encoding="utf-8")
+
+
+def test_de_serverkeuze_laadt_de_schakelaar_alleen_voor_v3():
+    """dashboard.html heeft sinds site v3 een tegenhanger (v3/dashboard.html). Onder v1 en v2
+    blijft hij staan (data-page="beide", zonder poort); het gedrag staat in test_v3_dashboard.py."""
+    kop = (SITE / "dashboard.html").read_text(encoding="utf-8").split("</head>")[0]
+    tags = re.findall(r"<script\b[^>]*site-version\.js[^>]*>", kop)
+    assert tags == ['<script src="js/site-version.js" data-page="beide" data-v3="v3/dashboard.html">']
 
 
 def test_de_arcade_laadt_de_schakelaar_als_eerste_script_met_de_poort():

@@ -1,5 +1,6 @@
 import { soc, api } from "../api.js";
 import { el, pageHeader, table, badge, toggle, toast, errorState, confirmDialog, emptyCard, alertBox } from "../ui.js";
+import { premiumOpen } from "../../features.js";
 const READONLY_TIP = "Only the Server Owner or a Trusted Administrator can modify Security settings.";
 
 // SOC rules ARE user-created (unlike the predefined module chains). This page
@@ -7,9 +8,10 @@ const READONLY_TIP = "Only the Server Owner or a Trusted Administrator can modif
 // and gates creation when the limit is reached.
 export default {
   async render(root) {
-    let rules = [], usage = null, canEdit = false;
+    let rules = [], usage = null, canEdit = false, verkoop = true;
     const load = async () => {
-      const [r, u, me] = await Promise.all([soc.get("/rules"), soc.get("/rules/usage").catch(() => null), api.me().catch(() => ({ can_edit: false }))]);
+      const [r, u, me, open] = await Promise.all([soc.get("/rules"), soc.get("/rules/usage").catch(() => null), api.me().catch(() => ({ can_edit: false })), premiumOpen()]);
+      verkoop = open;
       rules = Array.isArray(r) ? r : (r && r.rules) || [];
       usage = u; canEdit = !!(me && me.can_edit);
       draw();
@@ -32,10 +34,11 @@ export default {
       // Two states, no tier ladder: the cap is this server's own number, and
       // the only way up is a Security Boost. A boosted server at its cap just
       // hears that it is at its cap.
-      const line = usage.boosted
-        ? `This server is using all ${usage.limit} of its rules. Disable or delete one to add another.`
-        : `You are using all ${usage.limit} rules this server may hold. A Security Boost raises the cap.`;
-      return alertBox({ kind: "premium", title: "Maximum rules reached", icon: el("span", { text: "★" }), message: el("div", {}, [
+      const uitweg = !usage.boosted && verkoop;            // alleen dan is er iets dat de limiet verhoogt
+      const line = uitweg
+        ? `You are using all ${usage.limit} rules this server may hold. A Security Boost raises the cap.`
+        : `This server is using all ${usage.limit} of its rules. Disable or delete one to add another.`;
+      return alertBox({ kind: verkoop ? "premium" : "warn", title: "Maximum rules reached", icon: el("span", { text: verkoop ? "★" : "⚠" }), message: el("div", {}, [
         el("p", { class: "sec-muted", style: "margin:0 0 8px", text: line }),
       ]) });
     };
