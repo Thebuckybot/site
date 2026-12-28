@@ -439,7 +439,8 @@ export function maak(ctx) {
     async function haalWeg(m, hoe) {
         const id = sleutel(m);
         const plek = alleRijen().findIndex((b) => b.dataset.id === id);
-        const hier = document.activeElement === document.body || el.contains(document.activeElement);
+        // Safari geeft een knop waar je op klikt geen focus: die gaat naar het venster eromheen, of naar de pagina.
+        const hier = document.activeElement.contains(el) || el.contains(document.activeElement);
         const r = await post.moveCopy(hoe, nummer(m), m.box);
         if (weg || (!r.ok && r.status !== 404)) return r;
         if (zoek) zoek.rijen = zoek.rijen.filter((x) => sleutel(x) !== id);
