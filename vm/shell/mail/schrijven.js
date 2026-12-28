@@ -34,6 +34,8 @@ export function maakSchrijver(ctx, lezer, { post, oefenen, terug, klaar, verstuu
     const inhoud = (c) => JSON.stringify([...VELDEN.map((v) => c[v]), c.bijlagen.map((b) => b.filename)]);
     /** Een antwoord waar je nog niets aan deed, is geen kladje. */
     const telt = (c) => inhoud(c) !== c.eerst;
+    // Een kladje staat buiten het venster: ook met Mail dicht moet de pagina ervan weten voor je uitlogt of de tab sluit.
+    diensten.openKladje = () => kladjes.some((c) => !c.oefen && telt(c));
 
     const invoer = (veld, naam, extra) => {
         const id = nieuwId("os-mail");

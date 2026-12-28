@@ -424,7 +424,7 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
         }
     };
     /** Staat er in een venster tekst die nog in geen bestand staat? */
-    const losseTekst = () => vensters.lijst().some((w) => w.inhoud.vuil && w.inhoud.vuil());
+    const losseTekst = () => vensters.lijst().some((w) => w.inhoud.vuil && w.inhoud.vuil()) || Boolean(diensten.openKladje && diensten.openKladje());
     /** De browser vraagt alleen of je zeker weg wilt als er iets verloren gaat. */
     const bijSluiten = (e) => { if (opslag.mist() || losseTekst()) e.preventDefault(); };
     window.addEventListener("beforeunload", bijSluiten);

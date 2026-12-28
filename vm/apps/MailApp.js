@@ -321,7 +321,7 @@ function renderCompose(state) {
                     <button class="vm-mail-compose-close" type="button" data-mail-action="compose-cancel" aria-label="Close">✕</button>
                 </div>
                 <div class="vm-mail-compose-fields">
-                    <label class="vm-mail-field"><span>To</span><input type="text" data-mail-input="to" value="${escapeHtml(d.to)}" placeholder="name@bucky.net, other@shadownet.mail"></label>
+                    <label class="vm-mail-field"><span>To</span><input type="text" data-mail-input="to" value="${escapeHtml(d.to)}" placeholder="name@bucky.net"></label>
                     <label class="vm-mail-field"><span>Cc</span><input type="text" data-mail-input="cc" value="${escapeHtml(d.cc)}" placeholder="optional"></label>
                     <label class="vm-mail-field"><span>Bcc</span><input type="text" data-mail-input="bcc" value="${escapeHtml(d.bcc)}" placeholder="optional"></label>
                     <label class="vm-mail-field"><span>Subject</span><input type="text" data-mail-input="subject" value="${escapeHtml(d.subject)}" placeholder="Subject"></label>

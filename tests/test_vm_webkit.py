@@ -203,3 +203,20 @@ def test_bewaren_werkt_in_webkit(tab):
     pg.wait_for_selector("#os[data-stand=desk]")
     t.app("Terminal")
     assert "second" in t.term("cat ~/a.txt")
+
+
+def test_na_delete_met_de_muis_sta_je_op_de_volgende_mail(tab):
+    """Safari geeft een knop waar je op klikt geen focus: die gaat naar het venster eromheen, en dan moet de lijst hem terugkrijgen,
+    anders doen de pijltjes niets (review MAIL, K6)."""
+    t = tab()
+    t.verwacht += ('Viewport argument key "interactive-widget"',)
+    pg = t.binnen()
+    mail = t.app("Mail")
+    mail.locator(".os-mail-rij", has_text="A little counter").click()
+    mail.locator(".os-mail-blad").get_by_role("heading", name="A little counter").wait_for()
+    mail.get_by_role("group", name="Message actions").get_by_role("button", name="Delete", exact=True).click()
+    pg.locator(".os-toast", has_text="Moved to Deleted.").wait_for()
+    assert pg.evaluate("() => Boolean(document.activeElement.closest('.os-mail-rij'))"), "de rij die op zijn plek kwam"
+    voor = pg.evaluate("() => document.activeElement.dataset.id")
+    pg.keyboard.press("ArrowDown")
+    assert pg.evaluate("() => document.activeElement.dataset.id") != voor

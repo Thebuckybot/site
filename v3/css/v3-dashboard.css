@@ -1,0 +1,168 @@
+/* buckybot.app v3: the dashboard, after art/refs/dashboard-mockup.png. Loaded after v3-basis.css.
+   Colours come from tokens only (tests/test_v3_basis.py). The page lines up with the header (.wrap). */
+
+/* ---- header of the signed-in pages: the current page is a pill ------------ */
+.v3 .nav-app .nav-links a { display: inline-flex; align-items: center; min-height: var(--hit); padding: 0 var(--space-5); border: 0; border-radius: var(--radius-pill); }
+.v3 .nav-app .nav-links a:hover { background: var(--row-hover); }
+.v3 .nav-app .nav-links a[aria-current="page"] { background: var(--pill-active); color: var(--accent-text); }
+.v3 .nav-app .nav-right { gap: var(--space-3); }
+.v3 .nav-app .ui-usermenu-btn { max-width: 15rem; box-shadow: var(--shadow-card); }
+.v3 .nav-app .ui-usermenu-btn .ui-avatar { width: 32px; height: 32px; }
+.v3 .nav-app .user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v3 .nav-app.is-open .nav-menu { padding: var(--space-2); }
+.v3 .nav-app.is-open .nav-links a { padding: 13px var(--space-4); border-radius: var(--radius-s); border-bottom: 0; }
+.v3 .nav-app .user-chevron { width: 16px; height: 16px; }
+
+/* ---- hero ------------------------------------------------------------------ */
+.v3 .dash-hero { position: relative; overflow: hidden; padding: var(--space-5) 0 0; }
+.v3 .dash-hero-grid { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) min(46%, 22rem); gap: 0 var(--space-3); align-items: center; }
+.v3 .dash-hero-copy { position: relative; z-index: 1; }
+.v3 .dash-hero .ui-display { font-size: clamp(2.25rem, 1rem + 3.9vw, 5rem); }
+.v3 .dash-hero .ui-display em { color: var(--accent-big); }
+/* one line where it fits, else two of about the same length */
+.v3 .dash-hero .ui-lead { max-width: none; font-size: clamp(1rem, .8rem + .5vw, 1.375rem); text-wrap: balance; }
+
+/* Bucky sits IN the crystal, as in the mockup: the crystal, Bucky, and the front of the same crystal once more over the
+   belly. The box is 500 x 272, the px of the mockup; everything in it is a percentage of that. */
+.v3 .dash-art { position: relative; width: 100%; aspect-ratio: 500 / 272;
+  --mask-foot: linear-gradient(#000 36%, rgba(0, 0, 0, .78) 45%, rgba(0, 0, 0, .42) 54%, rgba(0, 0, 0, .16) 63%, rgba(0, 0, 0, .04) 71%, transparent 77%);
+  /* the same fade in the box of the art instead of the box of the crystal (45.2% down, 68.75% high) */
+  --mask-ridge: linear-gradient(#000 69.9%, rgba(0, 0, 0, .78) 76.1%, rgba(0, 0, 0, .42) 82.3%, rgba(0, 0, 0, .16) 88.5%, rgba(0, 0, 0, .04) 94%, transparent 98.1%); }
+.v3 .dash-art img { display: block; width: 100%; height: auto; }
+.v3 .dash-wave { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.v3 .dw-1 { stop-color: var(--wave-soft-1); } .v3 .dw-2 { stop-color: var(--wave-soft-2); }
+.v3 .dw-3 { stop-color: var(--wave-soft-3); } .v3 .dw-4 { stop-color: var(--wave-soft-4); }
+.v3 .dw-r { stop-color: var(--wave-rim); }    .v3 .dw-0 { stop-opacity: 0; }
+/* the foot of the crystal and its lower left corner dissolve into the hills: no cut edge of the render is left in view */
+.v3 .dash-slab { position: absolute; left: 9.8%; top: 45.2%; width: 68.6%; clip-path: polygon(0 0, 80.6% 0, 80.6% 5.4%, 58.4% 21.9%, 33.2% 38.9%, 11.9% 45.5%, 0 45.5%);
+  -webkit-mask-image: var(--mask-foot), linear-gradient(to top right, transparent 16%, #000 35%); -webkit-mask-composite: source-in;
+  mask-image: var(--mask-foot), linear-gradient(to top right, transparent 16%, #000 35%); mask-composite: intersect; }
+/* the deepest facets of the render are nearly black; half dissolved on a light page that turns into brown smudges. Nothing in
+   the crystal gets darker than this red (the token is almost black in the dark theme, where the render is fine as it is) */
+.v3 .dash-slab::after { content: ""; position: absolute; inset: 0; background: var(--art-lift); mix-blend-mode: lighten; -webkit-mask: url(../img/renders/slab-560.webp) 0 0 / 100% 100%; mask: url(../img/renders/slab-560.webp) 0 0 / 100% 100%; }
+/* The front of the crystal, two halves that meet under the peak. They dissolve as ONE (the mask is on the ridge), and the crystal
+   behind Bucky stops just below the bright edge: with a mask each and that crystal under the left half only, the left half
+   dissolved more slowly and a hard line ran down from the peak. */
+.v3 .dash-ridge { position: absolute; inset: 0; -webkit-mask-image: var(--mask-ridge); mask-image: var(--mask-ridge); }
+/* everything below the bright ridge that runs over the belly */
+.v3 .dash-lip { clip-path: polygon(0 100%, 0 44.5%, 11.9% 44.5%, 33.2% 37.9%, 58.4% 20.9%, 80.6% 4.4%, 80.6% 100%);
+  -webkit-mask-image: linear-gradient(to top right, transparent 16%, #000 35%); mask-image: linear-gradient(to top right, transparent 16%, #000 35%); }
+/* the far side of the ridge, in the shade: the same render, mirrored at the peak. It runs on for a bit under the near side, or a
+   hairline of the background shows between the two */
+.v3 .dash-lip-r { left: 51.8%; transform: scaleX(-1); clip-path: polygon(33.2% 100%, 33.2% 38.4%, 58.4% 21.6%, 80.6% 5%, 82.6% 6.6%, 82.6% 100%);
+  -webkit-mask-image: linear-gradient(to left, #000 24%, rgba(0, 0, 0, .6) 36%, rgba(0, 0, 0, .22) 50%, transparent 65%);
+  mask-image: linear-gradient(to left, #000 24%, rgba(0, 0, 0, .6) 36%, rgba(0, 0, 0, .22) 50%, transparent 65%); }
+/* one shadow over both halves right of the facet that runs down from the peak: a lit side and a dark side, as in the mockup */
+.v3 .dash-dark { position: absolute; left: 49%; top: 45.2%; width: 48.4%; height: 68.75%; background: var(--accent-deep); opacity: .4; mix-blend-mode: multiply; clip-path: polygon(33.2% 5.3%, 22.2% 25.2%, 11.8% 51.2%, 0 80.6%, 0 100%, 100% 100%, 100% 38.3%, 64.4% 21.3%);
+  -webkit-mask-image: var(--mask-foot), linear-gradient(to right, #000 48%, transparent 88%); -webkit-mask-composite: source-in;
+  mask-image: var(--mask-foot), linear-gradient(to right, #000 48%, transparent 88%); mask-composite: intersect; }
+.v3 .dash-bucky, .v3 .dash-shade { position: absolute; left: 21%; top: 4.8%; width: 48%; aspect-ratio: 900 / 752;
+  /* what lies well under the ridge is gone: it would shine through where the crystal gets thin */
+  clip-path: polygon(0 0, 100% 0, 100% 70%, 91.8% 65%, 60.4% 80%, 24.4% 96%, 18% 100%, 0 100%); }
+/* the belly darkens towards the ridge; cut out with the render itself, so it never leaves the body */
+.v3 .dash-shade { background: linear-gradient(158deg, transparent 48%, var(--art-shade) 92%); opacity: .8; -webkit-mask: url(../img/renders/bucky-480.webp) 0 0 / 100% 100%; mask: url(../img/renders/bucky-480.webp) 0 0 / 100% 100%; }
+/* and the crystal behind the body catches the shadow: also cut out with its render, so none of it falls on the hills */
+.v3 .dash-contact { position: absolute; left: 9.8%; top: 45.2%; width: 68.6%; aspect-ratio: 1092 / 595; background: radial-gradient(31% 34% at 41% 32%, var(--accent-deep) 30%, transparent); opacity: .9; mix-blend-mode: multiply; -webkit-mask: url(../img/renders/slab-560.webp) 0 0 / 100% 100%; mask: url(../img/renders/slab-560.webp) 0 0 / 100% 100%; }
+.v3 .dash-gem { position: absolute; left: 7.2%; top: 18.5%; width: 9%; height: auto; aspect-ratio: 60 / 100; }
+
+/* ---- the waves at the bottom ----------------------------------------------- */
+/* With few servers the window ends where the mockup ends: the waves in view, the footer right below. So nothing jumps up when
+   the list turns out shorter than the skeleton. The drawing is 371 high: 241 above the end of the window, 130 below it. It
+   keeps the proportions of the mockup, and on a narrow screen a readable size (then you see the left part of it). */
+.v3 .dash { --hills: max(22.189cqw, 168px); }
+.v3 .dash main { position: relative; min-height: calc(100vh - max(64px, 53 * var(--u))); min-height: calc(100svh - max(64px, 53 * var(--u))); }
+.v3 .dash main > .wrap, .v3 .dash main > noscript .wrap { position: relative; }
+.v3 .dash-hills { position: absolute; left: 0; bottom: calc(-.3504 * var(--hills)); width: 100%; height: var(--hills); pointer-events: none; transition: opacity var(--dur-3); }
+/* not before the list is there: a long list would push them away under your eyes */
+.v3 .dash main:has([data-skeleton]:not([hidden])) .dash-hills { opacity: 0; visibility: hidden; }
+.v3 .dh-1 { stop-color: var(--wave-low-1); } .v3 .dh-2 { stop-color: var(--wave-low-2); }
+.v3 .dh-front { fill: var(--wave-red-deep); } .v3 .dh-red { stop-color: var(--wave-red); } .v3 .dh-lit { stop-color: var(--wave-red-lit); }
+.v3 .dh-0 { stop-opacity: 0; } .v3 .dh-half { stop-opacity: .5; }
+/* the footer is the shared one, without its own waves; its dark red fades in over the red wave */
+.v3 .dash .wave-foot { visibility: hidden; }
+.v3 .dash .foot { padding-top: calc(.35 * var(--hills)); }
+.v3 .dash .foot::before { top: 0; -webkit-mask-image: var(--mask-sink); mask-image: var(--mask-sink);
+  --mask-sink: linear-gradient(transparent, rgba(0, 0, 0, .1) calc(.066 * var(--hills)), rgba(0, 0, 0, .5) calc(.165 * var(--hills)), rgba(0, 0, 0, .9) calc(.264 * var(--hills)), #000 calc(.33 * var(--hills))); }
+
+/* ---- the two columns ------------------------------------------------------- */
+.v3 .dash-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; padding-top: var(--space-4); padding-bottom: calc(.6 * var(--hills) + var(--space-4)); }
+.v3 .dash-profile { padding: var(--space-5); }
+.v3 .dash-profile .ui-h2 { font-size: 1.625rem; }
+.v3 .dash-profile .ui-profile-body { gap: var(--space-3); }
+.v3 .dash-face { width: 64px; height: 64px; }
+/* the name, and under it the badge with the organisation beside it where that fits */
+.v3 .dash-who { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.v3 .dash-who .ui-profile-name { flex: 0 0 100%; font-size: 1.0625rem; }
+.v3 .dash-org { font-size: var(--fs-small); color: var(--muted); overflow-wrap: anywhere; }
+.v3 .dash-profile-go { border-color: transparent; background: transparent; box-shadow: none; }
+.v3 .dash-profile-go:hover { background: var(--row-hover); }
+
+.v3 .dash-servers { min-width: 0; }
+.v3 .dash-toolbar { margin-bottom: var(--space-2); }
+.v3 .dash-toolbar .ui-search { min-height: 3.5rem; max-width: 44rem; background: var(--surface-2); }
+.v3 .dash-spacer { flex: 1; }
+.v3 .dash-plus { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.v3 .dash-toolbar .btn-red { min-height: 3.25rem; font-size: var(--fs-body); }
+.v3 .dash-toolbar .ui-icon-btn { width: 3.25rem; height: 3.25rem; }
+.v3 .ui-icon-btn[aria-disabled="true"], .v3 .dash-servers .btn[aria-disabled="true"] { opacity: .55; cursor: default; }
+.v3 .ui-icon-btn.is-busy svg { animation: dash-spin .8s linear infinite; }
+@keyframes dash-spin { to { transform: rotate(360deg); } }
+.v3 .dash-count { min-height: 1.3125rem; margin: 0 0 var(--space-2); }
+.v3 .dash-servers .ui-error { margin-bottom: var(--space-4); }
+
+/* at most three columns (the mockup), and never narrower than a card needs for a name of two ordinary words */
+.v3 .dash-list.ui-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(17.75rem, (100% - 2 * var(--space-4)) / 3)), 1fr)); }
+.v3 .dash-list a.ui-card { gap: var(--space-3); height: 100%; min-height: 6.5rem; padding: var(--space-4); }
+.v3 .dash-list .ui-card-title { margin-bottom: var(--space-1); font-size: 1.0625rem; line-height: 1.3; }
+.v3 .dash-list .ui-skeleton { min-height: 6.5rem; }
+/* a card under 300 px (a laptop with three columns, a small phone): a little smaller, so the name stays whole */
+.v3 .dash-list li { container-type: inline-size; }
+@container (max-width: 18.75rem) {
+  .v3 .dash-list .ui-avatar { width: 48px; height: 48px; }
+  .v3 .dash-list .ui-card-title { font-size: 1rem; }
+}
+
+.v3 .dash + .foot, .v3 .dash .foot { margin-top: 0; }
+
+/* phones: the name in the header is for screen readers only, so the bar fits on 320 */
+@media (max-width: 599px) {
+  .v3 .nav-app .user-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .v3 .nav-app .user-chevron { display: none; }
+  .v3 .nav-app .ui-usermenu-btn { min-width: var(--hit); padding: var(--space-1); justify-content: center; }
+  .v3 .nav-app .brand { font-size: 20px; }
+  /* Bucky stands beside the title, so the first servers fit on the screen */
+  .v3 .dash-hero { padding: var(--space-3) 0 var(--space-2); }
+  /* the first column is as wide as "Choose a" */
+  .v3 .dash-hero-grid { grid-template-columns: calc(4.3 * clamp(2.25rem, 1rem + 3.9vw, 5rem)) minmax(0, 1fr); gap: 0; }
+  .v3 .dash-hero-copy { display: contents; }
+  .v3 .dash-hero .ui-eyebrow { align-self: end; }
+  .v3 .dash-hero .ui-display { position: relative; z-index: 1; }
+  .v3 .dash-hero .ui-lead { grid-column: 1 / -1; }
+  .v3 .dash-art { grid-area: 1 / 2 / 3; align-self: end; justify-self: end; width: calc(100% + var(--gutter)); max-width: 18rem; margin-right: calc(-1 * var(--gutter)); }
+  .v3 .dash-profile { padding: var(--space-4); }
+  .v3 .dash-toolbar .ui-search { flex-basis: 100%; }
+}
+/* 320: brand, theme, account and menu button have to fit side by side */
+@media (max-width: 359px) {
+  .v3 .nav-app .nav-bar { gap: var(--space-2); }
+  .v3 .nav-app .nav-right { gap: var(--space-1); }
+  .v3 .nav-app .brand { font-size: 18px; gap: var(--space-2); }
+  .v3 .dash-face { width: 56px; height: 56px; }
+  .v3 .dash-list a.ui-card { padding: var(--space-4) var(--space-3); }
+}
+@media (min-width: 861px) {
+  .v3 .nav-app .nav-bar { height: calc(53 * var(--u)); min-height: 64px; }
+  .v3 .nav-app .brand { font-size: max(1.25rem, calc(16.5 * var(--u))); }
+  .v3 .nav-app .brand-mark { width: max(24px, calc(21 * var(--u))); height: max(31px, calc(27.5 * var(--u))); }
+  .v3 .dash-hero { padding: calc(8 * var(--u)) 0 0; }
+  .v3 .dash-hero-grid { grid-template-columns: minmax(0, 1fr) clamp(20rem, calc(306 * var(--u)), 31.5rem); }
+  .v3 .dash-grid { grid-template-columns: minmax(19rem, 25%) minmax(0, 1fr); gap: var(--space-6); padding-bottom: calc(.36 * var(--hills) + var(--space-5)); }
+  .v3 .dash-toolbar .ui-search { flex: 1 1 14rem; }
+}
+@media (min-width: 981px) {
+  .v3 .nav-app .nav-bar { grid-template-columns: minmax(auto, calc(145 * var(--u))) 1fr auto; }
+  .v3 .nav-app .nav-links { gap: var(--space-2); }
+  .v3 .nav-app .nav-links li:nth-child(n) { width: auto; }
+  .v3 .nav-app .nav-right { gap: var(--space-3); }
+  .v3 .nav-app .nav-right .thema-knop { margin-right: 0; --thema-knop-maat: var(--hit); }
+}
