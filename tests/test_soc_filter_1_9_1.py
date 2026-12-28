@@ -3,7 +3,7 @@
 Vast:
   * een Everything else-tak op een brede trigger zonder filter: een zichtbare waarschuwing (role=note), weg zodra er
     een filter is;
-  * Rows: "+ Only when", een voorwaarde uit de lijst van de trigger (zonder tellers en regex), opslaan; de backend
+  * Rows: "+ Add filter", een voorwaarde uit de lijst van de trigger (zonder tellers en regex), opslaan; de backend
     bewaart de veilige vorm (filter AND voorwaarden, else-tak verpakt) en geeft het filter als eigen veld terug;
   * hetzelfde filter staat in Steps (stap 1), Expression en Flow (op de triggerkaart, "only when 1", en in het
     triggerpaneel); de tak heet overal "Everything else";

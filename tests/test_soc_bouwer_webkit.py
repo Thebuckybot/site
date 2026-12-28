@@ -213,9 +213,11 @@ def test_bouwer(browser, motor, venster, thema):
     shot(page, f"bouwer-expression-{venster}-{thema}-{motor}-{SHOT_TAG}")
 
     # geen dubbele uitleg, Limits apart
+    page.locator("[data-fk='help:if']").click()              # de uitleg zit achter de (i)
     tekst = page.inner_text("#rb2-if")
     check(f"[{voor}] de uitleg onder Expression staat er één keer", tekst.count("nothing is saved until you press Save") == 1 and "This is the same rule as the rows" not in tekst, tekst[:300])
     check(f"[{voor}] 'Limits:' is een eigen regel", page.locator("#rb2-if p.rb2-meter").inner_text().startswith("Limits:"))
+    page.locator("[data-fk='help:if']").click()
 
     # wisselen terug naar rijen met de regeleinden erin
     H.kies_weergave(page, "rows")

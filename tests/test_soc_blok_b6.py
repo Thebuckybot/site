@@ -367,13 +367,13 @@ def test_niet_ingesteld_en_oude_backend(browser):
 
 
 def test_planregel_b8(browser):
-    print("B8: 'Image scanning budget: not active yet'")
+    print("B8: het afbeeldingsbudget staat er pas als het aan staat")
     page = nieuwe_pagina(browser)
     H.reset(rules=[])
     blok_cfg(keys=True, ocr=False)
     open_bouwer(page)
-    check("het paneel zegt dat het afbeeldingsbudget nog niet actief is", tekst_van(page, "#rb2-ocr-budget") == "Image scanning budget: not active yet")
-    check("het staat naast de regel 'rules used'", "rules used" in page.locator(".rb2-usage").first.inner_text())
+    check("zolang het afbeeldingsbudget niet aan staat, staat er geen regel over", page.locator("#rb2-ocr-budget").count() == 0)
+    check("de regel 'rules used' staat er wel", "rules used" in page.locator(".rb2-usage").first.inner_text())
     page.context.close()
     page = nieuwe_pagina(browser)
     open_bouwer(page, onderschep=lambda route, req: (route.fulfill(status=200, content_type="application/json", headers=H._cors(req.headers.get("origin")),
@@ -494,7 +494,7 @@ def schermafbeeldingen(browser):
             plak_en_controleer(page, json.dumps(kapot))
             page.wait_for_selector("[role='alert']", timeout=5000)
             page.locator("#rb2-blk-panel").screenshot(path=os.path.join(SHOTS, f"import-geweigerd-{sfx}.png"))
-            page.locator("#rb2-ocr-budget").scroll_into_view_if_needed()
+            page.locator(".rb2-usage").first.scroll_into_view_if_needed()
             page.locator(".rb2-usage").first.locator("xpath=..").screenshot(path=os.path.join(SHOTS, f"planregel-{sfx}.png"))
             page.context.close()
 

@@ -532,9 +532,14 @@ def test_presets(browser):
     check("de knop Presets klapt het paneel open (aria-expanded)", page.get_attribute("#rb2-presets", "aria-expanded") == "true")
     check("vijf presets worden aangeboden", page.locator(".rb2-preset").count() == 5, str(page.locator(".rb2-preset").count()))
     check("de drie afbeeldingspresets ontbreken met een gewone zin (niet in de galerij)", "3 more presets will show up here" in page.inner_text("#rb2-preset-panel"))
-    check("elke preset toont zijn Reads as vooraf", all("Reads as:" in t for t in page.locator(".rb2-preset").all_inner_texts()))
     check("de uitleg zegt dat een preset als Log only begint", "starts as Log only" in page.inner_text("#rb2-preset-panel"))
     check("de focus staat op de eerste knop van het paneel", page.evaluate("() => !!document.activeElement.closest('#rb2-preset-panel')"))
+    for b in page.locator(".rb2-preset .rb2-more").all():
+        b.click()
+    check("elke preset toont zijn Reads as vooraf (achter de (i))", page.locator(".rb2-preset .rb2-more").count() == 5
+          and all("Reads as:" in t for t in page.locator(".rb2-preset").all_inner_texts()))
+    for b in page.locator(".rb2-preset .rb2-more").all():
+        b.click()                  # dicht: Escape op een open (i) sluit eerst alleen die uitleg
     # Escape sluit
     page.keyboard.press("Escape")
     page.wait_for_timeout(100)

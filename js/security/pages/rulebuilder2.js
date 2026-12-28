@@ -24,7 +24,7 @@
 // maths) are in ../soc_boom.js, ../soc_stappen.js, ../soc_tekst.js and ../soc_presets.js and are tested with
 // Node. This file is the screen. Everything that comes from the API goes in as TEXT.
 import { soc, api, guildId } from "../api.js";
-import { el, clear, pageHeader, badge, toast, errorState, alertBox, confirmDialog, debounce } from "../ui.js";
+import { el, svg, clear, badge, toast, errorState, alertBox, confirmDialog, debounce } from "../ui.js";
 import * as B from "../soc_boom.js";
 import * as SP from "../soc_stappen.js";
 import * as TX from "../soc_tekst.js";
@@ -47,8 +47,8 @@ async function loadPresets() { return Array.isArray(PRESET_DATA.presets) ? PRESE
 const SEVERITIES = [[1, "Low"], [2, "Medium"], [3, "High"], [4, "Critical"]];
 const MODES = [{ value: "log_only", label: "Log only" }, { value: "enforce", label: "Enforce" }];
 const MODE_LINE = {
-  log_only: "Log only: the rule runs but nothing happens. Each match is recorded as a test in the incidents list.",
-  enforce: "Enforce: the rule runs and takes its actions. A change reaches the bot within about 30 seconds.",
+  log_only: "Log only: nothing happens, matches show up as tests in Incidents.",
+  enforce: "Enforce: the rule takes its actions, within about 30 seconds of saving.",
 };
 // The backend only runs these as Log only for now (it answers 409 on Enforce), so Enforce is not offered.
 const LOG_ONLY_EVENTS = new Set(["member_ban", "member_unban", "member_kick"]);
@@ -64,6 +64,66 @@ const IF_SUB = {
   flow: "The same rule as a flow. Select a card to change it in the panel; use a plus to add a step.",
 };
 const EXAMPLE_MESSAGE = "FREE NITRO!! claim your gift now https://example.test/gift";
+
+// One small line icon per heading (24 by 24, drawn in currentColor, hidden from screen readers).
+const RB_ICONS = {
+  when: [["path", { d: "M4 6h16v4M4 6v14h7M4 10h16M8 3.5v5M16 3.5v5" }], ["circle", { cx: "17", cy: "17", r: "4" }], ["path", { d: "M17 15.3V17l1.3.9" }]],
+  name: [["path", { d: "M3.5 12V4h8l9 9-8 8z" }], ["circle", { cx: "8", cy: "8.5", r: "1.3" }]],
+  clock: [["circle", { cx: "12", cy: "12", r: "8.5" }], ["path", { d: "M12 7.5V12l3 2" }]],
+  severity: [["path", { d: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" }], ["path", { d: "M8.5 12l2.5 2.5 4.5-5" }]],
+  skip: [["circle", { cx: "12", cy: "12", r: "8.5" }], ["path", { d: "M8 12h8" }]],
+  filter: [["path", { d: "M4 5h16l-6 7v5.5l-4 2V12z" }]],
+  mode: [["path", { d: "M8 7h8a5 5 0 0 1 0 10H8A5 5 0 0 1 8 7z" }], ["circle", { cx: "9", cy: "12", r: "2" }]],
+  if: [["path", { d: "M6 4v16M6 12h9M14 8l4 4-4 4" }]],
+  then: [["path", { d: "M13 3L5 13h6l-1 8 8-10h-6z" }]],
+  reads: [["path", { d: "M4 6h16M4 11h16M4 16h10" }]],
+  test: [["path", { d: "M9 3h6M10 3v6l-5 9c-.8 1.5.2 3 2 3h10c1.8 0 2.8-1.5 2-3l-5-9V3M7.5 15h9" }]],
+  list: [["path", { d: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" }]],
+  presets: [["path", { d: "M12 3l2 6.5 6.5 2.5-6.5 2.5-2 6.5-2-6.5L3.5 12 10 9.5z" }]],
+  search: [["circle", { cx: "11", cy: "11", r: "6.5" }], ["path", { d: "M16 16l4.5 4.5" }]],
+  tune: [["path", { d: "M4 8h10M18 8h2M4 16h2M10 16h10" }], ["circle", { cx: "16", cy: "8", r: "2" }], ["circle", { cx: "8", cy: "16", r: "2" }]],
+  review: [["circle", { cx: "12", cy: "12", r: "8.5" }], ["path", { d: "M8 12l3 3 5-6" }]],
+};
+const rbIcon = (name) => svg({ viewBox: "0 0 24 24", class: "rb2-ic", "aria-hidden": "true", focusable: "false" }, RB_ICONS[name]);
+
+// The longer explanation of a block sits behind an (i): one short line stays visible, the rest comes on request.
+// A span with role=button, not a <button>: the rule card lives in a fieldset that is disabled in the look-only
+// view, and reading an explanation has to keep working there. `opened` keeps it open across redraws.
+function helpToggle(opened, key, about, paragraphs) {
+  const id = `rb2-help-${key}`;
+  const panel = el("div", { class: "rb2-help", id, hidden: opened.has(key) ? null : "" },
+    paragraphs.map((p) => (typeof p === "string" ? el("p", { text: p }) : p)));
+  const btn = el("span", { class: "sec-info rb2-more", role: "button", tabindex: "0", "aria-label": `About ${about}`,
+    "aria-expanded": ariaBool(opened.has(key)), "aria-controls": id, "data-fk": `help:${key}` }, [el("span", { "aria-hidden": "true", text: "i" })]);
+  const set = (open) => {
+    if (open) opened.add(key); else opened.delete(key);
+    panel.hidden = !open;
+    btn.setAttribute("aria-expanded", ariaBool(open));
+  };
+  const escape = (e) => { if (e.key === "Escape" && !panel.hidden) { e.preventDefault(); e.stopPropagation(); set(false); btn.focus(); } };
+  btn.addEventListener("click", () => set(panel.hidden));
+  btn.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); if (!e.repeat) set(panel.hidden); }
+    else if (e.key === " ") e.preventDefault();                 // no page scroll; Space toggles on keyup, like a button
+    else escape(e);
+  });
+  btn.addEventListener("keyup", (e) => { if (e.key === " ") { e.preventDefault(); set(panel.hidden); } });
+  panel.addEventListener("keydown", escape);
+  return { btn, panel };
+}
+
+// A card head: icon tile, title, the (i) if the block has more to say, and an action on the right.
+function cardHead(icon, h2, help, action) {
+  return el("div", { class: "rb2-head" }, [
+    el("div", { class: "rb2-title" }, [el("span", { class: "rb2-tile" }, [rbIcon(icon)]), h2, help ? help.btn : null]),
+    action || null,
+  ]);
+}
+
+// The head of a block inside a card (Skip, Only run when, Mode).
+function blockHead(icon, id, text, help) {
+  return el("div", { class: "rb2-blockhead" }, [rbIcon(icon), el("h3", { class: "rb2-label", id, text }), help ? help.btn : null]);
+}
 
 // The stylesheet belongs to this page only; it is loaded when the page opens (same origin, so CSP allows it).
 function loadCss() {
@@ -115,9 +175,9 @@ function selectEl(options, value, attrs = {}) {
   return s;
 }
 
-function fieldBlock(id, labelText, control, { hint, errors, extra } = {}) {
+function fieldBlock(id, labelText, control, { hint, errors, extra, icon } = {}) {
   return el("div", { class: "rb2-field" + (extra ? ` ${extra}` : "") }, [
-    el("label", { class: "rb2-label", for: id, text: labelText }),
+    el("label", { class: "rb2-label" + (icon ? " rb2-iconlabel" : ""), for: id }, [icon ? rbIcon(icon) : null, labelText]),
     control,
     hint ? el("p", { class: "rb2-hint", id: `${id}-hint`, text: hint }) : null,
     ...(errors || []).map((m) => el("p", { class: "rb2-err", role: "alert", text: m })),
@@ -145,7 +205,12 @@ export default {
     clear(root);
     await loadCss();
     if (stale()) return;
-    root.appendChild(pageHeader("Rule Builder", "Build a SOC rule from conditions, test it on a sample, and let it run as Log only before you enforce it."));
+    const opened = new Set();                              // which (i) explanations are open
+    const about = helpToggle(opened, "page", "the Rule Builder", ["Build a SOC rule from conditions, test it on a sample, and let it run as Log only before you enforce it."]);
+    root.appendChild(el("div", { class: "rb2-page" }, [
+      el("div", { class: "rb2-title" }, [el("div", {}, [el("h1", { class: "sec-page-title", text: "Rule Builder" })]), about.btn]),
+      about.panel,
+    ]));
 
     // ---- load the contract --------------------------------------------------------
     let registry, usage = null, rules = [], me = { can_edit: false }, verkoop = true;
@@ -396,14 +461,12 @@ export default {
 
     function drawRuleCard() {
       clear(ruleCard);
-      ruleCard.appendChild(el("div", { class: "rb2-head" }, [
-        el("h2", { class: "rb2-h", id: "rb2-h-rule", tabindex: "-1", text: S.view === "steps" ? "When" : "Rule" }),
+      ruleCard.appendChild(cardHead("when",
+        el("h2", { class: "rb2-h", id: "rb2-h-rule", tabindex: "-1", text: S.view === "steps" ? "When" : "Rule" }), null,
         el("span", { class: "rb2-presets" }, [
           el("button", { type: "button", class: "sec-btn", id: "rb2-presets", "data-fk": "presets", "aria-expanded": ariaBool(S.presetsOpen), "aria-controls": "rb2-preset-panel",
-            "aria-disabled": readOnly ? "true" : null, text: "Presets", onclick: () => togglePresets() }),
-        ]),
-      ]));
-      ruleCard.appendChild(el("p", { class: "rb2-sub", text: S.view === "steps" ? "Name the rule and pick the event it watches." : "Name the rule, pick the event it watches, and choose whether it only logs or also acts." }));
+            "aria-disabled": readOnly ? "true" : null, onclick: () => togglePresets() }, [rbIcon("presets"), "Presets"]),
+        ])));
       ruleCard.appendChild(ui.presetBox);
       drawPresetBox();
       ruleCard.appendChild(ui.usage);
@@ -420,9 +483,9 @@ export default {
       const sev = selectEl(SEVERITIES.map(([v, l]) => ({ value: String(v), label: l })), String(S.severity), { id: "rb2-severity", "data-fk": "rb2-severity" });
       sev.addEventListener("change", () => { S.severity = Number(sev.value); clearFieldError("severity"); });
       ruleCard.appendChild(el("div", { class: "rb2-grid3" }, [
-        fieldBlock("rb2-name", "Rule name", name, { errors: fe("name") }),
-        fieldBlock("rb2-event", "When", ev, { errors: fe("event_type") }),
-        fieldBlock("rb2-severity", "Severity", sev, { errors: fe("severity") }),
+        fieldBlock("rb2-name", "Rule name", name, { errors: fe("name"), icon: "name" }),
+        fieldBlock("rb2-event", "Event", ev, { errors: fe("event_type"), icon: "clock" }),
+        fieldBlock("rb2-severity", "Severity", sev, { errors: fe("severity"), icon: "severity" }),
       ]));
       drawExceptions();
       if (filterAvailable() || S.filter.length) { ruleCard.appendChild(ui.filterBox); drawFilter(); }
@@ -444,16 +507,15 @@ export default {
     function drawExceptions() {
       if (!excAvailable() && !S.exceptions.length) return;
       const box = el("section", { class: "rb2-exc", id: "rb2-exc", "aria-labelledby": "rb2-exc-h" });
-      box.appendChild(el("h3", { class: "rb2-label", id: "rb2-exc-h", text: "Skip" }));
-      box.appendChild(el("p", { class: "rb2-hint", id: "rb2-exc-hint", text: "This rule does nothing in these places or for members with these roles. A category covers its channels, a channel its threads." }));
+      const more = helpToggle(opened, "skip", "Skip", ["This rule does nothing in these places or for members with these roles. A category covers its channels, a channel its threads.", "Nothing is skipped until you add something."]);
+      box.append(blockHead("skip", "rb2-exc-h", "Skip", more), more.panel);
       const list = el("ul", { class: "rb2-exc-list", "aria-label": "Skipped" });
       S.exceptions.forEach((x, i) => list.appendChild(el("li", { class: "rb2-exc-item" }, [
         el("span", { text: excName(x) }),
         readOnly ? null : el("button", { type: "button", class: "sec-btn sec-btn-sm rb2-x", "data-fk": `exc:remove:${i}`, "aria-label": `Stop skipping ${excName(x)}`, text: "✕",
           onclick: () => { S.exceptions.splice(i, 1); drawRuleCard(); refreshDerived(); focusKey(S.exceptions.length ? `exc:remove:${Math.min(i, S.exceptions.length - 1)}` : "exc:kind"); } }),
       ])));
-      if (!S.exceptions.length) list.appendChild(el("li", { class: "rb2-hint", text: "Nothing is skipped." }));
-      box.appendChild(list);
+      if (S.exceptions.length) box.appendChild(list);
       if (!readOnly && excAvailable()) {
         const full = S.exceptions.length >= excMax();
         const kind = selectEl(EXC_KINDS, S.excKind, { id: "rb2-exc-kind", "data-fk": "exc:kind", "aria-label": "What to skip" });
@@ -487,8 +549,8 @@ export default {
     function drawFilter() {
       const box = ui.filterBox;
       clear(box);
-      box.appendChild(el("h3", { class: "rb2-label", id: "rb2-filter-h", text: "Only run when" }));
-      box.appendChild(el("p", { class: "rb2-hint", id: "rb2-filter-hint", text: "Bucky ignores every event that does not pass all of these: no conditions are checked, nothing runs and nothing is counted. Empty: every event is checked." }));
+      const more = helpToggle(opened, "filter", "Only run when", ["Bucky ignores every event that does not pass all of these: no conditions are checked, nothing runs and nothing is counted.", "Without a filter every event is checked."]);
+      box.append(blockHead("filter", "rb2-filter-h", "Only run when", more), more.panel);
       const types = filterTypes();
       const list = el("ul", { class: "rb2-filter-list", "aria-label": "Only run when" });
       S.filter.forEach((leaf, i) => {
@@ -505,12 +567,11 @@ export default {
             onclick: () => { S.filter.splice(i, 1); clearFieldError("trigger_filter"); drawFilter(); refreshDerived(); focusKey(S.filter.length ? `flt:remove:${Math.min(i, S.filter.length - 1)}` : "flt:add"); } }),
         ]));
       });
-      if (!S.filter.length) list.appendChild(el("li", { class: "rb2-hint", text: "Every event is checked." }));
-      box.appendChild(list);
+      if (S.filter.length) box.appendChild(list);
       if (!readOnly && filterAvailable()) {
         const full = S.filter.length >= filterMax();
         const none = !types.length;
-        box.appendChild(el("button", { type: "button", class: "sec-btn rb2-addbtn", "data-fk": "flt:add", text: "+ Only when", "aria-disabled": ariaBool(full || none),
+        box.appendChild(el("button", { type: "button", class: "sec-btn rb2-addbtn", "data-fk": "flt:add", text: "+ Add filter", "aria-disabled": ariaBool(full || none),
           "aria-describedby": full || none ? "rb2-filter-why" : null,
           onclick: () => {
             if (full || none) return;
@@ -530,7 +591,7 @@ export default {
       const value = mode();
       S.shownLock = why;
       ui.modeBox.appendChild(el("div", { class: "rb2-mode" }, [
-        el("span", { class: "rb2-label", id: "rb2-mode-label", text: "Mode" }),
+        el("div", { class: "rb2-blockhead" }, [rbIcon("mode"), el("span", { class: "rb2-label", id: "rb2-mode-label", text: "Mode" })]),
         radioGroup({
           label: "Mode", options: why && value === "log_only" ? MODES.filter((m) => m.value === "log_only") : MODES, value, fk: "mode", disabled: readOnly,
           onChange: (v, fk) => { S.runState = v; clearFieldError("run_state"); drawMode(); drawSaveBar(); refreshDerived(); focusKey(fk); },
@@ -545,9 +606,9 @@ export default {
       if (!usage) return;
       const u = usage;
             ui.usage.appendChild(el("p", { class: "rb2-usage" }, [el("span", { class: u.at_limit ? "rb2-full" : "", text: u.unlimited ? `${u.used} rules · Unlimited` : `${u.used} / ${u.limit} rules used` })]));
-      // B8, display only: the image-scanning (OCR) budget. The numbers are provisional until the O0 measurement, so while it is off the page says only that.
-      if (typeof u.ocr_enabled === "boolean") {
-        ui.usage.appendChild(el("p", { class: "rb2-usage", id: "rb2-ocr-budget", text: u.ocr_enabled ? `Image scanning budget: ${u.ocr_used_today} of ${u.ocr_daily_budget} today (provisional)` : "Image scanning budget: not active yet" }));
+      // B8, display only: the image-scanning (OCR) budget, and only while it is on. The numbers are provisional until the O0 measurement.
+      if (u.ocr_enabled === true) {
+        ui.usage.appendChild(el("p", { class: "rb2-usage", id: "rb2-ocr-budget", text: `Image scanning budget: ${u.ocr_used_today} of ${u.ocr_daily_budget} today (provisional)` }));
       }
       if (u.at_limit && !S.ruleId && canEdit) {
         const line = !u.boosted && verkoop                  // alleen dan is er iets dat de limiet verhoogt
@@ -580,16 +641,15 @@ export default {
     function drawMeter() {
       const tree = S.view === "text" ? (S.text.tree || { operator: "AND", conditions: [] }) : B.toTree(S.root, registry).tree;
       const s = B.stats(tree);
-      const lim = [`depth ${limits.max_depth}`, `${limits.max_leaves} conditions`, `${limits.max_regex} regex`];
       const use = [`depth ${s.depth} of ${limits.max_depth}`, `${s.leaves} of ${limits.max_leaves} conditions`, `${s.regex} of ${limits.max_regex} regex`];
-      if (hasImageConditions) { lim.push(`${limits.max_images} image conditions`); use.push(`${s.images} of ${limits.max_images} image conditions`); }
+      if (hasImageConditions) use.push(`${s.images} of ${limits.max_images} image conditions`);
       const full = [];
       if (s.depth >= limits.max_depth) full.push("depth");
       if (s.leaves >= limits.max_leaves) full.push("conditions");
       if (s.regex >= limits.max_regex) full.push("regex");
       if (hasImageConditions && s.images >= limits.max_images) full.push("image conditions");
       clear(ui.meter);
-      ui.meter.appendChild(document.createTextNode(`Limits: ${lim.join(", ")}. This rule uses ${use.join(", ")}.`));
+      ui.meter.appendChild(document.createTextNode(`Limits: ${use.join(", ")}.`));
       if (full.length) ui.meter.appendChild(el("span", { class: "rb2-full", text: ` Limit reached: ${full.join(", ")}.` }));
     }
 
@@ -870,7 +930,6 @@ export default {
       if (noConditions) ui.tree.appendChild(alertBox({ kind: "info", title: "No conditions for this event", message: "Conditions can only be combined for events that carry something to look at (messages, joins, role updates, reactions). Pick another event." }));
       else if (!S.root.children.length) ui.tree.appendChild(el("div", { class: "rb2-empty" }, [
         el("p", { class: "rb2-empty-title", text: "No conditions yet" }),
-        el("p", { class: "rb2-hint", text: "A rule matches when its conditions are true. Start with one condition, for example “Message text contains a link”, then add more or group them." }),
       ]));
       ui.tree.appendChild(groupView(S.root, 1, true, 0));
       focusKey(key);
@@ -879,7 +938,8 @@ export default {
     // ---- reads as ---------------------------------------------------------------------------------------
     function drawReads() {
       clear(ui.reads);
-      ui.reads.appendChild(el("h2", { class: "rb2-h", id: "rb2-h-reads", text: "Reads as" }));
+      const more = helpToggle(opened, "reads", "Reads as", ["This is written from the rule itself, so it always says what Bucky will do."]);
+      ui.reads.append(cardHead("reads", el("h2", { class: "rb2-h", id: "rb2-h-reads", text: "Reads as" }), more), more.panel);
       const tree = currentTree({ skipBlank: true });
       const text = B.readsAs({ tree, registry, eventType: S.eventType, runState: mode(), actions: cleanActions() });
       ui.reads.appendChild(el("p", { class: "rb2-reads", id: "rb2-reads", "aria-labelledby": "rb2-h-reads", text }));
@@ -890,7 +950,6 @@ export default {
         ...section("If", parts.conditions, "No condition yet."),
         ...section("Then", parts.actions.map((t) => ({ text: t })), "No action yet."),
       ]));
-      ui.reads.appendChild(el("p", { class: "rb2-note", text: "This is written from the rule itself, so it always says what Bucky will do." }));
     }
 
     // ---- the flow view (1.8.0, D2): see ./soc_flow_scherm.js -------------------------------------------------------
@@ -1502,8 +1561,8 @@ export default {
       const allowed = allowedTypes();
       clear(bbCard); clear(fineCard);
       // --- the building blocks
-      bbCard.appendChild(el("h2", { class: "rb2-h", id: "rb2-h-bb", tabindex: "-1", text: "What should this rule look for?" }));
-      bbCard.appendChild(el("p", { class: "rb2-sub", text: "Pick one or more building blocks. You can fine-tune each one in a moment." }));
+      const bbMore = helpToggle(opened, "blocks", "building blocks", ["Pick one or more building blocks. You can fine-tune each one in a moment."]);
+      bbCard.append(cardHead("search", el("h2", { class: "rb2-h", id: "rb2-h-bb", tabindex: "-1", text: "What should this rule look for?" }), bbMore), bbMore.panel);
       const grid = el("div", { class: "rb2-bbgrid", role: "group", "aria-label": "Building blocks" });
       const leaves = allLeaves();
       CARDS.forEach((c) => {
@@ -1534,10 +1593,11 @@ export default {
       if (!allowed.length) bbCard.appendChild(alertBox({ kind: "info", title: "No conditions for this event", message: "Conditions can only be combined for events that carry something to look at. Go back to step 1 and pick another event." }));
 
       // --- fine-tune: the sentences
-      fineCard.appendChild(el("h2", { class: "rb2-h", id: "rb2-h-fine", tabindex: "-1", text: "Fine-tune" }));
+      const fineMore = helpToggle(opened, "fine", "Fine-tune", ["Each building block you pick becomes a sentence here. For something more complex, like a group inside a group, switch to rows."]);
+      fineCard.append(cardHead("tune", el("h2", { class: "rb2-h", id: "rb2-h-fine", tabindex: "-1", text: "Fine-tune" }), fineMore), fineMore.panel);
       fineCard.appendChild(ui.meter);
       const st = SP.stepsOf(S.root);
-      if (!st.items.length) fineCard.appendChild(el("div", { class: "rb2-empty" }, [el("p", { class: "rb2-empty-title", text: "No conditions yet" }), el("p", { class: "rb2-hint", text: "Pick a building block above. Each one becomes a sentence here." })]));
+      if (!st.items.length) fineCard.appendChild(el("div", { class: "rb2-empty" }, [el("p", { class: "rb2-empty-title", text: "No conditions yet" })]));
       let n = 0; let first = true;
       const list = el("div", { class: "rb2-lines" });
       st.items.forEach((item) => {
@@ -1556,22 +1616,22 @@ export default {
           why ? el("p", { class: "rb2-hint rb2-limit", id: "rb2-any-limit", text: B.breachText(why, limits) }) : null]));
       }
       (S.fieldErrors.conditions || []).forEach((m) => fineCard.appendChild(el("p", { class: "rb2-err", role: "alert", text: m })));
-      fineCard.appendChild(el("p", { class: "rb2-hint rb2-torows" }, ["Need something more complex, like a group inside a group? ",
-        el("button", { type: "button", class: "rb2-linkbtn", id: "rb2-to-rows", "data-fk": "to-rows", text: "Switch to rows (advanced)", onclick: () => setView("rows", { heading: true }) }), "."]));
+      fineCard.appendChild(el("p", { class: "rb2-hint rb2-torows" }, [
+        el("button", { type: "button", class: "rb2-linkbtn", id: "rb2-to-rows", "data-fk": "to-rows", text: "Switch to rows (advanced)", onclick: () => setView("rows", { heading: true }) })]));
     }
 
     function drawReview() {
       if (S.view !== "steps") return;
       clear(reviewCard);
-      reviewCard.appendChild(el("h2", { class: "rb2-h", id: "rb2-h-review", tabindex: "-1", text: "Review" }));
-      reviewCard.appendChild(el("p", { class: "rb2-sub", text: "Check the rule, choose whether it only logs or also acts, then save." }));
+      const reviewMore = helpToggle(opened, "review", "Review", ["Check the rule, choose whether it only logs or also acts, then save."]);
+      reviewCard.append(cardHead("review", el("h2", { class: "rb2-h", id: "rb2-h-review", tabindex: "-1", text: "Review" }), reviewMore), reviewMore.panel);
       const { tree } = B.toTree(S.root, registry, { skipBlank: true });
       const expr = B.expressionSentence(tree, registry);
       const acts = cleanActions().map((a) => ((registry.actions.find((x) => x.action === a.action) || {}).label || a.action || "an action"));
       const sev = (SEVERITIES.find(([v]) => v === S.severity) || [0, ""])[1];
       const row = (k, v) => [el("dt", { text: k }), el("dd", { text: v })];
       reviewCard.appendChild(el("dl", { class: "rb2-review" }, [
-        ...row("Rule", S.name.trim() || "Not named yet"), ...row("When", evLabel(S.eventType)), ...row("If", expr || "No conditions yet"),
+        ...row("Rule", S.name.trim() || "Not named yet"), ...row("Event", evLabel(S.eventType)), ...row("If", expr || "No conditions yet"),
         ...row("Then", acts.length ? acts.join(", ") : "No actions yet"),
         ...(cleanFilter() ? row("Only when", cleanFilter().conditions.map((c) => B.leafSentence(B.fromTree({ operator: "AND", conditions: [c] }, registry).root.children[0], registry)).join(" and ")) : []),
         ...((elseAvailable() || S.elseActions.length) ? row("Everything else", elseNames().length ? `${elseNames().join(", ")} (on everything that reached this rule and does not match)` : "Nothing happens") : []),
@@ -1616,7 +1676,8 @@ export default {
       if (!S.presetsOpen || !S.presets) return;
       const panel = el("div", { class: "rb2-presetpanel", id: "rb2-preset-panel", role: "group", "aria-label": "Presets" });
       panel.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); togglePresets(); } });
-      panel.appendChild(el("p", { class: "rb2-hint rb2-first", text: "A preset always starts as Log only: nothing is done until you switch to Enforce. The numbers are starting values, so test the rule and adjust them." }));
+      const intro = helpToggle(opened, "presets", "starting from a preset", ["Nothing is done until you switch to Enforce. The numbers are starting values, so test the rule and adjust them."]);
+      panel.append(el("div", { class: "rb2-blockhead rb2-first" }, [el("p", { class: "rb2-oneline", text: "A preset always starts as Log only." }), intro.btn]), intro.panel);
       const base = modelForPreset();
       const ul = el("ul", { class: "rb2-presetlist" });
       let hidden = 0;
@@ -1628,11 +1689,14 @@ export default {
         const add = base && sameEvent ? PR.addPresetTo(base, p, registry, limits) : null;
         const addWhy = !base ? "Fix the expression first." : (!sameEvent ? `This preset is for “${evLabel(p.event_type)}”, this rule is for “${evLabel(S.eventType)}”. Replace the rule to use it.` : (add.root ? "" : `It would not fit: ${B.breachText(add.breach, limits)}`));
         const replaceWhy = !base ? "Fix the expression first." : "";
+        const detail = helpToggle(opened, `preset-${p.id}`, p.name, [
+          el("p", { class: "rb2-preset-reads" }, [el("strong", { text: "Reads as: " }), sentence]),
+          el("p", { text: `Check: ${p.tune}` }),
+        ]);
         const li = el("li", { class: "rb2-preset", "data-preset": p.id }, [
-          el("h3", { class: "rb2-preset-name", text: p.name }),
+          el("div", { class: "rb2-blockhead" }, [el("h3", { class: "rb2-preset-name", text: p.name }), detail.btn]),
           el("p", { class: "rb2-preset-what", text: p.what }),
-          el("p", { class: "rb2-hint rb2-preset-reads" }, [el("strong", { text: "Reads as: " }), sentence]),
-          el("p", { class: "rb2-hint", text: `Check: ${p.tune}` }),
+          detail.panel,
           el("div", { class: "rb2-add" }, [
             el("button", { type: "button", class: "sec-btn", "data-fk": `preset:${p.id}:add`, text: "Add to this rule", "aria-label": `Add ${p.name} to this rule`, "aria-disabled": ariaBool(!!addWhy), "aria-describedby": addWhy ? `rb2-pw-${p.id}` : null,
               onclick: () => { if (!addWhy) applyPreset(p, "add"); } }),
@@ -1690,13 +1754,13 @@ export default {
     function actionErrs(i, field) { return S.fieldErrors[`actions[${i}]${field ? "." + field : ""}`] || []; }
     function drawActions() {
       clear(ui.actions);
-      thenCard.replaceChildren(el("h2", { class: "rb2-h", id: "rb2-h-then", tabindex: "-1", text: "Then" }), el("p", { class: "rb2-sub", text: "What happens when the rule matches." }), ui.actions);
+      const thenMore = helpToggle(opened, "then", "Then", ["What happens when the rule matches. A rule needs at least one action."]);
+      thenCard.replaceChildren(cardHead("then", el("h2", { class: "rb2-h", id: "rb2-h-then", tabindex: "-1", text: "Then" }), thenMore), thenMore.panel, ui.actions);
       const allowed = allowedActions();
       const defs = registry.actions.filter((a) => allowed.includes(a.action));
       const used = new Set(S.actions.map((a) => a.action));
       if (!S.actions.length) ui.actions.appendChild(el("div", { class: "rb2-empty" }, [
         el("p", { class: "rb2-empty-title", text: "No actions yet" }),
-        el("p", { class: "rb2-hint", text: "An action is what happens when the rule matches. A rule needs at least one." }),
       ]));
       S.actions.forEach((a, i) => {
         const def = registry.actions.find((x) => x.action === a.action);
@@ -1730,7 +1794,7 @@ export default {
       ]));
       (S.fieldErrors.actions || []).forEach((m) => ui.actions.appendChild(el("p", { class: "rb2-err", role: "alert", text: m })));
       if (logOnlyWhy()) ui.actions.appendChild(el("p", { class: "rb2-hint rb2-action-why", text: logOnlyWhy() }));
-      ui.actions.appendChild(el("p", { class: "rb2-hint", text: mode() === "log_only" ? "In Log only these actions do not run; they are listed as what the rule would have done." : "These actions run when the rule matches." }));
+      ui.actions.appendChild(el("p", { class: "rb2-hint", text: mode() === "log_only" ? "Log only: these actions do not run." : "These actions run when the rule matches." }));
       drawElseNote();
       drawConflicts(ui.actions, "rb2-conflicts");
     }
@@ -1797,13 +1861,14 @@ export default {
     }
     function drawTest() {
       clear(ui.testBody);
-      testCard.replaceChildren(el("h2", { class: "rb2-h", id: "rb2-h-test", tabindex: "-1", text: "Test this rule" }), ui.testBody);
+      const testMore = helpToggle(opened, "test", "testing", ["Try a made-up sample against the rule you are building. The real rule engine answers true, false or unknown for each part.", "Author's account age: leave it empty to see what happens when the date is unknown."]);
+      testCard.replaceChildren(cardHead("test", el("h2", { class: "rb2-h", id: "rb2-h-test", tabindex: "-1", text: "Test this rule" }), testMore), testMore.panel, ui.testBody);
       if (UNTESTABLE_EVENTS.has(S.eventType)) {
         ui.testBody.appendChild(el("p", { class: "rb2-test-off", role: "status", text: `Testing is not possible yet for “${evLabel(S.eventType)}”.` }));
         ui.testBody.appendChild(el("p", { class: "rb2-hint", text: "You can still save the rule. In Log only it records what it would have done, without doing it." }));
         return;
       }
-      ui.testBody.appendChild(el("p", { class: "rb2-hint", text: "Try a made-up sample against the rule you are building. Nothing is saved and nothing is run: the real rule engine only answers true, false or unknown for each part." }));
+      ui.testBody.appendChild(el("p", { class: "rb2-oneline rb2-note", text: "Nothing is saved or run." }));
       const s = S.sample;
       const inp = (id, key, attrs = {}) => {
         const i = el("input", { class: "sec-input", id, type: "text", autocomplete: "off", "data-fk": id, ...attrs });
@@ -1824,7 +1889,7 @@ export default {
         grid.appendChild(sampleField("t-before", "Permissions before", inp("t-before", "before", { placeholder: "send_messages" }), "sample.permissions_before", "Names separated by commas."));
         grid.appendChild(sampleField("t-after", "Permissions after", inp("t-after", "after", { placeholder: "send_messages,administrator" }), "sample.permissions_after", "Names separated by commas."));
       }
-      grid.appendChild(sampleField("t-age", "Author's account age (days)", inp("t-age", "age", { type: "number", min: "0", max: "10000", inputmode: "numeric", placeholder: "empty = Discord gives no date" }), "sample.author.account_age_days", "Leave empty to see what happens when the date is unknown."));
+      grid.appendChild(sampleField("t-age", "Author's account age (days)", inp("t-age", "age", { type: "number", min: "0", max: "10000", inputmode: "numeric", placeholder: "empty = Discord gives no date" }), "sample.author.account_age_days"));
       grid.appendChild(sampleField("t-roles", "Author's role ids", inp("t-roles", "roles", { placeholder: "123456789012345678, …" }), "sample.author.role_ids"));
       const bot = el("input", { type: "checkbox", id: "t-bot", class: "rb2-check", "data-fk": "t-bot" });
       bot.checked = !!s.isBot; bot.addEventListener("change", () => { s.isBot = bot.checked; markStale(); });
@@ -2079,7 +2144,7 @@ export default {
     // ---- the list of rules -------------------------------------------------------------------------------------------------
     function drawList() {
       clear(listCard);
-      listCard.appendChild(el("h2", { class: "rb2-h", id: "rb2-h-list", text: "Your rules" }));
+      listCard.appendChild(cardHead("list", el("h2", { class: "rb2-h", id: "rb2-h-list", text: "Your rules" })));
       listCard.appendChild(blockTools.toolbar);
       if (!rules.length) { listCard.appendChild(el("p", { class: "rb2-hint", text: "No rules yet. The rule you build above will show up here." })); return; }
       const ul = el("ul", { class: "rb2-rules" });
@@ -2122,9 +2187,9 @@ export default {
     }
 
     // ---- first paint ---------------------------------------------------------------------------------------------------------
-    ifCard.appendChild(el("div", { class: "rb2-head" }, [el("h2", { class: "rb2-h", id: "rb2-h-if", tabindex: "-1", text: "If" })]));
-    ui.ifSub = el("p", { class: "rb2-sub", id: "rb2-if-sub", text: IF_SUB.rows });
-    ifCard.appendChild(ui.ifSub);
+    ui.ifSub = el("p", { id: "rb2-if-sub", text: IF_SUB.rows });
+    const ifMore = helpToggle(opened, "if", "conditions", [ui.ifSub, "Start with one condition, for example “Message text contains a link”, then add more or group them."]);
+    ifCard.append(cardHead("if", el("h2", { class: "rb2-h", id: "rb2-h-if", tabindex: "-1", text: "If" }), ifMore), ifMore.panel);
     ifCard.appendChild(ui.chips);
     ifCard.appendChild(ui.meter);
     ifCard.appendChild(ui.ifErrors);
