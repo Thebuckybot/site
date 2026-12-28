@@ -142,6 +142,27 @@ def test_achtergrond_accent_en_tekst_werken_voor_een_gast_zonder_iets_op_te_slaa
     assert pg.evaluate("() => localStorage.length") == 0
 
 
+def test_het_nagemaakte_netwerk_zegt_een_keer_dat_het_niet_echt_is(tab):
+    t = tab()
+    t.binnen()
+    tekst = t.settings("network").inner_text()
+    assert "192.0.2.23" in tekst and tekst.count("This is not your real network.") == 1
+
+
+def test_met_grote_tekst_blijven_de_namen_op_het_bureaublad_heel(tab):
+    """Het vakje van een pictogram groeit mee met de tekst: niets afgeknipt, en een gewone naam breekt niet midden in het woord."""
+    t = tab()
+    pg = t.binnen()
+    namen = """() => [...document.querySelectorAll('.os-icon .os-op-beeld')].map(s => [s.textContent,
+      s.scrollHeight - s.clientHeight, Math.round(s.getBoundingClientRect().height / parseFloat(getComputedStyle(s).lineHeight))])"""
+    voor = pg.evaluate("() => document.querySelector('.os-icon').getBoundingClientRect().width")
+    assert voor == 96
+    t.settings("personalisation").get_by_role("radio", name="Large").check()
+    lijst = pg.evaluate(namen)
+    assert [n for n, over, _ in lijst if over > 1] == [], lijst
+    assert {n: regels for n, _, regels in lijst}["Organization"] == 1, lijst
+
+
 def test_een_eigen_kleur_en_een_verloop(tab):
     t = tab()
     pg = t.binnen()

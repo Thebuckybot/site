@@ -145,9 +145,11 @@ html[data-thema="licht"] .os:not([data-stand="desk"]) .os-wall { filter: blur(14
 .os-botsing p { min-width: 0; max-width: calc(100% - 32px); overflow-wrap: anywhere; }
 /* Een eigen stapel: het volgnummer van een venster loopt op bij elke wissel, en kwam zo boven menu's, Start en meldingen uit. */
 .os-werk { position: relative; isolation: isolate; overflow: hidden; min-height: 0; }
-.os-icons { position: absolute; inset: 12px auto 12px 12px; display: grid; grid-auto-flow: column; grid-template-rows: repeat(auto-fill, 96px); grid-auto-columns: 96px; gap: 4px; align-content: start; }
+/* Het vakje groeit mee met grotere tekst (Settings, Text size); bij gewone en kleine tekst blijft het 96 bij 96. */
+.os-icons { --cel-b: max(96px, calc(96px * var(--tx, 1))); --cel-h: max(96px, calc(96px + 80px * (var(--tx, 1) - 1)));
+  position: absolute; inset: 12px auto 12px 12px; display: grid; grid-auto-flow: column; grid-template-rows: repeat(auto-fill, var(--cel-h)); grid-auto-columns: var(--cel-b); gap: 4px; align-content: start; }
 .os-bureau-leeg { position: absolute; top: 24px; left: 24px; max-width: 34ch; margin: 0; font-size: calc(15px * var(--tx, 1)); line-height: 1.5; }
-.os-icon { display: grid; justify-items: center; align-content: start; gap: 6px; width: 96px; height: 96px; padding: 10px 4px 4px; border-radius: var(--r2); color: var(--ink); }
+.os-icon { display: grid; justify-items: center; align-content: start; gap: 6px; width: var(--cel-b, 96px); height: var(--cel-h, 96px); padding: 10px 4px 4px; border-radius: var(--r2); color: var(--ink); }
 .os-icon span:last-child { max-width: 100%; font-size: calc(13px * var(--tx, 1)); line-height: 1.25; text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .os-icon.is-gekozen { background: var(--hover); box-shadow: inset 0 0 0 1px var(--ctl); }
 .os-tegel { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--r3); background: var(--surface); color: var(--ink); box-shadow: var(--sh-1); }

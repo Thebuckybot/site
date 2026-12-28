@@ -251,8 +251,7 @@ function geinstalleerd({ apps }) {
 /* ---------- Network and privacy ---------- */
 
 const netwerk = () => ({
-    el: h("div", { class: "os-set-stapel" }, feiten([["This computer", "192.0.2.23"], ["Router", "192.0.2.1"], ["Name server", "198.51.100.53"], ["Outside address", "203.0.113.7"], ["Network", "bucky.example"]]),
-        stil("Made-up addresses from the ranges set aside for documentation. This is not your real network.")),
+    el: h("div", { class: "os-set-stapel" }, feiten([["This computer", "192.0.2.23"], ["Router", "192.0.2.1"], ["Name server", "198.51.100.53"], ["Outside address", "203.0.113.7"], ["Network", "bucky.example"]])),
     blok: true
 });
 
