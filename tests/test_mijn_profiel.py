@@ -14,7 +14,6 @@ RUN:  python -m pytest tests/test_mijn_profiel.py
 from __future__ import annotations
 
 import json
-import pathlib
 import re
 from urllib.parse import parse_qs, urlsplit
 
@@ -171,7 +170,7 @@ def pagina(browser, server):
     contexten = []
 
     def open_(url=PAGE, *, width=1440, height=900, thema="licht", voor=None, user_info=True):
-        ctx = browser.new_context(viewport={"width": width, "height": height}, reduced_motion="reduce", accept_downloads=True)
+        ctx = browser.new_context(viewport={"width": width, "height": height}, reduced_motion="reduce")
         contexten.append(ctx)
         ctx.add_init_script("localStorage.setItem('bucky_thema', '%s')" % thema)
         ctx.add_init_script("window.__csp = []; document.addEventListener('securitypolicyviolation', "
@@ -532,15 +531,20 @@ def test_vm_reset_vraagt_eerst_en_zet_dan_alles_terug(pagina):
     assert vak.get_by_role("radio", name="Crimson").is_checked()
 
 
-def test_vm_download_bevat_de_instellingen_van_dit_apparaat(pagina, tmp_path):
+def test_vm_download_bevat_de_instellingen_van_dit_apparaat(pagina):
     pg, api = _vm(pagina, **{"personalisation.accent": "moss"})
     pg.evaluate("localStorage.setItem('bucky.vm.device.v1', JSON.stringify({v: 1, s: {'personalisation.text_size': 'l'}}))")
-    with pg.expect_download() as info:
-        pg.locator("#panel-vm").get_by_role("button", name="Download my VM data").click()
-    bestand = tmp_path / "uit.json"
-    info.value.save_as(bestand)
-    data = json.loads(bestand.read_text(encoding="utf-8"))
-    assert info.value.suggested_filename == "bucky-vm-data.json"
+    # Geen echte download: na een download komt browser.close() van Playwright op deze machine niet meer terug. We vangen
+    # af wat de pagina aanbiedt: de naam van de link en de inhoud van het blob.
+    pg.evaluate("""() => {
+        const maak = URL.createObjectURL.bind(URL);
+        URL.createObjectURL = (blob) => { window.__blob = blob; return maak(blob); };
+        HTMLAnchorElement.prototype.click = function () { window.__naam = this.download; };
+    }""")
+    pg.locator("#panel-vm").get_by_role("button", name="Download my VM data").click()
+    pg.wait_for_function("() => window.__naam")
+    assert pg.evaluate("window.__naam") == "bucky-vm-data.json"
+    data = json.loads(pg.evaluate("window.__blob.text()"))
     assert data["settings"] == {"personalisation.accent": "moss"}
     assert data["this_device"] == {"personalisation.text_size": "l"}
 
