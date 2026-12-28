@@ -328,7 +328,7 @@ def test_downloaden_en_wissen_gaan_ook_over_de_prullenbak(tab):
     pg = t.bewaar()
     schrijf(t, "~/a.txt", "weggegooid")
     t.term("rm ~/a.txt")
-    settings = t.app("Settings")
+    settings = t.settings("network")
     with pg.expect_download() as d:
         settings.get_by_role("button", name="Download my VM data").click()
     alles = json.loads(pathlib.Path(d.value.path()).read_text(encoding="utf-8"))

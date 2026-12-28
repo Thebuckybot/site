@@ -52,3 +52,25 @@ export async function logUit() {
         return "stil";
     }
 }
+
+/** Waar je ingelogd bent: een lijst, of null als de server het niet zei. */
+export async function leesSessies() {
+    try {
+        const res = await fetchMetDeadline(`${API_URL}/api/v1/auth/sessions`, { credentials: "include" });
+        const body = await res.json();
+        const items = res.ok && body && body.ok && body.data && body.data.items;
+        return Array.isArray(items) ? items : null;
+    } catch (_e) {
+        return null;
+    }
+}
+
+/** Overal uitloggen, ook hier. Dezelfde uitslag als `logUit`. */
+export async function logUitOveral() {
+    try {
+        const res = await fetchMetDeadline(`${API_URL}/api/v1/auth/logout-all`, { method: "POST", credentials: "include" });
+        return res.ok ? "uit" : "nee";
+    } catch (_e) {
+        return "stil";
+    }
+}

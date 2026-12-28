@@ -149,6 +149,17 @@ class Tab:
         self.rust()
         return self.win(id_)
 
+    def settings(self, categorie=None):
+        """Settings open, op een categorie uit de lijst links (of, smal, na "All settings")."""
+        win = self.app("Settings")
+        if categorie:
+            terug = win.get_by_role("button", name="All settings")
+            if terug.is_visible():
+                terug.click()
+            win.locator(f'.os-set-cats button[data-cat="{categorie}"]').click()
+            self.rust()
+        return win
+
     def term(self, *regels):
         """Typ in de terminal en geef terug wat er staat. Een script dat draait is klaar als de prompt terug is."""
         veld = self.win("terminal").locator(".os-term-rij input")

@@ -164,6 +164,28 @@ def test_verplaatsen_en_de_prullenbak_werken_in_webkit(tab, breedte, hoogte):
     assert win.locator(".os-files-naam").count() == 0
 
 
+@pytest.mark.parametrize("breedte,hoogte", [(1440, 900), (390, 844)])
+def test_instellingen_in_webkit(tab, breedte, hoogte):
+    """Stap 1d: elke pagina, een achtergrond, de dimmer en het zoeken."""
+    t = tab(breedte, hoogte, touch=breedte < 600, **({"is_mobile": True} if breedte < 600 else {}))
+    t.verwacht += ('Viewport argument key "interactive-widget"',)
+    pg = t.binnen()
+    for cat in ("account", "personalisation", "display", "system", "apps", "network", "security", "tasks", "about"):
+        win = t.settings(cat)
+        assert win.locator(".os-set-rij").count() >= 1, cat
+    t.settings("personalisation").locator('[data-rij="wallpaper"]').get_by_role("radio", name="Ember", exact=True).check()
+    assert pg.locator("#os").get_attribute("data-wp") == "ember"
+    win = t.settings("display")
+    win.get_by_role("slider", name="Brightness").fill("70")
+    assert pg.locator(".os-dimmer").is_visible()
+    veld = win.get_by_role("combobox", name="Search settings")
+    if not veld.is_visible():
+        win.get_by_role("button", name="All settings").click()
+    veld.fill("tijdzone")
+    veld.press("Enter")
+    assert win.locator(".os-set-detail h2").inner_text() == "System"
+
+
 def test_bewaren_werkt_in_webkit(tab):
     """Op een iPhone: kiezen om te bewaren, iets maken, meteen weg uit de tab, en later staat het er weer."""
     t = tab(390, 844, touch=True, is_mobile=True)
@@ -172,7 +194,7 @@ def test_bewaren_werkt_in_webkit(tab):
     t.app("Terminal")
     t.term("echo first > ~/a.txt")
     pg.get_by_role("button", name="Home").first.click()
-    t.app("Settings").get_by_text("Saved.").wait_for()
+    t.settings("system").get_by_text("Saved.").wait_for()
     t.app("Terminal")
     t.term("echo second > ~/a.txt")
     pg.goto("about:blank")                       # zonder te wachten: het laatste verzoek gaat mee terwijl de pagina sluit

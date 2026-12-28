@@ -26,6 +26,9 @@ node "$tmp/vm/tests/handelingen_sim.mjs" 100 || code=$?
 # and an answer goes to the right people.
 node "$tmp/vm/tests/mail_sim.mjs" 100 || code=$?
 node "$tmp/vm/tests/mail_tekst_sim.mjs" || code=$?
+# Settings: every accent stays readable, rubbish never reaches the screen, and
+# the search finds what people type (also in Dutch).
+node "$tmp/vm/tests/instellingen_sim.mjs" || code=$?
 # Saving: random edits on two devices against a simulated server. No work may
 # get lost, and a reload shows exactly what was saved.
 node "$tmp/vm/tests/opslag_sim.mjs" 100 || code=$?

@@ -158,7 +158,7 @@ def test_bewaren_en_herladen_en_een_ander_komt_er_niet_bij(als, backend):
     a.bewaar()
     schrijf(a, "~/ports.txt", "22, 80, 443")
     a.term("mkdir ~/work", "rm ~/mission.txt", "echo 'print(1)' > ~/work/run.py")
-    a.app("Settings").get_by_role("radio", name="Light").check()
+    a.settings("personalisation").get_by_role("radio", name="Light").check()
     wacht(a, lambda: "~/work/run.py" in in_db(backend, mara) and "Saved." in voet(a).inner_text())
     assert in_db(backend, mara) == {"~/ports.txt": "22, 80, 443\n", "~/work": "", "~/work/run.py": "print(1)\n", "~/mission.txt": ""}
     keuze = backend.rijen("SELECT consent_version, consent_at IS NOT NULL AS wanneer, age_declared_at IS NOT NULL AS leeftijd FROM vm_profiles WHERE user_id = %s", int(mara["id"]))
@@ -181,6 +181,25 @@ def test_bewaren_en_herladen_en_een_ander_komt_er_niet_bij(als, backend):
     status, zijn, koppen = vraag(backend.adres, "GET", "/api/vm/files", None, joris["token"])
     assert (status, zijn["files"]) == (200, []) and "no-store" in koppen["Cache-Control"]
     assert len(in_db(backend, mara)) == 4 and in_db(backend, joris) == {}
+
+
+def test_instellingen_en_terugzetten_met_de_echte_route(als, backend):
+    """Stap 1d: de keuze komt door de echte keuring, en "Reset desktop settings" haalt alleen de eigen keuzes weg."""
+    mara, joris = backend.account("mara3"), backend.account("joris3")
+    a, b = als(mara), als(joris)
+    kies = lambda wie: vraag(backend.adres, "GET", "/api/vm/settings", None, wie["token"])[1]["s"]
+    for t, accent, achtergrond in ((a, "Teal", "Nebula"), (b, "Violet", "Ember")):
+        t.bewaar()
+        win = t.settings("personalisation")
+        win.get_by_role("radio", name=accent).check()
+        win.locator('[data-rij="wallpaper"]').get_by_role("radio", name=achtergrond, exact=True).check()
+        wacht(t, lambda: kies(mara if t is a else joris).get("personalisation.accent") == accent.lower())
+    a.binnen()
+    wacht(a, lambda: a.pg.locator("#os").get_attribute("data-wp") == "nebula")
+    a.settings("network").get_by_role("button", name="Reset desktop settings").click()
+    wacht(a, lambda: kies(mara) == {})
+    assert a.pg.locator("#os").get_attribute("data-wp") == "crystal"
+    assert (kies(joris)["personalisation.accent"], kies(joris)["personalisation.wallpaper"]) == ("violet", "ember")
 
 
 def test_twee_apparaten_tegelijk(als, backend):
@@ -265,7 +284,7 @@ def test_downloaden_en_wissen_terwijl_er_nog_een_tab_openstaat(als, backend):
     schrijf(t, "~/a.txt", "van mij")
     wacht(t, lambda: in_db(backend, mara))
     ander.binnen()
-    settings = t.app("Settings")
+    settings = t.settings("network")
     with t.pg.expect_download() as d:
         settings.get_by_role("button", name="Download my VM data").click()
     alles = json.loads(pathlib.Path(d.value.path()).read_text(encoding="utf-8"))

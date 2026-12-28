@@ -5,6 +5,8 @@
  * die op zijn kant ligt is laag en krijgt ook Pocket.
  */
 import { createEventBus } from "../core/eventBus.js";
+import { maakInstellingen } from "../settings/instellingen.js";
+import { maakToepassen } from "../settings/toepassen.js";
 import { fromUsername } from "../core/mail/mailAddress.js";
 import { APPS, appMet } from "./apps/index.js";
 import { basis, naamFout, plak, snelkoppeling } from "./bestanden.js";
@@ -22,6 +24,7 @@ import { maakUiterlijk } from "./uiterlijk.js";
 import { maakVensters } from "./vensters.js";
 import { maakVastgezet } from "./vastgezet.js";
 import { maakVerslag } from "./verslag.js";
+import { maakWacht } from "./wacht.js";
 
 const FS_SOORTEN = ["fs:node-created", "fs:node-updated", "fs:node-deleted"];
 
@@ -35,7 +38,7 @@ const schilNu = () => schilVoor(window.innerWidth, Math.min(window.screen.width,
 const typt = (doel) => Boolean(doel && doel.closest && doel.closest("input, textarea, [contenteditable]"));
 
 /** `bewaard` is wat er bij de server stond, met `mag` (mag er iets bij) en `vers` (net pas gekozen); `null` voor een gast. */
-export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, uitloggen, kijk, kluis, bewaard }) {
+export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, uitloggen, uitloggenOveral, kijk, kluis, bewaard }) {
     const bus = createEventBus();
     const fs = maakBestanden(user.username, bus);
     const bak = maakPrullenbak(bus);
@@ -47,6 +50,13 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
     const pins = maakVastgezet({ fs, bus, opslag });
     const diensten = maakDiensten({ user, fs, bus, doen, geweigerd, voorScript: opslag.nu });
     const uiterlijk = maakUiterlijk(os, opslag, bewaard && bewaard.vers);
+    // Elke instelling door het register van de server. Zonder antwoord blijft het bij thema en Reduce effects.
+    const inst = maakInstellingen({ opslag, haal: async () => {
+        const r = await kluis.vraag("GET", "settings/register");
+        return r.ok ? r.body : null;
+    } });
+    const toepassen = maakToepassen({ os, inst, klok, meldingen });
+    inst.laad();
     let schil = schilNu();
     let scherm = "home";
     let gekozen = null;
@@ -83,7 +93,7 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
         const los = app.meer || (app.perBestand && !vraag.pad);
         const sleutel = los ? `${app.id}#${nieuwNr += 1}` : app.perBestand ? `${app.id}:${vraag.pad}` : app.id;
         const { w, nieuw } = vensters.open(app, sleutel, (win) => ({
-            fs, bak, doen, verslag, bus, user, avatar, vraag, uiterlijk, fly, meld, zeg: meldingen.zeg, vergrendel, uitloggen, openPad, diensten, opslag, pins, kluis,
+            fs, bak, doen, verslag, bus, user, avatar, vraag, uiterlijk, fly, meld, zeg: meldingen.zeg, vergrendel, uitloggen, uitloggenOveral, openPad, opentIn, diensten, opslag, pins, kluis, inst,
             apps: () => APPS,
             open: openApp,
             status: () => statusBlok({ fs, kijk, opslag }),
@@ -101,12 +111,22 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
 
     const openApp = (id, vraag) => open(appMet(id), vraag);
 
-    /** Een map in Files, een snelkoppeling in zijn app, en elk ander bestand in BuckyCode. */
+    /** Waarin een bestand opent: "files" (voorbeeld) of "buckycode". Per soort te kiezen in Settings, Apps and software. */
+    function opentIn(pad) {
+        const m = /\.(txt|py|md)$/i.exec(pad);
+        return m && inst.klaar() ? inst.waarde(`apps.assoc_${m[1].toLowerCase()}`) : "buckycode";
+    }
+
+    /** Een map in Files, een snelkoppeling in zijn app, en een bestand in de app van zijn soort. */
     function openPad(pad) {
         const app = appMet(snelkoppeling(fs, pad));
         if (app) open(app);
         else if (fs.isDir(pad)) openApp("files", { pad });
-        else if (fs.exists(pad)) openApp("buckycode", { pad: fs.normalize(pad) });
+        else if (fs.exists(pad)) {
+            const p = fs.normalize(pad);
+            if (opentIn(p) === "files") openApp("files", { pad: p, toon: true });
+            else openApp("buckycode", { pad: p });
+        }
     }
 
     /* ---------- pictogrammen: wat er in ~/Desktop staat. Op een telefoon altijd alle apps. ---------- */
@@ -183,7 +203,26 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
     const regelKnop = balkKnop({ "aria-label": "Quick controls", title: "Quick controls", onclick: toonRegels }, icoon("controls"));
     const wieKnop = balkKnop({ class: "os-wieknop", "aria-label": `Account, ${user.username}`, title: user.username, onclick: toonWie }, avatar(user), h("span", { text: user.username }));
     const klokKnop = balkKnop({ class: "os-klokknop", onclick: toonMeldingen }, klok.tijd(), klok.kort());
-    balk.append(start, h("div", { class: "os-taken" }, appKnoppen), h("span", { class: "os-rek" }), lijstKnop, regelKnop, wieKnop, klokKnop);
+    /** Staat de VM gedimd of warm, dan staat dat in de balk, met de weg terug: een te donker scherm mag je niet laten zoeken. */
+    const helderTekst = h("span", {});
+    const helderKnop = h("button", { type: "button", class: "os-taak os-helder", hidden: true, onclick: () => openApp("settings", { pagina: "display" }) }, icoon("preview"), helderTekst);
+    balk.append(start, h("div", { class: "os-taken" }, appKnoppen), h("span", { class: "os-rek" }), helderKnop, lijstKnop, regelKnop, wieKnop, klokKnop);
+
+    /** De tekst voor de knop in de balk en de regel op Profile, of null als het scherm gewoon is. */
+    function schermStand() {
+        if (!inst.klaar()) return null;
+        const helder = inst.waarde("display.brightness");
+        if (helder < 100) return `Brightness ${helder}%`;
+        return inst.waarde("display.night") ? "Night mode" : null;
+    }
+    function tekenHelder() {
+        const stand = schermStand();
+        helderKnop.hidden = !stand;
+        helderTekst.textContent = stand || "";
+        helderKnop.setAttribute("aria-label", stand ? `${stand}. Open Display` : "Display");
+        helderKnop.title = "Open Display";
+    }
+    const stopHelder = inst.bij(tekenHelder);
 
     const zegTijd = () => klokKnop.setAttribute("aria-label", `Notifications. ${klok.tekst()}`);
     const stopKlok = klok.bij(zegTijd);
@@ -284,7 +323,10 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
         const kop = h("h2", { tabindex: "-1", text: scherm === "apps" ? "Open apps" : "Profile" });
         if (scherm === "apps") pagina.replaceChildren(kop, vensterLijst());
         else {
-            pagina.replaceChildren(kop, h("div", { class: "os-profile" }, wie(true), uiterlijk.keuzes(), statusBlok({ fs, kijk, opslag }), laatste(true)));
+            const helder = schermStand();
+            pagina.replaceChildren(kop, h("div", { class: "os-profile" }, wie(true), uiterlijk.keuzes(),
+                helder && h("button", { type: "button", class: "os-knop", onclick: () => openApp("settings", { pagina: "display" }) }, icoon("preview"), h("span", { text: `${helder}. Open Display` })),
+                statusBlok({ fs, kijk, opslag }), laatste(true)));
         }
         kop.focus({ preventScroll: true });
     }
@@ -305,11 +347,10 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
     }
 
     function toonMeldingen() {
-        const tijd = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
         const alle = meldingen.geschiedenis();
         const kop = h("h2", { tabindex: "-1", text: "Notifications" });
         const p = paneel("os-p-rechts", "Notifications", kop, alle.length
-            ? h("ul", { class: "os-meldlijst" }, alle.map((m) => h("li", {}, h("p", { text: m.tekst }), h("time", { class: "os-stiltekst", text: tijd.format(m.op) }))))
+            ? h("ul", { class: "os-meldlijst" }, alle.map((m) => h("li", {}, h("p", { text: m.tekst }), h("time", { class: "os-stiltekst", text: klok.uur(m.op) }))))
             : h("p", { class: "os-leeg", text: "Nothing to report. Enjoy it." }));
         fly.toon(p, { opener: klokKnop, focus: () => kop.focus({ preventScroll: true }) });
     }
@@ -393,6 +434,7 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
 
     os.dataset.schil = schil;
     tekenIcons();
+    const wacht = maakWacht({ minuten: () => Number(inst.klaar() ? inst.waarde("security.idle_lock") : 0) || 0, actief: () => !el.hidden, vergrendel });
 
     return {
         el,
@@ -413,6 +455,10 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
         },
         stop() {
             fly.stop();
+            wacht.stop();
+            stopHelder();
+            toepassen.stop();
+            uiterlijk.stop();
             stopKlok();
             vensters.stop();
             diensten.stop();

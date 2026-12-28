@@ -159,7 +159,7 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
         stil = false;
         pogingen = 0;
         niet = new Map();
-        account = {};
+        // De instellingen blijven in deze tab, net als de bestanden: wissen haalt weg wat bij Bucky staat, niet wat je ziet.
         gebruik = null;
         stopKlok();
         boek.vergeet();
@@ -168,7 +168,7 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
     }
     function elders() {
         wordtGast();
-        meld("Your saved data was deleted on another device. What you see here is gone when you close this tab.");
+        meld("Your saved data was deleted on another device. What you see here is gone when you close this tab.", null, true);
     }
 
     /** Een paar tellen: een map hernoemen is veel wijzigingen achter elkaar, en die horen in een keer weg. */
@@ -185,7 +185,7 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
         if (!vers.length) return;
         const [[p, reden]] = vers;
         const weg = p.startsWith("trash/") && bak.geef(p.slice("trash/".length));
-        meld(`${weg ? `${basis(weg.van)} in the Trash` : basis(p)}${vers.length > 1 ? ` and ${vers.length - 1} more are` : " is"} only kept in this tab. ${reden}`);
+        meld(`${weg ? `${basis(weg.van)} in the Trash` : basis(p)}${vers.length > 1 ? ` and ${vers.length - 1} more are` : " is"} only kept in this tab. ${reden}`, null, true);
     }
 
     /**
@@ -279,7 +279,7 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
             if (r.body.code === "saving_off") elders();
             else if (r.body.code === "age_16_required") {
                 stand = "pauze";
-                meld(`${zin(r)} What you change from now on is gone when you close this tab.`);
+                meld(`${zin(r)} What you change from now on is gone when you close this tab.`, null, true);
             } else if (mis) boek.weiger(mis, zin(r));
             else if ((r.status === 409 || r.body.limit) && botste < 3) {
                 // Een ander apparaat was eerder. Haal op wat er staat; echt dubbel werk legt desktop.js aan de speler voor.
@@ -314,7 +314,7 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
                 if (mee.length) plan();
                 if (!gekeken) ververs();
             } else {
-                if (!stil) meld("Your last changes are not saved yet. We keep trying, so leave this tab open.");
+                if (!stil) meld("Your last changes are not saved yet. We keep trying, so leave this tab open.", null, true);
                 stil = true;
                 pogingen += 1;
                 stopKlok();
@@ -363,10 +363,28 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
     /** Een keuze die bij het account hoort. Bij een gast geldt hij tot de tab dichtgaat, en gaat hij mee als die alsnog wil bewaren. */
     async function instelling(sleutel, waarde) {
         account[sleutel] = waarde;
+        zeg();
+        await stuurInstelling({ set: { [sleutel]: waarde } });
+    }
+    async function stuurInstelling(lichaam) {
         if (!schrijft()) return;
-        rij = rij.then(() => kluis.vraag("PATCH", "settings", { set: { [sleutel]: waarde } }));
+        rij = rij.then(() => kluis.vraag("PATCH", "settings", lichaam));
         const r = await rij;
-        if (!r.ok && schrijft()) meld("That setting is not saved. It lasts until you close this tab.");
+        if (!r.ok && schrijft()) meld("That setting is not saved. It lasts until you close this tab.", null, true);
+    }
+    /** Terug naar de standaard: per `scope` uit het account of uit deze browser. Wat niet afwijkt, staat nergens. */
+    async function herstel(lijst) {
+        const uit = [];
+        for (const { sleutel, scope } of lijst) {
+            if (scope === "device") delete apparaat[sleutel];
+            else if (sleutel in account) {
+                delete account[sleutel];
+                uit.push(sleutel);
+            }
+        }
+        if (stand !== "gast") schrijfApparaat(apparaat);
+        zeg();
+        if (uit.length) await stuurInstelling({ unset: uit });
     }
 
     function wissel() {
@@ -467,11 +485,13 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
         },
         waarde: (sleutel) => apparaat[sleutel] ?? account[sleutel],
         instelling,
+        herstel,
         /** Een keuze die bij dit apparaat hoort. Alleen wat afwijkt van de standaard staat in de browser. */
         opApparaat(sleutel, waarde) {
             if (waarde === undefined) delete apparaat[sleutel];
             else apparaat[sleutel] = waarde;
             if (stand !== "gast") schrijfApparaat(apparaat);
+            zeg();
         },
         stop() {
             dicht = true;

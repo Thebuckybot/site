@@ -12,7 +12,7 @@ import { maakKlok } from "./klok.js";
 import { avatar, maakLock } from "./lock.js";
 import { maakMeldingen } from "./meldingen.js";
 import { maakKluis } from "./opslag.js";
-import { leesSessie, loginLink, logUit } from "./session.js";
+import { leesSessie, loginLink, logUit, logUitOveral } from "./session.js";
 
 /** Bij terugkeer naar de tab kijken we de sessie na, maar niet vaker dan dit. */
 const NAKIJKEN_NA_MS = 60000;
@@ -55,7 +55,7 @@ export function start(body) {
     function toonBureau(bewaard = null) {
         const nieuw = !werkplek;
         if (nieuw) {
-            werkplek = maakWerkplek({ os, user, klok, meldingen, avatar, kijk, kluis, bewaard, vergrendel: () => toonLock("slot"), uitloggen: uitloggenVanaf });
+            werkplek = maakWerkplek({ os, user, klok, meldingen, avatar, kijk, kluis, bewaard, vergrendel: () => toonLock("slot"), uitloggen: uitloggenVanaf, uitloggenOveral: (knop) => uitloggenVanaf(knop, false, true) });
             gebruikt = true;
             toneel.append(werkplek.el);
         }
@@ -164,17 +164,18 @@ export function start(body) {
         });
     }
 
-    async function uitloggenVanaf(knop, toch = false) {
+    /** Uitloggen: hier, of (`overal`) op elk apparaat. Met werk dat nergens staat eerst een waarschuwing. */
+    async function uitloggenVanaf(knop, toch = false, overal = false) {
         if (bezig) return;
         if (!toch && werkplek) {
             await metKnop(knop, werkplek.opslag.klaar);
             if (werkplek.rest()) {
-                meldingen.meld("Some of your work is not saved. Sign out now and it is gone.", { naam: "Sign out anyway", doe: () => uitloggenVanaf(knop, true) });
+                meldingen.meld("Some of your work is not saved. Sign out now and it is gone.", { naam: "Sign out anyway", doe: () => uitloggenVanaf(knop, true, overal) });
                 return;
             }
         }
         tijdperk += 1; // een vraag die nog onderweg is, mag je straks niet weer binnenzetten
-        const uitslag = await metKnop(knop, logUit);
+        const uitslag = await metKnop(knop, overal ? logUitOveral : logUit);
         if (uitslag === "uit") {
             ruimOp();
             toonLock("uit");

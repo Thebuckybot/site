@@ -126,7 +126,7 @@ export const filesApp = {
             return g ? `${grootte(g.nu.bytes)} of ${g.van.bytes / 1024} KB used` : "";
         };
         const voet = h("p", { class: "os-files-voet" }, telling, " ", keus, " ", opslagRegel("span", opslag, opslag.regel), " ", opslagRegel("span", opslag, ruimte));
-        const kijk = maakKijk(ctx, { open, herstel: (k) => herstel([k]), sluit: sluitGroot });
+        const kijk = maakKijk(ctx, { open: (k) => (k.type === "dir" || /\.link$/i.test(k.name) ? open(k) : inEditor(k)), herstel: (k) => herstel([k]), sluit: sluitGroot });
         const rijen = maakRijen({ fs, lijst, sorteer: (op) => zetVolgorde(volgende(nuVolgorde(), op)),
             meer: (p, b) => {
                 sel.kies(p);
@@ -202,9 +202,12 @@ export const filesApp = {
             tab[naar].push(tab.map);
             return ga(doel, false);
         }
+        /** Zet Settings dit soort bestand op Files, dan is openen hier het voorbeeld in het groot. */
+        const hierTonen = (k) => k.type !== "dir" && !/\.link$/i.test(k.name) && ctx.opentIn(k.path) === "files";
+        const inEditor = (k) => ctx.open("buckycode", { pad: k.path });
         /** Uit de prullenbak opent niets: je kijkt ernaar, en je zet het terug als je het nodig hebt. */
         function open(k) {
-            if (inBak()) return toonGroot(k);
+            if (inBak() || hierTonen(k)) return toonGroot(k);
             if (k.type !== "dir") return ctx.openPad(k.path);
             ga(k.path);
             return naarRij();
@@ -561,6 +564,7 @@ export const filesApp = {
                 een && null, eigen
             ] : [
                 een && doe("Open", beeld(k), () => open(k)),
+                een && hierTonen(k) && doe("Edit in BuckyCode", "buckycode", () => inEditor(k)),
                 map && Boolean(strook.offsetParent) && doe("Open in new tab", "plus", () => { nieuweTab(k.path); naarRij(); }),
                 map && inTerminal(k.path),
                 map && vastknop(k.path, () => naarRij(k.path)),
@@ -871,13 +875,15 @@ export const filesApp = {
         // Of iets bewaard is, staat bij het voorbeeld.
         los.push(opslag.bij(() => { if (bestaat(tab.map)) kijk.teken(gekozen(), hier()); }));
 
-        /** Een map openen, of een bestand aanwijzen in zijn map. */
-        function vraag({ pad: doel }) {
+        /** Een map openen, of een bestand aanwijzen in zijn map, en met `toon` het voorbeeld in het groot erbij. */
+        function vraag({ pad: doel, toon }) {
             if (!doel || !fs.exists(doel)) return false;
             const p = fs.normalize(doel);
             if (fs.isDir(p)) return void ga(p);
             ga(mapVan(p));
             wijsAan(p);
+            const [k] = gekozen();
+            if (toon && k) toonGroot(k);
             return true;
         }
         // Een venster dat even weg is, is nul breed: dan blijft het zoals het was.

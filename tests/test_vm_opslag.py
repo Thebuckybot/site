@@ -84,7 +84,8 @@ def voet(t):
 
 def verzoeken(t):
     """Wat er naar de opslag ging, zonder de vraag of bewaren aanstaat."""
-    return [(m, p) for m, p in t.stand.log if p.startswith(("/api/vm/storage", "/api/vm/files", "/api/vm/settings")) and (m, p) != ("GET", "/api/vm/storage")]
+    return [(m, p) for m, p in t.stand.log if p.startswith(("/api/vm/storage", "/api/vm/files", "/api/vm/settings"))
+            and (m, p) not in (("GET", "/api/vm/storage"), ("GET", "/api/vm/settings/register"))]
 
 
 # --------------------------------------------------------------------------- #
@@ -94,9 +95,8 @@ def test_een_gast_bewaart_niets(tab):
     t = tab()
     pg = t.binnen()
     schrijf(t, "~/a.txt", "van een gast")
-    settings = t.app("Settings")
-    settings.get_by_role("radio", name="Light").check()
-    settings.get_by_text("You are a guest, so your files are gone when you close this tab.").wait_for()
+    t.settings("personalisation").get_by_role("radio", name="Light").check()
+    t.settings("account").get_by_text("You are a guest, so your files are gone when you close this tab.").wait_for()
     assert "Only kept in this tab." in voet(t).inner_text()
     pg.wait_for_timeout(2500)
     assert verzoeken(t) == [] and bewaard(t) == {}
@@ -167,11 +167,12 @@ def test_een_gast_kan_er_later_alsnog_voor_kiezen(tab):
     t = tab()
     pg = t.binnen()
     schrijf(t, "~/a.txt", "eerst als gast")
-    settings = t.app("Settings")
-    settings.get_by_role("radio", name="Light").check()
+    t.settings("personalisation").get_by_role("radio", name="Light").check()
+    settings = t.settings("account")
     settings.get_by_label("I am 16 or older").check()
     settings.get_by_role("button", name=BEWAAR).click()
-    settings.get_by_role("button", name="Download my VM data").wait_for()
+    settings.get_by_text("You are saving as a player aged 16 or older.").wait_for()
+    t.settings("network").get_by_role("button", name="Download my VM data").wait_for()
     assert "Saving is on. What you made in this tab is saved too." in pg.locator(".os-toasts").inner_text()
     wacht(t, lambda: bewaard(t) == {"~/a.txt": "eerst als gast"} and t.stand.wereld.kluis(data.OPERATOR)["s"] == {"personalisation.mode": "light"})
     t.binnen()
@@ -196,12 +197,13 @@ def test_enter_ingedrukt_houden_kiest_en_wist_maar_een_keer(tab):
             pg.keyboard.press("Enter")
 
     houd_in(BEWAAR)
-    settings.get_by_role("button", name="Download my VM data").wait_for()
+    settings.get_by_text("You are saving as a player aged 16 or older.").wait_for()
     wacht(t, lambda: bewaard(t) == {"~/a.txt": "van de gast"})
     assert [m for m, _p in t.stand.log].count("PUT") == 1
-    settings.get_by_role("button", name="Delete my VM data").click()
+    t.settings("network").get_by_role("button", name="Delete my VM data").click()
     houd_in("Delete it all")
-    settings.get_by_role("button", name=BEWAAR).wait_for()
+    t.pg.get_by_text("Your VM data is deleted. You are a guest now.").wait_for()
+    t.settings("account").get_by_role("button", name=BEWAAR).wait_for()
     assert [m for m, _p in t.stand.log].count("DELETE") == 1 and bewaard(t) == {}
 
 
@@ -325,7 +327,7 @@ def test_twee_spelers_na_elkaar_in_dezelfde_browser(tab):
         t.stand.gebruiker = data.ACCOUNTS[naam]
 
     def uit():
-        t.app("Settings").get_by_role("button", name="Sign out").click()
+        t.settings("account").get_by_role("button", name="Sign out").click()
         t.pg.get_by_role("link", name="Sign in with Discord").wait_for()
 
     als("operator")
@@ -397,7 +399,7 @@ def test_op_twee_apparaten_hetzelfde_bestand(tab, knop, wint):
     schrijf(laptop, "~/plan.txt", "van de laptop")
     balk = laptop.pg.locator(".os-botsing")
     balk.wait_for()
-    laptop.app("Settings").get_by_role("button", name="Sign out").click()
+    laptop.settings("account").get_by_role("button", name="Sign out").click()
     laptop.pg.get_by_role("button", name="Sign out anyway").wait_for()         # zonder keuze gaat een van de twee versies verloren
     assert "Changed here and on another device: plan.txt." in balk.inner_text() and balk.get_attribute("role") == "alert"
     assert bewaard(laptop)["~/plan.txt"] == "van de telefoon", "zonder keuze verandert er niets bij de server"
@@ -494,7 +496,7 @@ def test_uitloggen_met_werk_dat_niet_weg_kan_vraagt_het_eerst(tab):
     pg = t.bewaar()
     t.stand.vast["/api/vm/files"] = (503, "{}")
     schrijf(t, "~/a.txt", "x")
-    t.app("Settings").get_by_role("button", name="Sign out").click()
+    t.settings("account").get_by_role("button", name="Sign out").click()
     toch = pg.get_by_role("button", name="Sign out anyway")
     toch.wait_for()
     assert ("POST", "/logout") not in t.stand.log and pg.locator("#os").get_attribute("data-stand") == "desk"
@@ -506,11 +508,11 @@ def test_uitloggen_met_losse_tekst_vraagt_het_ook(tab):
     t = tab()
     pg = t.bewaar()
     t.app("BuckyCode").get_by_label("Text").fill("nog nergens")
-    t.app("Settings").get_by_role("button", name="Sign out").click()
+    t.settings("account").get_by_role("button", name="Sign out").click()
     pg.get_by_role("button", name="Sign out anyway").wait_for()
     assert ("POST", "/logout") not in t.stand.log
     t.app("BuckyCode").get_by_label("Text").fill("")
-    t.app("Settings").get_by_role("button", name="Sign out").click()
+    t.settings("account").get_by_role("button", name="Sign out").click()
     pg.get_by_role("link", name="Sign in with Discord").wait_for()
 
 
@@ -664,7 +666,7 @@ def test_niet_meer_16_dan_blijft_wat_er_staat_en_komt_er_niets_bij(tab):
     t.binnen()
     t.app("Terminal")
     assert lees(t, "~/a.txt") == "van eerder"
-    settings = t.app("Settings")
+    settings = t.settings("network")
     assert settings.get_by_role("button", name="Download my VM data").is_visible() and settings.get_by_role("button", name="Delete my VM data").is_visible()
 
 
@@ -679,9 +681,8 @@ def test_het_thema_hoort_bij_het_account_en_minder_beweging_bij_dit_apparaat(tab
     kluis = t.stand.wereld.kluis(data.OPERATOR)
     wacht(t, lambda: kluis["s"] == {"personalisation.mode": "system"})
     assert thema() == "licht", "kiezen om te bewaren verandert niet wat je ziet"
-    settings = t.app("Settings")
-    settings.get_by_role("radio", name="Dark").check()
-    settings.get_by_role("switch", name="Reduce effects").click()
+    t.settings("personalisation").get_by_role("radio", name="Dark").check()
+    t.settings("display").get_by_role("switch", name="Reduce effects").click()
     wacht(t, lambda: kluis["s"] == {})                   # donker is de standaard, dus die staat er niet apart
     assert json.loads(pg.evaluate(f"() => localStorage.getItem('{APPARAAT}')")) == {"v": 1, "s": {"display.reduce_effects": True}}
     t.lock()
@@ -708,8 +709,8 @@ def test_downloaden_geeft_alles(tab):
     t.mag_opslaan = {APPARAAT}
     pg = t.bewaar()
     schrijf(t, "~/a.txt", "mee")
-    settings = t.app("Settings")
-    settings.get_by_role("switch", name="Reduce effects").click()
+    t.settings("display").get_by_role("switch", name="Reduce effects").click()
+    settings = t.settings("network")
     with pg.expect_download() as d:                      # het laatste werk gaat eerst nog weg
         settings.get_by_role("button", name="Download my VM data").click()
     assert d.value.suggested_filename == "bucky-vm-data.json"
@@ -724,8 +725,8 @@ def test_wissen_vraagt_het_eerst_en_daarna_is_alles_weg(tab):
     pg = t.bewaar()
     schrijf(t, "~/a.txt", "weg ermee")
     wacht(t, lambda: bewaard(t))
-    settings = t.app("Settings")
-    settings.get_by_role("switch", name="Reduce effects").click()
+    t.settings("display").get_by_role("switch", name="Reduce effects").click()
+    settings = t.settings("network")
     settings.get_by_role("button", name="Delete my VM data").click()
     assert "There is no way back." in pg.evaluate("() => document.activeElement.textContent")
     settings.get_by_role("button", name="Keep it").click()
@@ -742,7 +743,7 @@ def test_wissen_vraagt_het_eerst_en_daarna_is_alles_weg(tab):
     schrijf(t, "~/b.txt", "x")
     pg.wait_for_timeout(600)
     assert verzoeken(t)[-1] == ("DELETE", "/api/vm/storage")
-    settings.get_by_role("button", name=BEWAAR).wait_for()
+    t.settings("account").get_by_role("button", name=BEWAAR).wait_for()
     pg = t.lock()
     assert pg.get_by_role("button", name=BEWAAR).count() == 1
 
@@ -825,7 +826,7 @@ def test_een_melding_met_een_lange_knop_houdt_plaats_voor_zijn_tekst(tab, breedt
     t.app("BuckyCode").get_by_label("Text").fill("print('nog niet bewaard')")
     if breedte < 768:
         t.pg.get_by_role("button", name="Home").first.click()
-        t.app("Settings").get_by_role("button", name="Sign out").click()
+        t.settings("account").get_by_role("button", name="Sign out").click()
     else:
         t.pg.locator(".os-bar").get_by_role("button", name="Start").click()
         t.pg.locator(".os-start").get_by_role("button", name="Sign out").click()
@@ -931,8 +932,8 @@ def test_een_open_vraag_is_opgelost_als_je_naar_een_andere_tab_gaat(tab):
         pg.clock.fast_forward(8000)
         assert melding.is_visible()
     pg.evaluate(ZICHT, True)
-    pg.clock.fast_forward(5000)
+    pg.clock.fast_forward(3000)                                 # een melding blijft standaard 5 seconden (register)
     assert melding.is_visible(), "de tijd gaat pas in als je terug bent"
-    pg.clock.fast_forward(5000)
+    pg.clock.fast_forward(3000)
     melding.wait_for(state="detached")
     assert (lees(t, "~/plan.txt"), lees(t, "'~/plan (2).txt'")) == ("van daar", "van hier")

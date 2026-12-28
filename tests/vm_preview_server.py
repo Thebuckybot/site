@@ -177,12 +177,13 @@ class Afhandelaar(http.server.SimpleHTTPRequestHandler):
             lichaam = json.loads(self.rfile.read(lengte)) if lengte else {}
         except ValueError:
             lichaam = {}
-        if deel.path != "/logout":
+        if deel.path not in ("/logout", "/api/v1/auth/logout-all"):
             return self._api(self.command, deel, lichaam) or self._stuur(404, json.dumps({"error": "not in this preview"}))
         if self.stand.logout != 200:
             return self._stuur(self.stand.logout, json.dumps({"error": "preview"}))
         self.stand.altijd_ingelogd = False
-        self._stuur(200, json.dumps({"success": True, "message": "Logged out successfully"}),
+        overal = deel.path != "/logout"
+        self._stuur(200, json.dumps({"ok": True, "data": {"revoked": 2}} if overal else {"success": True, "message": "Logged out successfully"}),
                     koppen=[("Set-Cookie", f"{KOEK}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax")])
 
 

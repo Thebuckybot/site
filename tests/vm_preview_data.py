@@ -10,6 +10,9 @@ from __future__ import annotations
 
 import datetime as dt
 import itertools
+import json
+import os
+import pathlib
 import re
 import time
 from email.utils import format_datetime
@@ -341,6 +344,22 @@ def mail_adres(naam):
     return f"{naam}{'-player' if f'{naam.lower()}@bucky.net' in MAIL_BUCKY else ''}@bucky.net"
 
 
+def register_pad():
+    """Het instellingenregister staat bij de backend: BUCKY_BACKEND, de map ernaast, of de worktree van dezelfde stap (site-vm-1d naast bucky-vm-1d)."""
+    site = pathlib.Path(__file__).resolve().parents[1]
+    kandidaten = [os.environ.get("BUCKY_BACKEND"), site.parent / "backend", site.parent / f"bucky-{site.name.removeprefix('site-')}" / "backend", site.parent / "bucky-vm" / "backend"]
+    for k in kandidaten:
+        pad = k and pathlib.Path(k) / "data" / "vm_settings_register.json"
+        if pad and pad.is_file():
+            return pad
+    return None
+
+
+def register():
+    pad = register_pad()
+    return json.loads(pad.read_text(encoding="utf-8")) if pad else None
+
+
 class Wereld:
     def __init__(self):
         self.klok = time.time
@@ -407,7 +426,8 @@ class Wereld:
             return nee
         if pad == "settings" and methode == "PATCH":
             # Net als de server: wat gelijk is aan de standaard staat er niet.
-            k["s"] = {s: w for s, w in {**k["s"], **lichaam.get("set", {})}.items() if s not in lichaam.get("unset", []) and (s, w) not in (("personalisation.mode", "dark"), ("files.pins", []))}
+            standaard = {s["key"]: s["default"] for s in (register() or {"settings": []})["settings"]} or {"personalisation.mode": "dark", "files.pins": []}
+            k["s"] = {s: w for s, w in {**k["s"], **lichaam.get("set", {})}.items() if s not in lichaam.get("unset", []) and not (s in standaard and standaard[s] == w)}
             return 200, {"v": 1, "saving": True, "s": k["s"]}
         if pad != "files" or methode != "POST":
             return None
@@ -666,6 +686,17 @@ class Wereld:
         n = int(vraag.get("limit") or 25) if str(vraag.get("limit") or 25).isdigit() else 25
         if deel[0] == "vm" and deel[1:2] == ["mail"]:
             return self._mail(methode, deel[2:] or [""], vraag, lichaam, wie) if wie else NIET_INGELOGD
+        if deel == ["vm", "settings", "register"]:
+            if not wie:
+                return NIET_INGELOGD
+            alles = register()
+            return (200, alles) if alles else (503, {"error": "not in this preview"})
+        if deel == ["v1", "auth", "sessions"]:
+            if not wie:
+                return NIET_INGELOGD
+            return 200, {"ok": True, "data": {"items": [
+                {"id": "s1", "client": "web", "device": "Firefox on Windows", "created_at": _geleden(days=3), "last_seen_at": _geleden(minutes=1), "current": True},
+                {"id": "s2", "client": "app", "device": "Bucky app on Android", "created_at": _geleden(days=20), "last_seen_at": _geleden(days=2), "current": False}]}}
         if deel[0] == "vm" and deel[1:2] and deel[1] in ("storage", "files", "settings"):
             return self._opslag(methode, "/".join(deel[1:]), vraag, lichaam, wie) if wie else NIET_INGELOGD
         if deel[0] == "org":

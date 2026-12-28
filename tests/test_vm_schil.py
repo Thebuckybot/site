@@ -534,8 +534,7 @@ def test_met_beweging_beweegt_er_wel_iets_en_de_schakelaar_zet_het_uit(tab):
     pg.locator(".os-bar").get_by_role("button", name="Files").click()
     assert pg.evaluate("() => document.getAnimations().length") > 0
     t.rust()
-    win = t.app("Settings")
-    win.get_by_role("switch", name="Reduce effects").click()
+    t.settings("display").get_by_role("switch", name="Reduce effects").click()
     pg.locator(".os-bar").get_by_role("button", name="Terminal").click()
     assert pg.evaluate("() => document.getAnimations().length") == 0
     assert pg.evaluate(BEWEEGT) == []
@@ -552,6 +551,8 @@ def test_contrast_in_licht_en_donker(tab, thema, breedte, hoogte):
     for naam in ("Files", "Terminal", "Settings"):
         t.app(naam)
         assert cm.meet(pg, wortel="#os") == [], naam
+    t.settings("account")                                  # op een telefoon is Settings eerst alleen de lijst
+    assert cm.meet(pg, wortel="#os") == []
     # De controle meet echt iets: een te lichte tekst valt op.
     pg.evaluate("() => document.querySelector('.os-win:not([hidden]) h2').style.setProperty('color', getComputedStyle(document.querySelector('.os-win:not([hidden]) .os-win-vlak')).backgroundColor)")
     assert cm.meet(pg, wortel="#os") != []
@@ -592,7 +593,7 @@ def test_tekst_over_de_achtergrond_is_leesbaar(tab, thema):
 def test_het_thema_wisselt_zonder_iets_op_te_slaan(tab):
     t = tab(thema="dark")
     pg = t.binnen()
-    win = t.app("Settings")
+    win = t.settings("personalisation")
     win.get_by_role("radio", name="Light").check()
     assert pg.locator("html").get_attribute("data-thema") == "licht"
     pg.reload()

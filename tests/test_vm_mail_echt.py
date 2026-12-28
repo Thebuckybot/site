@@ -353,8 +353,7 @@ def test_uitloggen_trekt_de_sessie_op_de_server_in(als, backend):
     gijs = backend.account("gijs")
     t = als(gijs)
     assert rechtstreeks(backend, gijs, "/api/vm/mail/inbox")[0] == 200
-    t.app("Settings")
-    t.win("settings").get_by_role("button", name="Sign out").first.click()
+    t.settings("account").get_by_role("button", name="Sign out", exact=True).click()
     t.pg.wait_for_selector("#os[data-stand=lock]")
     t.pg.get_by_role("link", name="Sign in with Discord").or_(t.pg.get_by_role("button", name="Sign in with Discord")).wait_for()
     assert rechtstreeks(backend, gijs, "/api/vm/mail/inbox") == (401, {"error": "Your session has ended. Sign in again.", "code": "session_invalid"})
@@ -362,6 +361,24 @@ def test_uitloggen_trekt_de_sessie_op_de_server_in(als, backend):
     # Met de oude cookie terug op de pagina: nog steeds het slot.
     t.lock()
     assert t.pg.get_by_role("button", name=BINNEN).count() == 0
+
+
+def test_overal_uitloggen_uit_settings_trekt_alleen_de_eigen_sessies_in(als, backend):
+    """Stap 1d, Settings > Security, met de echte lijst en de echte route."""
+    ida, noor = backend.account("ida"), backend.account("noor")
+    telefoon = {**ida, **backend.sessie(ida)}
+    t = als(ida)
+    win = t.settings("security")
+    lijst = win.locator(".os-set-sessies li")
+    lijst.nth(1).wait_for()
+    assert lijst.count() == 2 and win.locator(".os-set-sessies li", has_text="This session").count() == 1
+    win.get_by_role("button", name="Sign out everywhere").click()
+    win.get_by_role("button", name="Sign out everywhere").click()
+    t.pg.wait_for_selector("#os[data-stand=lock]")
+    for wie in (ida, telefoon):
+        assert rechtstreeks(backend, wie, "/api/vm/mail/inbox")[0] == 401
+    assert rechtstreeks(backend, noor, "/api/vm/mail/inbox")[0] == 200
+    assert backend.rijen("SELECT COUNT(*) AS n FROM sessions WHERE user_id = %s AND revoked_at IS NULL", int(ida["id"])) == [{"n": 0}]
 
 
 def test_ergens_anders_uitgelogd_zet_ook_deze_vm_op_slot(als, backend):
@@ -384,7 +401,7 @@ def test_een_hapering_bij_discord_kost_je_concept_niet(als, backend):
     try:
         status, antwoord = rechtstreeks(backend, mara, "/api/me")
         assert status == 401 and antwoord["logged_in"] is False and antwoord["error"], "zo ziet de hapering er in het echt uit"
-        t.app("Settings").get_by_role("button", name="Lock").click()
+        t.settings("account").get_by_role("button", name="Lock", exact=True).click()
         pg.get_by_role("button", name="Unlock").click()
         pg.get_by_role("button", name="Try again").wait_for()
         assert "Bucky is not answering" in pg.locator(".os-lock").inner_text() and pg.get_by_role("link", name="Sign in with Discord").count() == 0

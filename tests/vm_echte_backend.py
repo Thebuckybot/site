@@ -78,6 +78,10 @@ class Backend:
         """Een nieuw testaccount met een echte sessie: {id, naam, adres, token}."""
         return self._doe(doe="account", naam=naam)
 
+    def sessie(self, account):
+        """Nog een sessie van hetzelfde account, zoals op een tweede apparaat: {token}."""
+        return self._doe(doe="sessie", id=account["id"])
+
     def rijen(self, vraag, *waarden):
         """De antwoorden van een SELECT op het wegwerpschema."""
         return self._doe(doe="rijen", vraag=vraag, waarden=list(waarden))["rijen"]
@@ -194,6 +198,9 @@ def _server():
                 mensen[uid] = {"id": str(uid), "username": o["naam"], "global_name": o["naam"].title(), "discriminator": "0", "avatar": None}
                 token = sessions.create(user_id=uid, client="web", user_agent="test", ip=None, discord_token="made-up", discord_expires_in=3600, identity=mensen[uid])
                 zeg(id=str(uid), naam=o["naam"], adres=mail_service.adres_van_gebruikersnaam(o["naam"]), token=token)
+            elif o["doe"] == "sessie":
+                uid = int(o["id"])
+                zeg(token=sessions.create(user_id=uid, client="web", user_agent="test", ip=None, discord_token="made-up", discord_expires_in=3600, identity=mensen[uid]))
             elif o["doe"] == "rijen":
                 assert o["vraag"].lstrip().upper().startswith("SELECT")
                 zeg(rijen=db_pool.query_all(o["vraag"], tuple(o["waarden"])))
