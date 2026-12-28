@@ -181,6 +181,63 @@ def main():
             }"""))
         page.close()
 
+        # --- uit, maar de stemroute antwoordt nog --------------------------
+        # De twee vragen (vlaggen en stemsectie) zijn los, en de backend houdt
+        # elk antwoord tot een minuut vast. De vlag moet dan winnen, in BEIDE
+        # volgordes: eerst de vlaggen, of eerst de stemlijst.
+        for volgorde in ("de vlaggen eerst", "de stemlijst eerst"):
+            print(f"Uit, de stemroute antwoordt nog ({volgorde})")
+            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            wachtende = []
+            page.route("**/api/**", lambda r: r.fulfill(
+                status=200, content_type="application/json", body="{}"))
+            page.route("**/api/site/vote", lambda r: r.fulfill(
+                status=200, content_type="application/json", body=json.dumps(ANTWOORD)))
+            uit = json.dumps({"features": {"vote": False, "dashboard": True}})
+            if volgorde == "de vlaggen eerst":
+                page.route("**/api/site/features", lambda r: r.fulfill(
+                    status=200, content_type="application/json", body=uit))
+            else:
+                page.route("**/api/site/features", lambda r: wachtende.append(r))
+            page.goto(f"{BASIS}/index.html", wait_until="domcontentloaded")
+            page.wait_for_timeout(1600)
+            if volgorde == "de stemlijst eerst":
+                goed &= controleer("de sectie stond er al voor de vlaggen kwamen",
+                                   stand(page).get("zichtbaar"))
+                for route in wachtende:
+                    route.fulfill(status=200, content_type="application/json", body=uit)
+                page.wait_for_timeout(600)
+            s = stand(page)
+            goed &= controleer("de sectie blijft weg", not s.get("zichtbaar"), str(s)[:160])
+            goed &= controleer("geen stemknop in beeld of toetsvolgorde", page.evaluate(
+                """() => [...document.querySelectorAll('.vote-site')]
+                     .every((a) => a.getClientRects().length === 0)"""))
+            goed &= controleer("de voetnootlink is weg", page.evaluate(
+                """() => [...document.querySelectorAll('a[href$="#vote"]')]
+                     .every((a) => a.getClientRects().length === 0)"""))
+            page.close()
+
+        # --- omzetten terwijl de site al staat -----------------------------
+        print("Aan, dan uit: de volgende lading volgt, zonder nieuwe bouw")
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        vlag = {"aan": True}
+        page.route("**/api/**", lambda r: r.fulfill(
+            status=200, content_type="application/json", body="{}"))
+        page.route("**/api/site/features", lambda r: r.fulfill(
+            status=200, content_type="application/json",
+            body=json.dumps({"features": {"vote": vlag["aan"]}})))
+        page.route("**/api/site/vote", lambda r: r.fulfill(
+            status=200 if vlag["aan"] else 503, content_type="application/json",
+            body=json.dumps(ANTWOORD if vlag["aan"] else {"error": "off"})))
+        page.goto(f"{BASIS}/index.html", wait_until="domcontentloaded")
+        page.wait_for_timeout(1600)
+        goed &= controleer("met de vlag aan staat de sectie er", stand(page).get("zichtbaar"))
+        vlag["aan"] = False
+        page.reload(wait_until="domcontentloaded")
+        page.wait_for_timeout(1600)
+        goed &= controleer("na omzetten en herladen is de sectie weg", not stand(page).get("zichtbaar"))
+        page.close()
+
         # --- de backend is weg --------------------------------------------
         print("De backend antwoordt niet")
         page = browser.new_page(viewport={"width": 1440, "height": 900})
