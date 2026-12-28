@@ -5,6 +5,7 @@
  * Usage: node mail_tekst_sim.mjs
  */
 import { MAX_TEKST, afzender, antwoord, antwoordAan, bytes, doorsturen, initialen, kopje, kort, lijktOpBucky } from "../shell/mail/tekst.js";
+import { createMailState, renderMailApp } from "../apps/MailApp.js";
 
 let checks = 0;
 const failures = [];
@@ -55,6 +56,13 @@ const nu = new Date(2026, 11, 27, 0, 30).getTime();
 const dag = (...d2) => new Date(...d2).getTime();
 same([dag(2026, 11, 27, 0, 5), dag(2026, 11, 26, 23, 59), dag(2026, 11, 25, 23, 59), dag(2026, 0, 3), dag(2025, 11, 31), dag(2026, 11, 28)].map((ms) => [kopje(ms, nu), kort(ms, nu)]),
     [["Today", "00:05"], ["Yesterday", "23:59"], ["December", "25 Dec"], ["January", "3 Jan"], ["December 2025", "31 Dec 2025"], ["Today", "00:00"]], "days");
+
+// De VM in de arcade: het voorbeeld in het veld To mag geen adres noemen dat de server weigert (alleen @bucky.net, review K4).
+const nep = { counts: () => ({ inboxUnread: 0, inboxTotal: 0, sentTotal: 0 }), _storage: { totals: () => ({ messages: 0 }), getMessageMeta: () => null }, identity: () => ik, getInbox: () => [], getSent: () => [], online: () => false };
+const opstellen = renderMailApp({ services: { mail: nep } }, { appState: { ...createMailState(), composing: true } });
+const voorbeeld = opstellen.match(/data-mail-input="to"[^>]*placeholder="([^"]*)"/);
+same(Boolean(voorbeeld), true, "the arcade compose field has an example");
+same((voorbeeld ? voorbeeld[1].match(/[^\s,]+@[^\s,]+/g) || [] : []).filter((a) => !a.endsWith("@bucky.net")), [], "no example that the server refuses");
 
 for (const f of failures) console.log(`FAIL ${f}`);
 console.log(`mail_tekst_sim: ${checks} checks, ${failures.length} failed`);

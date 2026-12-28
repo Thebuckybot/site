@@ -545,6 +545,47 @@ def test_een_kladje_overleeft_het_sluiten_van_mail(mail):
     assert veld(t, "Message").input_value() == "half"
 
 
+def uitloggen(t):
+    t.app("Settings").get_by_role("button", name="Sign out").click()
+
+
+@pytest.mark.parametrize("venster_dicht", [False, True])
+def test_uitloggen_met_een_kladje_vraagt_het_eerst(mail, venster_dicht):
+    """Een kladje blijft in de tab staan, ook als het Mail-venster dicht is, en is na uitloggen weg (review MAIL, K5)."""
+    t = mail()
+    vul(t, "kes@bucky.net", onderwerp="Later", tekst="half")
+    if venster_dicht:
+        t.win("mail").get_by_role("button", name="Close").first.click()
+        toast(t, "Mail closed with a draft in it.").get_by_role("button", name="Dismiss").click()
+    uitloggen(t)
+    t.pg.get_by_role("button", name="Sign out anyway").wait_for()
+    assert ("POST", "/logout") not in t.stand.log and t.pg.locator("#os").get_attribute("data-stand") == "desk"
+
+
+def test_uitloggen_zonder_kladje_vraagt_niets(mail):
+    """Een leeg nieuw bericht is geen kladje, en een weggegooid kladje ook niet meer."""
+    t = mail()
+    vul(t, "kes@bucky.net", onderwerp="Weg", tekst="half")
+    t.m.get_by_role("button", name="Discard").click()
+    t.m.get_by_role("button", name="New message").click()
+    uitloggen(t)
+    t.pg.get_by_role("link", name="Sign in with Discord").wait_for()
+
+
+def test_de_tab_sluiten_met_een_kladje_vraagt_de_browser(mail):
+    t = mail()
+    vragen = []
+    t.pg.on("dialog", lambda d: (vragen.append(d.type), d.accept()))
+    t.pg.reload()
+    assert vragen == [], "zonder kladje valt er niets te vragen"
+    t.binnen()
+    t.m = t.app("Mail")
+    t.m.locator(".os-mail-rij").first.wait_for()
+    vul(t, "kes@bucky.net", onderwerp="Later", tekst="half")
+    t.pg.reload()
+    assert vragen == ["beforeunload"]
+
+
 def test_weg_tijdens_het_versturen_en_het_mislukt(mail):
     """Je klikt Send en gaat iets anders lezen. Mislukt het, dan hoor je dat, en je tekst is er nog."""
     t = mail()
