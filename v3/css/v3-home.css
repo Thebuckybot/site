@@ -110,6 +110,7 @@ html.v3[data-thema="donker"] .lay-castle, html.v3[data-thema="donker"] .lay-isle
 .v3 .fl-b { animation-duration: 8s; animation-delay: -2s; }
 .v3 .fl-c { animation-duration: 5s; animation-delay: -1s; }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(calc(-7 * var(--u))); } }
+.v3 :is(.lay-cloud, .lay-b, .lay-castle, .lay-slab, .lay-slabf, .lay-bucky) > .fl { animation: none; }
 .v3 .lid { transform-box: fill-box; transform-origin: 50% 55%; animation: blink 6.5s infinite; }
 @keyframes blink { 0%, 91%, 100% { transform: scaleY(1); } 94% { transform: scaleY(.07); } 97% { transform: scaleY(1); } }
 
