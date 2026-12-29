@@ -4,6 +4,8 @@
  * As long as it is there the rest of the app cannot be used; other windows can. The focus goes to the title and never to the button
  * that does it, and that button takes a moment before it listens. Somebody who still holds Enter, or whose second click comes late,
  * must not confirm something they have not read.
+ *
+ * An answer can take seconds. Who went on in another window, or in Start, keeps the keyboard; the title gets it when they come back.
  */
 import { h, nieuwId } from "../../dom.js";
 
@@ -13,11 +15,17 @@ const LISTENS_AFTER_MS = 600;
 const SLOW_SUM_MS = 500;
 const SLOW_MS = 1500;
 
-/** `root` is the element of the app, `rest` everything in it that has to wait. */
-export function makeDialog(root, rest) {
+/** `root` is the element of the app, `rest` everything in it that has to wait. `front()` says whether its window is the one in use. */
+export function makeDialog(root, rest, front) {
     let here = null;
     /** Goes up with every page. */
     let visit = 0;
+
+    /** The body has the focus when what had it is gone: the button of the step before this one. */
+    function toTitle() {
+        const now = document.activeElement;
+        if (front() && (!now || now === document.body || root.contains(now))) here.head.focus({ preventScroll: true });
+    }
 
     /** Back to the button that opened it. The page may have been drawn again since; then to the same button there. */
     function close() {
@@ -67,7 +75,7 @@ export function makeDialog(root, rest) {
         }
         Object.assign(here, { about, box, buttons, go, head, inside, wait, waits: false, asks: false, slow: 0 });
         if (main) setMain(main);
-        head.focus({ preventScroll: true });
+        toTitle();
     }
 
     /** The button that does it says something else now, for another amount. It has to be read again, so it waits again. */
@@ -85,9 +93,9 @@ export function makeDialog(root, rest) {
     /** It is on its way: nothing here can be pressed any more. Leaving is only possible when nothing is at stake. */
     function busy(text, canLeave = false) {
         if (!here) return;
-        const { buttons, go, head, inside, wait } = here;
+        const { buttons, go, inside, wait } = here;
         here.waits = !canLeave;
-        head.focus({ preventScroll: true });
+        toTitle();
         inside.inert = true;
         for (const b of canLeave ? [go] : buttons) if (b) b.disabled = true;
         if (go) go.textContent = text;
@@ -119,9 +127,17 @@ export function makeDialog(root, rest) {
         };
     }
 
+    /** The back button of a phone. False while something is on its way: then this question stays, and the player may still leave the app. */
+    function back() {
+        if (!here || here.waits) return false;
+        close();
+        return true;
+    }
+
     return {
         show,
         close,
+        back,
         busy,
         asking,
         /** To another page: a sum that is on its way for this one is not wanted any more. */

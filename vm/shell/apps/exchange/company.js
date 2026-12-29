@@ -127,7 +127,7 @@ export function companyPage({ ask, frame, quote, orders, ui, board }) {
             watch.setAttribute("aria-busy", "true");
             const answer = await ask.send(on ? "PUT" : "DELETE", `/watchlist/${encodeURIComponent(ticker)}`);
             watch.removeAttribute("aria-busy");
-            if (answer.kind !== "ok") return frame.ctx.meld(answer.message);
+            if (answer.kind !== "ok") return frame.meld(answer.message);
             return frame.refresh();
         }
 

@@ -190,10 +190,10 @@ export function makeDeals({ ask, frame }) {
 
     /* ---------- another price, cancelling, messages ---------- */
     /**
-     * Something that sets a value. No answer is not a problem here: trying again cannot count twice. `unsure` is true when an earlier
-     * try got no answer: then a refusal says nothing about that one.
+     * Something that sets a value. No answer is not a problem here: trying again cannot count twice. `what` says what it is in a few
+     * words, and `done(data)` what happened. `unsure` is true when an earlier try got no answer: then a refusal says nothing about that one.
      */
-    async function set(method, path, body, done, unsure = false) {
+    async function set(method, path, body, what, done, unsure = false) {
         const about = {};
         frame.dialog.becomes(about);
         frame.dialog.busy("Sending\u2026");
@@ -201,13 +201,18 @@ export function makeDeals({ ask, frame }) {
         if (!frame.dialog.is(about)) return;
         if (answer.kind === "ok") {
             frame.dialog.close();
-            frame.ctx.meld(done(answer.data));
+            frame.meld(done(answer.data));
         } else {
             const lost = answer.kind === "lost";
-            frame.dialog.show({ about, title: lost ? "No answer yet" : unsure ? "That did not work" : "Nothing was changed",
+            const title = lost ? "No answer yet" : unsure ? "That did not work" : "Nothing was changed";
+            const earlier = !lost && unsure && "An earlier try may have gone through.";
+            frame.dialog.show({ about, title,
                 body: [h("p", { text: lost ? `${answer.message} It may have gone through. Trying again cannot count twice.` : answer.message }),
-                    !lost && unsure && h("p", { text: "An earlier try may have gone through. Look at Your offers to see how it is now." })],
-                main: lost ? { text: "Try again", act: () => set(method, path, body, done, true) } : null, others: [{ text: "Close" }] });
+                    earlier && h("p", { text: `${earlier} Look at Your offers to see how it is now.` })],
+                main: lost ? { text: "Try again", act: () => set(method, path, body, what, done, true) } : null, others: [{ text: "Close" }] });
+            // The window is closed, or something else is in front of it: then nobody sees that question.
+            if (!frame.ctx.voor()) frame.meld([`${title}: ${what}.`, lost ? "It may have gone through." : answer.message, earlier].filter(Boolean).join(" "),
+                { naam: "Your offers", doe: () => frame.ctx.open("market", { page: "mine" }) });
         }
         frame.refresh();
     }
@@ -220,7 +225,7 @@ export function makeDeals({ ask, frame }) {
             body: h("p", { text: `Cancelling is free. ${o.kind === "sell" ? "The items come back to your inventory." : "The shards come back to you."}` }),
             others: [{ text: "Keep it" }],
             main: { text: `Cancel ${what}`, look: "is-stop",
-                act: () => set("DELETE", `/offers/${o.id}`, undefined,
+                act: () => set("DELETE", `/offers/${o.id}`, undefined, `Cancel ${what}`,
                     (d) => `${o.kind === "sell" ? "Offer" : "Bid"} M${o.id} is cancelled. ${d.back.items ? things(d.back.items, d.item) : `${number(d.back.shards)} shards`} came back to you.`) }
         });
     }
@@ -247,7 +252,7 @@ export function makeDeals({ ask, frame }) {
                     [`${number(q.qty)} \u00d7 ${number(q.each)}`, number(q.gross)]]),
                     q.kind === "bid" && h("p", { text: shardsLine(q) }), checkLines(q.check), warning(q.warning)],
                 main: { text: `${q.warning ? "Change anyway" : "Change"} to ${number(q.each)}`, look: q.warning ? "is-stop" : "is-go",
-                    act: () => set("PUT", `/offers/${o.id}/price`, { each: q.each, version: q.version, confirmed: q.warning !== null },
+                    act: () => set("PUT", `/offers/${o.id}/price`, { each: q.each, version: q.version, confirmed: q.warning !== null }, title,
                         (d) => `M${o.id} now asks ${number(d.offer.each)} each.`) },
                 others: [{ text: "Keep current" }]
             });

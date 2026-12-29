@@ -2,8 +2,8 @@
  * From "Buy for 87,295" to the receipt, with everything that can go wrong in between. The same for the exchange and the market; the
  * words come from the app. What may be sent, and when, is decided in once.js; this shows it.
  *
- * An open request outlives its window. Whoever closes the window while an order is on its way hears how it ended in a notification,
- * and whoever opens the app again finds the open one at the top.
+ * An open request outlives its window. Whoever closes the window while an order is on its way, or goes on in another one, hears how it
+ * ended in a notification, and whoever opens the app again finds the open one at the top.
  */
 import { h } from "../../dom.js";
 import { icoon } from "../../icons.js";
@@ -17,9 +17,9 @@ import { button } from "./parts.js";
  *   letGo(action)    the sentence after somebody stopped asking
  *   app              { id, name }
  * `changed(far, end)` is called when something happened: `far` when the figures on the screen may be old now, `end` when it ended.
- * `focusBack()` gives the focus a place when the bar it was in is gone.
+ * `focusBack()` gives the focus a place when the bar it was in is gone, and `meld` is the one of the frame.
  */
-export function makeFlow({ ctx, once, dialog, words, changed, focusBack }) {
+export function makeFlow({ ctx, once, dialog, meld, words, changed, focusBack }) {
     const me = {};
     const bar = h("section", { class: "os-tr-open", "aria-label": "Waiting for an answer", tabindex: "-1", hidden: true });
     let gone = false;
@@ -27,7 +27,7 @@ export function makeFlow({ ctx, once, dialog, words, changed, focusBack }) {
 
     const tell = (end) => {
         const { title, text } = end.end === "done" ? words.done(end) : words.refused(end);
-        ctx.meld(`${title}. ${text}`);
+        meld(`${title}. ${text}`);
     };
 
     /** Nobody knows how it ended. Say what it was, and that asking again is safe. */
@@ -68,11 +68,12 @@ export function makeFlow({ ctx, once, dialog, words, changed, focusBack }) {
 
     const stop = once.listen((state, end) => {
         if (once.owner !== me) return stop();
+        const away = gone || !ctx.voor();
+        // It was asked again by itself, and that did not help. The player has to know, and can only do something in the app.
+        if (away && state.phase === "open" && state.checks) meld(`No answer yet: ${state.action.about.text}. It may have gone through.`,
+            { naam: `Open ${words.app.name}`, doe: () => ctx.open(words.app.id) });
         if (gone) {
             if (end) tell(end);
-            // It was asked again by itself, and that did not help. The player has to know, and can only do something in the app.
-            if (state.phase === "open" && state.checks) ctx.meld(`No answer yet: ${state.action.about.text}. It may have gone through.`,
-                { naam: `Open ${words.app.name}`, doe: () => ctx.open(words.app.id) });
             if (state.phase === "free") stop();
             return undefined;
         }
@@ -87,13 +88,13 @@ export function makeFlow({ ctx, once, dialog, words, changed, focusBack }) {
         changed(end.end !== "refused" || end.answer.kind === "no", end);
         if (end.end === "let-go") {
             if (inSight) dialog.close();
-            ctx.meld(words.letGo(end.action));
+            meld(words.letGo(end.action));
             words.history(end.action).act();
         } else if (inSight && end.end === "done") {
             const { title, body, others } = words.done(end);
             dialog.show({ about: end.action, title, body, main: { text: "Done", act: dialog.close }, others: others || [] });
         } else if (inSight) showRefused(end);
-        if (end.end !== "let-go" && (!inSight || !ctx.voor())) tell(end);
+        if (end.end !== "let-go" && (!inSight || away)) tell(end);
         return undefined;
     });
 

@@ -62,7 +62,7 @@ export function makeFrame({ ctx, once, words, label, home, left, pages, start, d
     const page = h("div", { class: "os-tr-page" }, h("div", { class: "os-tr-top" }, back, moment, again), place);
     const rest = h("div", { class: "os-tr-rest" });
     const el = h("div", { class: "os-tr", tabindex: "-1", "data-pane": "list" }, rest);
-    const dialog = makeDialog(el, rest);
+    const dialog = makeDialog(el, rest, ctx.voor);
     let now = null;
     let busy = false;
     let more = false;
@@ -71,13 +71,15 @@ export function makeFrame({ ctx, once, words, label, home, left, pages, start, d
 
     const frame = {
         el, dialog, ctx, go, refresh, mark,
+        /** A message of this app. Without its window nothing else says it: then it also comes into view after the lock, or with the banners off. */
+        meld: (text, act) => ctx.meld(text, act, gone),
         /** The moment the figures are of, in words. */
         moment: (text) => { moment.textContent = text; },
         /** What was in the hands of the player is gone from the page. */
         focusTitle: () => now.title.focus({ preventScroll: true })
     };
     const flow = makeFlow({
-        ctx, once, dialog, words: words(frame), focusBack: () => frame.focusTitle(),
+        ctx, once, dialog, meld: frame.meld, words: words(frame), focusBack: () => frame.focusTitle(),
         changed(far, end) {
             if (now && now.made.changed) now.made.changed(end);
             if (far) refresh();
@@ -142,10 +144,14 @@ export function makeFrame({ ctx, once, words, label, home, left, pages, start, d
     const clock = setInterval(look, LOOK_MS);
     document.addEventListener("visibilitychange", look);
 
+    /** Another part of the VM asks for a page: `ctx.open("market", { page: "mine" })`. A question that is open goes first. */
+    const asked = (what) => { if (what && Object.hasOwn(pages, what.page) && !dialog.open()) go(what.page); };
+
     go(start, undefined, { focus: false });
     // On a narrow window the list comes first; on a wide one both are there.
     el.dataset.pane = "list";
     side.load().then(() => { dueAt = due(); });
+    asked(ctx.vraag);
 
     return {
         el,
@@ -153,6 +159,14 @@ export function makeFrame({ ctx, once, words, label, home, left, pages, start, d
             // A question that is open keeps the focus where it was: on its own title.
             const target = dialog.open() ? el.querySelector(".os-tr-ask h3") : page.clientWidth > 0 ? now.title : nav.querySelector("button");
             (target || el).focus({ preventScroll: true });
+        },
+        vraag: asked,
+        /** The back button of a phone: out of the question, then from the page to the list. False: nothing to go back to in here. */
+        terug() {
+            if (dialog.open()) return dialog.back();
+            if (el.dataset.pane !== "page" || !back.offsetWidth) return false;
+            toList();
+            return true;
         },
         /** The shell asks this when somebody signs out or leaves the page: is there something on its way? */
         vuil: () => !flow.free(),

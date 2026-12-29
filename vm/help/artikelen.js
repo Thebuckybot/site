@@ -8,8 +8,38 @@
  *
  * In de tekst wordt {app:files} de naam van de app en blijft {folder:~/Documents} het pad. De test keurt een verwijzing naar een app of
  * map die niet bestaat, dus noem een app of map alleen zo.
+ *
+ * Een app met een eigen vlag (Exchange, Market) heeft zijn artikel alleen als die vlag aan is, net als de app zelf in apps/trade/apps.js.
+ * Bedragen en grenzen staan er niet in: die kan de eigenaar wijzigen, en de app toont ze zoals ze nu zijn.
  */
+import { deelAan } from "../../js/vm-vlag.js";
+
 export const HELP_VERSIE = "2026-12-29";
+
+const HANDEL = [
+    deelAan("stocks_vm") && {
+        id: "exchange", app: "exchange", titel: "Exchange",
+        tekst: [
+            "{app:exchange} is where you buy and sell shares in invented companies, with the shards of the game. The prices and your shares are the same as in Discord.",
+            ["Pick a company, type how many shares you want and press Buy or Sell. The next screen shows every line of the sum, and nothing moves until you confirm it.",
+                "Every company gets a new price each quarter of an hour. The window shows it by itself.",
+                "Your shares shows what they are worth and what you paid. Your orders shows what you bought and sold.",
+                "How it works has the rules, the fee and the limits."],
+            "No answer yet means that nobody knows how your order ended. Check again sends the same order once more, and it can never count twice."
+        ]
+    },
+    deelAan("market_vm") && {
+        id: "market", app: "market", titel: "Market",
+        tekst: [
+            "{app:market} is where players buy and sell items for shards. The offers are the same as in Discord.",
+            ["Sell offers are items for sale, and Bids are items that somebody wants to have.",
+                "Post an offer shows you the price check before anything is posted. What you offer waits in escrow until it sells, ends or you cancel it. Cancelling is free.",
+                "A tax comes off what a seller gets. A buyer pays the amount on the button.",
+                "Your offers shows what is still open. History shows what you bought and sold."],
+            "No answer yet means that nobody knows how your request ended. Check again sends the same request once more, and it can never count twice."
+        ]
+    }
+].filter(Boolean);
 
 export const ARTIKELEN = [
     {
@@ -72,6 +102,7 @@ export const ARTIKELEN = [
         ],
         zie: ["joining"]
     },
+    ...HANDEL,
     {
         id: "settings", app: "settings", titel: "Settings",
         tekst: [

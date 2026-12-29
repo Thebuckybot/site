@@ -201,7 +201,7 @@ export function minePage({ ask, frame, deals, start }) {
                 b.setAttribute("aria-busy", "true");
                 const answer = await ask.send(first.messages ? "DELETE" : "PUT", "/messages");
                 b.removeAttribute("aria-busy");
-                if (answer.kind !== "ok") frame.ctx.meld(answer.message);
+                if (answer.kind !== "ok") frame.meld(answer.message);
                 frame.refresh();
             } }, h("span", { text: "Send me a Discord message when somebody takes an offer" }), h("i", { "aria-hidden": "true" }));
             return b;
@@ -228,7 +228,7 @@ export function historyPage({ ask, frame, ui }) {
                     t.side === "buy" ? "no tax" : signed(-t.tax), h("strong", { text: number(t.total) })]), { label: "Your market history" }));
             }
         });
-        return { title: "Your market history", sub: "Your completed trades of the last 30 days", el: pane.el, load: pane.load, stop: pane.stop };
+        return { title: "Your market history", sub: "Your completed trades of the last 30 days, at most 100 shown", el: pane.el, load: pane.load, stop: pane.stop };
     };
 }
 
