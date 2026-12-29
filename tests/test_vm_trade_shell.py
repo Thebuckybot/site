@@ -47,10 +47,15 @@ class Held:
             self.pg.wait_for_timeout(20)
         raise AssertionError("nothing was sent")
 
+    def carry_out(self):
+        """The bot does it, and the answer is still on its way. Gives what makes it arrive."""
+        route = self._next()
+        answer = route.fetch()
+        return lambda: route.fulfill(response=answer)
+
     def arrive(self):
         """The bot does it, and the answer comes back."""
-        route = self._next()
-        route.fulfill(response=route.fetch())
+        self.carry_out()()
 
     def lose(self):
         """The bot does it, and the answer never comes back."""
@@ -272,6 +277,27 @@ def test_a_refused_change_is_said_when_its_window_is_gone(trade):  # noqa: F811
     w.locator(".os-sluit").click()
     net.refuse("closed", "This offer is not open any more.")
     expect(t.pg.locator(".os-toast")).to_contain_text(re.compile(rf"Nothing was changed: Cancel (offer|bid) M{no}\. This offer is not open any more\."))
+
+
+def test_signing_out_does_not_say_that_an_order_on_its_way_is_gone(trade):  # noqa: F811
+    """`Some of your work is not saved. Sign out now and it is gone.` is about a text. An order goes on, whoever signs out."""
+    t, world = trade()
+    w = t.app("Exchange")
+    ready(w)
+    question(w, "Exchange")
+    net = Held(t)
+    press(w)
+    arrive = net.carry_out()
+    t.pg.locator(".os-bar").get_by_role("button", name="Start").click()
+    t.pg.locator(".os-start").get_by_role("button", name="Sign out").click()
+    toast = t.pg.locator(".os-toast")
+    expect(toast).to_contain_text(re.compile(r"No answer yet: Buy 10 GOLDWR for [\d,]+\. Signing out does not stop it\."))
+    toast.get_by_role("button", name="Sign out anyway").click()
+    t.pg.wait_for_selector("#os[data-stand=lock]")
+    arrive()
+    t.pg.wait_for_timeout(500)
+    text = t.pg.locator("#os").inner_text() + t.pg.locator(".os-toasts").text_content()
+    assert len(world.executed) == 1 and not re.search(r"GOLDWR|Bought|No answer", text), text
 
 
 def test_after_signing_out_nothing_is_said_about_the_player_who_left(trade):  # noqa: F811

@@ -169,7 +169,7 @@ export function makeFrame({ ctx, once, words, label, home, left, pages, start, d
             return true;
         },
         /** The shell asks this when somebody signs out or leaves the page: is there something on its way? */
-        vuil: () => !flow.free(),
+        vuil: () => flow.open(),
         stop(reason) {
             gone = true;
             clearInterval(clock);

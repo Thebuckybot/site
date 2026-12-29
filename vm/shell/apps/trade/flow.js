@@ -111,6 +111,8 @@ export function makeFlow({ ctx, once, dialog, meld, words, changed, focusBack })
         send,
         /** May something new be bought, sold or posted? Not while an older one is on its way or open. */
         free: () => once.state().phase === "free",
+        /** What to say to somebody who wants to leave while there is one. Nothing is lost then, it goes on. */
+        open: () => (once.state().phase === "free" ? false : `No answer yet: ${once.state().action.about.text}. Signing out does not stop it.`),
         stop(reason) {
             gone = true;
             // Signed out: what this player did is nobody else's business.

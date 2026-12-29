@@ -642,8 +642,14 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
             vensters.draai(e.code === "BracketRight" ? 1 : -1);
         }
     };
-    /** Staat er in een venster tekst die nog in geen bestand staat? */
-    const losseTekst = () => vensters.lijst().some((w) => w.inhoud.vuil && w.inhoud.vuil()) || Boolean(diensten.openKladje && diensten.openKladje());
+    /**
+     * Staat er in een venster tekst die nog in geen bestand staat? Dan `true`. Of loopt er iets dat doorgaat als je weggaat, zoals een
+     * order? Dan geeft de app zelf de zin daarover.
+     */
+    const losseTekst = () => {
+        const open = vensters.lijst().map((w) => w.inhoud.vuil && w.inhoud.vuil()).filter(Boolean);
+        return open.includes(true) || Boolean(diensten.openKladje && diensten.openKladje()) || open[0] || false;
+    };
     /** De browser vraagt alleen of je zeker weg wilt als er iets verloren gaat. */
     const bijSluiten = (e) => { if (opslag.mist() || losseTekst()) e.preventDefault(); };
     window.addEventListener("beforeunload", bijSluiten);
@@ -658,7 +664,7 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
     return {
         el,
         opslag,
-        /** Is er werk dat nog nergens bewaard is? */
+        /** Is er werk dat nog nergens bewaard is (`true`), of loopt er nog iets (een zin)? */
         rest: () => opslag.rest() || losseTekst(),
         /** Het bureaublad komt in beeld: de eerste keer, of na het slot. `begin` is wat een link vroeg te openen. */
         binnen(eerste, begin) {

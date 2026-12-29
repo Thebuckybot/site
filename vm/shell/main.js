@@ -115,7 +115,7 @@ export function start(body) {
             toonLock("welkom");
         } else if (antwoord.stand === "uit") {
             const was = Boolean(user);
-            const bewaarde = Boolean(werkplek && werkplek.opslag.stand() !== "gast") && (werkplek.rest() ? "bijna" : "alles");
+            const bewaarde = Boolean(werkplek && werkplek.opslag.stand() !== "gast") && (werkplek.rest() === true ? "bijna" : "alles");
             ruimOp();
             toonLock(was ? "verlopen" : "uit", bewaarde);
         } else if (!user || slot) {
@@ -177,8 +177,10 @@ export function start(body) {
         if (bezig) return;
         if (!toch && werkplek) {
             await metKnop(knop, werkplek.opslag.klaar);
-            if (werkplek.rest()) {
-                meldingen.meld("Some of your work is not saved. Sign out now and it is gone.", { naam: "Sign out anyway", doe: () => uitloggenVanaf(knop, true, overal) });
+            const rest = werkplek.rest();
+            if (rest) {
+                meldingen.meld(rest === true ? "Some of your work is not saved. Sign out now and it is gone." : rest,
+                    { naam: "Sign out anyway", doe: () => uitloggenVanaf(knop, true, overal) });
                 return;
             }
         }
