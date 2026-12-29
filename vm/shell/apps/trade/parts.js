@@ -128,19 +128,38 @@ export const picture = (item) => h("span",
     { class: item.emoji ? "os-tr-pic is-emoji" : "os-tr-pic", "aria-hidden": "true", text: item.emoji || item.name.slice(0, 1).toUpperCase() });
 
 /**
- * A table; `columns` is [[text, look]]. On a narrow window every row becomes a small receipt in which every figure says what it is.
+ * Does the table fit in its card? How wide it is hangs on the amounts, the names and the text size, so it is measured. A fixed width would
+ * cut off the last column some day, and that is the one that says what somebody paid. What we listen to is a strip above the table: as
+ * wide as the card, and its height hangs on the size of the letters alone.
+ */
+const fits = new ResizeObserver((seen) => {
+    for (const { target: strip } of seen) {
+        const look = strip.nextElementSibling.classList;
+        look.remove("is-narrow");
+        look.toggle("is-narrow", strip.nextElementSibling.offsetWidth > strip.offsetWidth + 1);
+    }
+});
+
+/**
+ * A table; `columns` is [[text, look]]. Where it does not fit, every row becomes a small receipt in which every figure says what it is.
  * `narrow: "list"` puts those figures next to each other (rows to choose from), `narrow: "table"` leaves it a table. A column with
  * nothing in it is left out, like the price check as long as buying is closed. The roles are written out because some browsers forget
  * that something is a table when its rows get another layout.
  */
-const NARROW = { receipt: " is-receipt", list: " is-receipt is-list", table: "" };
 export function table(columns, rows, { label, foot, narrow = "receipt" } = {}) {
     const used = (_cell, i) => !i || !rows.length || rows.some((row) => row[i]);
+    // The head of a column can also be a button to sort by.
+    const name = ([text]) => (typeof text === "string" ? text : text.textContent);
     const head = columns.filter(used).map(([text, look]) => h("th", { scope: "col", role: "columnheader", class: look }, text));
     const cells = (row) => row.map((cell, i) => h(i ? "td" : "th", {
-        scope: i ? null : "row", role: i ? "cell" : "rowheader", class: columns[i][1], "data-name": i && typeof columns[i][0] === "string" ? columns[i][0] : null
+        scope: i ? null : "row", role: i ? "cell" : "rowheader", class: columns[i][1], "data-name": i ? name(columns[i]) : null
     }, h("div", { class: "os-tr-cell" }, cell))).filter(used);
     const line = (what) => h("tr", { role: "row" }, what);
-    return h("table", { class: `os-tr-table${NARROW[narrow]}`, role: "table", "aria-label": label }, h("thead", { role: "rowgroup" }, line(head)),
-        h("tbody", { role: "rowgroup" }, rows.map((row) => line(cells(row)))), foot && h("tfoot", { role: "rowgroup" }, line(cells(foot))));
+    const el = h("table", { class: narrow === "list" ? "os-tr-table is-list" : "os-tr-table", role: "table", "aria-label": label },
+        h("thead", { role: "rowgroup" }, line(head)), h("tbody", { role: "rowgroup" }, rows.map((row) => line(cells(row)))),
+        foot && h("tfoot", { role: "rowgroup" }, line(cells(foot))));
+    if (narrow === "table") return el;
+    const strip = h("i", { class: "os-tr-ruler", "aria-hidden": "true" });
+    fits.observe(strip);
+    return h("div", { class: "os-tr-fit" }, strip, el);
 }

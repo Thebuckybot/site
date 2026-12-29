@@ -4,7 +4,7 @@
  */
 import { h, zetMaten } from "../../dom.js";
 import { icoon } from "../../icons.js";
-import { sharesChart, spark, tiles } from "../trade/chart.js";
+import { letterSize, sharesChart, spark, tiles } from "../trade/chart.js";
 import { day, moment, number, plural, signed } from "../trade/format.js";
 import { makePane } from "../trade/frame.js";
 import { button, card, change, chip, empty, facts, link, meter, quiet, table } from "../trade/parts.js";
@@ -32,7 +32,7 @@ function heatmap(companies, open) {
 
     /** On a phone, and on a day without a trade, every tile is as large as the others. The order still says who comes first. */
     function grid(wide, tall) {
-        const across = wide < 440 ? 2 : 4;
+        const across = wide < 440 * letterSize(el) ? 2 : 4;
         const [w, t] = [wide / across, tall / Math.ceil(list.length / across)];
         return list.map((_, i) => ({ x: (i % across) * w, y: Math.floor(i / across) * t, wide: w, tall: t }));
     }
@@ -43,6 +43,7 @@ function heatmap(companies, open) {
      */
     function place(places, same) {
         const px = (n) => `${Math.max(0, n).toFixed(1)}px`;
+        const big = letterSize(el);
         places.forEach((p, i) => {
             zetMaten(made[i], { "--x": px(p.x), "--y": px(p.y), "--w": px(p.wide - 4), "--h": px(p.tall - 4) });
             made[i].classList.remove("is-narrow", "is-small");
@@ -52,9 +53,9 @@ function heatmap(companies, open) {
             const narrow = same ? tight.includes(true) : tight[i];
             const look = made[i].classList;
             look.toggle("is-narrow", narrow);
-            look.toggle("is-small", p.wide < 130 || p.tall < (narrow ? 115 : 100));
-            look.toggle("is-low", p.tall < 88);
-            look.toggle("has-line", !narrow && p.wide > 150 && p.tall > 130);
+            look.toggle("is-small", p.wide < 130 * big || p.tall < (narrow ? 115 : 100) * big);
+            look.toggle("is-low", p.tall < 88 * big);
+            look.toggle("has-line", !narrow && p.wide > 150 * big && p.tall > 130 * big);
         });
     }
     let size = "";
@@ -63,7 +64,7 @@ function heatmap(companies, open) {
         if (!wide || size === `${wide} ${tall}`) return;
         size = `${wide} ${tall}`;
         // A company with few trades still gets a tile somebody can read and press. If that does not work out, they are all as large.
-        const sized = nobody || wide < 440 ? [] : tiles(list.map((c) => ({ size: Math.max(c.traded, list[0].traded * 0.3) })), 0, 0, wide, tall);
+        const sized = nobody || wide < 440 * letterSize(el) ? [] : tiles(list.map((c) => ({ size: Math.max(c.traded, list[0].traded * 0.3) })), 0, 0, wide, tall);
         let same = !sized.length || sized.some((p) => p.wide < 90 || p.tall < 56);
         if (!same) {
             place(sized, false);
@@ -203,7 +204,7 @@ export function ordersPage({ ask, frame }) {
                     { label: "Your orders of the last 30 days" }))];
             }
         });
-        return { title: "Your orders", sub: "The last 30 days", el: pane.el, load: pane.load, stop: pane.stop };
+        return { title: "Your orders", sub: "The last 30 days, at most 100 shown", el: pane.el, load: pane.load, stop: pane.stop };
     };
 }
 

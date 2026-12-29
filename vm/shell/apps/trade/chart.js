@@ -2,7 +2,8 @@
  * The charts of the exchange and the market, as SVG made with DOM calls.
  *
  * What is drawn comes from the server as it is. Nothing here works out a difference or a percentage: where the screen says one, the
- * server wrote it. Letters are drawn at their real size (the grid of the drawing is the width in px), so they never shrink along.
+ * server wrote it. Letters are drawn at their real size (the grid of the drawing is the width in px), so they never shrink along. With
+ * another text size in Settings they are larger or smaller, like everywhere else.
  *
  * Mouse, finger and arrow keys walk past the same points, and the page next to the chart has the same numbers as a table.
  */
@@ -15,6 +16,10 @@ const SIDE = 64;
 const FOOT = 24;
 /** Two labels closer than this read as one. */
 const APART = 22;
+/** How large the letters are here: 1, or what the player chose as text size. */
+export const letterSize = (el) => Number(getComputedStyle(el).getPropertyValue("--tx")) || 1;
+/** That of the drawing that is being made right now. */
+let big = 1;
 
 function s(tag, props = {}, ...children) {
     const el = document.createElementNS(NS, tag);
@@ -48,11 +53,11 @@ const across = (values, y, width) => values.map((v) => s("line", { class: "os-tr
 function under(marks, x, width, height) {
     let last = -1e9;
     return marks.filter(([i, text]) => {
-        const half = text.length * 3.4 + 2;
+        const half = text.length * 3.4 * big + 2;
         if (x(i) - half < last + 12 || x(i) - half < 0 || x(i) + half > width - SIDE + 8) return false;
         last = x(i) + half;
         return true;
-    }).map(([i, text]) => s("text", { class: "os-tr-axis", "text-anchor": "middle", x: r(x(i)), y: height - 7, "data-x": r(x(i)), "data-half": text.length * 3.6 },
+    }).map(([i, text]) => s("text", { class: "os-tr-axis", "text-anchor": "middle", x: r(x(i)), y: height - 7, "data-x": r(x(i)), "data-half": text.length * 3.6 * big },
     text));
 }
 /** Two tags that would touch: the second one moves away from the first. */
@@ -75,16 +80,18 @@ const letter = (x, y, side_) => s("g", { class: "os-tr-own", transform: `transla
  */
 export function makeChart({ label, tall, paint }) {
     const tip = h("div", { class: "os-tr-tip", hidden: true });
-    /** As wide as the box and without a height. Drawing changes the height of the box, so the box itself cannot be what we listen to. */
+    /** As wide as the box, and as high as a letter. Drawing changes the height of the box, so the box itself cannot be what we listen to. */
     const ruler = h("i", { class: "os-tr-ruler", "aria-hidden": "true" });
     const el = h("div", { class: "os-tr-chart", "data-k": "chart", role: "slider", tabindex: "0", "aria-label": label, "aria-valuemin": "0" }, ruler, tip);
     let plot = null;
     let width = 0;
+    let letters = 1;
     let at = 0;
     let away = 0;
 
     function draw() {
         const height = tall();
+        big = letters;
         zetMaten(el, { "--tall": `${height}px` });
         plot = paint(width, height);
         at = Math.max(0, plot.n - 1);
@@ -122,7 +129,7 @@ export function makeChart({ label, tall, paint }) {
         if (!plot || !plot.n) return;
         at = klem(i, 0, plot.n - 1);
         const [x, y, time, value] = [plot.x(at), plot.y(at), plot.time(at), plot.value(at)];
-        const half = time.length * 3.5 + 7;
+        const half = time.length * 3.5 * big + 7;
         const middle = klem(x, half, Math.max(half, width - SIDE - half));
         const [v, line, dot, t, p] = plot.cross.children;
         for (const [node, props] of [[v, { x1: r(x), x2: r(x) }], [line, { y1: r(y), y2: r(y) }], [dot, { cx: r(x), cy: r(y) }],
@@ -164,14 +171,15 @@ export function makeChart({ label, tall, paint }) {
         e.preventDefault();
         show(to);
     });
-    const size = new ResizeObserver(() => {
+    const watcher = new ResizeObserver(() => {
         const now = Math.round(ruler.clientWidth);
-        if (now < 160 || now === width) return;
-        width = now;
+        const next = letterSize(el);
+        if (now < 160 || (now === width && next === letters)) return;
+        [width, letters] = [now, next];
         draw();
     });
-    size.observe(ruler);
-    return { el, stop: () => { size.disconnect(); clearTimeout(away); } };
+    watcher.observe(ruler);
+    return { el, stop: () => { watcher.disconnect(); clearTimeout(away); } };
 }
 
 const word = (text, look) => h("span", { class: look, text });
