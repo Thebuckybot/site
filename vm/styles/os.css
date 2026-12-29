@@ -161,7 +161,7 @@ html[data-thema="licht"] .os:not([data-stand="desk"]) .os-wall { filter: blur(14
 
 /* ---- vensters ---- */
 .os-win { position: absolute; left: 0; top: 0; width: var(--b); height: var(--h); transform: translate(var(--x), var(--y)); z-index: var(--z); }
-.os-win-vlak { display: grid; grid-template-rows: var(--titel) minmax(0, 1fr); height: 100%; overflow: hidden; border-radius: 10px; background: var(--surface); box-shadow: var(--sh-1); }
+.os-win-vlak { display: grid; grid-template-rows: var(--titel) minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); height: 100%; overflow: hidden; border-radius: 10px; background: var(--surface); box-shadow: var(--sh-1); }
 .os-win.is-actief .os-win-vlak { box-shadow: var(--sh-2); }
 .os-win.is-vast .os-win-vlak { border-radius: 0; }
 .os-win-lijf { min-height: 0; position: relative; container: os-app / inline-size; }

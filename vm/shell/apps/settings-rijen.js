@@ -268,7 +268,7 @@ const bewaard = (_ctx, { ga }) => ({
     blok: true
 });
 
-function gegevens({ opslag, meld, zeg, herstelExtra }, { inst, herstelbaar }) {
+function gegevens({ opslag, kluis, meld, zeg, herstelExtra }, { inst, herstelbaar }) {
     const el = h("div", { class: "os-bewaren", tabindex: "-1" });
     const acties = h("div", { class: "os-acties" });
     const tabel = cijfers(opslag);
@@ -284,7 +284,7 @@ function gegevens({ opslag, meld, zeg, herstelExtra }, { inst, herstelbaar }) {
         const weg = knop("Delete my VM data", "trash", zeker);
         acties.replaceChildren(knop("Download my VM data", "download", (b) => wacht(b, async () => {
             const alles = await opslag.exporteer();
-            if (typeof alles === "string") meld(alles);
+            if (typeof alles === "string") meld(alles, null, true);
             else download("bucky-vm-data.json", JSON.stringify(alles, null, 2));
         })), ...[reset()].filter(Boolean), weg);
         if (focus) weg.focus({ preventScroll: true });
@@ -293,11 +293,24 @@ function gegevens({ opslag, meld, zeg, herstelExtra }, { inst, herstelbaar }) {
         const vraag = h("p", { tabindex: "-1", text: "Delete every file, folder and setting that Bucky keeps for your VM, and what is in the Trash? There is no way back. What is open in this tab stays until you close it." });
         acties.replaceChildren(vraag, knop("Delete it all", "trash", (b) => wacht(b, async () => {
             const mis = await opslag.wis();
-            if (mis) return void meld(mis);
+            if (mis) return void meld(mis, null, true);
             meld("Your VM data is deleted. You are a guest now.");
             el.focus({ preventScroll: true });
         })), knop("Keep it", "back", () => gewoon(true)));
         vraag.focus({ preventScroll: true });
+    }
+    /** Wie bij een storing als gast naar binnen ging, kan wel iets bewaard hebben. Dus eerst vragen, en zonder antwoord niets beweren. */
+    async function gast(opnieuw) {
+        const bezig = stil("Checking…");
+        acties.replaceChildren(...[reset()].filter(Boolean));
+        el.replaceChildren(bezig, acties);
+        if (opnieuw) el.focus({ preventScroll: true });
+        const nu = await kluis.keuze();
+        if (opslag.stand() !== "gast" || bezig.parentNode !== el) return;
+        if (!nu) acties.prepend(knop("Try again", "reload", () => gast(true)));
+        bezig.replaceWith(h("p", { text: !nu ? "Could not check what Bucky keeps for your VM."
+            : nu.saving ? "Bucky keeps a saved workstation for you, but this tab does not use it. Reload the page to open, download or delete it. What you made in this tab is gone when you reload."
+                : "You are a guest, so Bucky keeps nothing of your VM." }));
     }
     function teken() {
         const stand = opslag.stand();
@@ -306,8 +319,7 @@ function gegevens({ opslag, meld, zeg, herstelExtra }, { inst, herstelbaar }) {
         if (stand === getekend) return;
         getekend = stand;
         if (stand === "gast") {
-            el.replaceChildren(h("p", { text: "You are a guest, so Bucky keeps nothing of your VM." }), acties);
-            acties.replaceChildren(...[reset()].filter(Boolean));
+            gast();
         } else {
             el.replaceChildren(tabel.el, acties);
             gewoon(false);
