@@ -101,7 +101,8 @@ export function maakMeldingen() {
         geschiedenis: () => geschiedenis,
         ongelezen: () => geschiedenis.filter((m) => !m.gelezen).length,
         gezien() {
-            if (!geschiedenis.some((m) => !m.gelezen)) return;
+            // Op slot staat het centrum misschien nog open, maar er kijkt niemand naar.
+            if (opSlot || !geschiedenis.some((m) => !m.gelezen)) return;
             for (const m of geschiedenis) m.gelezen = true;
             zegVolgers();
         },

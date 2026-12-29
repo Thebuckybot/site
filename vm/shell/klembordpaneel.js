@@ -2,19 +2,23 @@
  * Wat er op het klembord van de VM staat (klembord.js): tekst invoegen waar je het laatst typte of naar je computer kopieren, en
  * bestanden weer klaarzetten voor Paste in Files. Een paneel op breed scherm, een eigen scherm op een telefoon.
  */
-import { basis } from "./bestanden.js";
 import { h } from "./dom.js";
 import { icoon } from "./icons.js";
 
 export function maakKlembordPaneel({ klembord, doen, invoegen, kopieer, meld, zeg }) {
     const kop = h("h2", { tabindex: "-1", text: "Clipboard" });
     const lijst = h("div", { class: "os-klem-vak" });
-    const wis = h("button", { type: "button", class: "os-knop", text: "Clear", onclick: () => { klembord.wis(); kop.focus({ preventScroll: true }); } });
+    const wis = h("button", { type: "button", class: "os-knop", text: "Clear", onclick: () => { doen.zetKlem(null); klembord.wis(); kop.focus({ preventScroll: true }); } });
     const uitleg = h("p", { class: "os-stiltekst", text: "Only inside this VM, and gone when you sign out. The VM never reads your computer's clipboard." });
     const el = h("div", { class: "os-klembord" }, kop, lijst, wis, uitleg);
 
     const knop = (tekst, doe, meer) => h("button", { type: "button", class: "os-knop", onclick: doe, text: tekst, ...meer });
-    const wegKnop = (x, naam) => h("button", { type: "button", class: "os-icoonknop", "aria-label": `Remove ${naam}`, title: "Remove", onclick: () => klembord.weg(x.id) }, icoon("close"));
+    /** Weg is weg: ook Paste in Files geeft het dan niet meer. */
+    function haalWeg(x) {
+        if (x.soort === "bestanden" && doen.klembord() === x.klem) doen.zetKlem(null);
+        klembord.weg(x.id);
+    }
+    const wegKnop = (x, naam) => h("button", { type: "button", class: "os-icoonknop", "aria-label": `Remove ${naam}`, title: "Remove", onclick: () => haalWeg(x) }, icoon("close"));
     const korteTekst = (t) => (t.length > 120 ? `${t.slice(0, 120)}…` : t);
 
     function rij(x) {
@@ -27,7 +31,7 @@ export function maakKlembordPaneel({ klembord, doen, invoegen, kopieer, meld, ze
                 knop("Copy", () => kopieer(x.tekst, "system", { gelukt: "Copied to your computer.", mislukt: "Your browser did not allow copying." })),
                 wegKnop(x, naam)));
         }
-        const namen = x.klem.dingen.map((d) => basis(d.pad));
+        const namen = x.klem.dingen.map(doen.naamNu);
         const titel = `${x.klem.knip ? "Cut" : "Copied"}: ${namen.length > 2 ? `${namen.slice(0, 2).join(", ")} and ${namen.length - 2} more` : namen.join(", ")}`;
         const klaar = doen.klembord() === x.klem;
         return h("li", {}, h("p", { class: "os-klem-tekst", text: titel }), h("div", { class: "os-acties" },

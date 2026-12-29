@@ -112,6 +112,10 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
     let timer = 0;
     let laatst = 0;
     let lopend = null;
+    /** Een andere tab wiste alles. Tot de server zegt dat bewaren aan staat, zet deze tab niets in de browser. */
+    let wacht = false;
+    /** De tabs van deze browser zeggen het elkaar als er gewist is, ook als er niets in de browser stond. */
+    const tabs = typeof window.BroadcastChannel === "function" ? new window.BroadcastChannel(APPARAAT) : null;
     /** De hoeveelste keer bewaren nu loopt. Gaat de pagina weg, dan begint er meteen een nieuwe, en telt een antwoord op de vorige niet meer. */
     let beurt = 0;
     /** De wijzigingen die nu op weg zijn naar de server, of daar bij stond dat de pagina weggaat, en hoeveel bytes het hooguit mochten zijn. */
@@ -134,6 +138,7 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
 
     const zeg = () => { for (const v of [...volgers]) v(); };
     const schrijft = () => stand === "aan" && !dicht;
+    const opSchijf = () => { if (stand !== "gast" && !wacht) schrijfApparaat(apparaat); };
     /** Wat er nog weg moet (`mee`), en wat alleen in deze tab kan staan (`niet`). Een gast weet al dat alles weggaat. */
     const over = (plaats) => (stand === "gast" || dicht ? { mee: [], niet: new Map() } : boek.verschil(ruim && uitBeeld ? dubbel() : grens, plaats));
     const dubbel = () => ({ ...grens, ...Object.fromEntries(["files", "folders", "bytes", "gone"].map((k) => [k, 2 * grens[k]])) });
@@ -164,6 +169,8 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
         stopKlok();
         boek.vergeet();
         schrijfApparaat({});
+        wacht = false;
+        if (tabs) tabs.postMessage("gewist");
         zeg();
     }
     function elders() {
@@ -222,6 +229,7 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
         if (dicht || stand === "gast" || (mijn && mijn !== beurt)) return false;
         if (r.body.code === "saving_off") elders();
         if (!r.ok) return false;
+        wacht = false;
         if (!mijn && (lopend || r.body.rev < gezien)) {
             // Er is of wordt intussen iets bewaard. Is deze lijst ouder, dan zet hij dat werk terug; is hij nieuwer, dan lijkt ons eigen
             // werk van een ander. Na de volgende keer bewaren kijken we weer.
@@ -257,6 +265,7 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
             const { beside = {}, refused = {} } = r.body;
             if (r.ok) {
                 nam = true;
+                wacht = false;
                 boek.aangenomen();
                 if (overDeGrens) ruim = false;
                 if (!r.body.beside && !r.body.refused) {
@@ -382,7 +391,7 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
                 uit.push(sleutel);
             }
         }
-        if (stand !== "gast") schrijfApparaat(apparaat);
+        opSchijf();
         zeg();
         if (uit.length) await stuurInstelling({ unset: uit });
     }
@@ -400,6 +409,23 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
         }
     }
     const verbinding = () => { if (stil) bewaar(); };
+    /** Wat een andere tab van deze browser koos, nemen we over. Anders zet onze volgende keuze zijn oude waarden terug. */
+    function andereKeuze(e) {
+        if (e.key !== APPARAAT || stand === "gast" || wacht) return;
+        apparaat = leesApparaat();
+        zeg();
+    }
+    async function andereWiste() {
+        if (stand === "gast") return;
+        wacht = true;
+        const nu = await kluis.keuze();
+        // Geen antwoord: dan blijft het wachten tot de server weer iets aanneemt of geeft.
+        if (!nu || stand === "gast" || dicht) return;
+        if (nu.saving) wacht = false;
+        else elders();
+    }
+    if (tabs) tabs.onmessage = andereWiste;
+    window.addEventListener("storage", andereKeuze);
     document.addEventListener("visibilitychange", wissel);
     window.addEventListener("pagehide", dichtgaan);
     window.addEventListener("pageshow", wissel);
@@ -461,7 +487,9 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
             if (stand !== "gast") return null;                  // het stond intussen al aan, en deze lijst is dan misschien ouder
             const gekozen = account;
             begin(alles, true);
-            schrijfApparaat(apparaat);
+            // Een andere tab kan al iets gekozen hebben; wat je hier koos gaat voor.
+            apparaat = { ...leesApparaat(), ...apparaat };
+            opSchijf();
             for (const [sleutel, waarde] of Object.entries(gekozen)) instelling(sleutel, waarde);
             await bewaar();
             return null;
@@ -490,7 +518,7 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
         opApparaat(sleutel, waarde) {
             if (waarde === undefined) delete apparaat[sleutel];
             else apparaat[sleutel] = waarde;
-            if (stand !== "gast") schrijfApparaat(apparaat);
+            opSchijf();
             zeg();
         },
         stop() {
@@ -501,6 +529,9 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
             window.removeEventListener("pagehide", dichtgaan);
             window.removeEventListener("pageshow", wissel);
             window.removeEventListener("online", verbinding);
+            window.removeEventListener("storage", andereKeuze);
+            // Niet sluiten: een wissing die nog onderweg is, moet de andere tabs er nog van kunnen vertellen.
+            if (tabs) tabs.onmessage = null;
         }
     };
 }

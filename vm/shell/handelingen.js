@@ -181,6 +181,8 @@ export function maakHandelingen(fs, bak) {
         },
         /** Iets uit de klembordgeschiedenis weer klaarzetten om te plakken. */
         zetKlem(oud) { klem = oud; },
+        /** Hoe iets op het klembord nu heet: het kan sinds het kopieren hernoemd zijn. */
+        naamNu: ({ pad, knoop }) => basis(waar(knoop) || pad),
         /** `fn(klem, geplakt)`: er kwam iets op het klembord, of een knipsel is geplakt en staat er niet meer op. */
         bijKlem(fn) {
             klemVolgers.add(fn);

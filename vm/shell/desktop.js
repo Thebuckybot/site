@@ -105,8 +105,14 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
         meldingen.zetGedempt(lijst);
         opslag.opApparaat(GEDEMPT, lijst.length ? meldingen.gedempt() : undefined);
     }
-    const gedempt = opslag.waarde(GEDEMPT);
-    meldingen.zetGedempt(Array.isArray(gedempt) ? gedempt : []);
+    /** Ook later opnieuw: een andere tab kan een bron uit- of aangezet hebben, en onze volgende keuze mag dat niet terugdraaien. */
+    function volgGedempt() {
+        const bewaardeLijst = opslag.waarde(GEDEMPT);
+        const lijst = Array.isArray(bewaardeLijst) ? bewaardeLijst : [];
+        if (lijst.join() !== meldingen.gedempt().join()) meldingen.zetGedempt(lijst);
+    }
+    volgGedempt();
+    opslag.bij(volgGedempt);
     /** Bij "Reset desktop settings": ook dit weer zoals het begon. */
     function herstelExtra() {
         opslag.opApparaat(PLAATSEN, undefined);

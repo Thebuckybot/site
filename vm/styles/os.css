@@ -921,9 +921,19 @@ html[data-thema="donker"] .os-term { background: #0F0B0D; }
 /* Een smalle balk: de datum weg, zodat alles van 44 px blijft passen. */
 @media (max-width: 760px) {
   .os-klokknop .os-date { display: none; }
-  .os[data-schil="tablet"] :is(.os-bar, .os-taken) { gap: 2px; }
   .os[data-schil="tablet"] .os-taak { min-width: 44px; }
   .os[data-schil="tablet"] .os-klokknop { padding: 0 6px; }
+}
+/* Een smalle tablet: zonder tussenruimte en zonder datum, en de bel en de teller boven de tijd in plaats van ernaast. Anders valt de klok
+   met schaal 125 of Do not disturb buiten beeld. */
+@media (max-width: 840px) {
+  .os[data-schil="tablet"] :is(.os-bar, .os-taken) { gap: 0; }
+  .os[data-schil="tablet"] .os-bar { padding-left: 2px; padding-right: 2px; }
+  .os[data-schil="tablet"] .os-klokknop .os-date { display: none; }
+  .os[data-schil="tablet"] .os-klokknop[data-aantal]:not([data-aantal=""]) { padding: 6px 6px 0; }
+  .os[data-schil="tablet"] .os-klokknop[data-aantal]:not([data-aantal=""])::before { top: 2px; right: 2px; }
+  .os[data-schil="tablet"] .os-klokknop:has(.os-belstil.is-aan) { grid-template-columns: auto; }
+  .os[data-schil="tablet"] .os-klokknop .os-belstil.is-aan { grid-row: auto; justify-self: start; width: 14px; height: 14px; }
 }
 
 /* ---- Tablet: grotere doelen, twee vensters naast elkaar ---- */

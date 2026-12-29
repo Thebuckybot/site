@@ -6,13 +6,16 @@ DRAAIEN:  python -m pytest tests/test_vm_w3.py
 """
 from __future__ import annotations
 
+import copy
 import json
 import pathlib
 import re
 import sys
 
+import pytest
+
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from vm_hulp import BINNEN, browser, doelen_te_klein, geen_overloop, tab  # noqa: E402,F401
+from vm_hulp import BINNEN, GEDULD, browser, doelen_te_klein, geen_overloop, tab  # noqa: E402,F401
 
 APPARAAT = "bucky.vm.device.v1"
 
@@ -426,6 +429,186 @@ def test_insert_zonder_veld_zegt_het_en_een_knipsel_verdwijnt_na_plakken(tab):
     win.get_by_role("button", name="More for Documents").click()
     pg.get_by_role("menuitem", name="Paste into").click()
     assert "Cut: readme.txt" not in klem(t).inner_text()
+
+
+# --------------------------------------------------------------------------- #
+# Twee tabs: wat de ene tab kiest of wist, zet de andere niet terug (review W-3, H1)
+# --------------------------------------------------------------------------- #
+def tweede_tab(t):
+    """Nog een tab in dezelfde browser: dezelfde opslag en dezelfde server."""
+    ander = copy.copy(t)
+    ander.pg = t.ctx.new_page()
+    ander.pg.set_default_timeout(8000 * GEDULD)
+    ander.pg.on("console", lambda m: t.fouten.append(m.text) if m.type == "error" else None)
+    ander.pg.on("pageerror", lambda e: t.fouten.append(f"pageerror: {e}"))
+    return ander
+
+
+def twee_tabs_die_bewaren(t):
+    t.mag_opslaan = {APPARAAT}
+    t.bewaar()
+    ander = tweede_tab(t)
+    ander.binnen()
+    return ander
+
+
+def grote_tekst(t):
+    t.settings("personalisation").get_by_role("radio", name="Large").check()
+    t.pg.wait_for_function("(k) => (localStorage.getItem(k) || '').includes('text_size')", arg=APPARAAT)
+    return apparaat(t.pg)
+
+
+def wis_alles(t):
+    win = t.settings("network")
+    win.get_by_role("button", name="Delete my VM data").click()
+    win.get_by_role("button", name="Delete it all").click()
+    t.pg.locator(".os-toast", has_text="Your VM data is deleted").wait_for()
+    assert apparaat(t.pg) == {}
+
+
+def test_een_venster_in_een_tweede_tab_wist_geen_bewaarde_instelling(tab):
+    t = tab()
+    ander = twee_tabs_die_bewaren(t)
+    voor = grote_tekst(t)
+    sleep(ander, ander.app("Files"), 50, 30)
+    na = apparaat(t.pg)
+    assert na["windows.places"]["files"], na
+    assert {k: v for k, v in na.items() if k in voor} == voor
+
+
+def test_na_delete_my_vm_data_zet_een_andere_tab_niets_terug(tab):
+    t = tab()
+    ander = twee_tabs_die_bewaren(t)
+    sleep(ander, ander.app("Files"), 40, 30)
+    wis_alles(t)
+    ander.pg.wait_for_timeout(1000)
+    sleep(ander, ander.win("files"), 20, 20)
+    ander.pg.wait_for_timeout(300)
+    assert apparaat(t.pg) == {}
+    ander.pg.close()
+    t.pg.wait_for_timeout(300)
+    assert apparaat(t.pg) == {}
+
+
+def test_na_delete_zet_een_andere_tab_niets_terug_ook_als_de_server_niet_antwoordt(tab):
+    t = tab()
+    ander = twee_tabs_die_bewaren(t)
+    sleep(ander, ander.app("Files"), 40, 30)
+    ander.pg.route("**/api/vm/storage*", lambda route: route.abort())
+    wis_alles(t)
+    ander.pg.wait_for_timeout(1000)
+    sleep(ander, ander.win("files"), 20, 20)
+    ander.pg.wait_for_timeout(300)
+    assert apparaat(t.pg) == {}
+
+
+def test_een_bron_die_je_in_de_ene_tab_uitzet_blijft_uit_als_je_in_de_andere_kiest(tab):
+    t = tab()
+    ander = twee_tabs_die_bewaren(t)
+    kopie_knop(t).click()
+    paneel = centrum(t)
+    paneel.get_by_text("Sources").click()
+    paneel.get_by_role("switch", name="Banners from BuckyCode").click()
+    dicht(t)
+    kopieer_pad(ander, "readme.txt")
+    ander.pg.locator(".os-toast").first.wait_for()
+    paneel = centrum(ander)
+    paneel.get_by_text("Sources").click()
+    paneel.get_by_role("switch", name="Banners from Files").click()
+    assert sorted(apparaat(t.pg)["notifications.muted"]) == ["buckycode", "files"]
+
+
+def test_alsnog_bewaren_in_een_gasttab_wist_geen_instelling_van_de_andere(tab):
+    t = tab()
+    t.mag_opslaan = {APPARAAT}
+    gast = tweede_tab(t)
+    gast.binnen()
+    t.bewaar()
+    voor = grote_tekst(t)
+    win = gast.settings("account")
+    vink = win.get_by_label("I am 16 or older")
+    if vink.count():
+        vink.check()
+    win.get_by_role("button", name="Save my workstation").click()
+    gast.pg.locator(".os-toast", has_text="Saving is on").wait_for()
+    assert {k: v for k, v in apparaat(t.pg).items() if k in voor} == voor
+
+
+# --------------------------------------------------------------------------- #
+# Klein uit de review W-3: K1 tot K4
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("maat", ["telefoon", "computer"])
+def test_wat_binnenkomt_terwijl_het_centrum_openstaat_achter_het_slot_is_ongelezen(tab, maat):
+    t = tab(390, 844, touch=True) if maat == "telefoon" else tab()
+    pg = t.bewaar()
+    t.stand.vast["/api/vm/files"] = (500, "{}")
+    t.stand.traag["/api/vm/files"] = 1.5
+    t.app("Terminal")
+    t.term("echo x > ~/Documents/plan.txt")
+    if maat == "telefoon":
+        pg.locator('.os-tabs [data-tab="home"]').click()
+        pg.locator(".os-huisknoppen").get_by_role("button", name=re.compile("^Notifications")).click()
+    else:
+        pg.locator(".os-klokknop").click()
+    # Na zoveel minuten niets doen gaat het slot er vanzelf op, met het centrum nog open. pageshow doet hetzelfde.
+    pg.evaluate("() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))")
+    pg.wait_for_selector("#os[data-stand=lock]")
+    pg.wait_for_function("() => document.querySelector('.os-klokknop').dataset.aantal === '1'")
+
+
+@pytest.mark.parametrize("breedte, schaal", [(600, 1), (768, 1.25)])
+def test_de_onderbalk_past_op_een_smalle_tablet(tab, breedte, schaal):
+    t = tab(breedte, 1024, touch=True)
+    pg = t.binnen()
+    t.app("Files")
+    pg.evaluate("(s) => document.querySelector('#os').style.setProperty('--schaal', s)", schaal)
+    # De drukste stand van de klok: Do not disturb aan, en iets ongelezen.
+    paneel = centrum(t)
+    paneel.get_by_role("switch", name="Do not disturb").click()
+    dicht(t)
+    kopie_knop(t).click()
+    assert pg.locator(".os-klokknop").get_attribute("data-aantal") == "1"
+    t.rust()
+    # De teller staat boven of naast de tijd, nooit eroverheen.
+    assert pg.evaluate("""(s) => { const k = document.querySelector('.os-klokknop'), r = k.getBoundingClientRect();
+      const t = k.querySelector('.os-clock').getBoundingClientRect(), b = getComputedStyle(k, '::before');
+      const onder = r.top + (parseFloat(b.top) + parseFloat(b.height)) * s, links = r.right - (parseFloat(b.right) + parseFloat(b.width)) * s;
+      return t.top >= onder - 1 || t.right <= links + 1; }""", schaal)
+    maten = pg.evaluate("""() => [...document.querySelectorAll('.os-bar button, .os-bar button *')].filter(e => e.checkVisibility())
+      .map(e => [e.getAttribute('aria-label') || e.className.baseVal || e.className, e.getBoundingClientRect().right])""")
+    buiten = [(n, round(r - breedte)) for n, r in maten if r > breedte + .5]
+    assert buiten == []
+    assert pg.locator(".os-bar button[data-id=files]").bounding_box()["width"] >= 44
+
+
+@pytest.mark.parametrize("hoe", ["kruisje", "clear"])
+def test_na_wissen_op_het_klembord_valt_er_niets_meer_te_plakken(tab, hoe):
+    t = tab()
+    pg = t.binnen()
+    win = t.app("Files")
+    win.get_by_role("button", name="More for readme.txt").click()
+    pg.get_by_role("menuitem", name="Cut").click()
+    paneel = klem(t)
+    if hoe == "kruisje":
+        paneel.get_by_role("button", name=re.compile("^Remove")).click()
+    else:
+        paneel.get_by_role("button", name="Clear").click()
+    pg.keyboard.press("Escape")
+    win.get_by_role("button", name="More for Documents").click()
+    assert pg.get_by_role("menuitem", name="Paste into").count() == 0
+    pg.keyboard.press("Escape")
+
+
+def test_het_klembord_noemt_de_naam_die_een_bestand_nu_heeft(tab):
+    t = tab()
+    pg = t.binnen()
+    win = t.app("Files")
+    win.get_by_role("button", name="More for readme.txt").click()
+    pg.get_by_role("menuitem", name="Copy", exact=True).click()
+    t.app("Terminal")
+    t.term("mv ~/readme.txt ~/uitleg.txt")
+    tekst = klem(t).inner_text()
+    assert "Copied: uitleg.txt" in tekst and "readme.txt" not in tekst
 
 
 # --------------------------------------------------------------------------- #
