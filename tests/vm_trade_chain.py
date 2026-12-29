@@ -5,7 +5,7 @@
 Everything between the browser and the database is the real code of a checkout of the main repo: the session, the policy layer, the
 gateway with its own time limits, the desks of the bot, the order code and its row locks. Only Discord is missing. What NEVER happens here:
 
-  * a connection to another database than 127.0.0.1:33095, or to any other machine (both raise an error);
+  * a connection to another database than our own on 127.0.0.1 (port 33095, or VM_TRADE_PORT), or to any other machine (both raise an error);
   * real settings: with a secrets file next to that checkout this refuses to start (it looks whether the file exists, never inside);
   * a change in the repo: the switches stocks_vm, market_vm, stocks.* and market.* are on in this process only.
 
@@ -30,7 +30,8 @@ import tempfile
 import threading
 import time
 
-PORT = 33095
+# Two of these next to each other: give the second one another port.
+PORT = int(os.environ.get("VM_TRADE_PORT") or 33095)
 HERE = pathlib.Path(__file__).resolve().parent
 # The checkout of the main repo that belongs to this one: site-vm goes with bucky-vm next to it, site-vm-beurs with bucky-vm-beurs.
 BACKEND = pathlib.Path(os.environ.get("BUCKY_BACKEND") or HERE.parent.parent / HERE.parent.name.replace("site", "bucky", 1) / "backend")
@@ -369,7 +370,7 @@ def _commands(bot, people, connector, sessions):
         """The counters of "too many in a minute" start again: a test about money is not about them."""
         from cogs import market_rules
         from utils import ratelimit
-        getattr(ratelimit, "_HITS", {}).clear()
+        ratelimit.reset_for_tests()
         for cog in (bot.cogs["Stock"], bot.cogs["Market"]):
             for holder in (cog, cog.desk):
                 for value in vars(holder).values():
