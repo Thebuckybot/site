@@ -474,3 +474,121 @@ def test_de_schermlezermodus_leest_de_uitvoer_regel_voor_regel(tab):
     knop.click()
     expect(log).to_have_attribute("aria-live", "polite")
     expect(spreek).to_have_text("")
+
+
+# --------------------------------------------------------------------------- #
+# Herstel na de review van 1e: H2 (zinnen die niet klopten) en K1 tot K4
+# --------------------------------------------------------------------------- #
+def zinnen(pg, artikel):
+    return pg.evaluate("""async (id) => { const {ARTIKELEN, alleZinnen} = await import('/vm/help/artikelen.js');
+      return alleZinnen(ARTIKELEN.find((a) => a.id === id)).join(' '); }""", artikel)
+
+
+def test_help_over_sluiten_in_buckycode_klopt(tab):
+    t = tab()
+    pg = t.binnen()
+    win = t.app("BuckyCode")
+    win.get_by_role("textbox", name="Text").fill("print('weg')")
+    win.get_by_role("button", name="Close", exact=True).click()
+    expect(pg.locator('.os-win[data-app="buckycode"]')).to_have_count(0)          # er wordt niets gevraagd
+    expect(pg.locator(".os-toasts").get_by_role("button", name="Reopen")).to_be_visible()
+    tekst = zinnen(pg, "buckycode")
+    assert "asks first" not in tekst and "Reopen" in tekst, tekst
+
+
+def test_help_over_downloaden_en_verwijderen_noemt_de_goede_categorie(tab):
+    t = tab()
+    pg = t.bewaar()
+    win = t.settings("network")
+    expect(win.get_by_role("button", name="Download my VM data")).to_be_visible()
+    naam = win.locator(".os-set-detail h2").inner_text()
+    assert f"under {naam}" in zinnen(pg, "saving"), zinnen(pg, "saving")
+
+
+def test_help_over_mail_noemt_de_knop_zoals_hij_heet(tab):
+    t = tab()
+    pg = t.binnen()
+    knop = t.app("Mail").get_by_role("button", name="New message")
+    expect(knop).to_be_visible()
+    assert knop.inner_text().strip() in zinnen(pg, "mail")
+
+
+def test_de_rondleiding_belooft_de_computernaam_niet_op_profile(tab):
+    t = tab(390, 844, touch=True, rondleiding=True)
+    pg = t.binnen()
+    for _ in range(3):
+        ronde(pg).get_by_role("button", name="Next").click()
+    expect(ronde(pg)).to_contain_text("Step 4 of 4")
+    tekst = ronde(pg).inner_text()
+    assert "Your computer name is in Settings, under Account." in tekst, tekst
+    ronde(pg).get_by_role("button", name="Done").click()
+    expect(t.settings("account").get_by_role("combobox", name="Computer name, first word")).to_be_visible()
+
+
+BUITEN_BEELD = """() => [...document.querySelectorAll('.os-bar button, .os-title button')].filter((b) => b.checkVisibility())
+  .filter((b) => { const r = b.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1; })
+  .map((b) => b.getAttribute('aria-label') || b.textContent.trim())"""
+
+
+@pytest.mark.parametrize("breedte", [600, 700])
+def test_op_een_smalle_tablet_met_schaal_125_valt_niets_buiten_beeld(tab, breedte):
+    t = tab(breedte, 1000, touch=True)
+    pg = t.binnen()
+    t.app("Files")
+    t.settings("display").get_by_role("combobox", name="Scale").select_option("125")
+    t.rust()
+    assert pg.locator("#os").get_attribute("data-schil") == "tablet"
+    assert pg.evaluate(BUITEN_BEELD) == []
+    expect(pg.locator(".os-win:not([hidden])")).to_have_count(1)
+    # Terug op 100 staan ze weer naast elkaar.
+    t.win("settings").get_by_role("combobox", name="Scale").select_option("100")
+    expect(pg.locator(".os-win:not([hidden])")).to_have_count(2)
+    assert pg.evaluate(BUITEN_BEELD) == []
+
+
+def test_op_een_tablet_van_768_met_schaal_125_blijven_er_twee_vensters(tab):
+    t = tab(768, 1024, touch=True)
+    pg = t.binnen()
+    t.app("Files")
+    t.settings("display").get_by_role("combobox", name="Scale").select_option("125")
+    t.rust()
+    expect(pg.locator(".os-win:not([hidden])")).to_have_count(2)
+    assert pg.evaluate(BUITEN_BEELD) == []
+
+
+def test_op_een_telefoon_opent_buckycode_vanaf_home_weer_je_laatste_venster(tab):
+    t = tab(390, 844, touch=True)
+    pg = t.binnen()
+    t.app("BuckyCode").get_by_role("textbox", name="Text").fill("half af")
+    terug(pg)
+    expect(pg.locator(".os-icons")).to_be_visible()
+    win = t.app("BuckyCode")
+    expect(win.get_by_role("textbox", name="Text")).to_have_value("half af")
+    assert pg.locator('.os-win[data-app="buckycode"]').count() == 1
+
+
+def test_na_maximise_met_het_toetsenbord_staat_de_oude_wenk_er_niet_meer(tab):
+    t = tab()
+    pg = t.binnen()
+    knop = t.app("Files").locator(".os-max")
+    knop.focus()
+    pg.keyboard.press("Shift+Tab")
+    pg.keyboard.press("Tab")
+    expect(wenk(pg)).to_have_text("Maximise")
+    pg.keyboard.press("Enter")
+    expect(knop).to_have_attribute("aria-label", "Restore")
+    assert wenk(pg).is_hidden() or wenk(pg).inner_text() == "Restore", wenk(pg).inner_text()
+
+
+def test_op_een_liggende_telefoon_kost_de_schermlezerknop_de_terminal_geen_regel(tab):
+    t = tab(844, 390, touch=True)
+    pg = t.binnen()
+    assert t.pocket
+    win = t.app("Terminal")
+    knop, uit = win.get_by_role("button", name="Screen reader mode"), win.locator(".os-term-scherm")
+    k, s = knop.bounding_box(), uit.bounding_box()
+    kop = win.locator(".os-title").bounding_box()
+    assert abs(s["y"] - (kop["y"] + kop["height"])) <= 1, (kop, s)     # de uitvoer begint meteen onder de titel
+    assert k["y"] >= s["y"] + s["height"] - 1 and k["height"] >= 44, (k, s)
+    assert doelen_te_klein(pg, 44) == []
+    geen_overloop(pg)

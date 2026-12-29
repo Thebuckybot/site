@@ -13,6 +13,7 @@ import { avatar, maakLock } from "./lock.js";
 import { maakMeldingen } from "./meldingen.js";
 import { maakKluis } from "./opslag.js";
 import { leesSessie, loginLink, logUit, logUitOveral } from "./session.js";
+import { terugNaarBegin } from "./terugknop.js";
 
 /** Bij terugkeer naar de tab kijken we de sessie na, maar niet vaker dan dit. */
 const NAKIJKEN_NA_MS = 60000;
@@ -44,6 +45,8 @@ export function start(body) {
 
     function toonLock(stand, bewaarde) {
         if (slot) slot.el.remove();
+        // Geen werkplek (net geladen of uitgelogd): dan ook geen regels van de terugknop meer.
+        if (!werkplek) terugNaarBegin();
         slot = maakLock({ stand, user, klok, keuze, bewaarde, login: loginLink(begin), onOpen: openen, onBinnen: naarBinnen, onUit: uitloggenVanaf });
         if (werkplek) {
             werkplek.el.hidden = true;

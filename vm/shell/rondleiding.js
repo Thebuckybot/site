@@ -22,7 +22,7 @@ const TELEFOON = [
     { bij: ".os-tabs", titel: "Home, Open, Profile", tekst: "Home shows your apps. Open shows what is running. Profile is your account. The back button of your phone goes one step back." },
     { bij: '.os-icons [data-id="files"]', titel: "Files and Terminal", tekst: "Tap an app to open it. Deleted files go to the Trash for 30 days." },
     { bij: '.os-icons [data-id="help"]', titel: "Help", tekst: "Help has an article for every app. The question mark in an app title opens its article." },
-    { bij: '.os-tabs [data-tab="profile"]', titel: "Profile", tekst: "Your account and computer name. Settings changes how the workstation looks." }
+    { bij: '.os-tabs [data-tab="profile"]', titel: "Profile", tekst: "Your account: lock or sign out here. Your computer name is in Settings, under Account." }
 ];
 
 export function maakRondleiding({ os, werk, schil, opslag, zeg, naarWerk }) {

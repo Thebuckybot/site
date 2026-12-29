@@ -136,7 +136,7 @@ html[data-thema="licht"] .os:not([data-stand="desk"]) .os-wall { filter: blur(14
 .os-avatar img { width: 100%; height: 100%; object-fit: cover; }
 
 /* ---- bureaublad ---- */
-.os-desk { position: absolute; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; }
+.os-desk { position: absolute; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-columns: minmax(0, 1fr); }
 .os-werk { grid-row: 2; }
 :is(.os-bar, .os-tabs) { grid-row: 4; }
 /* Een vraag van de opslag: naast het werk, nooit eroverheen. */
@@ -1015,6 +1015,13 @@ html[data-thema="donker"] .os-term { background: #0F0B0D; }
 .os[data-schil="pocket"] .os-term { font-size: calc(14px * var(--tx, 1)); }
 .os[data-schil="pocket"] .os-term-hulp { display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 4px; padding: 4px; background: var(--raised); border-top: 1px solid var(--line); }
 .os-term-hulp button { display: grid; place-items: center; min-height: 44px; border-radius: 6px; background: var(--surface); color: var(--ink); }
+/* Liggend is er weinig hoogte: de schermlezerknop komt naast de extra toetsen in plaats van op een eigen regel. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .os[data-schil="pocket"] .os-term { grid-template: "uit uit" minmax(0, 1fr) "knop hulp" auto / auto minmax(0, 1fr); }
+  .os[data-schil="pocket"] .os-term-scherm { grid-area: uit; }
+  .os[data-schil="pocket"] .os-term-balk { grid-area: knop; align-items: center; background: var(--raised); border-top: 1px solid var(--line); border-bottom: 0; }
+  .os[data-schil="pocket"] .os-term-hulp { grid-area: hulp; }
+}
 
 /* Laag lockscherm (telefoon op zijn kant, zoom): de klok maakt plaats, de knop blijft in beeld. */
 @media (max-height: 640px) {

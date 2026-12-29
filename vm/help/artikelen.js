@@ -40,7 +40,7 @@ export const ARTIKELEN = [
         tekst: [
             "{app:buckycode} edits text and code. Scripts are Python files that run inside your VM, not on your computer.",
             ["Ctrl + S saves, and Ctrl + Enter runs the script.",
-                "Unsaved changes are named at the bottom, and closing asks first.",
+                "Unsaved changes are named at the bottom. Closing does not ask: a message with a Reopen button appears, and once that message is gone, so is the text.",
                 "The coding reference is at bucky://docs in the {app:browser}."]
         ],
         zie: ["terminal"]
@@ -57,7 +57,7 @@ export const ARTIKELEN = [
         id: "mail", app: "mail", titel: "Mail",
         tekst: [
             "{app:mail} sends and reads mail on the Bucky network, between players. You can attach files from your workstation.",
-            ["New mail opens a draft. It stays in Drafts while this tab is open.",
+            ["New message opens a draft. It stays in Drafts while this tab is open.",
                 "Open a message to reply, forward or delete it.",
                 "Do not send real passwords or personal details."]
         ],
@@ -165,7 +165,7 @@ export const ARTIKELEN = [
     {
         id: "saving", titel: "Saving your workstation",
         tekst: ["Save my workstation keeps your files and settings with your Bucky account, so they are there next time. It is your choice and it is for players aged 16 or older.",
-            "You can download or delete everything in Settings, under Account. A workstation that you have not opened for 12 months is deleted."],
+            "You can download or delete everything in Settings, under Network and privacy. A workstation that you have not opened for 12 months is deleted."],
         zie: ["privacy"]
     },
     {

@@ -43,7 +43,7 @@ export function geldigePlek(p) {
     return { x: p.x, y: p.y, b: p.b, h: p.h, vol: p.vol === true, snap: Object.hasOwn(SNAPS, p.snap) ? p.snap : null };
 }
 
-export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVerandering, leeg, iconen, onthoud, hulp }) {
+export function maakVensters({ werk, snap, schil, krap, rustig, fly, meld, naVerandering, leeg, iconen, onthoud, hulp }) {
     let wins = [];
     let actief = null;
     let z = 0;
@@ -88,7 +88,7 @@ export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVeranderi
         const soort = schil();
         const hoog = opHoogte();
         if (soort === "pocket") return actief ? [actief] : [];
-        if (soort === "tablet") return hoog.length && hoog[0].vol ? hoog.slice(0, 1) : hoog.slice(0, 2).sort((a, b) => a.nr - b.nr);
+        if (soort === "tablet") return hoog.length && (hoog[0].vol || krap()) ? hoog.slice(0, 1) : hoog.slice(0, 2).sort((a, b) => a.nr - b.nr);
         return hoog;
     }
 

@@ -52,6 +52,8 @@ export function schilVoor(b, kant) {
 }
 
 const schilNu = () => schilVoor(window.innerWidth, Math.min(window.screen.width, window.screen.height));
+/** Zoveel breedte (na de schaal) heeft een tablet nodig voor twee vensters naast elkaar en alle knoppen in de balk. */
+const TABLET_TWEE = 590;
 const typt = (doel) => Boolean(doel && doel.closest && doel.closest("input, textarea, [contenteditable]"));
 
 /** `bewaard` is wat er bij de server stond, met `mag` (mag er iets bij) en `vers` (net pas gekozen); `null` voor een gast. */
@@ -199,8 +201,10 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
     const centrum = () => maakMeldcentrum({ meldingen, klok, bronNaam, zetGedempt });
     const klemPaneel = () => maakKlembordPaneel({ klembord, doen, invoegen, kopieer: naarComputer, meld, zeg: meldingen.zeg });
 
+    /** Een smalle tablet met een grote schaal: dan een venster tegelijk en in de balk alleen de app die vooraan staat. */
+    const krap = () => schil === "tablet" && window.innerWidth / (Number(os.style.getPropertyValue("--schaal")) || 1) < TABLET_TWEE;
     const vensters = maakVensters({
-        werk, snap, fly, meld, schil: () => schil, rustig: uiterlijk.rustig, naVerandering: tekenBalken, iconen: () => icons.offsetWidth, onthoud,
+        werk, snap, fly, meld, schil: () => schil, krap, rustig: uiterlijk.rustig, naVerandering: tekenBalken, iconen: () => icons.offsetWidth, onthoud,
         hulp: (id) => openApp("help", { artikel: (artikelVan(id) || ARTIKELEN[0]).id }),
         leeg(app) {
             if (schil === "pocket") naarScherm("home");
@@ -215,7 +219,9 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
         scherm = "app";
         // Een venster per bestand. Zonder bestand is het een nieuw, leeg document, en daar mogen er meer van zijn.
         const los = app.meer || (app.perBestand && !vraag.pad);
-        const sleutel = los ? `${app.id}#${nieuwNr += 1}` : app.perBestand ? `${app.id}:${vraag.pad}` : app.id;
+        // Op een telefoon zonder vraag (een tik op Home): het laatste venster van die app weer, niet een leeg tweede.
+        const laatst = los && schil === "pocket" && !Object.keys(vraag).length && vensters.lijst().filter((w) => w.app === app).sort((a, b) => b.z - a.z)[0];
+        const sleutel = laatst ? laatst.sleutel : los ? `${app.id}#${nieuwNr += 1}` : app.perBestand ? `${app.id}:${vraag.pad}` : app.id;
         const { w, nieuw } = vensters.open(app, sleutel, (win) => ({
             fs, bak, doen, verslag, bus, user, avatar, vraag, uiterlijk, fly, meld: meldVan(app.id), zeg: meldingen.zeg, vergrendel, uitloggen, uitloggenOveral, openPad, opentIn, diensten, opslag, pins, kluis, inst,
             kopieer: (tekst, opties) => kopieer(tekst, app.id, opties), herstelExtra,
@@ -406,7 +412,7 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
             const knop = appKnoppen[i];
             const eigen = alle.filter((w) => w.app === a);
             // Een tablet heeft alleen plek voor de vaste apps; de rest staat daar in de lijst met vensters.
-            knop.hidden = !a.vast && (!eigen.length || schil !== "desktop");
+            knop.hidden = (!a.vast && (!eigen.length || schil !== "desktop")) || (krap() && !(voor && voor.app === a));
             knop.classList.toggle("is-open", eigen.length > 0);
             knop.classList.toggle("is-actief", Boolean(voor && voor.app === a));
             knop.setAttribute("aria-label", eigen.length ? `${a.naam}, ${eigen.length > 1 ? `${eigen.length} open` : "open"}` : a.naam);
@@ -594,6 +600,8 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
         bijhouden(e.path);
     };
     for (const s of FS_SOORTEN) bus.on(s, opFs);
+    // Een andere schaal verandert wat er past.
+    const stopMaat = inst.bij(() => vensters.teken());
 
     const meet = () => {
         // Op een telefoon is de zichtbare hoogte kleiner zodra het toetsenbord open is; de app past zich daaraan aan.
@@ -676,6 +684,7 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
             terugknop.stop();
             wacht.stop();
             stopHelder();
+            stopMaat();
             toepassen.stop();
             uiterlijk.stop();
             stopKlok();

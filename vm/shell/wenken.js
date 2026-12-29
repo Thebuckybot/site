@@ -115,6 +115,7 @@ export function maakWenken(os) {
     os.addEventListener("focusin", focus);
     os.addEventListener("focusout", focusWeg);
     os.addEventListener("pointerdown", druk, true);
+    os.addEventListener("click", verberg, true);          // ook met Enter: de knop kan daarna anders heten
     window.addEventListener("keydown", toets, true);
 
     return {
@@ -127,6 +128,7 @@ export function maakWenken(os) {
             os.removeEventListener("focusin", focus);
             os.removeEventListener("focusout", focusWeg);
             os.removeEventListener("pointerdown", druk, true);
+            os.removeEventListener("click", verberg, true);
             window.removeEventListener("keydown", toets, true);
         }
     };
