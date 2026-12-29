@@ -90,8 +90,12 @@ export function maakVm({ features, user, uitgelogd, bevestig }) {
         const r = await api("storage", { methode: "DELETE" });
         if (r.status === 401) return;
         if (!r.ok) return void toast(zin(r), { error: true });
-        // K3: the settings of this device go too, as the VM itself does.
-        try { window.localStorage.removeItem(APPARAAT); } catch (_e) { /* no storage: nothing to clear */ }
+        // K3: the settings of this device go too, as the VM itself does. First a word for an open VM tab, which hears from the
+        // browser what changes here (vm/shell/opslag.js): without it that tab would put its own settings back.
+        try {
+            window.localStorage.setItem(APPARAAT, JSON.stringify({ v: 1, s: {}, gewist: String(Date.now()) }));
+            window.localStorage.removeItem(APPARAAT);
+        } catch (_e) { /* no storage: nothing to clear */ }
         toast("Your VM data is deleted.");
         await laad();
         opKop(blok.querySelector("h3"));

@@ -664,6 +664,20 @@ def test_wissen_haalt_ook_de_instellingen_van_dit_apparaat_weg(pagina):
     assert pg.evaluate("localStorage.getItem('bucky.vm.device.v1')") is None
 
 
+def test_wissen_op_deze_pagina_hoort_een_open_vm_tab_ook_als_er_niets_in_de_browser_stond(pagina):
+    """Anders zet die tab bij het volgende verslepen zijn vensterplekken terug (vm/shell/opslag.js leest `gewist`)."""
+    pg, _ = _vm(pagina)
+    ander = pg.context.new_page()
+    ander.goto(pg.url.split("#")[0].replace("profile.html", "site-version.json"))
+    ander.evaluate("() => { window.gehoord = []; addEventListener('storage', (e) => { if (e.key === 'bucky.vm.device.v1') window.gehoord.push(e.newValue); }); }")
+    pg.locator("#panel-vm").get_by_role("button", name="Delete my VM data").click()
+    pg.get_by_role("dialog").get_by_role("button", name="Delete it all").click()
+    expect(pg.locator("[data-toasts]")).to_contain_text("deleted")
+    ander.wait_for_function("() => window.gehoord.length === 2")
+    eerst, daarna = ander.evaluate("() => window.gehoord")
+    assert json.loads(eerst)["gewist"] and json.loads(eerst)["s"] == {} and daarna is None
+
+
 def test_privacy_noemt_alles_wat_bewaard_wordt_en_wat_de_termijn_telt(pagina):
     pg, _ = _vm(pagina)
     tab(pg, "Privacy")

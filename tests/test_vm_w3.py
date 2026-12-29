@@ -490,6 +490,32 @@ def test_na_delete_my_vm_data_zet_een_andere_tab_niets_terug(tab):
     assert apparaat(t.pg) == {}
 
 
+def test_na_delete_zet_een_andere_tab_niets_terug_ook_als_er_niets_in_de_browser_stond(tab):
+    """Een browser waar niets staat, heeft bij het wissen niets te vertellen. De andere tab moet het toch horen."""
+    t = tab()
+    ander = twee_tabs_die_bewaren(t)
+    ander.app("Files")
+    assert apparaat(t.pg) == {}
+    wis_alles(t)
+    ander.pg.locator(".os-toast", has_text="deleted on another device").wait_for()
+    sleep(ander, ander.win("files"), 20, 20)
+    ander.pg.wait_for_timeout(300)
+    assert t.pg.evaluate("() => localStorage.length") == 0
+
+
+def test_terug_naar_de_standaard_in_de_ene_tab_is_geen_wissing_in_de_andere(tab):
+    """Ook dan is de browser daarna leeg. De andere tab neemt dat over en blijft gewoon bewaren."""
+    t = tab()
+    ander = twee_tabs_die_bewaren(t)
+    grote_tekst(t)
+    t.settings("personalisation").get_by_role("radio", name="Medium").check()
+    t.pg.wait_for_function("(k) => !(localStorage.getItem(k) || '').includes('text_size')", arg=APPARAAT)
+    sleep(ander, ander.app("Files"), 30, 20)
+    assert ander.pg.locator(".os-toast", has_text="deleted on another device").count() == 0
+    na = apparaat(t.pg)
+    assert "files" in na["windows.places"] and "personalisation.text_size" not in na, na
+
+
 def test_na_delete_zet_een_andere_tab_niets_terug_ook_als_de_server_niet_antwoordt(tab):
     t = tab()
     ander = twee_tabs_die_bewaren(t)

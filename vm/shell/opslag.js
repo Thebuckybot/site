@@ -82,11 +82,20 @@ function leesApparaat() {
         return {};
     }
 }
-function schrijfApparaat(s) {
+/** Wat niet afwijkt van de standaard staat nergens. `gewist` staat er alleen heel even (zie wordtGast). */
+function schrijfApparaat(s, gewist) {
     try {
-        if (Object.keys(s).length) window.localStorage.setItem(APPARAAT, JSON.stringify({ v: 1, s }));
+        if (gewist || Object.keys(s).length) window.localStorage.setItem(APPARAAT, JSON.stringify({ v: 1, s, gewist }));
         else window.localStorage.removeItem(APPARAAT);
     } catch (_e) { /* dan geldt het alleen voor nu */ }
+}
+/** Zegt dit bericht van de browseropslag dat een andere tab alles wiste? */
+function zegtGewist(tekst) {
+    try {
+        return Boolean(JSON.parse(tekst).gewist);
+    } catch (_e) {
+        return false;
+    }
 }
 
 /**
@@ -114,8 +123,6 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
     let lopend = null;
     /** Een andere tab wiste alles. Tot de server zegt dat bewaren aan staat, zet deze tab niets in de browser. */
     let wacht = false;
-    /** De tabs van deze browser zeggen het elkaar als er gewist is, ook als er niets in de browser stond. */
-    const tabs = typeof window.BroadcastChannel === "function" ? new window.BroadcastChannel(APPARAAT) : null;
     /** De hoeveelste keer bewaren nu loopt. Gaat de pagina weg, dan begint er meteen een nieuwe, en telt een antwoord op de vorige niet meer. */
     let beurt = 0;
     /** De wijzigingen die nu op weg zijn naar de server, of daar bij stond dat de pagina weggaat, en hoeveel bytes het hooguit mochten zijn. */
@@ -168,9 +175,11 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
         gebruik = null;
         stopKlok();
         boek.vergeet();
+        // De browser vertelt de andere tabs wat er onder onze sleutel verandert. Alleen weghalen is niet genoeg: stond er niets, dan valt er
+        // niets te vertellen, en een lege sleutel kan ook "terug naar de standaard" zijn. Dus eerst dat er gewist is, en dan meteen alles weg.
+        schrijfApparaat({}, tab);
         schrijfApparaat({});
         wacht = false;
-        if (tabs) tabs.postMessage("gewist");
         zeg();
     }
     function elders() {
@@ -410,22 +419,25 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
     }
     const verbinding = () => { if (stil) bewaar(); };
     /** Wat een andere tab van deze browser koos, nemen we over. Anders zet onze volgende keuze zijn oude waarden terug. */
-    function andereKeuze(e) {
-        if (e.key !== APPARAAT || stand === "gast" || wacht) return;
-        apparaat = leesApparaat();
-        zeg();
+    function andereTab(e) {
+        if (e.key !== APPARAAT || stand === "gast") return;
+        if (zegtGewist(e.newValue)) andereWiste();
+        else if (!wacht) {
+            apparaat = leesApparaat();
+            zeg();
+        }
     }
     async function andereWiste() {
-        if (stand === "gast") return;
         wacht = true;
+        apparaat = {};
+        zeg();
         const nu = await kluis.keuze();
         // Geen antwoord: dan blijft het wachten tot de server weer iets aanneemt of geeft.
         if (!nu || stand === "gast" || dicht) return;
         if (nu.saving) wacht = false;
         else elders();
     }
-    if (tabs) tabs.onmessage = andereWiste;
-    window.addEventListener("storage", andereKeuze);
+    window.addEventListener("storage", andereTab);
     document.addEventListener("visibilitychange", wissel);
     window.addEventListener("pagehide", dichtgaan);
     window.addEventListener("pageshow", wissel);
@@ -529,9 +541,7 @@ export function maakOpslag({ fs, bak, bus, kluis, bewaard, meld, geweigerd }) {
             window.removeEventListener("pagehide", dichtgaan);
             window.removeEventListener("pageshow", wissel);
             window.removeEventListener("online", verbinding);
-            window.removeEventListener("storage", andereKeuze);
-            // Niet sluiten: een wissing die nog onderweg is, moet de andere tabs er nog van kunnen vertellen.
-            if (tabs) tabs.onmessage = null;
+            window.removeEventListener("storage", andereTab);
         }
     };
 }
