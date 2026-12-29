@@ -44,7 +44,8 @@ export function read(r) {
     if (r.status >= 400 && r.status < 500) {
         if (r.status === 401) return { kind: "other", message: NOBODY };
         if (r.status === 400 && message.includes(NOT_YOU)) return { kind: "other", message: OTHER };
-        return { kind: "no", code, message, detail: Number.isSafeInteger(reply.detail) ? reply.detail : null };
+        // Bucky always gives a reason. Without one it came from somewhere else, and nobody can say what the request did.
+        if (code !== "unknown") return { kind: "no", code, message, detail: Number.isSafeInteger(reply.detail) ? reply.detail : null };
     }
     return { kind: "lost", code, message };
 }

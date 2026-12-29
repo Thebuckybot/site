@@ -244,6 +244,12 @@ const buy = makeAction("order", "/orders", { key: "a", total: 5 }, { total: 5 })
     }
     for (const status of [500, 502, 503, 504, 530]) assert.equal(read(no(status, "failed")).kind, "lost", String(status));
     assert.equal(read({ ok: false, status: 403, error: "x", data: null, reply: null }).kind, "lost", "a page of a proxy is no answer of the bot");
+    // A refusal without a reason does not say that nothing happened: a conflict can be about the very first try (K4 of the review).
+    for (const reply of [{ ok: false }, { ok: false, error: "Conflict" }, { ok: false, error: { message: "Conflict" } }, { ok: false, error: { code: "" } }]) {
+        assert.equal(read({ ok: false, status: 409, error: "x", data: null, reply }).kind, "lost", JSON.stringify(reply));
+        assert.equal((await makeOnce({ send: async () => read({ ok: false, status: 409, error: "x", data: null, reply }), later: () => {} }).start(buy)).end, "open");
+    }
+    assert.equal(read(no(409, "price_moved")).kind, "no");
 }
 
 /* ---------- numbers and times ---------- */
