@@ -40,13 +40,20 @@ export function maak(ctx) {
     const bSave = knop("Save", "save", bewaar, "Save (Ctrl+S)");
     const bAls = knop("Save as", "fileplus", () => vraagNaam());
     const bRun = knop("Run", "play", draai, "Run (Ctrl+Enter)");
+    /** De keuze, of als er niets gekozen is het hele bestand: op het klembord van de VM en naar je computer. */
+    const bKopie = knop("Copy", "copy", () => {
+        const { value, selectionStart: a, selectionEnd: b } = veld;
+        const keuze = !leest && b > a ? value.slice(a, b) : value;
+        if (!keuze) return void meld("There is nothing to copy yet.");
+        ctx.kopieer(keuze, { gelukt: b > a && !leest ? "Copied the selection." : "Copied the whole file." });
+    }, "Copy the selection, or the whole file");
     const bLees = knop("Preview", "preview", () => { leest = !leest; teken(); (leest ? lees : veld).focus({ preventScroll: true }); });
     const stand = h("p", { class: "os-code-stand os-stiltekst" });
     const naamrij = h("form", { class: "os-code-naam", hidden: true, novalidate: true });
     const let_op = h("div", { class: "os-code-let-op", hidden: true, role: "alert" });
     const uitvoer = h("section", { class: "os-code-uit", hidden: true, "aria-label": "Output" });
     const voet = h("p", { class: "os-code-voet" });
-    const el = h("div", { class: "os-code" }, h("div", { class: "os-code-balk" }, bRun, bSave, bAls, bLees, stand), naamrij, let_op, h("div", { class: "os-code-werk" }, vlak, lees), uitvoer, voet);
+    const el = h("div", { class: "os-code" }, h("div", { class: "os-code-balk" }, bRun, bSave, bAls, bLees, bKopie, stand), naamrij, let_op, h("div", { class: "os-code-werk" }, vlak, lees), uitvoer, voet);
 
     const kort = (p) => kortPad(fs, p);
     const naam = () => (pad ? basis(pad) : "Untitled");

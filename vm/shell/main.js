@@ -47,6 +47,7 @@ export function start(body) {
         slot = maakLock({ stand, user, klok, keuze, bewaarde, login: loginLink(begin), onOpen: openen, onBinnen: naarBinnen, onUit: uitloggenVanaf });
         if (werkplek) werkplek.el.hidden = true;
         meldingen.sluit(); // een melding noemt bestandsnamen; terug te lezen achter de klok
+        meldingen.vergrendel(true); // en wat er op slot nog van een app komt, wacht
         toneel.prepend(slot.el);
         os.dataset.stand = "lock";
         slot.focus();
@@ -63,6 +64,7 @@ export function start(body) {
         slot = null;
         werkplek.el.hidden = false;
         os.dataset.stand = "desk";
+        meldingen.vergrendel(false);
         werkplek.binnen(nieuw, begin);
     }
 

@@ -27,6 +27,7 @@ export function maakHandelingen(fs, bak) {
     const stapel = [];
     /** Het klembord van de VM: { knip, dingen: [{ pad, knoop }] }, of null. */
     let klem = null;
+    const klemVolgers = new Set();
 
     /** Onthoud de datum van elke map, ook in de prullenbak, en geef een functie die ze terugzet. Terugdraaien is geen wijziging. */
     function datums() {
@@ -174,7 +175,17 @@ export function maakHandelingen(fs, bak) {
 
         /* Knippen en plakken: alleen binnen de VM. */
         klembord: () => klem,
-        onthoudVoorPlakken(paden, knip) { klem = { knip, dingen: buitenste(paden).map((pad) => ({ pad, knoop: fs.get(pad) })) }; },
+        onthoudVoorPlakken(paden, knip) {
+            klem = { knip, dingen: buitenste(paden).map((pad) => ({ pad, knoop: fs.get(pad) })) };
+            for (const v of klemVolgers) v(klem, false);
+        },
+        /** Iets uit de klembordgeschiedenis weer klaarzetten om te plakken. */
+        zetKlem(oud) { klem = oud; },
+        /** `fn(klem, geplakt)`: er kwam iets op het klembord, of een knipsel is geplakt en staat er niet meer op. */
+        bijKlem(fn) {
+            klemVolgers.add(fn);
+            return () => klemVolgers.delete(fn);
+        },
         plak(map) {
             if (!klem) return fout("the VM clipboard is empty");
             // Wat intussen een andere naam kreeg, gaat gewoon mee. Knippen gaat over dit ene ding, en niet over iets nieuws met dezelfde naam.
@@ -182,7 +193,11 @@ export function maakHandelingen(fs, bak) {
             const weg = paden.indexOf(null);
             if (weg >= 0) return fout("it is not there any more", { pad: klem.dingen[weg].pad });
             const r = klem.knip ? dienst.verplaats(paden, map) : dienst.kopieer(paden, map);
-            if (r.ok && klem.knip) klem = null;
+            if (r.ok && klem.knip) {
+                const geplakt = klem;
+                klem = null;
+                for (const v of klemVolgers) v(geplakt, true);
+            }
             return r;
         }
     };

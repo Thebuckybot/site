@@ -3,8 +3,10 @@
  *
  *   pocket    een app per scherm, of een van de schermen Home, Apps en Profile
  *   tablet    hoogstens twee naast elkaar, niets zweeft
- *   desktop   vrije vensters: slepen, schalen, vastklikken aan de helft of het hele scherm
+ *   desktop   vrije vensters: slepen, schalen, vastklikken aan de helft, een kwart of het hele scherm
  *
+ * Op desktop onthoudt `onthoud` per app waar een venster stond en hoe groot het was (ontwerp-vm.md, 50.1); het eerste venster van een
+ * app opent weer zo.
  * Wisselen van schil verandert de staat niet, alleen de tekening. Daarom staat een venster na een draai van de tablet weer precies
  * waar het stond. Een venster is een `section` met zijn titel als naam: geen verzonnen rol en niet modaal.
  */
@@ -20,8 +22,28 @@ const MAX_ICONEN = 220;
 const LUCHT = 24;
 const PLEKKEN = [[0.24, 0.2], [0.92, 0.78], [0.55, 0.42], [0.3, 0.9], [0.8, 0.12], [0.42, 0.6]];
 const RANDEN = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
+/** Waar een venster vastgeklikt kan staan, met de naam in het venstermenu. */
+export const SNAPS = { links: "Snap left", rechts: "Snap right", linksboven: "Snap top left", rechtsboven: "Snap top right", linksonder: "Snap bottom left", rechtsonder: "Snap bottom right" };
+/** Zo dicht bij een hoek klikt slepen vast in dat kwart. */
+const HOEK = 64;
 
-export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVerandering, leeg, iconen }) {
+/** Het vak van een vastgeklikt venster in een werkvlak van b bij h. */
+export function vak(snap, { b, h: hoog }) {
+    const links = snap.startsWith("links");
+    const uit = { x: links ? 0 : Math.floor(b / 2), y: 0, b: links ? Math.floor(b / 2) : Math.ceil(b / 2), h: hoog };
+    if (snap.endsWith("boven")) uit.h = Math.floor(hoog / 2);
+    else if (snap.endsWith("onder")) Object.assign(uit, { y: Math.floor(hoog / 2), h: Math.ceil(hoog / 2) });
+    return uit;
+}
+
+/** Wat er onthouden is, of null als het niet klopt: in de browser kan alles staan. */
+export function geldigePlek(p) {
+    const tussen = (v, laag, hoog) => Number.isInteger(v) && v >= laag && v <= hoog;
+    if (!p || typeof p !== "object" || !tussen(p.x, -20000, 20000) || !tussen(p.y, 0, 20000) || !tussen(p.b, MIN_B, 20000) || !tussen(p.h, MIN_H, 20000)) return null;
+    return { x: p.x, y: p.y, b: p.b, h: p.h, vol: p.vol === true, snap: Object.hasOwn(SNAPS, p.snap) ? p.snap : null };
+}
+
+export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVerandering, leeg, iconen, onthoud }) {
     let wins = [];
     let actief = null;
     let z = 0;
@@ -54,7 +76,7 @@ export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVeranderi
     function vorm(w) {
         const v = vlak();
         if (w.vol) return { x: 0, y: 0, b: v.b, h: v.h };
-        if (w.snap) return { x: w.snap === "links" ? 0 : Math.floor(v.b / 2), y: 0, b: w.snap === "links" ? Math.floor(v.b / 2) : Math.ceil(v.b / 2), h: v.h };
+        if (w.snap) return vak(w.snap, v);
         if (w.x === undefined) plek(w);
         const b = Math.min(w.b, v.b);
         const ho = Math.min(w.h, v.h);
@@ -121,6 +143,9 @@ export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVeranderi
         }
         volg += 1;
         const w = { nr: volg, app, sleutel, min: false, vol: false, snap: null, z: 0 };
+        // Alleen het eerste venster van een app: een tweede komt anders precies op het eerste.
+        const stond = onthoud && !wins.some((x) => x.app === app) && geldigePlek(onthoud.lees(app.id));
+        if (stond) Object.assign(w, stond);
         bouw(w);
         wins.push(w);
         werk.append(w.el);
@@ -143,6 +168,13 @@ export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVeranderi
             });
         }
         w.lijf.replaceChildren(w.inhoud.el);
+    }
+
+    /** Waar dit venster nu staat, voor de volgende keer. Alleen op desktop heeft een venster een eigen plek. */
+    function bewaarPlek(w) {
+        if (!onthoud || schil() !== "desktop") return;
+        if (w.x === undefined) plek(w);
+        onthoud.schrijf(w.app.id, { x: Math.round(w.x), y: Math.round(w.y), b: Math.round(w.b), h: Math.round(w.h), vol: w.vol, snap: w.snap });
     }
 
     function volgende(w) {
@@ -184,7 +216,10 @@ export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVeranderi
             animeer(w.el, { transformOrigin: "0 0", transform: `translate(${van.left - naar.left}px, ${van.top - naar.top}px) scale(${van.width / naar.width}, ${van.height / naar.height})` }, { transformOrigin: "0 0", transform: "none" }, 160);
         }
     }
-    const zet = (w, vol, kant) => verander(w, () => { w.vol = vol; w.snap = kant; });
+    const zet = (w, vol, kant) => {
+        verander(w, () => { w.vol = vol; w.snap = kant; });
+        bewaarPlek(w);
+    };
     function wisselGroot(w) {
         if (schil() === "pocket") return;
         if (w.vol || (schil() === "desktop" && w.snap)) zet(w, false, null);
@@ -210,8 +245,7 @@ export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVeranderi
             { naam: "Move", icoon: "move", uit: !los, doe: () => metPijlen(w, "move") },
             { naam: "Resize", icoon: "size", uit: !los, doe: () => metPijlen(w, "size") },
             null,
-            { naam: "Snap left", icoon: "snapleft", uit: !vrij, doe: () => zet(w, false, "links") },
-            { naam: "Snap right", icoon: "snapright", uit: !vrij, doe: () => zet(w, false, "rechts") },
+            ...Object.entries(SNAPS).map(([kant, naam]) => ({ naam, icoon: `snap${kant}`, uit: !vrij, doe: () => zet(w, false, kant) })),
             { naam: w.vol ? "Restore" : "Maximise", icoon: w.vol ? "restore" : "max", doe: () => wisselGroot(w) },
             { naam: "Minimise", icoon: "min", doe: () => weg(w, false) },
             null,
@@ -230,6 +264,8 @@ export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVeranderi
             document.removeEventListener("keydown", toets, true);
             document.removeEventListener("pointerdown", klaar, true);
             w.kop.removeEventListener("blur", klaar);
+            // Alleen als er iets veranderd is: Escape zet het terug.
+            if (wins.includes(w) && ["x", "y", "b", "h"].some((k) => w[k] !== oud[k])) bewaarPlek(w);
         };
         function toets(e) {
             if (!wins.includes(w)) return klaar();
@@ -271,9 +307,14 @@ export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVeranderi
     }
 
     function snapBij(e, r) {
-        if (e.clientY <= r.top + 6) return "vol";
-        if (e.clientX <= r.left + 10) return "links";
-        return e.clientX >= r.right - 10 ? "rechts" : null;
+        const kant = e.clientX <= r.left + 10 ? "links" : e.clientX >= r.right - 10 ? "rechts" : null;
+        if (kant) {
+            if (e.clientY <= r.top + HOEK) return `${kant}boven`;
+            return e.clientY >= r.bottom - HOEK ? `${kant}onder` : kant;
+        }
+        if (e.clientY > r.top + 6) return null;
+        if (e.clientX <= r.left + HOEK) return "linksboven";
+        return e.clientX >= r.right - HOEK ? "rechtsboven" : "vol";
     }
 
     function sleep(w, e) {
@@ -312,6 +353,7 @@ export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVeranderi
             snap.hidden = true;
             w.el.classList.remove("is-sleep");
             if (kant) zet(w, kant === "vol", kant === "vol" ? null : kant);
+            else if (af) bewaarPlek(w);
         });
     }
 
@@ -336,7 +378,10 @@ export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVeranderi
                 w.h = o.y + o.h - w.y;
             }
             teken();
-        }, () => w.el.classList.remove("is-sleep"));
+        }, () => {
+            w.el.classList.remove("is-sleep");
+            bewaarPlek(w);
+        });
     }
 
     /* ---------- het venster zelf ---------- */
@@ -372,7 +417,8 @@ export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVeranderi
         zichtbaar,
         sluit: (w) => weg(w, true),
         minimaliseer: (w) => weg(w, false),
-        maximaliseer: (w) => { if (!w.vol) zet(w, true, null); },
+        /** Voor een link van buiten: groot, maar dat is geen keuze van de speler om te onthouden. */
+        maximaliseer: (w) => { if (!w.vol) verander(w, () => { w.vol = true; w.snap = null; }); },
         metWindowsToets,
         /** Alleen pocket: terug naar een van de schermen zonder app. */
         naarHuis() { actief = null; teken(); },

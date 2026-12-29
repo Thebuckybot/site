@@ -365,6 +365,8 @@ def test_een_map_vastzetten_in_de_zijbalk(tab):
     assert groep(win, "Pinned") == []
     pg.keyboard.press("Control+z")
     assert groep(win, "Pinned") == ["werk"]
+    # Wie zijn werkplek bewaart, krijgt ook het grote venster onthouden op dit apparaat (W-3).
+    t.mag_opslaan = {APPARAAT}
     win.get_by_role("button", name="Maximise").click()
     plekken.get_by_role("button", name="Projects", exact=True).click(button="right")
     assert pg.locator(".os-menu").count() == 0

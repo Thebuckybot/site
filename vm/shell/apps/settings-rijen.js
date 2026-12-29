@@ -260,7 +260,7 @@ const bewaard = (_ctx, { ga }) => ({
         h("ul", { class: "os-set-zinnen" },
             h("li", { text: "As a guest: nothing. Your files and settings are gone when you close this tab." }),
             h("li", { text: "With Save my workstation: your files, folders, Trash and settings, with your Bucky account." }),
-            h("li", { text: "Choices for this device, such as brightness and text size, stay in this browser." }),
+            h("li", { text: "Choices for this device, such as brightness, text size, where your windows are and which apps show banners, stay in this browser." }),
             h("li", { text: "Mail and your organisation are part of Bucky, not of this VM." })),
         stil("Scripts run in their own sandbox. They cannot reach this page, your session or the internet."),
         h("p", {}, h("a", { href: "privacy.html", target: "_blank", rel: "noopener", text: "Read the privacy policy" })),
@@ -268,13 +268,14 @@ const bewaard = (_ctx, { ga }) => ({
     blok: true
 });
 
-function gegevens({ opslag, meld, zeg }, { inst, herstelbaar }) {
+function gegevens({ opslag, meld, zeg, herstelExtra }, { inst, herstelbaar }) {
     const el = h("div", { class: "os-bewaren", tabindex: "-1" });
     const acties = h("div", { class: "os-acties" });
     const tabel = cijfers(opslag);
     // Zonder register valt er niets terug te zetten.
     const reset = () => inst.klaar() && knop("Reset desktop settings", "undo", () => {
         inst.herstel(herstelbaar());
+        if (herstelExtra) herstelExtra();
         meld("Your desktop settings are back to the defaults.");
     });
     let getekend = null;

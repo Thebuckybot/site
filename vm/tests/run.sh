@@ -29,6 +29,8 @@ node "$tmp/vm/tests/mail_tekst_sim.mjs" || code=$?
 # Settings: every accent stays readable, rubbish never reaches the screen, and
 # the search finds what people type (also in Dutch).
 node "$tmp/vm/tests/instellingen_sim.mjs" || code=$?
+# Stap W-3: het klembord, zoeken over alles (nooit iets van een ander) en onthouden vensters.
+node "$tmp/vm/tests/w3_sim.mjs" || code=$?
 # Saving: random edits on two devices against a simulated server. No work may
 # get lost, and a reload shows exactly what was saved.
 node "$tmp/vm/tests/opslag_sim.mjs" 100 || code=$?

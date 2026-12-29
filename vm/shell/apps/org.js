@@ -75,9 +75,7 @@ export function maak(ctx) {
         if (!e.target.closest("[data-org-join]")) return;
         // Kiezen gebeurt in Discord. De knop deed in de arcade niets; hier zet hij het commando klaar om te plakken.
         const commando = "+chooseorg";
-        const typ = () => ctx.meld(`Type ${commando} in Discord.`);
-        if (!navigator.clipboard) typ();
-        else navigator.clipboard.writeText(commando).then(() => ctx.meld(`Copied. Paste ${commando} in Discord.`), typ);
+        ctx.kopieer(commando, { gelukt: `Copied. Paste ${commando} in Discord.`, mislukt: `Type ${commando} in Discord.` });
     });
     return { el, stop: () => unmountOrgApp(runtime, venster) };
 }

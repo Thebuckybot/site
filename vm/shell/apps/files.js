@@ -529,9 +529,7 @@ export const filesApp = {
         /* ---------- menu's ---------- */
         function kopieerPad(p) {
             const tekst = kort(fs, p);
-            const mis = () => meld(`Your browser did not allow copying. The path is ${tekst}`);
-            if (!navigator.clipboard) return mis();
-            return navigator.clipboard.writeText(tekst).then(() => meld(`Copied ${tekst}`), mis);
+            ctx.kopieer(tekst, { gelukt: `Copied ${tekst}`, mislukt: `Your browser did not allow copying. The path is ${tekst}` });
         }
         const inTerminal = (map) => ({ naam: "Open in Terminal", icoon: "terminal", doe: () => ctx.open("terminal", { map }) });
         const nieuw = () => [{ naam: "New folder", icoon: "folderplus", doe: () => begin({ soort: "map" }) }, { naam: "New file", icoon: "fileplus", doe: () => begin({ soort: "bestand" }) }];

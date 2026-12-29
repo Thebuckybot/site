@@ -187,7 +187,10 @@ html[data-thema="licht"] .os:not([data-stand="desk"]) .os-wall { filter: blur(14
 .os-win.is-toets .os-win-vlak { outline: 3px solid var(--focus); outline-offset: 2px; }
 .os-win.is-sleep { user-select: none; -webkit-user-select: none; }
 .os-snap { position: absolute; inset: 8px; z-index: 99998; border-radius: 10px; background: var(--hover); border: 2px solid var(--ctl); }
-.os-snap[data-kant="links"] { right: calc(50% + 4px); } .os-snap[data-kant="rechts"] { left: calc(50% + 4px); }
+.os-snap:is([data-kant="links"], [data-kant="linksboven"], [data-kant="linksonder"]) { right: calc(50% + 4px); }
+.os-snap:is([data-kant="rechts"], [data-kant="rechtsboven"], [data-kant="rechtsonder"]) { left: calc(50% + 4px); }
+.os-snap:is([data-kant="linksboven"], [data-kant="rechtsboven"]) { bottom: calc(50% + 4px); }
+.os-snap:is([data-kant="linksonder"], [data-kant="rechtsonder"]) { top: calc(50% + 4px); }
 
 /* ---- onderbalk ---- */
 .os-bar { position: relative; z-index: 2; display: flex; align-items: center; gap: 4px; height: calc(var(--balk) + env(safe-area-inset-bottom)); padding: 0 8px env(safe-area-inset-bottom); background: var(--bar); border-top: 1px solid var(--line); color: var(--ink); }
@@ -204,7 +207,14 @@ html[data-thema="licht"] .os:not([data-stand="desk"]) .os-wall { filter: blur(14
 .os [data-aantal]:not([data-aantal=""])::before { content: attr(data-aantal); position: absolute; top: 3px; right: 3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; font: 600 calc(11px * var(--tx, 1))/calc(16px * var(--tx, 1)) var(--font); text-align: center; background: var(--ink); color: var(--surface); }
 .os-klokknop { padding: 0 10px; justify-items: end; align-content: center; line-height: 1.25; }
 .os-klokknop .os-clock { font-weight: 600; font-variant-numeric: tabular-nums; }
+/* De teller staat naast de tijd en niet eroverheen. */
+.os .os-klokknop[data-aantal]:not([data-aantal=""]) { padding-right: 26px; }
+.os .os-klokknop[data-aantal]:not([data-aantal=""])::before { top: calc(50% - 8px); }
 .os-klokknop .os-date { font-size: calc(12px * var(--tx, 1)); color: var(--muted); }
+/* Do not disturb: een doorgestreepte bel naast de tijd. */
+.os-klokknop .os-belstil { display: none; }
+.os-klokknop:has(.os-belstil.is-aan) { grid-template-columns: auto auto; column-gap: 8px; }
+.os-klokknop .os-belstil.is-aan { display: block; grid-column: 1; grid-row: 1 / span 2; align-self: center; width: 18px; height: 18px; }
 .os-wieknop { grid-auto-flow: column; gap: 8px; padding: 0 10px 0 8px; }
 .os-wieknop .os-avatar { width: 28px; height: 28px; font-size: calc(13px * var(--tx, 1)); }
 .os-wieknop span:last-child { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
@@ -239,6 +249,20 @@ html[data-thema="licht"] .os:not([data-stand="desk"]) .os-wall { filter: blur(14
 .os-meldlijst li:first-child { border-top: 0; padding-top: 0; }
 @media (hover: hover) { .os-rij:hover, .os-menu button:not([aria-disabled="true"]):hover { background: var(--raised); } }
 
+/* ---- meldingencentrum en klembord ---- */
+.os-meldcentrum > h2, .os-klembord > h2 { font-size: calc(16px * var(--tx, 1)); margin-bottom: 8px; }
+.os-meld-vak, .os-klem-vak { margin-top: 8px; }
+.os-meldcentrum .os-meldlijst li { display: flex; align-items: flex-start; gap: 8px; }
+.os-meld-tekst { flex: 1; min-width: 0; }
+.os-meldcentrum .os-meldlijst .os-icoonknop { flex: none; width: 36px; height: 36px; }
+.os-klem-vak .os-acties { align-items: center; margin-top: 8px; }
+.os-klem-vak .os-acties > .os-icoonknop { margin-left: auto; width: 36px; height: 36px; }
+.os-klem-vak .os-acties > p { flex: 1; margin: 0; }
+.os-klem-tekst { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 4.5em; overflow: hidden; }
+.os-meldcentrum > .os-knop, .os-klembord > .os-knop { width: 100%; margin-top: 12px; }
+.os-klembord > .os-stiltekst { margin-top: 12px; }
+.os-meldcentrum summary { min-height: 44px; display: list-item; align-content: center; cursor: pointer; font-weight: 600; margin-top: 8px; }
+
 .os-start { left: 8px; width: 432px; padding: 16px 16px 12px; }
 .os-zoek { position: relative; display: flex; align-items: center; }
 .os-zoek .os-ic { position: absolute; left: 12px; color: var(--muted); }
@@ -249,7 +273,15 @@ html[data-thema="licht"] .os:not([data-stand="desk"]) .os-wall { filter: blur(14
 .os-start-apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .os-start-app { display: grid; justify-items: center; gap: 8px; padding: 10px 4px 8px; border-radius: var(--r2); font-size: calc(13px * var(--tx, 1)); color: var(--ink); }
 .os-start-app .os-tegel { background: var(--raised); box-shadow: none; }
-.os-start-vak > .os-lijst:only-child, .os-start-vak > .os-leeg:only-child { margin-top: 12px; }
+.os-start-vak > .os-lijst:only-child, .os-start-vak > .os-leeg:only-child, .os-start-vak > .os-zoek-uit { margin-top: 12px; }
+/* Zoeken: de aangewezen optie heeft een rand, want de focus blijft in het veld. */
+.os-zoek-kop { margin: 12px 0 4px; font-size: calc(13px * var(--tx, 1)); font-weight: 700; color: var(--muted); }
+.os-zoek-uit > [role="group"]:first-child .os-zoek-kop { margin-top: 0; }
+.os-optie { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-content: center; padding-block: 4px; cursor: pointer; }
+.os-optie .os-ic { grid-row: span 2; align-self: center; }
+.os-optie .os-rij-naam { grid-column: 2; }
+.os-optie .os-stiltekst { grid-column: 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.os-optie[aria-selected="true"] { background: var(--press); outline: 2px solid var(--focus); outline-offset: -2px; }
 .os-start footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px -16px 0; padding: 12px 16px 0; border-top: 1px solid var(--line); }
 .os-start footer strong { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (hover: hover) { .os-start-app:hover { background: var(--hover); } }
@@ -936,6 +968,16 @@ html[data-thema="donker"] .os-term { background: #0F0B0D; }
 .os-pagina .os-rij { min-height: 52px; }
 .os-profile { display: grid; gap: 24px; }
 .os-acties.is-blok { display: grid; grid-template-columns: 1fr 1fr; }
+/* Home: klok, en de knoppen voor zoeken, meldingen en klembord. */
+.os-huisboven { display: grid; grid-row: 1; }
+.os-huisknoppen { display: flex; gap: 8px; padding: 8px 16px 4px; }
+.os-huisknoppen button { position: relative; display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 56px; padding: 6px 4px; border: 1px solid var(--ctl); border-radius: var(--r2); background: var(--surface); color: var(--ink); font-size: calc(12px * var(--tx, 1)); }
+.os-huisknoppen span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.os .os-huisknoppen [data-aantal]:not([data-aantal=""])::before { top: -6px; right: -4px; }
+.os-pagina .os-zoek input { font-size: calc(16px * var(--tx, 1)); }
+.os-pagina .os-optie { min-height: 56px; }
+.os-pagina :is(.os-meldcentrum, .os-klembord) > h2 { font-size: calc(24px * var(--tx, 1)); margin-bottom: 16px; }
+.os[data-schil="pocket"] :is(.os-meldcentrum, .os-klembord) .os-icoonknop { width: 44px; height: 44px; }
 .os[data-schil="pocket"] .os-toasts { left: 8px; right: 8px; top: calc(8px + env(safe-area-inset-top)); bottom: auto; width: auto; }
 @media (min-width: 600px) { .os[data-schil="pocket"] .os-toasts { left: auto; width: 360px; } }
 /* Files en Mail hebben hun pad en knoppen bovenaan: daar staat een melding boven de tabs. Schuift er van onderen iets in waar je op moet
@@ -1023,7 +1065,7 @@ html .os[data-gedimd] { --muted: var(--ink); --text: var(--ink); }
 .os { --balk: calc(52px * var(--schaal, 1)); --titel: calc(40px * var(--schaal, 1)); }
 .os[data-schil="tablet"] { --balk: calc(60px * var(--schaal, 1)); --titel: calc(48px * var(--schaal, 1)); }
 .os[data-schil="pocket"] { --titel: calc(52px * var(--schaal, 1) + env(safe-area-inset-top)); }
-.os :is(.os-win-lijf, .os-icons, .os-huiskop, .os-bureau-leeg, .os-toast) { zoom: var(--schaal, 1); }
+.os :is(.os-win-lijf, .os-icons, .os-huiskop, .os-huisknoppen, .os-bureau-leeg, .os-toast) { zoom: var(--schaal, 1); }
 .os :is(.os-bar, .os-tabs, .os-title, .os-pagina, .os-lock, .os-paneel, .os-menu, .os-botsing) > * { zoom: var(--schaal, 1); }
 .os-paneel:not(.os-p-midden, .os-start) { width: calc(336px * var(--schaal, 1)); }
 .os-start { width: calc(432px * var(--schaal, 1)); }
