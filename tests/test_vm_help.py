@@ -314,6 +314,48 @@ def test_op_een_telefoon_vier_kaarten_onderin(tab):
     expect(ronde(pg)).to_have_count(0)
 
 
+# De kaart ligt nooit helemaal over wat de focus heeft (WCAG 2.2, 2.4.11).
+ZICHTBAAR = """(e) => { const r = e.getBoundingClientRect(); return [r.top + 3, r.y + r.height / 2, r.bottom - 3].some((y) => {
+  const top = document.elementFromPoint(r.x + r.width / 2, y); return !!top && (e === top || e.contains(top)); }); }"""
+
+
+def test_op_een_telefoon_ligt_de_kaart_niet_over_de_focus(tab):
+    t = tab(360, 640, touch=True, rondleiding=True)
+    pg = t.binnen()
+    expect(ronde(pg)).to_be_visible()
+    knoppen = pg.locator(".os-icons .os-icon")
+    bedekt = []
+    for i in range(knoppen.count()):
+        knoppen.nth(i).focus()
+        if not knoppen.nth(i).evaluate(ZICHTBAAR):
+            bedekt.append(knoppen.nth(i).inner_text())
+    assert bedekt == []
+
+
+def test_op_een_telefoon_wijkt_de_kaart_voor_een_app(tab):
+    t = tab(390, 844, touch=True, rondleiding=True)
+    pg = t.binnen()
+    pg.locator('.os-icons [data-id="files"]').tap()
+    expect(pg.locator('.os-win[data-app="files"]')).to_be_visible()
+    expect(ronde(pg)).to_be_hidden()
+    terug(pg)                       # de terugknop gaat dan in de app en naar Home, niet eerst de kaart
+    expect(ronde(pg)).to_be_visible()
+    expect(pg.locator(".os-icons")).to_be_visible()
+
+
+def test_op_een_computer_wijkt_de_kaart_voor_de_focus(tab):
+    t = tab(rondleiding=True)
+    pg = t.binnen()
+    expect(ronde(pg)).to_be_visible()
+    k = ronde(pg).bounding_box()
+    pg.evaluate("""([x, y]) => { const w = document.querySelector('.os-werk'), r = w.getBoundingClientRect();
+      const b = document.createElement('button'); b.id = 'onder'; b.textContent = 'onder';
+      b.style.position = 'absolute'; b.style.left = `${x - r.x}px`; b.style.top = `${y - r.y}px`; w.append(b); b.focus(); }""",
+                [k["x"] + 40, k["y"] + 40])
+    pg.wait_for_timeout(200)
+    assert pg.locator("#onder").evaluate(ZICHTBAAR)
+
+
 # --------------------------------------------------------------------------- #
 # De terugknop van de telefoon
 # --------------------------------------------------------------------------- #

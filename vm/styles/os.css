@@ -1132,6 +1132,9 @@ html .os[data-gedimd] { --muted: var(--ink); --text: var(--ink); }
 .os-rond-knoppen { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
 .os-rond-knoppen :is(.os-knop, .os-stil) { min-height: 44px; }
 .os[data-schil="pocket"] .os-rondleiding { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; }
+/* Op een telefoon ligt de kaart nooit over een app, en Home en de andere schermen houden ruimte eronder (WCAG 2.2, 2.4.11). */
+.os[data-schil="pocket"] .os-werk:has(> .os-win:not([hidden])) > .os-rondleiding { display: none; }
+.os[data-schil="pocket"] .os-werk:has(> .os-rondleiding) > :is(.os-icons, .os-pagina) { padding-bottom: calc(var(--rond-hoogte, 232px) + 16px); scroll-padding-bottom: calc(var(--rond-hoogte, 232px) + 16px); }
 .os .is-rond { outline: 3px solid var(--focus); outline-offset: -3px; }
 .os .os-werk .is-rond { outline-offset: 2px; }
 

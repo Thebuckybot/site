@@ -57,7 +57,8 @@ export function maakRondleiding({ os, werk, schil, opslag, zeg, naarWerk }) {
         const doel = os.querySelector(s.bij);
         const zichtbaar = doel && doel.checkVisibility();
         markeer(zichtbaar ? doel : null);
-        if (schil() === "pocket") return;
+        // Op een telefoon staat de kaart onderin; Home houdt zoveel ruimte vrij, zodat je er nog bij kunt (os.css).
+        if (schil() === "pocket") return void zetMaten(os, { "--rond-hoogte": `${Math.ceil(el.getBoundingClientRect().height)}px` });
         const w = werk.getBoundingClientRect();
         const m = el.getBoundingClientRect();
         const r = zichtbaar ? doel.getBoundingClientRect() : null;
@@ -65,6 +66,16 @@ export function maakRondleiding({ os, werk, schil, opslag, zeg, naarWerk }) {
         const boven = os.dataset.balk === "top";
         zetMaten(el, { "--x": `${Math.round(klem(midden - m.width / 2, 8, Math.max(8, w.width - m.width - 8)))}px`,
             "--y": `${Math.round(boven ? 8 : Math.max(8, w.height - m.height - 8))}px` });
+    }
+
+    /** Nooit helemaal over wat de focus heeft (WCAG 2.2, 2.4.11): dan naar de andere rand. */
+    function wijk(e) {
+        if (stap < 0 || el.contains(e.target) || schil() === "pocket") return;
+        const r = e.target.getBoundingClientRect();
+        const k = el.getBoundingClientRect();
+        if (r.top < k.top || r.bottom > k.bottom || r.left < k.left || r.right > k.right) return;
+        const hoog = werk.getBoundingClientRect().height;
+        zetMaten(el, { "--y": `${os.dataset.balk === "top" ? Math.round(Math.max(8, hoog - k.height - 8)) : 8}px` });
     }
 
     function ga(n) {
@@ -84,6 +95,7 @@ export function maakRondleiding({ os, werk, schil, opslag, zeg, naarWerk }) {
 
     function start({ focus = false } = {}) {
         if (!el.isConnected) werk.append(el);
+        os.addEventListener("focusin", wijk);
         el.hidden = false;
         ga(0);
         if (focus) bVerder.focus({ preventScroll: true });
@@ -93,6 +105,7 @@ export function maakRondleiding({ os, werk, schil, opslag, zeg, naarWerk }) {
         const binnen = el.contains(document.activeElement);
         stap = -1;
         markeer(null);
+        os.removeEventListener("focusin", wijk);
         el.remove();
         return binnen;
     }
@@ -111,7 +124,8 @@ export function maakRondleiding({ os, werk, schil, opslag, zeg, naarWerk }) {
             if (stap >= 0 && el.isConnected) ga(stap);
         },
         opnieuwPlaatsen: plaats,
-        open: () => stap >= 0 && el.isConnected,
+        /** Alleen als je hem ziet: de terugknop sluit niets wat niet in beeld staat. */
+        open: () => stap >= 0 && el.isConnected && el.checkVisibility(),
         stop: weg
     };
 }
