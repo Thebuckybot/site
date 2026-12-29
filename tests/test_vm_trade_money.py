@@ -667,8 +667,15 @@ def figures(text, *leave_out):
     return {f.strip(",").replace("-", "\u2212") for f in FIGURE.findall(text) if len(f.strip(",")) > 1}
 
 
+def at_rest(w):
+    """Nothing is on its way: not the figures of this page, and not the sum for the number that is typed, which is asked for after them."""
+    w.locator('[data-k="refresh"]:not([aria-busy])').wait_for()
+    w.locator(".os-tr-order[data-waits]").wait_for(state="detached")
+
+
 def same_as_discord(w, chain, me, cog, command, *leave_out, named=None, least=4):
     """Every figure Discord shows is on this page, digit for digit: from the text card, and from the picture with the text under it."""
+    at_rest(w)
     page = figures(w.locator(".os-tr").inner_text(), *leave_out)
     for cards in (False, True):
         card = chain.do("discord", id=me["id"], cog=cog, command=command, named=named, cards=cards)
@@ -682,7 +689,7 @@ PAGES = r"\b[Pp]age \d+ of \d+"
 ASK = ".os-tr-ask"
 DAY = r"\b\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b"
 #: Numbers that are part of what the window says itself: "The last 30 days", "Bought in 24 hours", "\u22125% to +5%".
-OWN_WORDS = (CLOCK, DAY, r"\b\d+ (days|hours)\b", "\u22125% to \\+5%")
+OWN_WORDS = (CLOCK, DAY, r"\b\d+ (days|hours)\b", "\u22125% to \\+5%", r"\bat most 100 shown\b")
 #: The text of a part of the window, without the charts (they have round numbers along the side) and the buttons 10 and 100.
 TEXT = """(e) => {
     const out = [...e.querySelectorAll('.os-tr-chart, .os-tr-quick > button')].filter((x) => x.matches('.os-tr-chart') || /^\\d+$/.test(x.textContent));
@@ -696,6 +703,7 @@ TEXT = """(e) => {
 def only_what_the_server_said(w, net, where=".os-tr-page", least=3):
     """The other way round: every figure on the screen is in the newest answers of the server, digit for digit. This window works nothing
     out by itself, so a figure nobody gave is wrong. Without plus and minus: a fee is +35 for who buys and \u221235 for who sells."""
+    at_rest(w)
     given = set()
 
     def take(v):
@@ -727,13 +735,15 @@ def test_the_exchange_says_what_the_discord_cards_say(desk, chain):
     press(w)
     chain.do("tick", bp=30)
     w.get_by_role("button", name="Refresh").click()
-    w.get_by_text(f"{chain.do('prices')['GOLDWR']:,}").first.wait_for()
+    # On the page itself: the list on the left has the new price a moment earlier.
+    w.locator(".os-tr-price", has_text=f"{chain.do('prices')['GOLDWR']:,}").wait_for()
     same_as_discord(w, chain, me, "Stock", "quote", CLOCK, named={"company": "GOLDWR"}, least=8)
     only_what_the_server_said(w, net, least=12)
     w.locator('.os-tr-nav [data-page="all"]').click()
     w.locator(".os-tr-table").wait_for()
-    same_as_discord(w, chain, me, "Stock", "stock", CLOCK, least=16)
-    only_what_the_server_said(w, net, least=16)
+    # Two companies can happen to have the same figure, so there are not always sixteen different ones.
+    same_as_discord(w, chain, me, "Stock", "stock", CLOCK, least=12)
+    only_what_the_server_said(w, net, least=12)
     w.locator('.os-tr-nav [data-page="shares"]').click()
     w.locator(".os-tr-equation").wait_for()
     same_as_discord(w, chain, me, "Stock", "portfolio", CLOCK)
