@@ -5,6 +5,7 @@
  * die op zijn kant ligt is laag en krijgt ook Pocket.
  */
 import { createEventBus } from "../core/eventBus.js";
+import { ARTIKELEN, alleZinnen, artikelVan, leesbaar } from "../help/artikelen.js";
 import { maakInstellingen } from "../settings/instellingen.js";
 import { maakToepassen } from "../settings/toepassen.js";
 import { fromUsername } from "../core/mail/mailAddress.js";
@@ -20,16 +21,19 @@ import { maakKlembordPaneel } from "./klembordpaneel.js";
 import { maakMeldcentrum } from "./meldcentrum.js";
 import { maakOpslag } from "./opslag.js";
 import { maakPrullenbak } from "./prullenbak.js";
+import { SLEUTEL as ROND_KLAAR, maakRondleiding } from "./rondleiding.js";
 import { maakBestanden } from "./seed.js";
 import { maakStart } from "./start.js";
 import { ZONDER_REGISTER } from "./apps/settings-rijen.js";
 import { rijenVoor, zoekRijen } from "../settings/rijen.js";
 import { statusBlok } from "./status.js";
+import { maakTerugknop } from "./terugknop.js";
 import { maakUiterlijk } from "./uiterlijk.js";
 import { maakVensters } from "./vensters.js";
 import { maakVastgezet } from "./vastgezet.js";
 import { maakVerslag } from "./verslag.js";
 import { maakWacht } from "./wacht.js";
+import { maakWenken } from "./wenken.js";
 import { zoekAlles } from "./zoekalles.js";
 
 const FS_SOORTEN = ["fs:node-created", "fs:node-updated", "fs:node-deleted"];
@@ -171,8 +175,10 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
             hulp = null;
         });
     }
+    const appNaam = (id) => appMet(id).naam;
+    const artikelen = ARTIKELEN.map((a) => ({ naam: a.titel, uitleg: alleZinnen(a).map((z) => leesbaar(z, appNaam)).join(" "), artikel: a.id }));
     const zoek = (vraag) => zoekAlles({
-        vraag, fs, apps: APPS, recent, hulp: hulp || [],
+        vraag, fs, apps: APPS, recent, hulp: artikelen, code: hulp || [],
         instellingen: zoekRijen(rijenVoor({ pocket: schil === "pocket" }).filter((r) => inst.klaar() || ZONDER_REGISTER.has(r.id)), inst)
     });
     function kies(doel) {
@@ -180,6 +186,7 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
         if (doel.soort === "app") openApp(doel.id);
         else if (doel.soort === "instelling") openApp("settings", { pagina: doel.pagina, rij: doel.rij });
         else if (doel.soort === "pad") openPad(doel.pad);
+        else if (doel.soort === "help") openApp("help", { artikel: doel.artikel });
         else openApp("browser", { adres: doel.adres });
     }
     function startmenu(los) {
@@ -194,6 +201,7 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
 
     const vensters = maakVensters({
         werk, snap, fly, meld, schil: () => schil, rustig: uiterlijk.rustig, naVerandering: tekenBalken, iconen: () => icons.offsetWidth, onthoud,
+        hulp: (id) => openApp("help", { artikel: (artikelVan(id) || ARTIKELEN[0]).id }),
         leeg(app) {
             if (schil === "pocket") naarScherm("home");
             const doel = schil === "pocket" ? icons.querySelector(`[data-id="${app.id}"]`) : balk.querySelector(`[data-id="${app.id}"]:not([hidden])`);
@@ -212,6 +220,7 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
             fs, bak, doen, verslag, bus, user, avatar, vraag, uiterlijk, fly, meld: meldVan(app.id), zeg: meldingen.zeg, vergrendel, uitloggen, uitloggenOveral, openPad, opentIn, diensten, opslag, pins, kluis, inst,
             kopieer: (tekst, opties) => kopieer(tekst, app.id, opties), herstelExtra,
             apps: () => APPS,
+            rondleiding: toonRondleiding,
             open: openApp,
             status: () => statusBlok({ fs, kijk, opslag }),
             schil: () => schil,
@@ -517,6 +526,43 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
         else (schil === "pocket" ? icons.querySelector("button") : start).focus({ preventScroll: true });
     }
 
+    /* ---------- rondleiding, wenken en de terugknop van de telefoon ---------- */
+    const rondleiding = maakRondleiding({ os, werk, schil: () => schil, opslag, zeg: meldingen.zeg, naarWerk });
+    /** Uit Help opnieuw: op een telefoon eerst naar Home, anders ligt Help over wat de kaarten noemen. */
+    function toonRondleiding() {
+        if (schil === "pocket") naarScherm("home");
+        rondleiding.start({ focus: true });
+    }
+    const wenken = maakWenken(os);
+    /** Een stap terug binnen de VM: een paneel dicht, de rondleiding weg, in de app een niveau terug, en dan naar Home. */
+    function stapTerug() {
+        if (el.hidden) return false;
+        if (fly.isOpen()) {
+            fly.sluit();
+            return true;
+        }
+        if (rondleiding.open()) {
+            rondleiding.stop();
+            opslag.instelling(ROND_KLAAR, true);
+            return true;
+        }
+        const w = vensters.actief();
+        if (w) {
+            if (w.inhoud.terug && w.inhoud.terug()) return true;
+            vensters.naarHuis();
+            naarScherm("home");
+            (icons.querySelector(`[data-id="${w.app.id}"]`) || tabs.querySelector("button")).focus({ preventScroll: true });
+            return true;
+        }
+        if (scherm !== "home") {
+            naarScherm("home");
+            tabs.querySelector("button").focus({ preventScroll: true });
+            return true;
+        }
+        return false;
+    }
+    const terugknop = maakTerugknop({ telefoon: () => schil === "pocket", terug: stapTerug });
+
     /* ---------- hier en op een ander apparaat veranderd: de speler kiest ---------- */
     let getoond = "";
     function tekenBotsing() {
@@ -563,7 +609,12 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
             tekenIcons();
             vensters.herstel();
             tekenPagina();
-        } else vensters.teken();
+            wenken.verberg();
+            rondleiding.herteken();
+        } else {
+            vensters.teken();
+            rondleiding.opnieuwPlaatsen();
+        }
     };
     const toets = (e) => {
         if (el.hidden || e.ctrlKey) return;
@@ -611,10 +662,18 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
                 const venster = openApp(begin.app);
                 if (begin.maximize && schil !== "pocket") vensters.maximaliseer(venster);
             }
+            // Bij de eerste start de rondleiding, tenzij die al klaar of overgeslagen is (help.tour_done).
+            if (eerste && !opslag.waarde(ROND_KLAAR)) rondleiding.start();
+            terugknop.leg();
             if (eerste && uiterlijk.rustig() === false) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
         },
+        /** Het slot gaat ervoor: niets van de schil blijft er bovenop staan. */
+        opSlot: () => wenken.verberg(),
         stop() {
             fly.stop();
+            rondleiding.stop();
+            wenken.stop();
+            terugknop.stop();
             wacht.stop();
             stopHelder();
             toepassen.stop();

@@ -26,6 +26,15 @@ const BEHEER = new Set(["ps", "jobs", "top", "status", "kill", "killall"]);
 /** Deze woorden zijn nooit een antwoord aan een script. Je denkt dan dat je in de terminal zit, en dat zeggen we. */
 const NIET_NU = new Set(["ls", "cd", "pwd", "cat", "mkdir", "touch", "edit", "open", "files", "browser", "chmod", "python", "python3", "run", "find", "tree", "du", "head", "tail", "grep", "rm", "rmdir", "mv", "cp"]);
 const EIND = new Set(["terminated", "completed", "failed"]);
+/** Screen reader mode, per apparaat. Zoveel regels leest hij van een uitkomst hardop; de rest lees je zelf in de uitvoer. */
+const LEZER = "terminal.reader";
+const LEES_REGELS = 30;
+/** De regels van een stuk uitvoer, zoals je ze voorleest. */
+const regelsVan = (knoop) => {
+    if (knoop.matches(".os-term-paren")) return [...knoop.children].map((p) => p.textContent);
+    if (knoop.matches("table")) return [...knoop.rows].map((r) => [...r.cells].map((c) => c.textContent).join(", "));
+    return knoop.textContent.split("\n");
+};
 
 const HULP = [
     ["Files and folders", [
@@ -67,13 +76,43 @@ export const terminalApp = {
         const bStop = h("button", { type: "button", class: "os-term-stop", hidden: true, text: "Stop", onclick: () => { stopNu(); veld.focus({ preventScroll: true }); } });
         const scherm = h("div", { class: "os-term-scherm" }, uitvoer, h("div", { class: "os-term-rij" }, ps, veld, bStop));
         const hulp = h("div", { class: "os-term-hulp", role: "group", "aria-label": "Extra keys" });
-        const el = h("div", { class: "os-term" }, scherm, hulp);
+        /* Screen reader mode (ontwerp-vm.md, 11): nieuwe uitvoer regel voor regel, met "Error" bij een fout. De log zwijgt dan zelf,
+         * anders hoor je alles twee keer. Wat je zelf typte leest hij niet voor. */
+        let lezer = ctx.opslag.waarde(LEZER) === true;
+        let wachtrij = [];
+        const spreek = h("div", { class: "os-lezer os-term-spreek", "aria-live": "polite" });
+        const bLezer = h("button", { type: "button", class: "os-term-lezer", text: "Screen reader mode", onclick: () => {
+            lezer = !lezer;
+            zetLezer();
+            ctx.opslag.opApparaat(LEZER, lezer || undefined);
+            ctx.zeg(lezer ? "Screen reader mode on. New output is read line by line." : "Screen reader mode off.");
+        } });
+        const zetLezer = () => {
+            bLezer.setAttribute("aria-pressed", String(lezer));
+            uitvoer.setAttribute("aria-live", lezer ? "off" : "polite");
+            if (!lezer) spreek.replaceChildren();
+        };
+        zetLezer();
+        const el = h("div", { class: "os-term" }, h("div", { class: "os-term-balk" }, bLezer), scherm, hulp, spreek);
+        function leesVoor(knoop) {
+            if (!lezer || knoop.classList.contains("is-regel")) return;
+            const voor = knoop.classList.contains("is-fout") ? "Error: " : "";
+            if (!wachtrij.length) queueMicrotask(() => {
+                const alles = wachtrij.splice(0);
+                const meer = alles.length - LEES_REGELS;
+                const deel = alles.slice(0, LEES_REGELS);
+                if (meer > 0) deel.push(`${meer} more lines. Read them in the terminal output.`);
+                if (!weg && lezer) spreek.replaceChildren(...deel.map((r) => h("div", { text: r })));
+            });
+            wachtrij.push(...regelsVan(knoop).filter((r) => r.trim()).map((r) => voor + r));
+        }
 
         const kort = (p) => kortPad(fs, p);
         const abs = (p) => fs.resolve(map, p);
         const onder = () => { scherm.scrollTop = scherm.scrollHeight; };
         const voeg = (knoop) => {
             uitvoer.append(knoop);
+            leesVoor(knoop);
             while (uitvoer.childElementCount > MAX_REGELS) uitvoer.firstElementChild.remove();
         };
         const zeg = (tekst, klasse) => voeg(h("div", { class: klasse, text: tekst }));

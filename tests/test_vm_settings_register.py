@@ -51,7 +51,7 @@ def test_de_afgesproken_gevallen(browser_zegt):
     uit = browser_zegt([[g["key"], g["value"]] for g in gevallen])
     anders = [(g, u) for g, u in zip(gevallen, uit["uit"], strict=True) if u != ([g["stored"]] if "stored" in g else [])]
     assert anders == []
-    assert len(uit["sleutels"]) == 28 and uit["zones_onbekend"] == [], "de browser kent een tijdzone uit de lijst niet"
+    assert len(uit["sleutels"]) == 29 and uit["zones_onbekend"] == [], "de browser kent een tijdzone uit de lijst niet"
 
 
 def test_wat_files_onthoudt_staat_precies_zo_in_het_register(server):

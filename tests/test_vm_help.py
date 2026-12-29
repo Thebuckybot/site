@@ -1,0 +1,434 @@
+"""Stap 1e met G-1 van de VM (29-12-2026): help, de "?" in venstertitels, wenken, de rondleiding, de terugknop van de telefoon en de
+schermlezermodus van de Terminal (ontwerp-vm.md 10, 11 en 49).
+
+DRAAIEN:  python -m pytest tests/test_vm_help.py
+"""
+from __future__ import annotations
+
+import pathlib
+import sys
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from vm_hulp import BINNEN, GEDULD, browser, doelen_te_klein, geen_overloop, playwright_api, tab  # noqa: E402,F401
+
+expect = playwright_api.expect
+
+
+# --------------------------------------------------------------------------- #
+# De lint: elke app heeft een artikel, en elke verwijzing bestaat
+# --------------------------------------------------------------------------- #
+LINT = """async (erbij) => {
+  const {ARTIKELEN, alleZinnen} = await import('/vm/help/artikelen.js');
+  const {APPS} = await import('/vm/shell/apps/index.js');
+  const {maakBestanden} = await import('/vm/shell/seed.js');
+  const {createEventBus} = await import('/vm/core/eventBus.js');
+  const fs = maakBestanden('testspeler', createEventBus());
+  const lijst = [...ARTIKELEN, ...erbij];
+  const apps = new Set(APPS.map((a) => a.id)), ids = new Set(lijst.map((a) => a.id)), fout = [];
+  for (const a of APPS) if (!lijst.some((x) => x.app === a.id)) fout.push(`app ${a.id} heeft geen artikel`);
+  if (ids.size !== lijst.length) fout.push('dubbele id');
+  for (const a of lijst) {
+    if (a.app && !apps.has(a.app)) fout.push(`${a.id}: onbekende app ${a.app}`);
+    for (const v of a.voor || []) if (!['guest', 'saver', 'org', 'noorg'].includes(v)) fout.push(`${a.id}: onbekende rol ${v}`);
+    for (const z of a.zie || []) if (!ids.has(z)) fout.push(`${a.id}: onbekend artikel ${z}`);
+    for (const zin of [a.titel, ...alleZinnen(a)]) {
+      for (const [, id] of zin.matchAll(/\\{app:([^}]*)\\}/g)) if (!apps.has(id)) fout.push(`${a.id}: onbekende app ${id}`);
+      for (const [, pad] of zin.matchAll(/\\{folder:([^}]*)\\}/g)) if (!fs.isDir(pad)) fout.push(`${a.id}: onbekende map ${pad}`);
+      if (/\\{(?!app:|folder:)/.test(zin) || zin.includes('\\u2014')) fout.push(`${a.id}: vreemd teken in "${zin.slice(0, 40)}"`);
+    }
+  }
+  return fout;
+}"""
+
+
+def test_elke_app_heeft_een_artikel_en_elke_verwijzing_bestaat(tab):
+    t = tab()
+    pg = t.binnen()
+    assert pg.evaluate(LINT, []) == []
+
+
+def test_de_lint_ziet_een_verwijzing_naar_iets_wat_niet_bestaat(tab):
+    t = tab()
+    pg = t.binnen()
+    fout = pg.evaluate(LINT, [{"id": "stuk", "titel": "Stuk", "app": "bestaatniet", "zie": ["ook-niet"],
+                               "tekst": ["Open {app:kwijt} in {folder:~/Nergens}."]}])
+    assert sorted(fout) == sorted(["stuk: onbekende app bestaatniet", "stuk: onbekend artikel ook-niet",
+                                   "stuk: onbekende app kwijt", "stuk: onbekende map ~/Nergens"])
+
+
+# --------------------------------------------------------------------------- #
+# De Help-app
+# --------------------------------------------------------------------------- #
+def titel_van(win):
+    return win.locator(".os-help-artikel h2")
+
+
+def test_het_vraagteken_in_een_venstertitel_opent_het_artikel_van_die_app(tab):
+    t = tab()
+    pg = t.binnen()
+    for app, artikel in (("Files", "Files"), ("Terminal", "Terminal")):
+        t.app(app).get_by_role("button", name=f"Help for {app}").click()
+        t.rust()
+        expect(titel_van(t.win("help"))).to_have_text(artikel)
+    assert t.win("help").get_by_role("button", name="Help for Help").count() == 0
+    # Het tweede "?" gebruikt hetzelfde venster: Help is er een keer.
+    assert pg.locator('.os-win[data-app="help"]').count() == 1
+
+
+def test_zoeken_in_help_gaat_over_titel_en_tekst(tab):
+    t = tab()
+    pg = t.binnen()
+    win = t.app("Help")
+    veld = win.get_by_role("searchbox", name="Search help")
+    veld.fill("prullen")
+    expect(win.locator(".os-help-lijst")).to_contain_text("No help found")
+    veld.fill("trash")
+    namen = win.locator(".os-help-lijst button").all_inner_texts()
+    assert "The Trash" in namen and "Files" in namen and "Browser" not in namen, namen
+    win.get_by_role("button", name="The Trash").click()
+    expect(titel_van(win)).to_have_text("The Trash")
+    assert pg.locator(".os-help-artikel").inner_text().count("Open Files") >= 1
+
+
+def test_voor_je_rol_toont_wat_bij_een_gast_past(tab):
+    t = tab()
+    t.binnen()
+    win = t.app("Help")
+    knoppen = win.locator(".os-help-lijst button")
+    expect(knoppen.filter(has_text="Playing as a guest")).to_have_count(1)
+    win.locator(".os-help-zij label", has_text="For your role").click()
+    expect(knoppen.filter(has_text="Playing as a guest")).to_have_count(1)
+    expect(knoppen.filter(has_text="Getting started")).to_have_count(1)
+
+
+def test_start_zoekt_ook_in_de_help_en_opent_het_artikel(tab):
+    t = tab()
+    pg = t.binnen()
+    pg.locator(".os-bar").get_by_role("button", name="Start").click()
+    pg.get_by_role("combobox", name="Search apps and files").fill("trash")
+    pg.locator(".os-start").get_by_role("option", name="The Trash Help").click()
+    t.rust()
+    expect(titel_van(t.win("help"))).to_have_text("The Trash")
+
+
+def test_de_codeverwijzing_wordt_niet_weggedrukt_door_de_help(tab):
+    t = tab()
+    pg = t.binnen()
+    pg.locator(".os-bar").get_by_role("button", name="Start").click()
+    pg.get_by_role("combobox", name="Search apps and files").fill("o")
+    code = pg.get_by_role("group", name="Coding reference")
+    code.wait_for()
+    assert pg.get_by_role("group", name="Help", exact=True).get_by_role("option").count() == 6
+    expect(code.get_by_role("option").first).to_contain_text("Coding reference")
+
+
+def test_help_is_op_een_telefoon_een_lijst_met_daarachter_het_artikel(tab):
+    t = tab(390, 844, touch=True)
+    pg = t.binnen()
+    win = t.app("Help")
+    expect(win.locator(".os-help-lijst")).to_be_visible()
+    expect(win.locator(".os-help-artikel")).to_be_hidden()
+    win.get_by_role("button", name="Keyboard", exact=True).click()
+    expect(titel_van(win)).to_have_text("Keyboard")
+    expect(win.locator(".os-help-lijst")).to_be_hidden()
+    win.get_by_role("button", name="All help topics").click()
+    expect(win.locator(".os-help-lijst")).to_be_visible()
+    assert doelen_te_klein(pg, 44) == []
+    geen_overloop(pg)
+
+
+def test_op_een_telefoon_met_grote_tekst_en_schaal_125_blijven_de_knoppen_op_home_leesbaar(tab):
+    """K8 uit de review van W-3: onder de knop op Home stond "Notificat..."."""
+    t = tab(390, 844, touch=True)
+    pg = t.binnen()
+    t.settings("personalisation").get_by_role("radio", name="Large", exact=True).check()
+    t.settings("display").get_by_role("combobox", name="Scale").select_option("125")
+    pg.locator('.os-tabs [data-tab="home"]').click()
+    expect(pg.locator(".os-huisknoppen")).to_be_visible()
+    afgekapt = pg.evaluate("() => [...document.querySelectorAll('.os-huisknoppen span')].filter((s) => s.scrollWidth > s.clientWidth).map((s) => s.textContent)")
+    assert afgekapt == []
+    # En geen naam onder een app breekt midden in een woord: nooit meer regels dan woorden.
+    gebroken = pg.evaluate("""() => [...document.querySelectorAll('.os-icons .os-icon span:last-child')]
+        .filter((s) => Math.round(s.clientHeight / parseFloat(getComputedStyle(s).lineHeight)) > s.textContent.trim().split(/\\s+/).length)
+        .map((s) => s.textContent)""")
+    assert gebroken == []
+    geen_overloop(pg)
+
+
+# --------------------------------------------------------------------------- #
+# Wenken
+# --------------------------------------------------------------------------- #
+def wenk(pg):
+    return pg.locator(".os-wenk")
+
+
+def test_een_pictogramknop_heeft_een_wenk_bij_zweven_die_escape_weghaalt(tab):
+    t = tab()
+    pg = t.binnen()
+    start = pg.locator(".os-bar").get_by_role("button", name="Start")
+    start.hover()
+    expect(wenk(pg)).to_be_visible()
+    expect(wenk(pg)).to_have_text("Start")
+    assert start.get_attribute("title") is None, "anders legt de browser er zijn eigen ballon overheen"
+    pg.keyboard.press("Escape")
+    expect(wenk(pg)).to_be_hidden()
+    # En hij komt niet terug zolang de muis er blijft staan.
+    pg.wait_for_timeout(500)
+    expect(wenk(pg)).to_be_hidden()
+
+
+def test_de_wenk_blijft_als_je_er_zelf_op_gaat_staan(tab):
+    t = tab()
+    pg = t.binnen()
+    knop = pg.locator(".os-bar").get_by_role("button", name="Clipboard")
+    knop.hover()
+    expect(wenk(pg)).to_be_visible()
+    k = wenk(pg).bounding_box()
+    pg.mouse.move(k["x"] + k["width"] / 2, k["y"] + k["height"] / 2, steps=8)
+    pg.wait_for_timeout(500)
+    expect(wenk(pg)).to_be_visible()
+    pg.mouse.move(400, 300)
+    expect(wenk(pg)).to_be_hidden()
+
+
+def test_met_het_toetsenbord_komt_de_wenk_en_escape_sluit_alleen_de_wenk(tab):
+    t = tab()
+    pg = t.binnen()
+    win = t.app("Files")
+    pg.locator(".os-bar").get_by_role("button", name="Start").click()
+    expect(pg.locator(".os-start")).to_be_visible()
+    pg.keyboard.press("Escape")
+    expect(pg.locator(".os-start")).to_be_hidden()
+    # De focus kwam met het toetsenbord terug op Start: daar staat nu de wenk, en Escape haalt alleen die weg.
+    expect(wenk(pg)).to_have_text("Start")
+    pg.keyboard.press("Escape")
+    expect(wenk(pg)).to_be_hidden()
+    assert win.count() == 1
+    win.get_by_role("button", name="Help for Files").focus()
+    expect(wenk(pg)).to_have_text("Help for Files")
+    assert pg.evaluate("() => document.activeElement.getAttribute('aria-label')") == "Help for Files"
+
+
+def test_op_een_telefoon_geen_wenken(tab):
+    t = tab(390, 844, touch=True)
+    pg = t.binnen()
+    win = t.app("Help")
+    pg.keyboard.press("Tab")
+    win.get_by_role("button", name="Close").focus()
+    pg.wait_for_timeout(500)
+    expect(wenk(pg)).to_be_hidden()
+
+
+# --------------------------------------------------------------------------- #
+# De rondleiding
+# --------------------------------------------------------------------------- #
+def ronde(pg):
+    return pg.locator(".os-rondleiding")
+
+
+def test_de_rondleiding_loopt_zes_stappen_en_komt_na_het_slot_niet_terug(tab):
+    t = tab(rondleiding=True)
+    pg = t.binnen()
+    expect(ronde(pg)).to_be_visible()
+    # Niets houdt hij tegen, en de focus blijft waar hij was.
+    assert pg.evaluate("() => !document.activeElement.closest('.os-rondleiding')")
+    titels = []
+    for i in range(1, 7):
+        expect(ronde(pg)).to_contain_text(f"Step {i} of 6")
+        titels.append(ronde(pg).locator("h2").inner_text())
+        assert pg.locator(".is-rond").count() == 1, titels[-1]
+        k = ronde(pg).bounding_box()
+        assert 0 <= k["x"] and k["x"] + k["width"] <= 1440 and 0 <= k["y"] and k["y"] + k["height"] <= 900, k
+        ronde(pg).get_by_role("button", name="Done" if i == 6 else "Next").click()
+    assert titels == ["The taskbar", "Files", "Terminal", "Help", "Settings", "My profile"]
+    expect(ronde(pg)).to_have_count(0)
+    assert pg.locator(".is-rond").count() == 0
+    pg.locator(".os-bar").get_by_role("button", name="Start").click()
+    pg.get_by_role("button", name="Lock").click()
+    pg.wait_for_selector("#os[data-stand=lock]")
+    pg.get_by_role("button", name="Unlock").click()
+    pg.wait_for_selector("#os[data-stand=desk]")
+    expect(ronde(pg)).to_have_count(0)
+
+
+def test_back_gaat_een_stap_terug_en_escape_slaat_over(tab):
+    t = tab(rondleiding=True)
+    pg = t.binnen()
+    ronde(pg).get_by_role("button", name="Next").click()
+    ronde(pg).get_by_role("button", name="Back").click()
+    expect(ronde(pg)).to_contain_text("Step 1 of 6")
+    assert ronde(pg).get_by_role("button", name="Back").count() == 0
+    ronde(pg).get_by_role("button", name="Next").focus()
+    pg.keyboard.press("Escape")
+    pg.keyboard.press("Escape")            # de eerste Escape haalt hooguit een wenk weg
+    expect(ronde(pg)).to_have_count(0)
+
+
+def test_een_gast_zet_niets_op_de_server(tab):
+    t = tab(rondleiding=True)
+    pg = t.binnen()
+    ronde(pg).get_by_role("button", name="Skip tour").click()
+    expect(ronde(pg)).to_have_count(0)
+    assert [(m, p) for m, p in t.stand.log if m != "GET" and "/api/vm/" in p] == []
+
+
+def test_wie_bewaart_ziet_de_rondleiding_na_overslaan_nooit_meer_vanzelf(tab):
+    t = tab(rondleiding=True)
+    pg = t.bewaar()
+    expect(ronde(pg)).to_be_visible()
+    ronde(pg).get_by_role("button", name="Skip tour").click()
+    pg.wait_for_timeout(300)
+    assert ("PATCH", "/api/vm/settings") in t.stand.log
+    pg.reload()
+    pg.wait_for_selector("#os[data-stand=lock]")
+    pg.get_by_role("button", name=BINNEN).click()
+    pg.wait_for_selector("#os[data-stand=desk]")
+    t.rust()
+    pg.wait_for_timeout(300)
+    expect(ronde(pg)).to_have_count(0)
+
+
+def test_uit_help_begint_de_rondleiding_opnieuw(tab):
+    t = tab()
+    pg = t.binnen()
+    pg.evaluate("() => { window.__vmRondleiding = true; }")
+    win = t.app("Help")
+    win.get_by_role("button", name="Take the tour").click()
+    expect(ronde(pg)).to_contain_text("Step 1 of 6")
+    assert pg.evaluate("() => !!document.activeElement.closest('.os-rondleiding')")
+
+
+def test_op_een_telefoon_vier_kaarten_onderin(tab):
+    t = tab(390, 844, touch=True, rondleiding=True)
+    pg = t.binnen()
+    tabs = pg.locator(".os-tabs").bounding_box()
+    for i in range(1, 5):
+        expect(ronde(pg)).to_contain_text(f"Step {i} of 4")
+        k = ronde(pg).bounding_box()
+        assert k["y"] + k["height"] <= tabs["y"] and k["width"] >= 370, k
+        assert pg.locator(".is-rond").count() == 1, ronde(pg).locator("h2").inner_text()
+        assert doelen_te_klein(pg, 44) == []
+        ronde(pg).get_by_role("button", name="Done" if i == 4 else "Next").click()
+    expect(ronde(pg)).to_have_count(0)
+
+
+# --------------------------------------------------------------------------- #
+# De terugknop van de telefoon
+# --------------------------------------------------------------------------- #
+def terug(pg):
+    pg.go_back()
+    pg.wait_for_timeout(150)
+
+
+def test_de_terugknop_gaat_binnen_de_vm_een_niveau_terug_en_dan_de_pagina_uit(tab):
+    t = tab(390, 844, touch=True)
+    pg = t.binnen()
+    win = t.settings("display")
+    expect(win.locator(".os-set-detail h2")).to_have_text("Display")
+    terug(pg)                                       # van de pagina naar de lijst van Settings
+    expect(win.locator(".os-set-cats")).to_be_visible()
+    assert pg.url.endswith("/vm.html")
+    terug(pg)                                       # van Settings naar Home; het venster blijft open
+    expect(pg.locator(".os-icons")).to_be_visible()
+    expect(pg.locator('.os-tabs [data-tab="apps"]')).to_have_attribute("data-aantal", "1")
+    pg.go_back()                                    # niets meer te doen: de pagina uit
+    pg.wait_for_url("about:blank", timeout=5000 * GEDULD)
+
+
+def test_de_terugknop_sluit_eerst_een_menu_en_gaat_dan_een_map_terug(tab):
+    t = tab(390, 844, touch=True)
+    pg = t.binnen()
+    win = t.app("Files")
+    win.get_by_role("button", name="Documents").first.click()
+    expect(win.get_by_role("button", name="More for shortcuts.txt")).to_be_visible()
+    win.get_by_role("button", name="More for shortcuts.txt").click()
+    expect(pg.get_by_role("menu")).to_be_visible()
+    terug(pg)
+    expect(pg.get_by_role("menu")).to_have_count(0)
+    expect(win.get_by_role("button", name="More for shortcuts.txt")).to_be_visible()
+    terug(pg)
+    expect(win.get_by_role("button", name="More for readme.txt")).to_be_visible()
+
+
+def test_de_terugknop_gaat_van_een_artikel_naar_de_lijst(tab):
+    t = tab(390, 844, touch=True)
+    pg = t.binnen()
+    win = t.app("Help")
+    win.get_by_role("button", name="Keyboard", exact=True).click()
+    terug(pg)
+    expect(win.locator(".os-help-lijst")).to_be_visible()
+    terug(pg)
+    expect(pg.locator(".os-icons")).to_be_visible()
+
+
+def test_de_terugknop_gaat_in_mail_van_een_bericht_naar_de_lijst(tab):
+    t = tab(390, 844, touch=True)
+    pg = t.binnen()
+    win = t.app("Mail")
+    lijst, bericht = win.get_by_role("region", name="Messages"), win.get_by_role("region", name="Message", exact=True)
+    win.locator(".os-mail-rij", has_text="Relay 7").click()
+    expect(lijst).to_be_hidden()
+    terug(pg)
+    expect(lijst).to_be_visible()
+    expect(bericht).to_be_hidden()
+    terug(pg)
+    expect(pg.locator(".os-icons")).to_be_visible()
+
+
+def test_de_terugknop_gaat_in_de_browser_een_pagina_terug(tab):
+    t = tab(390, 844, touch=True)
+    t.avatars()
+    pg = t.binnen()
+    balk = t.app("Browser").get_by_label("Address or search")
+    balk.wait_for()
+    eerste = balk.input_value()
+    balk.fill("bucky://docs")
+    balk.press("Enter")
+    expect(balk).to_have_value("bucky://docs")
+    terug(pg)
+    expect(balk).to_have_value(eerste)
+
+
+def test_de_terugknop_gaat_van_een_scherm_naar_home(tab):
+    t = tab(390, 844, touch=True)
+    pg = t.binnen()
+    pg.locator('.os-tabs [data-tab="profile"]').click()
+    expect(pg.locator(".os-pagina")).to_be_visible()
+    terug(pg)
+    expect(pg.locator(".os-icons")).to_be_visible()
+    assert pg.url.endswith("/vm.html")
+
+
+def test_op_een_computer_doet_de_terugknop_wat_de_browser_altijd_doet(tab):
+    t = tab()
+    pg = t.binnen()
+    t.app("Files")
+    pg.go_back()
+    pg.wait_for_url("about:blank", timeout=5000 * GEDULD)
+
+
+# --------------------------------------------------------------------------- #
+# Schermlezermodus van de Terminal
+# --------------------------------------------------------------------------- #
+def test_de_schermlezermodus_leest_de_uitvoer_regel_voor_regel(tab):
+    t = tab()
+    t.binnen()
+    win = t.app("Terminal")
+    log = win.locator(".os-term-uit")
+    spreek = win.locator(".os-term-spreek")
+    knop = win.get_by_role("button", name="Screen reader mode")
+    expect(knop).to_have_attribute("aria-pressed", "false")
+    t.term("ls ~/Documents")
+    expect(spreek).to_have_text("")
+    knop.click()
+    expect(knop).to_have_attribute("aria-pressed", "true")
+    expect(log).to_have_attribute("aria-live", "off")
+    t.term("ls ~/Documents")
+    expect(spreek.locator("div")).to_have_text(["shortcuts.txt"])
+    t.term("cat bestaatniet")
+    expect(spreek.locator("div")).to_have_text(["Error: cat: bestaatniet: No such file or directory"])
+    knop.click()
+    expect(log).to_have_attribute("aria-live", "polite")
+    expect(spreek).to_have_text("")

@@ -523,6 +523,13 @@ export function maak(ctx) {
     return {
         el,
         vraag,
+        /** De terugknop van de telefoon: van een bericht of een concept naar de lijst (het concept blijft), en dan de zoekopdracht weg. */
+        terug() {
+            if (el.dataset.vlak && el.dataset.vlak !== "lijst") terug();
+            else if (veld.value) wisZoek();
+            else return false;
+            return true;
+        },
         focus() {
             if (el.dataset.vlak !== "lees") (alleRijen()[0] || bNieuw).focus(stil);
             else if (schrijver.inBeeld()) schrijver.focus();

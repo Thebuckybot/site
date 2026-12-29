@@ -26,7 +26,9 @@ function fragment(tekst, i, lengte) {
     return `${van ? "…" : ""}${regel.slice(van, tot).trim()}${tot < regel.length ? "…" : ""}`;
 }
 
-export function zoekAlles({ vraag, fs, apps, instellingen = [], recent = [], hulp = [] }) {
+/** `hulp`: { naam, uitleg, artikel } voor de help van de VM. `code`: { naam, uitleg, adres } voor de codeverwijzing in de Browser; die
+ * heeft zijn eigen groep, anders drukt de een de ander weg. */
+export function zoekAlles({ vraag, fs, apps, instellingen = [], recent = [], hulp = [], code = [] }) {
     const v = klein(vraag ?? "").trim();
     if (!v) return [];
     const kort = (pad) => (pad === fs.homePath ? "Home" : pad.startsWith(`${fs.homePath}/`) ? pad.slice(fs.homePath.length + 1) : pad);
@@ -61,13 +63,14 @@ export function zoekAlles({ vraag, fs, apps, instellingen = [], recent = [], hul
     namen.sort((a, b) => Number(b.eigen) - Number(a.eigen) || rang(a.k.path) - rang(b.k.path));
     inhoud.sort((a, b) => rang(a.k.path) - rang(b.k.path));
 
+    const past = (m) => klein(m.naam).includes(v) || klein(m.uitleg || "").includes(v);
     const groepen = [
         ["Apps", appTreffers],
         ["Settings", zoekInstellingen(instellingen, v, PER_GROEP).map(({ rij }) => ({ naam: rij.label, sub: `${rij.catNaam}, ${rij.groep}`, icoon: "settings", doel: { soort: "instelling", pagina: rij.cat, rij: rij.id } }))],
         ["Files", namen.map(({ k }) => ({ naam: k.name, sub: kort(mapVan(k.path)), icoon: k.type === "dir" ? "folder" : "file", doel: { soort: "pad", pad: k.path } }))],
         ["Text in your files", inhoud.map(({ k, stuk }) => ({ naam: basis(k.path), sub: stuk, icoon: "file", doel: { soort: "pad", pad: k.path } }))],
-        ["Help", hulp.filter((m) => klein(m.naam).includes(v) || klein(m.uitleg || "").includes(v))
-            .map((m) => ({ naam: m.naam, sub: m.sub || "Coding reference", icoon: "info", doel: { soort: "web", adres: m.adres } }))]
+        ["Help", hulp.filter(past).map((m) => ({ naam: m.naam, sub: "Help", icoon: "help", doel: { soort: "help", artikel: m.artikel } }))],
+        ["Coding reference", code.filter(past).map((m) => ({ naam: m.naam, sub: "Coding reference", icoon: "info", doel: { soort: "web", adres: m.adres } }))]
     ];
     return groepen.map(([groep, treffers]) => ({ groep, treffers: treffers.slice(0, PER_GROEP) })).filter((g) => g.treffers.length);
 }

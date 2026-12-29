@@ -47,11 +47,11 @@ def kluis(t):
 # Het register en de pagina
 # --------------------------------------------------------------------------- #
 def test_elke_instelling_van_het_register_staat_op_precies_een_plek():
-    """files.* horen bij Files zelf; alles anders heeft precies een rij in Settings."""
+    """files.* horen bij Files zelf en help.* bij de rondleiding (opnieuw beginnen doe je in Help); alles anders heeft precies een rij in Settings."""
     pad = data.register_pad()
     if not pad:
         pytest.skip("geen backend naast deze site")
-    sleutels = [s["key"] for s in json.loads(pad.read_text(encoding="utf-8"))["settings"] if not s["key"].startswith("files.")]
+    sleutels = [s["key"] for s in json.loads(pad.read_text(encoding="utf-8"))["settings"] if not s["key"].startswith(("files.", "help."))]
     rijen = (SITE / "vm" / "settings" / "rijen.js").read_text(encoding="utf-8")
     in_rijen = [k for blok in re.findall(r"sleutels: \[([^\]]*)\]", rijen) for k in re.findall(r'"([^"]+)"', blok)]
     assert sorted(in_rijen) == sorted(sleutels)

@@ -38,6 +38,10 @@ Object.defineProperty(document, "cookie", { get() { return koek.get.call(documen
 const open = IDBFactory.prototype.open;
 IDBFactory.prototype.open = function (...a) { window.__opslag.push(["idb", String(a[0])]); return open.apply(this, a); };
 document.addEventListener("securitypolicyviolation", (e) => window.__csp.push(e.violatedDirective + " " + e.blockedURI));
+/* De rondleiding van de eerste start gaat meteen weg, zoals iemand die hem wegklikt maar zonder iets te bewaren: anders ligt hij in
+   bijna elke test over wat die test wil aanraken. Een test over de rondleiding zelf zet `rondleiding=True` (dan `__vmRondleiding`). */
+new MutationObserver(() => { if (!window.__vmRondleiding) for (const r of document.querySelectorAll(".os-rondleiding")) r.remove(); })
+  .observe(document, { childList: true, subtree: true });
 """
 
 
@@ -193,7 +197,7 @@ class Tab:
 def tab(browser):
     open_, servers = [], []
 
-    def maak(breedte=1440, hoogte=900, *, vlag=True, ingelogd=True, rustig=True, thema="dark", touch=False, bij=None, **meer):
+    def maak(breedte=1440, hoogte=900, *, vlag=True, ingelogd=True, rustig=True, thema="dark", touch=False, bij=None, rondleiding=False, **meer):
         """`bij`: een andere tab. Dan is dit een tweede apparaat bij dezelfde server."""
         if bij:
             adres, stand = bij.adres, bij.stand
@@ -203,6 +207,8 @@ def tab(browser):
         ctx = browser.new_context(viewport={"width": breedte, "height": hoogte}, color_scheme=thema, has_touch=touch,
                                   reduced_motion="reduce" if rustig else "no-preference", **meer)
         t = Tab(ctx, adres, stand)
+        if rondleiding:
+            ctx.add_init_script("window.__vmRondleiding = true;")
         # Chrome meldt een 401/500 van /api/me zelf in de console; dat is geen fout van de pagina.
         t.verwacht = ("Failed to load resource",)
         open_.append(t)

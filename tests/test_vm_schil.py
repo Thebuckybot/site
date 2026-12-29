@@ -419,7 +419,7 @@ def test_alles_kan_met_het_toetsenbord(tab):
 
 
 #: Elke app van de VM. Wat hier staat, haalt in elke schil en in beide thema's dezelfde eisen.
-APPS = ("Files", "Terminal", "BuckyCode", "Browser", "Mail", "Organization", "Settings", "Apps", "Mission Hub", "Database", "OSINT")
+APPS = ("Files", "Terminal", "BuckyCode", "Browser", "Mail", "Organization", "Settings", "Apps", "Help", "Mission Hub", "Database", "OSINT")
 EISEN = """() => { const zicht = (e) => e.checkVisibility() && !e.closest('[inert]'); return {
   mains: document.querySelectorAll('main').length,
   vreemd: [...document.querySelectorAll('.os-win')].map(w => [w.tagName, w.getAttribute('role'), w.getAttribute('aria-modal'), !!document.getElementById(w.getAttribute('aria-labelledby'))?.textContent.trim()]).filter(([t, r, m, n]) => t !== 'SECTION' || r || m || !n),

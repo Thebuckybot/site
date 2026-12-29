@@ -43,7 +43,7 @@ export function geldigePlek(p) {
     return { x: p.x, y: p.y, b: p.b, h: p.h, vol: p.vol === true, snap: Object.hasOwn(SNAPS, p.snap) ? p.snap : null };
 }
 
-export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVerandering, leeg, iconen, onthoud }) {
+export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVerandering, leeg, iconen, onthoud, hulp }) {
     let wins = [];
     let actief = null;
     let z = 0;
@@ -397,7 +397,8 @@ export function maakVensters({ werk, snap, schil, rustig, fly, meld, naVeranderi
         w.balk = h("header", { class: "os-title" },
             knop("Back", "back", () => { actief = null; teken(); leeg(w.app); }, "os-back"),
             w.menuKnop, h("div", { class: "os-title-tekst" }, w.kop, w.sub),
-            h("div", { class: "os-title-knoppen" }, knop("Minimise", "min", () => weg(w, false), "os-min"), w.max, knop("Close", "close", () => weg(w, true), "os-sluit")));
+            h("div", { class: "os-title-knoppen" }, hulp && w.app.id !== "help" && knop(`Help for ${w.app.naam}`, "help", () => hulp(w.app.id), "os-hulpknop"),
+                knop("Minimise", "min", () => weg(w, false), "os-min"), w.max, knop("Close", "close", () => weg(w, true), "os-sluit")));
         w.lijf = h("div", { class: "os-win-lijf" });
         w.el = h("section", { class: "os-win", "data-app": w.app.id, "aria-labelledby": id }, h("div", { class: "os-win-vlak" }, w.balk, w.lijf),
             RANDEN.map((r) => h("div", { class: "os-rand", "data-rand": r, "aria-hidden": "true", onpointerdown: (e) => schaal(w, r, e) })));

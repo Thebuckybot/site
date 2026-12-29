@@ -214,7 +214,7 @@ def test_zoeken_vindt_tekst_in_je_bestanden_instellingen_en_de_codeverwijzing(ta
     assert win.get_by_text("Brightness", exact=True).first.is_visible()
 
     zoek(t, "coding reference")
-    pg.get_by_role("group", name="Help").get_by_role("option", name=re.compile("Coding reference")).click()
+    pg.get_by_role("group", name="Coding reference").get_by_role("option", name=re.compile("Coding reference")).click()
     t.win("browser").locator(".os-net-adres input").wait_for()
     assert t.win("browser").locator(".os-net-adres input").input_value() == "bucky://docs"
 
@@ -225,7 +225,7 @@ def test_zoeken_is_een_keuzelijst_onder_het_veld(tab):
     veld = zoek(t, "o")
     assert veld.get_attribute("aria-expanded") == "true"
     # De codeverwijzing komt na de eerste letter; tel pas als zij erbij staat.
-    pg.get_by_role("group", name="Help").wait_for()
+    pg.get_by_role("group", name="Coding reference").wait_for()
     opties = pg.get_by_role("option")
     n = opties.count()
     assert n >= 3
@@ -251,9 +251,9 @@ def test_de_codeverwijzing_die_later_komt_verzet_je_keus_niet(tab):
     veld = zoek(t, "o")
     veld.press("ArrowDown")
     pg.wait_for_timeout(300)
-    assert wacht and pg.get_by_role("group", name="Help").count() == 0
+    assert wacht and pg.get_by_role("group", name="Coding reference").count() == 0
     wacht.pop().continue_()
-    pg.get_by_role("group", name="Help").wait_for()
+    pg.get_by_role("group", name="Coding reference").wait_for()
     tweede = pg.get_by_role("option").nth(1)
     assert tweede.get_attribute("aria-selected") == "true"
     assert veld.get_attribute("aria-activedescendant") == tweede.get_attribute("id")

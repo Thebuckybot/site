@@ -45,7 +45,10 @@ export function start(body) {
     function toonLock(stand, bewaarde) {
         if (slot) slot.el.remove();
         slot = maakLock({ stand, user, klok, keuze, bewaarde, login: loginLink(begin), onOpen: openen, onBinnen: naarBinnen, onUit: uitloggenVanaf });
-        if (werkplek) werkplek.el.hidden = true;
+        if (werkplek) {
+            werkplek.el.hidden = true;
+            werkplek.opSlot();
+        }
         meldingen.sluit(); // een melding noemt bestandsnamen; terug te lezen achter de klok
         meldingen.vergrendel(true); // en wat er op slot nog van een app komt, wacht
         toneel.prepend(slot.el);

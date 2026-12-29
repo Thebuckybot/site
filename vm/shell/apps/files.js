@@ -889,9 +889,26 @@ export const filesApp = {
         meter.observe(el);
         teken();
         vraag(ctx.vraag);
+        /** De terugknop van de telefoon: een stap terug in wat er open staat, en dan in de mappen. Niets te doen: false, dan gaat de schil verder. */
+        function terug() {
+            if (kijkt) sluitGroot();
+            else if (el.classList.contains("is-plekken")) {
+                zetPlekken(false);
+                bPlekken.focus(stil);
+            } else if (zoekt || el.classList.contains("is-zoekt")) wisZoek();
+            else if (kiest) zetKiezen(false);
+            else if (bewerk) {
+                bewerk = null;
+                teken();
+                naarRij();
+            } else if (tab.terug.length) stap("terug", "heen");
+            else return false;
+            return true;
+        }
         return {
             el,
             vraag,
+            terug,
             stop() {
                 meter.disconnect();
                 clearTimeout(klok);

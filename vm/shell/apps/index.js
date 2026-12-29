@@ -28,6 +28,7 @@ export const APPS = [
     laat({ id: "org", naam: "Organization", icoon: "org", maat: [900, 640], vast: true, uitleg: "Your organization: feed, challenges, war and treasury." }, haal("./org.js", () => import("./org.js"), "os-org")),
     settingsApp,
     appsApp,
+    laat({ id: "help", naam: "Help", icoon: "help", maat: [860, 600], uitleg: "How everything in the VM works, one article for each app." }, haal("./help.js", () => import("./help.js"))),
     dichtApp({
         id: "missionhub", naam: "Mission Hub", icoon: "missionhub", staat: "offline",
         uitleg: "Mission Hub is offline while the arc missions and the 3D world are being built.",

@@ -258,6 +258,13 @@ export const settingsApp = {
         return {
             el,
             vraag,
+            /** De terugknop van de telefoon: eerst de zoekresultaten dicht, dan van een pagina terug naar de lijst. */
+            terug() {
+                if (!treffers.hidden) sluitZoek();
+                else if (smal && stap === "detail") naarLijst();
+                else return false;
+                return true;
+            },
             stop() {
                 losInst();
                 meter.disconnect();

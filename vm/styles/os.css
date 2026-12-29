@@ -764,8 +764,13 @@ ol.vm-md-list { list-style: decimal; }
 .os-applijst .os-rij-naam { display: grid; white-space: normal; }
 
 /* ---- Terminal: in beide thema's op de kleuren van het thema, met de prompt in groen en blauw ---- */
-.os-term { display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100%; background: var(--surface); font: 500 calc(13px * var(--tx, 1))/1.6 var(--mono); color: var(--text); }
+.os-term { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; background: var(--surface); font: 500 calc(13px * var(--tx, 1))/1.6 var(--mono); color: var(--text); }
 html[data-thema="donker"] .os-term { background: #0F0B0D; }
+.os-term-balk { display: flex; justify-content: flex-end; padding: 0 8px; border-bottom: 1px solid var(--line); }
+.os .os-term-lezer { min-height: 28px; margin: 2px 0; padding: 0 10px; border-radius: 6px; color: var(--muted); font: 600 calc(12px * var(--tx, 1))/1.4 var(--font, inherit); }
+.os .os-term-lezer[aria-pressed="true"] { background: var(--press); color: var(--ink); }
+@media (hover: hover) { .os .os-term-lezer:hover { background: var(--hover); } }
+.os:is([data-schil="tablet"], [data-schil="pocket"]) .os-term-lezer { min-height: 44px; }
 .os-term-scherm { overflow: auto; padding: 14px 16px; overscroll-behavior: contain; }
 .os-term-uit > div { white-space: pre-wrap; overflow-wrap: anywhere; }
 .os-term-uit .is-lijst { column-gap: 2ch; }
@@ -960,8 +965,8 @@ html[data-thema="donker"] .os-term { background: #0F0B0D; }
 .os-tabs [aria-current]::after { content: ""; position: absolute; top: -4px; width: 32px; height: 3px; border-radius: 0 0 2px 2px; background: var(--accent-text); }
 .os .os-tabs [data-aantal]:not([data-aantal=""])::before { left: calc(50% + 8px); right: auto; }
 .os[data-schil="pocket"] .os-werk { display: grid; grid-template-rows: auto minmax(0, 1fr); }
-.os[data-schil="pocket"] .os-icons { position: static; grid-row: 2; grid-auto-flow: row; grid-template: none / repeat(4, minmax(0, 1fr)); grid-auto-rows: min-content; grid-auto-columns: auto; padding: 16px 12px; gap: 8px 4px; overflow: auto; }
-.os[data-schil="pocket"] .os-icon { width: 100%; height: auto; min-height: 96px; }
+.os[data-schil="pocket"] .os-icons { position: static; grid-row: 2; grid-auto-flow: row; grid-template: none / repeat(auto-fill, minmax(calc(80px * var(--tx, 1)), 1fr)); grid-auto-rows: min-content; grid-auto-columns: auto; padding: 16px 12px; gap: 8px 4px; overflow: auto; }
+.os[data-schil="pocket"] .os-icon { width: 100%; height: auto; min-height: 96px; padding-inline: 1px; }
 .os[data-schil="pocket"] .os-tegel { width: 56px; height: 56px; }
 .os[data-schil="pocket"] .os-win { width: 100%; height: 100%; transform: none; }
 .os[data-schil="pocket"] .os-win-vlak { box-shadow: none; }
@@ -981,8 +986,8 @@ html[data-thema="donker"] .os-term { background: #0F0B0D; }
 /* Home: klok, en de knoppen voor zoeken, meldingen en klembord. */
 .os-huisboven { display: grid; grid-row: 1; }
 .os-huisknoppen { display: flex; gap: 8px; padding: 8px 16px 4px; }
-.os-huisknoppen button { position: relative; display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 56px; padding: 6px 4px; border: 1px solid var(--ctl); border-radius: var(--r2); background: var(--surface); color: var(--ink); font-size: calc(12px * var(--tx, 1)); }
-.os-huisknoppen span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.os-huisknoppen button { position: relative; display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 56px; padding: 6px 4px; border: 1px solid var(--ctl); border-radius: var(--r2); background: var(--surface); color: var(--ink); font-size: calc(12px * var(--tx, 1)); container-type: inline-size; }
+.os-huisknoppen span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: min(1em, 15cqi); }
 .os .os-huisknoppen [data-aantal]:not([data-aantal=""])::before { top: -6px; right: -4px; }
 .os-pagina .os-zoek input { font-size: calc(16px * var(--tx, 1)); }
 .os-pagina .os-optie { min-height: 56px; }
@@ -1089,6 +1094,46 @@ html .os[data-gedimd] { --muted: var(--ink); --text: var(--ink); }
 .os[data-uitlijn="center"]:not([data-schil="pocket"]) .os-bar::before { content: ""; flex: 1 1 0; }
 .os[data-uitlijn="center"] .os-rek { flex: 1 1 0; }
 .os[data-uitlijn="center"]:not([data-schil="pocket"]) .os-start { left: max(8px, calc(50% - 216px * var(--schaal, 1))); }
+
+/* ---- Help (G-1): dezelfde twee vlakken als Settings; smal een lijst met daarachter het artikel. ---- */
+.os-help { display: grid; grid-template-columns: 224px minmax(0, 1fr); height: 100%; min-height: 0; }
+.os-help-zij { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; padding: 16px 10px; background: var(--side); border-right: 1px solid var(--line); }
+.os-help-zij .os-segment { grid-template-columns: repeat(2, 1fr); flex: none; }
+.os-help-zij .os-segment label { padding: 0 6px; font-size: calc(13px * var(--tx, 1)); text-align: center; }
+.os-help-lijst { display: grid; gap: 8px; }
+.os-help-lijst h3 { margin: 6px 8px 4px; color: var(--muted); font-size: calc(13px * var(--tx, 1)); }
+.os-help-lijst ul { display: grid; gap: 2px; }
+.os .os-help-lijst button { display: flex; align-items: center; width: 100%; min-height: var(--ctl-h); padding: 4px 8px; border-radius: var(--r2); color: var(--ink); }
+.os .os-help-lijst button[aria-current] { background: var(--press); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent-text); }
+@media (hover: hover) { .os .os-help-lijst button:hover { background: var(--hover); } .os .os-help-lijst button[aria-current]:hover { background: var(--press); } }
+.os-help-zij > .os-knop { flex: none; }
+.os-help-artikel { min-width: 0; min-height: 0; overflow: auto; padding: 0 24px 24px; }
+.os-help-artikel:focus-visible { outline-offset: -2px; }
+.os-help-inhoud { display: grid; gap: 12px; max-width: 68ch; padding-top: 8px; line-height: 1.55; }
+.os .os-help-inhoud ul { display: grid; gap: 6px; padding-left: 20px; list-style: disc; }
+.os-help-inhoud .os-knop { white-space: normal; }
+.os-help-zie { display: grid; gap: 8px; }
+.os-help-zie h3 { font-size: calc(14px * var(--tx, 1)); }
+.os-help-zie .os-acties { flex-wrap: wrap; }
+.os-help-terug { display: none; }
+.os-help[data-weergave="smal"] { grid-template-columns: minmax(0, 1fr); }
+.os-help[data-weergave="smal"][data-stap="lijst"] .os-help-artikel { display: none; }
+.os-help[data-weergave="smal"][data-stap="artikel"] .os-help-zij { display: none; }
+.os-help[data-weergave="smal"] .os-help-terug { display: inline-grid; }
+.os-help[data-weergave="smal"] .os-help-zij { border-right: 0; background: var(--surface); }
+.os:is([data-schil="tablet"], [data-schil="pocket"]) .os-help-lijst button { min-height: 44px; }
+
+/* ---- Wenken (G-1): de naam van een pictogramknop, bij zweven en bij focus. ---- */
+.os-wenk { position: absolute; z-index: 99999; left: var(--x, 0); top: var(--y, 0); max-width: min(280px, calc(100% - 8px)); padding: 6px 10px; border-radius: var(--r2); background: var(--ink); color: var(--surface); font-size: calc(13px * var(--tx, 1)); line-height: 1.4; box-shadow: var(--sh-2); }
+
+/* ---- Rondleiding (G-1): een wolkje bij wat het noemt, op een telefoon een kaart onderin. ---- */
+.os-rondleiding { position: absolute; z-index: 99000; left: var(--x, 8px); top: var(--y, 8px); display: grid; gap: 6px; width: 320px; max-width: calc(100% - 16px); padding: 14px 16px; border: 1px solid var(--ctl); border-radius: var(--r3); background: var(--surface); color: var(--ink); box-shadow: var(--sh-2); }
+.os-rondleiding h2 { font-size: calc(16px * var(--tx, 1)); }
+.os-rond-knoppen { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.os-rond-knoppen :is(.os-knop, .os-stil) { min-height: 44px; }
+.os[data-schil="pocket"] .os-rondleiding { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; }
+.os .is-rond { outline: 3px solid var(--focus); outline-offset: -3px; }
+.os .os-werk .is-rond { outline-offset: 2px; }
 
 /* ---- minder beweging ---- */
 .os[data-effecten="uit"], .os[data-effecten="uit"] *, .os[data-effecten="uit"] *::before, .os[data-effecten="uit"] *::after { animation: none !important; transition: none !important; }

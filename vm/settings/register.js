@@ -4,8 +4,6 @@
  * Het register zelf staat aan de serverkant (backend/data/vm_settings_register.json) en krijgt in S-1 een route; hier staat met opzet geen
  * kopie. Deze module keurt een waarde precies zoals backend/services/vm_settings.py dat doet. tests/test_vm_settings_register.py laat beide
  * kanten duizenden waarden beoordelen en eist dezelfde uitkomst, dus wijzig ze samen.
- *
- * Nog nergens in gebruik: Settings in de VM krijgt hem in S-2.
  */
 const KLEUR = "#[0-9A-Fa-f]{6}";
 const VERLOOP = new RegExp(`^(${KLEUR}),(${KLEUR}),(0|[1-9][0-9]{0,2})$`);

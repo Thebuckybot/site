@@ -282,6 +282,13 @@ export function maak(ctx) {
     nieuw(naarAdres(ctx.vraag.adres || HUIS));
     return {
         el,
+        /** De terugknop van de telefoon: eerst de bladwijzers dicht, dan een pagina terug in dit tabblad. */
+        terug() {
+            if (!blad.hidden) sluitBlad(true);
+            else if (actief.i > 0) stap(-1);
+            else return false;
+            return true;
+        },
         focus: () => balk.focus({ preventScroll: true }),
         stop() {
             clearTimeout(klokje);

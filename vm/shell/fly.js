@@ -97,6 +97,7 @@ export function maakFly(laag) {
         toon,
         menu,
         sluit,
+        isOpen: () => Boolean(open),
         stop() {
             sluit(false);
             document.removeEventListener("pointerdown", buiten, true);

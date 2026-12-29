@@ -297,7 +297,7 @@ def test_apps_is_een_lijst_met_een_zoekveld(tab):
     pg = t.binnen()
     win = t.app("Apps")
     rijen = win.locator(".os-applijst li")
-    assert rijen.count() == 11
+    assert rijen.count() == 12
     veld = win.get_by_role("searchbox", name="Search apps")
     veld.fill("buckynet")
     assert [r.split("\n")[0] for r in rijen.all_inner_texts()] == ["Browser"], "zoekt ook in de uitleg"
