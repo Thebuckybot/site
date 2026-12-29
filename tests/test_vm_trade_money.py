@@ -508,6 +508,29 @@ def test_buying_some_of_an_offer(desk, chain):
     only_what_the_server_said(w, net, least=2)
 
 
+@pytest.mark.parametrize("kind", ["sell", "bid"])
+def test_an_offer_that_only_goes_as_a_whole_is_taken_in_one_go(desk, chain, kind):
+    """Step B8: with partial off nobody takes a part. The button asks for all of it, there is no field for an amount,
+    and the sum says why. Before this the VM asked for 1 and so could not take it at all."""
+    other = chain.do("player", name="other", coins=9_000_000, items={CHIP: 10})
+    me = chain.do("player", name="mara", coins=9_000_000, items={CHIP: 10})
+    offer = chain.do("offer", owner=other["id"], kind=kind, item=CHIP, qty=3, each=1_400_000, partial=False)
+    _, w, net = desk(me, "Market")
+    item(w)
+    w.locator(f'[data-k="offer:{offer}"]').click()
+    listens(w)
+    selling = kind == "bid"
+    assert main(w).inner_text() == ("Sell 3 for 4,116,000" if selling else "Buy 3 for 4,200,000")
+    assert w.get_by_label("How many").count() == 0
+    assert "only goes as a whole" in w.locator(".os-tr-ask").inner_text()
+    only_what_the_server_said(w, net, ASK)
+    press(w)
+    w.get_by_role("heading", name=re.compile(f"^{'Sold' if selling else 'Bought'} 3")).wait_for()
+    now, them = chain.do("see", id=me["id"]), chain.do("see", id=other["id"])
+    assert now["sales"] == [[offer, 3, 1_400_000, 84_000]] and len(net.sent) == 1
+    assert them["offers"][0][2] == 0 and them["offers"][0][4] == "filled"
+
+
 def test_selling_into_a_bid_after_a_lost_answer(desk, chain):
     """The first try closes the bid. The second one hears that this was us, and not that the bid is gone."""
     buyer = chain.do("player", name="buyer", coins=9_000_000)
@@ -658,11 +681,13 @@ FIGURE = re.compile(r"[+\u2212-]?\d[\d,]*(?:\.\d+)?%?")
 
 #: `<:lucky_chip:1397215754667163800>`: a picture in Discord, not a figure.
 EMOJI = r"<a?:\w+:\d+>"
+#: `<t:1798842978:R>`: a time, which Discord shows as "in 3 days" (B8 puts it on the market cards). Not a figure.
+DISCORD_TIME = r"<t:\d+(:[a-zA-Z])?>"
 
 
 def figures(text, *leave_out):
     """Every number in a text, as it is written. Times and page numbers are left out by the caller."""
-    for pattern in (EMOJI, *leave_out):
+    for pattern in (EMOJI, DISCORD_TIME, *leave_out):
         text = re.sub(pattern, " ", text)
     return {f.strip(",").replace("-", "\u2212") for f in FIGURE.findall(text) if len(f.strip(",")) > 1}
 
@@ -673,11 +698,11 @@ def at_rest(w):
     w.locator(".os-tr-order[data-waits]").wait_for(state="detached")
 
 
-def same_as_discord(w, chain, me, cog, command, *leave_out, named=None, least=4):
+def same_as_discord(w, chain, me, cog, command, *leave_out, named=None, least=4, versions=(False, True)):
     """Every figure Discord shows is on this page, digit for digit: from the text card, and from the picture with the text under it."""
     at_rest(w)
     page = figures(w.locator(".os-tr").inner_text(), *leave_out)
-    for cards in (False, True):
+    for cards in versions:
         card = chain.do("discord", id=me["id"], cog=cog, command=command, named=named, cards=cards)
         there = figures(card, *leave_out)
         assert len(there) >= least and there - page == set(), f"{command}, {'picture' if cards else 'text'}: {sorted(there - page)} not on the page\n{card}\n---\n{w.locator('.os-tr').inner_text()}"
@@ -770,9 +795,13 @@ def test_the_market_says_what_the_discord_cards_say(desk, chain):
     only_what_the_server_said(w, net, least=5)
     w.locator('.os-tr-nav [data-page="start"]').click()
     w.locator(".os-tr-table").wait_for()
-    same_as_discord(w, chain, me, "Market", "market", PAGES, least=2)
+    # Since B8 (1.18.0) "+market" as text is the list of sell offers, and as a picture still the start page.
+    same_as_discord(w, chain, me, "Market", "market", PAGES, least=2, versions=(True,))
     only_what_the_server_said(w, net)
     for page in ("sell", "bid"):
         w.locator(f'.os-tr-nav [data-page="{page}"]').click()
         w.locator(".os-tr-table", has_text="1,555,000" if page == "sell" else "1,222,000").wait_for()
         only_what_the_server_said(w, net)
+        if page == "sell":
+            # Discord writes a total under each offer; here the total is in the sum that is asked before anything is bought.
+            same_as_discord(w, chain, me, "Market", "market", PAGES, r"Total [\d,]+", least=2, versions=(False,))

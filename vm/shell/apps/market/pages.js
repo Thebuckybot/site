@@ -52,7 +52,8 @@ export function startPage({ frame, start, ui }) {
 /** The offers of one kind. `item` false leaves the item out, because the page is about it already. */
 function offerTable(offers, { kind, can, ui, deals, frame, item = true }) {
     const act = (o) => (o.mine ? link("Yours", () => frame.go("mine"), { key: `offer:${o.id}`, "aria-label": `Yours, M${o.id}` })
-        : can && button(kind === "sell" ? "Buy" : "Sell", () => deals.take(o.id),
+        // An offer that only goes as a whole (B8) is asked for all of it at once: the bot refuses a part of it.
+        : can && button(kind === "sell" ? "Buy" : "Sell", () => deals.take(o.id, o.partial === false ? o.qty : 1),
             { key: `offer:${o.id}`, "aria-label": `${kind === "sell" ? "Buy" : "Sell"}, ${kind === "sell" ? "offer" : "bid"} M${o.id}` }));
     return table([[item ? "Item" : kind === "sell" ? "Offer" : "Bid"], ["Price each"], ["Left"], ["Ends in"], ["Price check", "is-left"],
         [h("span", { class: "os-lezer", text: "Action" }), "is-act"]],

@@ -30,10 +30,12 @@ export const PROOF = {
         "too_many_buys", "bought_too_much", "company_full", "exchange_full", "almost_full"]),
     // `bot` is not here: it is said before the bot looks at the version of the offer.
     take: new Set(["bad_value", "gone", "changed", "expired", "own_offer", "not_enough_left", "no_item", "not_tradable", "buyer_max",
-        "bidder_full", "not_enough_shards", "not_enough_items", "price_check_changed", "confirm_extreme"]),
+        "bidder_full", "not_enough_shards", "not_enough_items", "price_check_changed", "confirm_extreme",
+        // Who may sell, and offers that only go as a whole: all said after the version of the offer was checked.
+        "on_hold", "level_too_low", "too_young", "whole_only"]),
     // `changed` is not here: it can also mean that this very offer is there, and got another price since.
-    post: new Set(["bad_value", "too_large", "too_young", "too_many_offers", "not_enough_items", "not_enough_shards", "bid_limit",
-        "bid_limit_shares"])
+    post: new Set(["bad_value", "too_large", "too_young", "level_too_low", "too_many_offers", "not_enough_items", "not_enough_shards",
+        "bid_limit", "bid_limit_shares"])
 };
 
 /** After a silence the same request goes out once by itself, this much later. A short hiccup then solves itself. */

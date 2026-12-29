@@ -153,12 +153,15 @@ export function makeDeals({ ask, frame }) {
                 }
             }, AFTER_TYPING_MS);
         }
-        const field = numberField({ label: "How many", key: "take", start: q.qty, most: q.left,
+        /** An offer that only goes as a whole has no amount to choose: the sum is for all of it. */
+        const whole = first.partial === false && first.left > 1;
+        const field = whole ? null : numberField({ label: "How many", key: "take", start: q.qty, most: q.left,
             wrong: (most) => `Type a whole number. There ${most === 1 ? "is" : "are"} ${number(most)} left.`,
             quick: q.most > 1 ? [[1, "1"], [q.most, `${q.most === q.left ? "All" : "Max"} ${number(q.most)}`]] : [], on: typed });
         draw();
         frame.dialog.show({ about, title: first.side === "buy" ? `Buy from offer M${offer}` : `Sell into bid M${offer}`, sub: first.item.name,
-            body: [first.left > 1 && field.el, wrong, inside], main: main() });
+            body: [whole && h("p", { text: `This one only goes as a whole: all ${number(first.left)} at once.` }), field && first.left > 1 && field.el, wrong, inside],
+            main: main() });
     }
 
     /* ---------- a new offer ---------- */

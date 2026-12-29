@@ -257,6 +257,7 @@ TAKE_WORLDS = {
     "the poster asks another price": lambda chain, me, seller, offer: chain.do("sql", text="UPDATE market_offer SET unit_price = unit_price * 9, version = version + 1 WHERE offer_id = %s", values=[offer]),
     "every shard is gone": lambda chain, me, seller, offer: profile(coins=0)(chain, me),
     "every item is gone": lambda chain, me, seller, offer: profile(items=[])(chain, me),
+    "the seller rules got stricter": lambda chain, me, seller, offer: [chain.do("setting", which="market", name=name, value=value) for name, value in (("min_seller_level", 200), ("min_profile_age_days", 100_000))],
 }
 
 
@@ -298,6 +299,32 @@ def test_a_refused_trade_moves_nothing(chain, code):
     assert (chain.do("see", id=me["id"]), chain.do("see", id=seller["id"])) == before
 
 
+#: What the rules of B7 (who may sell) and B8 (only as a whole) refuse at the moment of the trade: the kind of offer,
+#: whether it may be taken in parts, the settings that make it refuse, and what else the request says.
+NEWER_RULES = {
+    "whole_only": ("sell", False, {}, {"qty": 2, "total": 3_000_000}),
+    "on_hold": ("sell", True, {"min_seller_level": 200}, {}),
+    "level_too_low": ("bid", True, {"min_seller_level": 200}, {}),
+    "too_young": ("bid", True, {"min_profile_age_days": 100_000}, {}),
+}
+
+
+@pytest.mark.parametrize("code", NEWER_RULES)
+def test_a_trade_that_a_newer_rule_refuses_moves_nothing(chain, code):
+    kind, partial, settings, other = NEWER_RULES[code]
+    seller = chain.do("player", name="seller", coins=9_000_000, items={CHIP: 10})
+    me = chain.do("player", name="mara", coins=9_000_000, items={CHIP: 10})
+    offer = chain.do("offer", owner=seller["id"], kind=kind, item=CHIP, qty=3, each=1_500_000, partial=partial)
+    take = looked(chain, me, offer, 3 if not partial else 1)
+    for name, value in settings.items():
+        chain.do("setting", which="market", name=name, value=value)
+    before = chain.do("see", id=me["id"]), chain.do("see", id=seller["id"])
+    status, said = ask(chain, me, "POST", f"{MARKET}/offers/{offer}/take", take | other)
+    assert (status, said["error"]["code"]) == (409, code), said
+    assert (chain.do("see", id=me["id"]), chain.do("see", id=seller["id"])) == before
+    assert code in proof("take")
+
+
 def test_an_extreme_price_needs_the_second_confirmation(chain):
     seller = chain.do("player", name="seller", items={CHIP: 10})
     me = chain.do("player", name="mara", coins=99_000_000)
@@ -318,6 +345,7 @@ POST_WORLDS = {
     "too_many_offers": lambda chain, me: chain.do("setting", which="market", name="max_open_offers", value=1),
     "not_enough_items": lambda chain, me: profile(items=[])(chain, me),
     "too_young": lambda chain, me: chain.do("setting", which="market", name="min_profile_age_days", value=365),
+    "level_too_low": lambda chain, me: chain.do("setting", which="market", name="min_seller_level", value=200),
 }
 
 

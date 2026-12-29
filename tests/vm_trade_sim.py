@@ -375,9 +375,9 @@ class Trade:
         self.add_offer("sell", "x", 111, 2, 480_000, 67, 2)          # twelve times the usual price: asks a second time
         self.add_offer("sell", "x", 134, 40, 71_000, 67, 40)
 
-    def add_offer(self, kind, owner, no, qty, each, hours, left):
+    def add_offer(self, kind, owner, no, qty, each, hours, left, partial=True):
         self.nr += 1
-        self.offers[self.nr] = {"id": self.nr, "kind": kind, "owner": owner, "item": no, "qty_total": qty, "qty": left, "each": each, "ends": self.now() + dt.timedelta(hours=hours), "version": 1, "status": "open"}
+        self.offers[self.nr] = {"id": self.nr, "kind": kind, "owner": owner, "item": no, "qty_total": qty, "qty": left, "each": each, "ends": self.now() + dt.timedelta(hours=hours), "version": 1, "status": "open", "partial": partial}
         return self.offers[self.nr]
 
     def item(self, no):
@@ -425,7 +425,7 @@ class Trade:
 
     def offer_row(self, me, o):
         level = self.level(o["kind"], o["item"], o["each"])[0] if self.buying else None
-        return {"id": o["id"], "kind": o["kind"], "item": self.item(o["item"]), "qty": o["qty"], "qty_total": o["qty_total"], "each": o["each"], "total": o["qty"] * o["each"], "ends": iso(o["ends"]), "ends_in": self.left_in_words(o),
+        return {"id": o["id"], "kind": o["kind"], "item": self.item(o["item"]), "qty": o["qty"], "qty_total": o["qty_total"], "partial": o["partial"], "each": o["each"], "total": o["qty"] * o["each"], "ends": iso(o["ends"]), "ends_in": self.left_in_words(o),
                 "version": o["version"], "level": level and {"code": level, "text": self.LABEL[level]}, "mine": o["owner"] == me["id"]}
 
     def open_offers(self, kind=None, no=None):
@@ -494,6 +494,8 @@ class Trade:
         qty = o["qty"] if qty is None else qty
         if type(qty) is not int or qty < 1:
             raise No("bad_value", MARKET_SAYS["bad_value"], 400)
+        if not o["partial"] and qty != o["qty"]:
+            raise No("whole_only", f"This one only goes as a whole. Take all {o['qty']:,} at once, or look for another one.", detail=o["qty"])
         if qty > o["qty"]:
             raise No("not_enough_left", f"Only {o['qty']:,} left on this offer. Choose a smaller amount.", detail=o["qty"])
         gross = qty * o["each"]
@@ -504,7 +506,7 @@ class Trade:
         tax = 0 if buying else up(gross * 2, 100)
         level = self.level(o["kind"], o["item"], o["each"])[0]
         sign, total = 1 if buying else -1, gross - tax
-        return {"as_of": self.moment(), "id": no, "version": o["version"], "kind": o["kind"], "side": "buy" if buying else "sell", "item": self.item(o["item"]), "qty": qty, "left": o["qty"],
+        return {"as_of": self.moment(), "id": no, "version": o["version"], "kind": o["kind"], "side": "buy" if buying else "sell", "item": self.item(o["item"]), "qty": qty, "left": o["qty"], "partial": o["partial"],
                 "most": min(o["qty"], me["coins"] // o["each"] if buying else owned), "each": o["each"], "gross": gross, "tax": tax, "tax_percent": 2, "total": total, "ends": iso(o["ends"]), "check": self.price_check(o["kind"], o["item"], o["each"]),
                 "second_question": f"Extreme price. {self.compared(o['kind'], o['item'], o['each'])} This cannot be undone." if level == "extreme" else None, "poster_trades": 33 if no % 2 else 1, "coins": me["coins"], "coins_after": me["coins"] - sign * total,
                 "owned": owned, "owned_after": owned + sign * qty, "after": self.after(me, "sale")}
@@ -561,13 +563,13 @@ class Trade:
         if not selling and gross > me["coins"]:
             raise No("not_enough_shards", f"You only have {me['coins']:,} shards.", detail=me["coins"])
         tax = up(gross * 2, 100) if selling else 0
-        return {"as_of": self.moment(), "kind": kind, "item": item, "qty": qty, "each": each, "hours": hours, "gross": gross, "tax": tax, "tax_percent": 2, "total": gross - tax, "check": self.price_check(kind, no, each), "warning": self.warning(kind, no, each),
+        return {"as_of": self.moment(), "kind": kind, "item": item, "qty": qty, "each": each, "hours": hours, "partial": body.get("partial") is not False, "gross": gross, "tax": tax, "tax_percent": 2, "total": gross - tax, "check": self.price_check(kind, no, each), "warning": self.warning(kind, no, each),
                 "coins": me["coins"], "coins_after": me["coins"] if selling else me["coins"] - gross, "owned": owned, "owned_after": owned - qty if selling else owned, "after": self.after(me, "offer")}
 
     def post(self, me, body):
         same = next((o for o in self.offers.values() if o["owner"] == me["id"] and o["id"] > (body.get("after") or 0)), None)
         if same:
-            if (same["kind"], same["item"], same["qty_total"], same["each"]) != tuple(body.get(k) for k in ("kind", "item", "qty", "each")):
+            if (same["kind"], same["item"], same["qty_total"], same["each"], same["partial"]) != (*(body.get(k) for k in ("kind", "item", "qty", "each")), body.get("partial") is not False):
                 raise No("changed", MARKET_SAYS["changed"])
             return self.own_offer(me, same, True)
         q = self.draft(me, body)
@@ -576,7 +578,7 @@ class Trade:
         if q["warning"] and body.get("confirmed") is not True:
             raise No("confirm_price", MARKET_SAYS["confirm_price"])
         me["coins"], me["items"][q["item"]["no"]] = q["coins_after"], q["owned_after"]
-        o = self.add_offer(q["kind"], me["id"], q["item"]["no"], q["qty"], q["each"], q["hours"], q["qty"])
+        o = self.add_offer(q["kind"], me["id"], q["item"]["no"], q["qty"], q["each"], q["hours"], q["qty"], q["partial"])
         self.executed.append((me["id"], "post", q["kind"], q["item"]["no"], q["qty"], q["gross"]))
         return self.own_offer(me, o, False)
 

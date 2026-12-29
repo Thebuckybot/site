@@ -37,7 +37,7 @@ def quiet(chain):
     yield
     for name in ("max_cost_per_player", "max_cost_per_company_per_player", "max_cost_per_company", "max_cost_total", "small_reserve", "small_max_cost", "max_bought_per_day", "max_buys_per_day", "min_buy", "min_profile_age_days"):
         chain.do("setting", which="stocks", name=name, value=None)
-    for name in ("max_open_offers", "min_profile_age_days", "max_bid_bank_percent"):
+    for name in ("max_open_offers", "min_profile_age_days", "min_seller_level", "max_bid_bank_percent"):
         chain.do("setting", which="market", name=name, value=None)
     chain.do("sql", text="UPDATE stock_company SET status = 'listed', halted_until = NULL")
     chain.do("sql", text="UPDATE stock_maker SET buys_closed = NULL")

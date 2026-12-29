@@ -346,8 +346,8 @@ def _commands(bot, people, connector, sessions):
             on_bot(work)
         return prices()
 
-    def offer(owner, kind, item, qty, each, hours=72):
-        return on_bot(lambda: market_store.place(bot.db, int(owner), kind, item, register.number_of(item), bot.items[item], qty, each, hours * 3600, max_open=500, min_age_days=0))
+    def offer(owner, kind, item, qty, each, hours=72, partial=True):
+        return on_bot(lambda: market_store.place(bot.db, int(owner), kind, item, register.number_of(item), bot.items[item], qty, each, hours * 3600, max_open=500, min_age_days=0, min_level=0, partial=partial))
 
     def sold(item, each, times=1):
         """Earlier sales between players who do not matter, so that an item has a usual price."""
