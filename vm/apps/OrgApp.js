@@ -43,6 +43,7 @@
 // namespace-import geeft dan een object zonder `request` en de app valt om op
 // de eerste fetch - stil, want het gebeurt in een promise.
 import { escapeHtml as sharedEscapeHtml } from "../core/util.js";
+import { writeHtml } from "../core/htmlSink.js";
 import { gatewayClient } from "../core/gatewayClient.js";
 import { applyOrgTheme, applyOrgMaterial, accentColour } from "./orgTheme.js";
 
@@ -238,7 +239,7 @@ function renderOrgInner(runtime, windowState) {
  */
 function shell(s, inhoud, chroom) {
     const org = s.data.overview;
-    const slug = (org && org.slug) || (s.viewer ? "" : "publiek");
+    const slug = (org && org.slug) || (s.viewer ? "" : "public");
     return `<div class="og-shell">
         <div class="og-texture" aria-hidden="true">
             <i class="og-grid"></i><i class="og-scan"></i>
@@ -318,7 +319,7 @@ function renderOutsider(s) {
         </div>
         <div class="og-col og-col-side">
             <section class="og-panel og-rank">${CORRUPT}
-                <div class="og-eyebrow">League table - REP per active member</div>
+                <div class="og-eyebrow">League table: REP per active member</div>
                 <ol class="og-rank-list">${rijen}</ol>
                 <p class="og-faint">This is what anybody may see, organization or not.</p>
             </section>
@@ -431,8 +432,7 @@ function renderTermStrip(org) {
     if (!org.term_started_at || !org.term_ends_at) return "";
     const dagen = Number(org.term_days_left);
     const deel = Number(org.term_percent) || 0;
-    return `<div class="og-termstrip" title="${escapeHtml(kalender(org.term_started_at))}
- - ${escapeHtml(kalender(org.term_ends_at))}">
+    return `<div class="og-termstrip" title="${escapeHtml(kalender(org.term_started_at))} to ${escapeHtml(kalender(org.term_ends_at))}">
         <span class="og-eyebrow">Term</span>
         <span class="og-termstrip-bar" role="progressbar"
               aria-valuenow="${deel}" aria-valuemin="0" aria-valuemax="100"
@@ -492,7 +492,7 @@ function renderTerm(org) {
             <span class="og-faint">of ${num(c.goal)}</span>
             <span class="og-term-pct og-mono">${c.percent}%</span>
         </div>
-        ${c.full ? `<p class="og-flag">Pot is full - the Leader can buy now.</p>` : ""}
+        ${c.full ? `<p class="og-flag">The pot is full. The Leader can buy now.</p>` : ""}
     </section>`;
 }
 
@@ -538,7 +538,7 @@ function renderStandings(s, org) {
         </li>`;
     }).join("");
     return `<section class="og-panel og-rank">${CORRUPT}
-        <div class="og-eyebrow">League table - REP per active member</div>
+        <div class="og-eyebrow">League table: REP per active member</div>
         <ol class="og-rank-list">${rijen}</ol>
     </section>`;
 }
@@ -581,7 +581,7 @@ function renderTreasurySummary(org) {
         </div>
         <div class="og-treas-goal">
             <span class="og-faint">${c ? "Target: next upgrade"
-                : "No target - no campaign running"}</span>
+                : "No target: no campaign is running"}</span>
             <span class="og-mono">${c ? num(c.goal) : "-"}</span>
         </div>
         ${meter(pctVol, c && c.full)}
@@ -669,7 +669,7 @@ function renderFeedContext(s, f) {
         <ul class="og-rules">
             <li>At most ${num(BODY_LIMIT)} characters per message.</li>
             <li>A few seconds between two messages.</li>
-            <li>Report what does not belong - it counts, and the
+            <li>Report what does not belong. It counts, and the
                 leadership sees it.</li>
             ${f.can_moderate ? `<li class="og-rule-mod">You may delete other people's messages.</li>` : ""}
         </ul>
@@ -811,11 +811,11 @@ function renderTreasury(s) {
                 </div>
                 <div class="og-treas-goal">
                     <span class="og-faint">${c ? "Target: next upgrade"
-                        : "No target - no campaign running"}</span>
+                        : "No target: no campaign is running"}</span>
                     <span class="og-mono">${c ? num(c.goal) : "-"}</span>
                 </div>
                 ${meter(pctVol, c && c.full)}
-                ${c && c.full ? `<p class="og-flag">Pot is full - the Leader can buy now.</p>` : ""}
+                ${c && c.full ? `<p class="og-flag">The pot is full. The Leader can buy now.</p>` : ""}
             </section>
             ${renderDonors(c)}
             ${renderTransactions(c)}
@@ -838,7 +838,7 @@ function renderDonors(c) {
     }
     const top = Math.max(1, ...donateurs.map((d) => Number(d.amount) || 0));
     return `<section class="og-panel">${CORRUPT}
-        <div class="og-eyebrow">Top donors - this campaign</div>
+        <div class="og-eyebrow">Top donors of this campaign</div>
         <ol class="og-donors">${donateurs.map((d, i) => `
             <li class="og-donor">
                 <span class="og-donor-pos og-mono">${i + 1}</span>
@@ -926,7 +926,7 @@ function renderRate(i, kop) {
     return `<section class="og-panel">${CORRUPT}
         <div class="og-eyebrow">${escapeHtml(kop)}</div>
         <div class="og-rate">
-            ${rateRow("Basisrente", i.base)}
+            ${rateRow("Base interest", i.base)}
             ${rateRow("Org bonus", i.org, true)}
             ${rateRow("Rank bonus", i.rank, true)}
             ${rateRow("Research bonus", i.upgrades, true)}
@@ -1122,7 +1122,7 @@ function renderPeacePanel(vrede, aan) {
     return `<section class="og-panel">${CORRUPT}
         <div class="og-eyebrow">Peace</div>
         <p class="og-faint">Not bought. The Leader can buy a month of it in
-            #command, out of the same credits as the upgrades - and it works both
+            #command, out of the same credits as the upgrades. It works both
             ways, so it costs you your own attacks too.</p>
         ${aan ? "" : `<p class="og-off"><span class="og-off-mark">■</span>
             Warfare is still switched off.</p>`}
@@ -1144,7 +1144,7 @@ function shortStamp(iso) {
         ? tekst : tekst.replace(" ", "T") + "Z";
     const d = new Date(genormaliseerd);
     if (isNaN(d.getTime())) return tekst;
-    return d.toLocaleString([], { month: "short", day: "numeric",
+    return d.toLocaleString("en-GB", { month: "short", day: "numeric",
                                   hour: "2-digit", minute: "2-digit" });
 }
 
@@ -1191,7 +1191,7 @@ function renderUpgrade(it, u) {
                 <span class="og-mono">${num(it.next_price)} credits</span>
             </div>
             ${meter(deel, genoeg)}`}
-        ${genoeg ? `<p class="og-flag">Available - the Leader buys in Discord.</p>` : ""}
+        ${genoeg ? `<p class="og-flag">Available. The Leader buys in Discord.</p>` : ""}
     </li>`;
 }
 
@@ -1247,7 +1247,7 @@ function renderChallenges(s) {
             <div class="og-col og-col-main">
                 ${empty("Nothing is running",
                     "No challenge is open right now. They rotate, so there "
-                    + "will be one - and the short ones come back daily.")}
+                    + "will be one, and the short ones come back daily.")}
             </div>
             <div class="og-col og-col-side">
                 ${renderChallengeHistory(blok.history || [])}
@@ -1273,7 +1273,7 @@ function renderChallenges(s) {
             <section class="og-panel">${CORRUPT}
                 <div class="og-eyebrow">Your board</div>
                 <p class="og-faint">${num(af)} of ${num(items.length)} finished.
-                    Nothing pays out per objective - a challenge pays when every
+                    Nothing pays out per objective: a challenge pays when every
                     line on it is full.</p>
                 <!-- Wat REP doet, EEN keer en niet achter elk bedrag. Zelfde
                      zin als onderaan de Discord-kaart: dezelfde challenge hoort
@@ -1397,7 +1397,8 @@ function rewardText(reward) {
  */
 function closesText(iso) {
     if (!iso) return "";
-    const eind = Date.parse(iso);
+    // Zonder zone erachter is het UTC. JavaScript leest zo'n tijd als lokale tijd, en dan loopt de aftelling een of twee uur voor.
+    const eind = Date.parse(/(Z|[+-]\d\d:?\d\d)$/i.test(iso) ? iso : `${iso}Z`);
     if (Number.isNaN(eind)) return "";
     const over = eind - Date.now();
     if (over <= 0) return "closing";
@@ -1455,7 +1456,7 @@ function renderIncumbent(e, winnaar, totaal) {
     const deel = totaal ? Math.round(stemmen / totaal * 100) : 0;
     const dagen = dagenSinds(e.closed_at);
     return `<section class="og-panel og-leader">${CORRUPT}
-        <div class="og-eyebrow">Current leader - term ${num(e.term)}</div>
+        <div class="og-eyebrow">Current leader, term ${num(e.term)}</div>
         <div class="og-leader-row">
             <img class="og-leader-avatar" alt=""
                  src="${escapeHtml(avatar(e.winner_user_id))}">
@@ -1479,7 +1480,7 @@ function renderBallot(e, totaal) {
     const dagen = dagenTot(e.closes_at);
     return `<section class="og-panel">${CORRUPT}
         <div class="og-ballot-head">
-            <span class="og-eyebrow">Candidates - term ${num(e.term)}</span>
+            <span class="og-eyebrow">Candidates for term ${num(e.term)}</span>
             <span class="og-term-left og-mono">${dagen === null ? "open"
                 : `${num(dagen)} ${dagen === 1 ? "day" : "days"} left`}</span>
         </div>
@@ -1504,13 +1505,13 @@ function renderBallotNote(e) {
     return `<section class="og-panel">${CORRUPT}
         <div class="og-eyebrow">Voting happens in Discord</div>
         <p class="og-faint">The ballot is in <code>#announcements</code>.
-            This screen is the window onto it - there is nothing to click
+            This screen is the window onto it. There is nothing to click
             here, and that is deliberate: one ballot box.</p>
         ${e && e.open ? `<p class="og-faint">You may change your vote for as long as the box is
             open.</p>` : ""}
         <div class="og-eyebrow">How you get on the list</div>
         <p class="og-faint">Automatic. The highest contributions of the term are on
-            the ballot - there is nothing to sign up for.</p>
+            the ballot. There is nothing to sign up for.</p>
     </section>`;
 }
 
@@ -1659,12 +1660,15 @@ export function mountOrgApp(runtime, windowState, element) {
         // typing must not eat the sentence.
         const veld = app.querySelector("[data-org-draft]");
         if (veld) windowState.appState.draft = veld.value;
-        const pos = veld ? veld.selectionStart : null;
-        app.innerHTML = renderOrgInner(runtime, windowState);
+        // Ask BEFORE the write: afterwards the old field is gone and the focus is on
+        // the page, so this used to keep the sentence and still drop the cursor.
+        const typt = Boolean(veld) && document.activeElement === veld;
+        const [van, tot] = typt ? [veld.selectionStart, veld.selectionEnd] : [0, 0];
+        writeHtml(app, renderOrgInner(runtime, windowState));
         const nieuw = app.querySelector("[data-org-draft]");
-        if (nieuw && document.activeElement === veld) {
-            nieuw.focus();
-            if (pos !== null) nieuw.setSelectionRange(pos, pos);
+        if (nieuw && typt) {
+            nieuw.focus({ preventScroll: true });
+            nieuw.setSelectionRange(van, tot);
         }
     };
 
@@ -1678,7 +1682,7 @@ export function mountOrgApp(runtime, windowState, element) {
     const onInput = (event) => {
         if (event.target && event.target.hasAttribute("data-org-draft")) {
             windowState.appState.draft = event.target.value;
-            const teller = app.querySelector(".vm-orgapp-count");
+            const teller = app.querySelector(".og-count");
             if (teller) {
                 const left = BODY_LIMIT - event.target.value.length;
                 teller.textContent = String(left);
@@ -1820,6 +1824,15 @@ function load(runtime, windowState, force) {
                     load(runtime, windowState, true);
                 }
             }
+        });
+    }
+
+    // "In the org: #3 / 14" counts in the member list. Without this it stayed "-" until you had opened Members once.
+    if (tab === "card" && !s.data.members) {
+        gatewayClient.request(ENDPOINT.members).then((r) => {
+            if (!r.ok || !r.data) return;
+            s.data.members = r.data;
+            if (windowState.view.refresh) windowState.view.refresh();
         });
     }
 

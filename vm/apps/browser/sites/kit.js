@@ -14,6 +14,14 @@ import { escapeHtml } from "../../../core/util.js";
 
 export { escapeHtml };
 
+/** Tell the browser that `source` has new data (or a clear failure), so an open page can redraw. */
+export function hydrated(source) {
+    if (typeof window === "undefined" || !window.dispatchEvent) return;
+    try {
+        window.dispatchEvent(new CustomEvent("bucky:hydrated", { detail: { source } }));
+    } catch (_e) { /* no CustomEvent: the next visit shows it */ }
+}
+
 /** An internal BuckyNet hyperlink — the browser turns data-bucky-link clicks into navigations. */
 export function link(url, label, extraClass = "") {
     const cls = extraClass ? ` ${extraClass}` : "";

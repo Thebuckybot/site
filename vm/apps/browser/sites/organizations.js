@@ -57,7 +57,7 @@ const SEED_ORGS = [
     {
         id: "aether", name: "Aether Systems", emblem: "⯂", color: "#102A54",
         tagline: "Order through architecture.",
-        description: "Aether Systems is the old establishment - the consortium that wrote the standards everyone else now follows.",
+        description: "Aether Systems is the old establishment: the consortium that wrote the standards everyone else now follows.",
         philosophy: "Well-defined process is the only durable defence.",
         security_ideology: "Governance. Standards, audits, signed change records.",
         members: null,
@@ -104,9 +104,8 @@ function renderHome() {
     const body = `
         <div class="vm-wiki-body">
             <p class="vm-wiki-intro">
-                The four founding organisations of the Grid. Affiliation is permanent and is the
-                anchor of the Phase 4.3 cyberworld - your rank, reputation and warnings all
-                accrue against your chosen org.
+                The four founding organisations of the Grid. Affiliation is permanent: your rank,
+                reputation and warnings all count for the organisation you chose.
             </p>
             ${renderFeedStatus()}
             <div class="vm-org-grid">${cards}</div>
@@ -189,12 +188,12 @@ function renderOrgPage(slug) {
 function renderFeedStatus() {
     if (state.status === "live") {
         return `<div class="vm-dev-feedstatus is-live">
-            <span class="vm-dev-feeddot"></span>Live registry online - member counts are current.
+            <span class="vm-dev-feeddot"></span>Live registry online: member counts are current.
         </div>`;
     }
     if (state.status === "offline") {
         return `<div class="vm-dev-feedstatus is-offline">
-            <span class="vm-dev-feeddot"></span>Backend offline - showing the bundled registry.
+            <span class="vm-dev-feeddot"></span>Backend offline. Showing the bundled registry.
         </div>`;
     }
     return `<div class="vm-dev-feedstatus is-loading">
@@ -222,6 +221,7 @@ async function refresh() {
     state.inflight = false;
     if (!res || !res.ok || !res.data || !Array.isArray(res.data.items)) {
         state.status = "offline";
+        notifyHydrated("organizations");
         return;
     }
     // Merge live data into the seed shape (seed has lore we want to keep
@@ -293,7 +293,7 @@ export function registerOrganizationsSite(registry) {
         type: "home",
         keywords: ["organizations", "organisations", "factions", "orgs", "cytek",
                    "nulldiv", "null division", "aether", "vanta", "affiliation", "guild"],
-        description: "The four founding organisations of the Grid - permanent affiliations and their philosophies.",
+        description: "The four founding organisations of the Grid: permanent affiliations and their philosophies.",
         tags: ["organizations", "identity"],
         render: () => renderHome(),
     });

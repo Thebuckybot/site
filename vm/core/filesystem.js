@@ -38,9 +38,24 @@ const MIME_BY_EXTENSION = {
     bsh: "text/x-bucky-script"
 };
 
+/** Longer than any real path. mkdir makes its missing parents one by one, and each step reads the whole path again. */
+const MAX_PATH = 1024;
+
+/** Files and folders together: many more than a player can save, and few enough to show. A script makes ninety thousand in a few seconds, and a list with those freezes the page for minutes. */
+const MAX_NODES = 1000;
+
+function countNodes(node) {
+    return 1 + (node.type === "dir" ? Object.values(node.children).reduce((sum, child) => sum + countNodes(child), 0) : 0);
+}
+
+/** How many characters the longest path below this node adds to its own path. */
+function reach(node) {
+    return node.type === "dir" ? Object.values(node.children).reduce((most, child) => Math.max(most, 1 + child.name.length + reach(child)), 0) : 0;
+}
+
 function inferMime(name) {
     const extension = String(name).split(".").pop().toLowerCase();
-    return MIME_BY_EXTENSION[extension] || "text/plain";
+    return Object.hasOwn(MIME_BY_EXTENSION, extension) ? MIME_BY_EXTENSION[extension] : "text/plain"; // a player can name a file `a.constructor`
 }
 
 function safeUserName(username) {
@@ -91,6 +106,21 @@ function makeFile(name, content, owner, source) {
     };
 }
 
+/** A node that is in no tree yet, made from saved data. `content` null makes a folder. Put it somewhere with `graft`. */
+export function looseNode(name, content, { owner, modifiedAt = now(), executable = false } = {}) {
+    const node = content === null ? makeDir(name, owner, "saved") : makeFile(name, content, owner, "saved");
+    node.modifiedAt = modifiedAt;
+    if (executable) node.flags.executable = true;
+    return node;
+}
+
+/** A copy that shares nothing with the original. It is new, has the content and the dates of the original, and is never protected. */
+export function cloneNode(node, owner) {
+    const copy = looseNode(node.name, node.type === "dir" ? null : node.content, { owner, modifiedAt: node.modifiedAt, executable: Boolean(node.flags && node.flags.executable) });
+    if (node.type === "dir") Object.values(node.children).forEach((child) => { copy.children[child.name] = cloneNode(child, owner); });
+    return copy;
+}
+
 /** Recursively convert a plain seed literal into node objects. */
 function literalToNode(name, value, owner) {
     if (typeof value === "string") {
@@ -105,10 +135,13 @@ function literalToNode(name, value, owner) {
     return dir;
 }
 
-/** The authored base filesystem seeded into every session. */
-function buildSeedTree(username) {
+/**
+ * The authored base filesystem seeded into every session. A caller may bring its
+ * own seed literal instead (vm.html does); without one nothing changes.
+ */
+function buildSeedTree(username, seed) {
     const user = safeUserName(username);
-    const literal = {
+    const literal = seed || {
         users: {
             [user]: {
                 home: {
@@ -116,7 +149,7 @@ function buildSeedTree(username) {
                         `Welcome ${username || "operator"}.\n` +
                         "This is the Bucky VM virtual filesystem.\n" +
                         "Files and directories you create live for this session only.\n" +
-                        "Try: mkdir ~/Desktop/intel and touch ~/Desktop/notes.txt - they appear on the desktop.",
+                        "Try: mkdir ~/Desktop/intel and touch ~/Desktop/notes.txt. They appear on the desktop.",
                     "mission.txt":
                         "Objective: keep the arcade node warm.\n" +
                         "Inspect /logs, organise /downloads, and document findings.",
@@ -135,7 +168,7 @@ function buildSeedTree(username) {
                         "org.link": "org",
                         "welcome.md":
                             "# Bucky VM\n\n" +
-                            "Welcome to the **Bucky VM** - a fictional cybersecurity workstation.\n\n" +
+                            "Welcome to the **Bucky VM**, a fictional cybersecurity workstation.\n\n" +
                             "## Getting started\n\n" +
                             "- Open the *Terminal* and type `help`\n" +
                             "- Create files with `touch ~/Desktop/notes.txt`\n" +
@@ -182,12 +215,12 @@ function buildSeedTree(username) {
             "README.md":
                 "# /projects\n\n" +
                 "Your BuckyCode workspace.\n\n" +
-                "- **examples/** - commented demos. Try: `run examples/profile_demo.py`\n" +
-                "- **scripts/** — runnable tools. Try: `run scripts/leak_reporter.py`\n" +
-                "- **data/** — JSON state (watchlists, trackers) your scripts keep\n" +
-                "- **reports/** — generated reports (report.to_reports / report.save)\n" +
-                "- **exports/** — exported artifacts (report.to_exports)\n" +
-                "- **archives/** — archived snapshots (report.to_archives)\n\n" +
+                "- **examples/**: commented demos. Try: `run examples/profile_demo.py`\n" +
+                "- **scripts/**: runnable tools. Try: `run scripts/leak_reporter.py`\n" +
+                "- **data/**: JSON state (watchlists, trackers) your scripts keep\n" +
+                "- **reports/**: generated reports (report.to_reports / report.save)\n" +
+                "- **exports/**: exported artifacts (report.to_exports)\n" +
+                "- **archives/**: archived snapshots (report.to_archives)\n\n" +
                 "Phase 4.4 examples: leak_reporter, incident_scanner, profile_audit,\n" +
                 "org_lookup, watchlist_monitor, exposure_tracker, menu (interactive).\n" +
                 "Phase 4.5 examples: process_demo, watchlist_demo, inventory_demo,\n" +
@@ -206,12 +239,14 @@ function buildSeedTree(username) {
  * Create a FileSystemService bound to an event bus.
  * @param {string} username
  * @param {{emit:Function}} [bus]
+ * @param {{seed?:(user:string)=>object}} [options] seed: builds the literal tree
  */
-export function createVirtualFilesystem(username, bus) {
+export function createVirtualFilesystem(username, bus, options = {}) {
     const user = safeUserName(username);
     const homePath = `/users/${user}/home`;
     const desktopPath = `${homePath}/Desktop`;
-    const tree = buildSeedTree(username);
+    const tree = buildSeedTree(username, options.seed ? options.seed(user) : null);
+    let nodes = countNodes(tree);
 
     function emit(eventName, payload) {
         if (bus && typeof bus.emit === "function") bus.emit(eventName, payload);
@@ -326,6 +361,7 @@ export function createVirtualFilesystem(username, bus) {
         if (!name || name === "." || name === "..") {
             return fail("mkdir", `invalid path '${path}'`);
         }
+        if (target.length > MAX_PATH) return fail("mkdir", "path is too long");
 
         if (!parent) {
             if (options.recursive) {
@@ -345,9 +381,11 @@ export function createVirtualFilesystem(username, bus) {
             if (existing.type === "dir") return { ok: true, path: target, node: existing };
             return fail("mkdir", `cannot create directory '${path}': File exists`);
         }
+        if (nodes >= MAX_NODES) return fail("mkdir", "the disk is full");
 
         const node = makeDir(name, options.owner, options.source || "mkdir");
         parent.children[name] = node;
+        nodes += 1;
         parent.modifiedAt = now();
         debugLog("fs mkdir", target);
         emit("fs:node-created", { path: target, parentPath, node });
@@ -361,6 +399,7 @@ export function createVirtualFilesystem(username, bus) {
         if (!name || name === "." || name === "..") {
             return fail("touch", `invalid path '${path}'`);
         }
+        if (target.length > MAX_PATH) return fail("touch", "path is too long");
         if (!parent || parent.type !== "dir") {
             return fail("touch", `cannot create '${path}': parent directory does not exist`);
         }
@@ -370,9 +409,11 @@ export function createVirtualFilesystem(username, bus) {
             if (existing.type === "file") return { ok: true, path: target, node: existing };
             return fail("touch", `cannot create '${path}': Is a directory`);
         }
+        if (nodes >= MAX_NODES) return fail("touch", "the disk is full");
 
         const node = makeFile(name, "", options.owner, options.source || "touch");
         parent.children[name] = node;
+        nodes += 1;
         parent.modifiedAt = now();
         debugLog("fs touch", target);
         emit("fs:node-created", { path: target, parentPath, node });
@@ -423,10 +464,89 @@ export function createVirtualFilesystem(username, bus) {
         }
 
         delete parent.children[name];
+        nodes -= countNodes(node);
         parent.modifiedAt = now();
         debugLog("fs remove", target);
         emit("fs:node-deleted", { path: target, parentPath, node });
         return { ok: true, path: target };
+    }
+
+    /** Hang a node at `path`, or say why not. What is already there is never replaced. */
+    function attach(operation, path, node) {
+        const target = normalize(path);
+        const { parent, name, parentPath } = parentOf(target);
+        if (!name) return fail(operation, `invalid path '${path}'`);
+        if (!parent || parent.type !== "dir") return fail(operation, "that folder does not exist");
+        if (parent.children[name]) return fail(operation, "that name is already taken");
+        if (target.length + reach(node) > MAX_PATH) return fail(operation, "path is too long");
+
+        node.name = name;
+        if (node.type === "file") node.mime = inferMime(name);
+        parent.children[name] = node;
+        parent.modifiedAt = now();
+        debugLog(`fs ${operation}`, target);
+        return { ok: true, path: target, parentPath, node };
+    }
+
+    /** Tell everybody about a node that came in with everything in it, parents first. */
+    function announce(path, parentPath, node) {
+        emit("fs:node-created", { path, parentPath, node });
+        if (node.type === "dir") Object.values(node.children).forEach((child) => announce(`${path}/${child.name}`, path, child));
+    }
+
+    /**
+     * Move or rename a file or a folder. Everything in it comes along with its
+     * own dates and flags: it is the same node in another place. All or nothing.
+     * With `replace` a file takes the place of the file that is at `to`; what was
+     * in that one is gone, and it counts as an update of `to`.
+     * Emits fs:node-moved { from, to } before the created and deleted events.
+     */
+    function move(from, to, { replace = false } = {}) {
+        const source = normalize(from);
+        const { parent, name, parentPath } = parentOf(source);
+        const node = parent && parent.children ? parent.children[name] : null;
+        if (!node) return fail("move", `No such file or directory '${from}'`);
+        if (node.flags && (node.flags.readonly || node.flags.system || node.flags.locked)) return fail("move", `'${from}' is protected`);
+        if (`${normalize(to)}/`.startsWith(`${source}/`)) return fail("move", "a folder cannot move into itself");
+
+        const old = replace && node.type === "file" ? nodeAt(normalize(to)) : null;
+        const over = Boolean(old) && old.type === "file";
+        if (over) {
+            // There was a file here, so there is room for this one: attach() does not fail.
+            const spot = parentOf(normalize(to));
+            delete spot.parent.children[spot.name];
+            nodes -= 1;
+        }
+        const result = attach("move", to, node);
+        if (!result.ok) return result;
+        delete parent.children[name];
+        parent.modifiedAt = now();
+        emit("fs:node-moved", { from: source, to: result.path, node });
+        if (over) emit("fs:node-updated", { path: result.path, parentPath: result.parentPath, node });
+        else announce(result.path, result.parentPath, node);
+        emit("fs:node-deleted", { path: source, parentPath, node });
+        return { ok: true, path: result.path, node };
+    }
+
+    /** Put a node that is in no tree at `path`, with everything in it, as it is. All or nothing, also when the disk is full. */
+    function graft(path, node) {
+        const extra = countNodes(node);
+        if (nodes + extra > MAX_NODES) return fail("graft", "the disk is full");
+        const result = attach("graft", path, node);
+        if (!result.ok) return result;
+        nodes += extra;
+        announce(result.path, result.parentPath, node);
+        return { ok: true, path: result.path, node };
+    }
+
+    /** Copy a file or a folder with everything in it. All or nothing; what is already there is never replaced. */
+    function copy(from, to) {
+        const node = get(from);
+        if (!node) return fail("copy", `No such file or directory '${from}'`);
+        const source = normalize(from);
+        // Everything is inside the root, which has no name to give to the copy.
+        if (source === "/" || `${normalize(to)}/`.startsWith(`${source}/`)) return fail("copy", "a folder cannot be copied into itself");
+        return graft(to, cloneNode(node, user));
     }
 
     /**
@@ -468,6 +588,9 @@ export function createVirtualFilesystem(username, bus) {
         touch,
         write,
         remove,
+        move,
+        copy,
+        graft,
         setFlag
     };
 }

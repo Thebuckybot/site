@@ -948,6 +948,23 @@ body.arcade-profile-pinned .player-hero-card:hover .xp-bar {
     border-top: 1px solid rgba(255,255,255,.12);
 }
 
+.panel-door {
+    margin: 18px 0 0;
+}
+
+.panel-door a {
+    display: inline-block;
+    padding: 12px 0;
+    color: #fff;
+    font-weight: 700;
+    text-underline-offset: 4px;
+}
+
+.panel-door a:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 4px;
+}
+
 .panel-status-row strong {
     color: #84ff9b;
     font-size: 12px;

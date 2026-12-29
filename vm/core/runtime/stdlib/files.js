@@ -99,9 +99,14 @@ export function createFilesModule(ctx) {
 
     function move(src, dst) {
         ctx.caps.require("filesystem", "files.move");
-        copy(src, dst);
-        const r = fs.remove(resolve(src), { recursive: false });
-        if (!r.ok) raise("FileError", `cannot move '${src}': ${r.error}`, String(src));
+        const [from, to] = [resolve(src), resolve(dst)];
+        const found = fs.read(from);
+        if (!found.ok) raise("FileError", `cannot read '${src}': ${found.error}`, String(src));
+        if (from === to) return true; // it is already there
+        ensureParent(to);
+        // Not a copy and a delete: to vm.html that is a new file, and the old one gone (shell/schijf.js and shell/vergelijk.js).
+        const r = fs.move(from, to, { replace: true });
+        if (!r.ok) raise("FileError", `cannot move '${src}' to '${dst}': ${r.error}`, String(src));
         return true;
     }
 

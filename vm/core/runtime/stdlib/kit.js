@@ -9,6 +9,8 @@
  * Pure data — DOM-free, network-free.
  */
 
+import { checkText } from "../../pseudoPython.js";
+
 /**
  * Wrap a positional implementation into the interpreter's native calling form.
  *
@@ -80,6 +82,31 @@ export function raise(type, message, name) {
 /** Coerce a snapshot list field defensively to an array. */
 export function asList(value) {
     return Array.isArray(value) ? value : [];
+}
+
+/**
+ * JSON text of a script value. Indenting costs `indent` characters per level for every item, so a deep list of
+ * a few hundred thousand items turns into gigabytes, and JSON.stringify cannot be stopped halfway. So this
+ * counts that first, and refuses what would be too large anyway.
+ */
+export function jsonText(value, indent) {
+    const width = Math.min(10, typeof indent === "string" ? indent.length : Math.max(0, Math.floor(Number(indent)) || 0));
+    const nodes = [value];
+    const levels = [1];
+    let total = 0;
+    while (width && nodes.length) {
+        const node = nodes.pop();
+        const level = levels.pop();
+        if (!node || typeof node !== "object") continue;
+        const items = Array.isArray(node) ? node : Object.values(node);
+        total += items.length * (level * width + 1);
+        checkText(total);
+        for (const item of items) {
+            nodes.push(item);
+            levels.push(level + 1);
+        }
+    }
+    return JSON.stringify(value, null, indent || 0);
 }
 
 /** Case-insensitive substring match used by the search helpers. */

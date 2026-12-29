@@ -17,7 +17,7 @@
  *
  * Saving asserts both `report` and `filesystem` capabilities (it writes a file).
  */
-import { mod, def, raise } from "./kit.js";
+import { mod, def, raise, jsonText } from "./kit.js";
 import { tableLines } from "./ui.js";
 
 const RULE = "=================================";
@@ -53,8 +53,8 @@ export function createReportModule(ctx) {
     }
     function json(obj) {
         ctx.caps.require("report", "report.json");
-        try { return JSON.stringify(obj == null ? null : obj, null, 2); }
-        catch (_e) { return "null"; }
+        try { return jsonText(obj == null ? null : obj, 2); }
+        catch (e) { if (e.buckyType) throw e; return "null"; }
     }
     function save(path, content) { return writeFile(String(path), content); }
     function to_reports(name, content) { return writeFile("/projects/reports/" + String(name), content); }

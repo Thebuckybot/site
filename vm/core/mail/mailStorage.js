@@ -73,7 +73,8 @@ export function createMailStorage() {
             source: fields.source || "composed",
             priority: fields.priority || "normal",
             metadata: fields.metadata || null,
-            createdAt: fields.createdAt != null ? Number(fields.createdAt) : Date.now()
+            createdAt: fields.createdAt != null ? Number(fields.createdAt) : Date.now(),
+            deletedAt: null
         };
         messages.push(row);
         return row.id;
@@ -89,7 +90,8 @@ export function createMailStorage() {
             recipientType: ["TO", "CC", "BCC"].includes(rtype) ? rtype : "TO",
             isRead: Boolean(fields.isRead),
             readAt: fields.readAt != null ? Number(fields.readAt) : null,
-            createdAt: fields.createdAt != null ? Number(fields.createdAt) : Date.now()
+            createdAt: fields.createdAt != null ? Number(fields.createdAt) : Date.now(),
+            deletedAt: null
         };
         recipients.push(row);
         return row.id;
@@ -133,9 +135,33 @@ export function createMailStorage() {
         return b.createdAt - a.createdAt || b.id - a.id;
     }
 
+    /** `deletedAt` of a copy: null is in its box, a moment is in Deleted, and GONE is nowhere. */
+    const GONE = "gone";
+    const inBox = (copy, deleted) => (deleted ? typeof copy.deletedAt === "number" : copy.deletedAt === null);
+    const isSender = (m, who) =>
+        (who.userId != null && who.userId !== "" && String(m.senderUserId) === String(who.userId)) ||
+        (who.email && normAddr(m.senderEmail) === normAddr(who.email));
+
+    /** The copies of one person: the message itself in Sent, the delivery rows in the inbox. */
+    function copies(who, messageId, box) {
+        return box === "sent" ? messages.filter((m) => m.id === Number(messageId) && isSender(m, who))
+            : recipients.filter((r) => r.messageId === Number(messageId) && matchRecipient(r, who));
+    }
+
+    /** "delete" (to Deleted), "restore" or "erase" (for good, only from Deleted). False when this person has no such copy. */
+    function move(who, messageId, box, how) {
+        const mine = copies(who, messageId, box).filter((c) => (how === "erase" ? inBox(c, true) : c.deletedAt !== GONE));
+        mine.forEach((c) => {
+            if (how === "erase") c.deletedAt = GONE;
+            else if (how === "restore") c.deletedAt = null;
+            else c.deletedAt ??= Date.now();
+        });
+        return mine.length > 0;
+    }
+
     /** A recipient's inbox: their delivery rows joined to message metadata. */
-    function listInbox(who, limit = 10) {
-        const mine = recipients.filter((r) => matchRecipient(r, who)).sort((a, b) => {
+    function listInbox(who, limit = 10, deleted = false) {
+        const mine = recipients.filter((r) => matchRecipient(r, who) && inBox(r, deleted)).sort((a, b) => {
             const ma = messages.find((m) => m.id === a.messageId);
             const mb = messages.find((m) => m.id === b.messageId);
             return byNewest(ma || { createdAt: 0, id: 0 }, mb || { createdAt: 0, id: 0 });
@@ -156,18 +182,16 @@ export function createMailStorage() {
                 attachmentCount: m.attachmentCount,
                 priority: m.priority,
                 source: m.source,
-                createdAt: m.createdAt
+                createdAt: m.createdAt,
+                deletedAt: r.deletedAt
             };
         });
         return typeof limit === "number" && limit > 0 ? rows.slice(0, limit) : rows;
     }
 
     /** A sender's sent box. */
-    function listSent(who, limit = 10) {
-        const rows = messages.filter((m) =>
-            (who.userId != null && who.userId !== "" && String(m.senderUserId) === String(who.userId)) ||
-            (who.email && normAddr(m.senderEmail) === normAddr(who.email))
-        ).sort(byNewest).map((m) => ({
+    function listSent(who, limit = 10, deleted = false) {
+        const rows = messages.filter((m) => isSender(m, who) && inBox(m, deleted)).sort(byNewest).map((m) => ({
             messageId: m.id,
             senderUserId: m.senderUserId,
             senderEmail: m.senderEmail,
@@ -177,7 +201,8 @@ export function createMailStorage() {
             attachmentCount: m.attachmentCount,
             priority: m.priority,
             source: m.source,
-            createdAt: m.createdAt
+            createdAt: m.createdAt,
+            deletedAt: m.deletedAt
         }));
         return typeof limit === "number" && limit > 0 ? rows.slice(0, limit) : rows;
     }
@@ -234,7 +259,7 @@ export function createMailStorage() {
     }
 
     function countInbox(who, unreadOnly = false) {
-        return recipients.filter((r) => matchRecipient(r, who) && (!unreadOnly || !r.isRead)).length;
+        return recipients.filter((r) => matchRecipient(r, who) && inBox(r, false) && (!unreadOnly || !r.isRead)).length;
     }
 
     return {
@@ -252,6 +277,7 @@ export function createMailStorage() {
         readAttachment,
         markRead,
         countInbox,
+        move,
         // diagnostics
         totals: () => ({
             messages: messages.length,

@@ -38,6 +38,7 @@
  */
 import { escapeHtml, link, chip, sitePage, crossRefs } from "./kit.js";
 import { gatewayClient } from "../../../core/gatewayClient.js";
+import { writeHtml } from "../../../core/htmlSink.js";
 
 const SITE = "leaks";
 const DOMAIN = "Leak Database";
@@ -135,7 +136,7 @@ function renderSimBanner() {
     return `
         <div class="vm-osint-simbanner" role="status">
             <span class="vm-osint-simdot" aria-hidden="true"></span>
-            <strong>SIMULATION MODE</strong> - showing ${testSize} fictional operators from
+            <strong>Simulation mode.</strong> Showing ${testSize} fictional operators from
             <code>+leaks test ${testSize}</code>. No real exposures, profiles or DMs are involved.
             ${link("bucky://leaks", "Exit to live data")}
         </div>
@@ -295,7 +296,7 @@ function renderIncidentResults() {
                 <span>${escapeHtml(String(i.exposure_count || 0))} exposures</span>
                 <span>${escapeHtml(formatDate(i.last_seen))}</span>
             </div>
-            <p class="vm-leak-more">${link(incidentUrl(i.incident_id, testSize), "Open incident &#8250;")}</p>
+            <p class="vm-leak-more">${link(incidentUrl(i.incident_id, testSize), "Open incident ›")}</p>
         </article>
     `).join("");
     return `<div class="vm-leak-grid">${cards}</div>`;
@@ -404,7 +405,7 @@ function renderHome(ctx) {
         site: SITE,
         domain: `${DOMAIN} · bucky://leaks`,
         title: "Leak Database",
-        lead: "Live OSINT breach archive - real incidents, real exposed operators.",
+        lead: "Live OSINT breach archive: real incidents, real exposed operators.",
         bodyHtml: body,
     });
 }
@@ -450,7 +451,7 @@ function setHtml(host, selector, html) {
     const scope = host || (typeof document !== "undefined" && document.querySelector('[data-inpage="leaks"]'));
     if (!scope) return;
     const el = scope.querySelector(selector);
-    if (el) el.innerHTML = html;
+    if (el) writeHtml(el, html);
 }
 
 function registerController() {
@@ -500,7 +501,7 @@ function renderIncidentDetail(ctx) {
     let body;
     if (c.status === "missing") {
         body = `<div class="vm-wiki-body"><p>No incident on record for <code>${escapeHtml(String(id).toUpperCase())}</code>.</p>
-            <p class="vm-leak-more">${link(backUrl, "&#8249; Back to the Leak Database")}</p></div>`;
+            <p class="vm-leak-more">${link(backUrl, "‹ Back to the Leak Database")}</p></div>`;
     } else if (c.status === "offline") {
         body = `<div class="vm-wiki-body"><div class="vm-dev-feedstatus is-offline"><span class="vm-dev-feeddot"></span>
             Incident feed offline; try again in a moment.</div></div>`;
@@ -540,10 +541,10 @@ function renderIncidentDetailBody(d, test, backUrl) {
     let detailPager = "";
     if ((d.pages || 1) > 1) {
         const prev = d.page > 1
-            ? link(detailUrl(d.incident_id, d.page - 1, test), "&#8592; Previous")
+            ? link(detailUrl(d.incident_id, d.page - 1, test), "← Previous")
             : `<span class="vm-osint-pgbtn is-disabled">&#8592; Previous</span>`;
         const next = d.page < d.pages
-            ? link(detailUrl(d.incident_id, d.page + 1, test), "Next &#8594;")
+            ? link(detailUrl(d.incident_id, d.page + 1, test), "Next →")
             : `<span class="vm-osint-pgbtn is-disabled">Next &#8594;</span>`;
         detailPager = `<div class="vm-osint-pager">${prev}<span class="vm-osint-pgnum">Page ${d.page} / ${d.pages}</span>${next}</div>`;
     }
@@ -571,7 +572,7 @@ function renderIncidentDetailBody(d, test, backUrl) {
                 ${opsTable}
                 ${detailPager}
             </section>
-            <p class="vm-leak-more">${link(backUrl || "bucky://leaks", "&#8249; Back to the Leak Database")}</p>
+            <p class="vm-leak-more">${link(backUrl || "bucky://leaks", "‹ Back to the Leak Database")}</p>
         </div>
     `;
 }
@@ -590,7 +591,7 @@ export function registerLeaksSite(registry) {
         type: "home",
         keywords: ["leaks", "leak", "breach", "breaches", "osint", "exposed", "dump",
                    "incident", "credential", "compromised", "operators", "database"],
-        description: "BuckyNet's live OSINT breach database - real incidents and exposed operators.",
+        description: "BuckyNet's live OSINT breach database: real incidents and exposed operators.",
         tags: ["leaks", "site", "osint"],
         render: (ctx) => renderHome(ctx),
     });

@@ -29,7 +29,7 @@ const SITE_DOMAIN = "Grid Leaderboards";
 const TTL = gatewayClient.softRefreshTtl || 60000;
 
 const KINDS = [
-    { id: "richest",         title: "Richest Operators",  lead: "Ranked by net worth. The amount is private - only the position is shown." },
+    { id: "richest",         title: "Richest Operators",  lead: "Ranked by net worth. The amount is private, only the position is shown." },
     { id: "level",           title: "Highest Level",       lead: "Top operators by level and prestige." },
     { id: "org-reputation",  title: "Organisation Reputation", lead: "Cumulative reputation across each org's members." },
     { id: "most-leaked",     title: "Most Leaked",         lead: "Operators with the most credential exposures on record." },
@@ -68,7 +68,7 @@ function renderHome() {
     const body = `
         <div class="vm-wiki-body">
             <p class="vm-wiki-intro">
-                Live rankings across the Grid. Every entry is a public projection - balances,
+                Live rankings across the Grid. Every entry is a public projection: balances,
                 inventory and security state are never shown here.
             </p>
             ${renderStatus(s)}
@@ -84,7 +84,7 @@ function renderHome() {
         site: SITE,
         domain: `${SITE_DOMAIN} · ${SITE_URL}`,
         title: "Grid Leaderboards",
-        lead: "Live rankings - richest, highest-level, organisation reputation and most-leaked.",
+        lead: "Live rankings: richest, highest-level, organisation reputation and most-leaked.",
         bodyHtml: body,
     });
 }
@@ -159,7 +159,7 @@ function renderStatus(s) {
     }
     if (s.status === "offline") {
         return `<div class="vm-dev-feedstatus is-offline">
-            <span class="vm-dev-feeddot"></span>Rankings offline - try again in a moment.
+            <span class="vm-dev-feeddot"></span>Rankings offline. Try again in a moment.
         </div>`;
     }
     return `<div class="vm-dev-feedstatus is-loading">
@@ -202,6 +202,7 @@ async function refreshAll() {
     state.all.inflight = false;
     if (!res || !res.ok || !res.data) {
         state.all.status = "offline";
+        notifyHydrated("leaderboards");
         return;
     }
     state.all.items = res.data.boards || [];
@@ -240,6 +241,7 @@ async function refreshKind(kind) {
     c.inflight = false;
     if (!res || !res.ok || !res.data) {
         c.status = "offline";
+        notifyHydrated("leaderboard:" + String(kind || ""));
         return;
     }
     c.items = res.data.items || [];
@@ -267,7 +269,7 @@ export function registerLeaderboardsSite(registry) {
         type: "home",
         keywords: ["leaderboards", "leaderboard", "rankings", "rank", "richest",
                    "level", "reputation", "leaked", "top", "best", "grid"],
-        description: "Live Grid rankings - richest, highest-level, organisation reputation, most-leaked.",
+        description: "Live Grid rankings: richest, highest-level, organisation reputation, most-leaked.",
         tags: ["leaderboards", "rankings"],
         render: () => renderHome(),
     });
