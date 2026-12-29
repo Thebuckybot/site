@@ -35,7 +35,8 @@ export function maakSlepen({ el, lijst, bij, begin, doel }) {
         blok.textContent = raak ? `${kopie(e) ? "Copy" : "Move"} ${naam} to ${raak.naam}` : naam;
         blok.classList.toggle("is-raak", Boolean(raak));
         const r = el.getBoundingClientRect();
-        zetMaten(blok, { "--x": `${Math.round(klem(muis.x - r.left + 14, 4, Math.max(4, r.width - blok.offsetWidth - 4)))}px`, "--y": `${Math.round(klem(muis.y - r.top + 14, 4, r.height - blok.offsetHeight - 4))}px` });
+        const f = el.offsetWidth ? r.width / el.offsetWidth : 1;      // Scale in Settings: de muis telt in schermpixels, dit vak niet
+        zetMaten(blok, { "--x": `${Math.round(klem((muis.x - r.left) / f + 14, 4, Math.max(4, r.width / f - blok.offsetWidth - 4)))}px`, "--y": `${Math.round(klem((muis.y - r.top) / f + 14, 4, r.height / f - blok.offsetHeight - 4))}px` });
     }
     function schuif() {
         const r = lijst.getBoundingClientRect();

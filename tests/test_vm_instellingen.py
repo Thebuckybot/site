@@ -17,7 +17,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import contrast_meting as cm  # noqa: E402
 from test_vm_schil import EISEN  # noqa: E402
 import vm_preview_data as data  # noqa: E402
-from vm_hulp import BINNEN, GEDULD, SITE, browser, doelen_te_klein, geen_overloop, tab  # noqa: E402,F401
+from vm_hulp import BINNEN, GEDULD, SITE, browser, doelen_te_klein, geen_overloop, playwright_api, tab  # noqa: E402,F401
 
 APPARAAT = "bucky.vm.device.v1"
 CATEGORIEEN = ["Account", "Personalisation", "Display", "System", "Apps and software", "Network and privacy", "Security", "Tasks and automation", "About and help"]
@@ -518,3 +518,106 @@ def test_contrast_met_elk_accent_en_elke_achtergrond(tab, thema):
     for cat in ("account", "display", "system", "apps", "network", "security", "tasks", "about"):
         t.settings(cat)
         assert cm.meet(pg, wortel="#os") == [], cat
+
+
+# --------------------------------------------------------------------------- #
+# Herstel na de review van 1d: S1, P1, P2 en P3
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("storing", [503, 429, "geen verbinding"])
+def test_zonder_antwoord_zegt_your_data_niet_dat_bucky_niets_bewaart(tab, storing):
+    """S1: wie wel iets bewaard heeft, ging bij een storing als gast naar binnen. Geen antwoord is niet "niets"."""
+    t = tab()
+    t.mag_opslaan = {APPARAAT}
+    pg = t.bewaar()
+    t.app("Terminal")
+    t.term("echo hallo > ~/mijn.txt")
+    wacht(t, lambda: "~/mijn.txt" in str(kluis(t)))
+    weg = "**/api/vm/storage?*"
+    if storing == "geen verbinding":
+        pg.route(weg, lambda r: r.abort())
+    else:
+        t.stand.vast["/api/vm/storage"] = (storing, "{}")
+    pg.reload()
+    pg.get_by_role("button", name="Use as guest").click()
+    pg.wait_for_selector("#os[data-stand=desk]")
+    rij = t.settings("network").locator('[data-rij="yourdata"]')
+    playwright_api.expect(rij).to_contain_text("Could not check what Bucky keeps for your VM.")
+    assert "keeps nothing" not in rij.inner_text()
+    assert rij.get_by_role("button", name="Reset desktop settings").is_visible()
+    if storing == "geen verbinding":
+        pg.unroute(weg)
+    else:
+        del t.stand.vast["/api/vm/storage"]
+    rij.get_by_role("button", name="Try again").click()
+    playwright_api.expect(rij).to_contain_text("Bucky keeps a saved workstation for you")
+    assert "Reload the page" in rij.inner_text() and "keeps nothing" not in rij.inner_text()
+    assert pg.evaluate("() => !!document.activeElement.closest('[data-rij=yourdata]')"), "de focus is weg na Try again"
+
+
+def test_een_echte_gast_hoort_dat_bucky_niets_bewaart(tab):
+    t = tab()
+    t.binnen()
+    rij = t.settings("network").locator('[data-rij="yourdata"]')
+    playwright_api.expect(rij).to_contain_text("You are a guest, so Bucky keeps nothing of your VM.")
+    assert rij.get_by_role("button", name="Try again").count() == 0
+
+
+def test_een_lange_titel_duwt_de_sluitknop_niet_uit_beeld(tab):
+    """P1: tekst Large met schaal 125 op een telefoon."""
+    t = tab(390, 844, touch=True)
+    t.avatars()
+    pg = t.binnen()
+    t.settings("personalisation").get_by_role("radio", name="Large", exact=True).check()
+    t.settings("display").get_by_role("combobox", name="Scale").select_option("125")
+    win = t.app("Organization")
+    pg.wait_for_timeout(500)
+    for sel in (".os-win-vlak", ".os-win-lijf"):
+        assert win.locator(sel).bounding_box()["width"] <= 391, sel
+    knop = win.get_by_role("button", name="Close", exact=True).first.bounding_box()
+    assert knop["x"] + knop["width"] <= 391, knop
+
+
+@pytest.mark.parametrize("wat", ["wissen", "downloaden", "uitloggen"])
+def test_een_mislukte_actie_komt_in_beeld_ook_met_banners_uit(tab, wat):
+    """P2: met banners uit stond een mislukking alleen achter de klok."""
+    t = tab()
+    t.mag_opslaan = {APPARAAT}
+    pg = t.bewaar()
+    t.settings("system").get_by_role("switch", name="Banners").click()
+    if wat == "uitloggen":
+        t.stand.logout = 500
+        t.settings("account").get_by_role("button", name="Sign out").click()
+        zin = "Could not sign out"
+    else:
+        rij = t.settings("network").locator('[data-rij="yourdata"]')
+        pad = "/api/vm/storage" if wat == "wissen" else "/api/vm/storage/export"
+        t.stand.vast[pad] = (500, '{"error": "preview"}')
+        if wat == "wissen":
+            rij.get_by_role("button", name="Delete my VM data").click()
+            rij.get_by_role("button", name="Delete it all").click()
+        else:
+            rij.get_by_role("button", name="Download my VM data").click()
+        zin = "preview"
+    playwright_api.expect(pg.locator(".os-toast", has_text=zin)).to_be_visible()
+
+
+@pytest.mark.parametrize("schaal", ["90", "125"])
+def test_het_sleeplabel_blijft_bij_de_muis_bij_elke_schaal(tab, schaal):
+    """P3: de muis telt in schermpixels, het vak van Files niet."""
+    t = tab()
+    pg = t.binnen()
+    t.settings("display").get_by_role("combobox", name="Scale").select_option(schaal)
+    t.app("Terminal")
+    t.term("touch ~/a.txt")
+    win = t.app("Files")
+    a = win.get_by_role("button", name="a.txt", exact=True).last.bounding_box()
+    vak = win.locator(".os-files-naam").first.bounding_box()
+    x, y = a["x"] + 90, vak["y"] + vak["height"] + 40
+    pg.mouse.move(a["x"] + 10, a["y"] + a["height"] / 2)
+    pg.mouse.down()
+    pg.mouse.move(a["x"] + 24, a["y"] + a["height"] / 2 + 8)
+    pg.mouse.move(x, y, steps=4)
+    blok = win.locator(".os-files-sleep").bounding_box()
+    pg.mouse.up()
+    f = int(schaal) / 100
+    assert abs(blok["x"] - (x + 14 * f)) <= 4 and abs(blok["y"] - (y + 14 * f)) <= 4, (blok, x, y)

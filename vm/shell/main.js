@@ -159,7 +159,7 @@ export function start(body) {
             if (bewaard) return void toonBureau({ ...bewaard, mag: hoe === "bewaar" || keuze.can_save, vers: hoe === "bewaar" });
             keuze = null;
             toonLock("welkom");
-            meldingen.meld("Your saved files did not load. Nothing was changed, so try again.");
+            meldingen.meld("Your saved files did not load. Nothing was changed, so try again.", null, true);
             return null;
         });
     }
@@ -182,7 +182,7 @@ export function start(body) {
             return;
         }
         gekeken = 0;
-        meldingen.meld(uitslag === "nee" ? "Could not sign out. You are still signed in." : "Bucky did not answer. You may still be signed in, so try again.");
+        meldingen.meld(uitslag === "nee" ? "Could not sign out. You are still signed in." : "Bucky did not answer. You may still be signed in, so try again.", null, true);
     }
 
     async function terugInBeeld() {
