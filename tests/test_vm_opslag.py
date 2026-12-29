@@ -116,7 +116,7 @@ def test_de_twee_keuzes_wegen_even_zwaar_en_enter_kiest_niets(tab):
     pg.wait_for_timeout(200)
     assert pg.locator("#os").get_attribute("data-stand") == "lock"
     tekst = pg.locator(".os-lock-kaart").inner_text()
-    for wat in ("files and folders you make or change, and your settings", "No other player can see them", "Do not put real passwords", "Download or delete everything in Settings", "After 12 months without a visit it is deleted", "gone when you close this tab"):
+    for wat in ("files and folders you make or change, and your settings", "No other player can see them", "Do not put real passwords", "Download or delete everything in Settings", "After 12 months without opening the VM it is deleted", "gone when you close this tab"):
         assert wat in tekst, wat
     assert pg.get_by_role("link", name="Privacy policy").evaluate("e => new URL(e.href).pathname") == "/privacy.html"
     assert verzoeken(t) == []

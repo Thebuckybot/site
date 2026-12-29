@@ -23,7 +23,7 @@ export function maakKeuze({ gevraagd, bewaar, gast }) {
         h("ul", {},
             h("li", { text: "We save the files and folders you make or change, and your settings. What you delete stays in your Trash for 30 days, or until you empty it." }),
             h("li", { text: "They are stored with your Bucky account. No other player can see them. Do not put real passwords in them." }),
-            h("li", { text: "Download or delete everything in Settings, whenever you like. After 12 months without a visit it is deleted." })),
+            h("li", { text: "Download or delete everything in Settings, whenever you like. After 12 months without opening the VM it is deleted." })),
         vink && h("label", { class: "os-vink" }, vink, h("i", { "aria-hidden": "true" }), h("span", { text: "I am 16 or older" })),
         h("div", {}, h("div", { class: "os-keuze-knoppen" }, knop, gast && h("button", { type: "button", class: "os-keuze-knop", onclick: (e) => gast(e.currentTarget) }, h("span", { text: "Use as guest" }))), mis),
         gast && h("p", { class: "os-klein", text: "As a guest everything works too, but your files are gone when you close this tab. Mail always stays." }));

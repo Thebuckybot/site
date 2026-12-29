@@ -116,4 +116,4 @@ def test_een_andere_tekst_bij_de_keuze_is_een_nieuwe_versie():
     zinnen = re.findall(r'text: "([^"]+)"', keuze[keuze.index("export function maakKeuze"):])
     versie = uit_de_browser("opslag.js", r'TEKSTVERSIE = "([^"]+)";')
     assert versie == data.TEKSTVERSIE and (BACKEND is None or versie == uit_de_backend("TEKSTVERSIE"))
-    assert (versie, hashlib.sha256("\n".join(zinnen).encode()).hexdigest()[:16]) == ("2026-12-24", "4fdeab96990ad7c4"), zinnen
+    assert (versie, hashlib.sha256("\n".join(zinnen).encode()).hexdigest()[:16]) == ("2026-12-29", "6decef27b9a90936"), zinnen

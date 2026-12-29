@@ -9,7 +9,7 @@ import { vraag, zin } from "./profile-api.js";
 import { toast } from "./v3-componenten.js";
 
 /** The text of the question in vm/shell/keuze.js. tests/test_mijn_profiel.py keeps it equal to the VM's. */
-export const TEKSTVERSIE = "2026-12-24";
+export const TEKSTVERSIE = "2026-12-29";
 const APPARAAT = "bucky.vm.device.v1";
 const KLEUR = /^#[0-9A-Fa-f]{6}$/;
 const MODUS = [["system", "System"], ["light", "Light"], ["dark", "Dark"]];

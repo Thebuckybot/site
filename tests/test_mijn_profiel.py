@@ -85,7 +85,7 @@ class Api:
         self.speler = (200, {"available": True, "item": dict(SPELER)})
         self.catalogus = (200, {"ok": True, "data": {"versie": "x", "items": ITEMS}})
         self.staat = (200, {"ok": True, "data": STAAT})
-        self.opslag = (200, {"saving": False, "can_save": False, "age_answered": False, "text_version": "2026-12-24"})
+        self.opslag = (200, {"saving": False, "can_save": False, "age_answered": False, "text_version": "2026-12-29"})
         self.instellingen = {"v": 1, "saving": True, "s": {}}
         self.patch = None                 # None = gewoon toepassen
         self.verzoeken = []               # (methode, pad, query, body)
@@ -127,9 +127,9 @@ class Api:
             if req.method == "GET":
                 return self._antwoord(r, self.opslag)
             if req.method == "PUT":
-                self.opslag = (200, {"saving": True, "can_save": True, "age_answered": True, "text_version": "2026-12-24"})
+                self.opslag = (200, {"saving": True, "can_save": True, "age_answered": True, "text_version": "2026-12-29"})
                 return self._antwoord(r, self.opslag)
-            self.opslag = (200, {"saving": False, "can_save": True, "age_answered": True, "text_version": "2026-12-24"})
+            self.opslag = (200, {"saving": False, "can_save": True, "age_answered": True, "text_version": "2026-12-29"})
             self.instellingen = {"v": 1, "saving": False, "s": {}}
             return self._antwoord(r, (200, {"saving": False}))
         if p.path == "/api/vm/storage/export":
@@ -160,7 +160,7 @@ class Api:
         return [p for _, p, _, _ in self.verzoeken if p.startswith("/api/vm/")]
 
     def bewaar_aan(self, **s):
-        self.opslag = (200, {"saving": True, "can_save": True, "age_answered": True, "text_version": "2026-12-24"})
+        self.opslag = (200, {"saving": True, "can_save": True, "age_answered": True, "text_version": "2026-12-29"})
         self.instellingen = {"v": 1, "saving": True, "s": s}
 
 
@@ -413,11 +413,11 @@ def test_vm_vraagt_toestemming_en_leeftijd_voor_het_bewaren(pagina):
     expect(vak.get_by_role("button", name="Save changes")).to_be_visible()
     (methode, query, body), = api.naar("/api/vm/storage", "PUT")
     assert parse_qs(query) == {"user_id": ["42"]}
-    assert body == {"save": True, "text_version": "2026-12-24", "age_16": True}
+    assert body == {"save": True, "text_version": "2026-12-29", "age_16": True}
 
 
 def test_vm_onder_zestien_mag_niet_bewaren_maar_wel_lezen(pagina):
-    pg, api = pagina(voor=lambda a: setattr(a, "opslag", (200, {"saving": False, "can_save": False, "age_answered": True, "text_version": "2026-12-24"})))
+    pg, api = pagina(voor=lambda a: setattr(a, "opslag", (200, {"saving": False, "can_save": False, "age_answered": True, "text_version": "2026-12-29"})))
     staat(pg, "open")
     tab(pg, "VM")
     vak = pg.locator("#panel-vm")

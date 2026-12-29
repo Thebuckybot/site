@@ -25,7 +25,7 @@ SEND_LIMIT, SEND_WINDOW, MAX_RECIPIENTS, LIJST, BLAD = 10, 60, 20, 10, 25
 #: Mail, zoals backend/services/mail_service.py: zo lang blijft iets in Deleted, zoveel berichten bekijkt een zoekvraag, en onder deze namen schrijft Bucky zelf.
 MAIL_WEG, MAIL_ZOEK, MAIL_BUCKY = 30 * 86400, 200, {f"{n}@bucky.net" for n in ("bucky", "deleted-user", "operator", "security", "support", "system", "unknown")}
 #: Gelijk aan services/vm_storage.py (tests/test_vm_opslag_regels.py vergelijkt ze).
-TEKSTVERSIE = "2026-12-24"
+TEKSTVERSIE = "2026-12-29"
 GRENZEN = {"file_bytes": 24 * 1024, "files": 100, "folders": 40, "bytes": 256 * 1024, "gone": 200, "depth": 6, "name": 64, "path": 255, "changes": 1360}
 TE_VEEL = {"files": "You have reached the limit of 100 files.", "folders": "You have reached the limit of 40 folders.", "bytes": "Your saved files are at the limit of 256 KB together.",
            "gone": "Too many start files were removed."}
@@ -695,8 +695,8 @@ class Wereld:
             if not wie:
                 return NIET_INGELOGD
             return 200, {"ok": True, "data": {"items": [
-                {"id": "s1", "client": "web", "device": "Firefox on Windows", "created_at": _geleden(days=3), "last_seen_at": _geleden(minutes=1), "current": True},
-                {"id": "s2", "client": "app", "device": "Bucky app on Android", "created_at": _geleden(days=20), "last_seen_at": _geleden(days=2), "current": False}]}}
+                {"id": "s1", "client": "web", "device": "Firefox on Windows", "created_at": _geleden(days=3) + "Z", "last_seen_at": _geleden(minutes=1) + "Z", "current": True},
+                {"id": "s2", "client": "app", "device": "Bucky app on Android", "created_at": _geleden(days=20) + "Z", "last_seen_at": _geleden(days=2) + "Z", "current": False}]}}
         if deel[0] == "vm" and deel[1:2] and deel[1] in ("storage", "files", "settings"):
             return self._opslag(methode, "/".join(deel[1:]), vraag, lichaam, wie) if wie else NIET_INGELOGD
         if deel[0] == "org":

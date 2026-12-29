@@ -14,7 +14,7 @@ import { basis } from "./bestanden.js";
 import { maakVergelijker } from "./vergelijk.js";
 
 /** De tekst in keuze.js. Verandert die, dan verandert dit nummer, ook bij de server (services/vm_storage.py). */
-const TEKSTVERSIE = "2026-12-24";
+const TEKSTVERSIE = "2026-12-29";
 const APPARAAT = "bucky.vm.device.v1";
 const TUSSEN_MS = 2000;
 /** Zolang de server niet antwoordt: na zoveel tijd weer, de laatste steeds opnieuw. */
