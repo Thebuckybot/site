@@ -13,6 +13,7 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from test_vm_w3 import apparaat, twee_tabs_die_bewaren, wis_alles  # noqa: E402
 from vm_hulp import BINNEN, tab  # noqa: E402,F401
 
 
@@ -203,6 +204,17 @@ def test_bewaren_werkt_in_webkit(tab):
     pg.wait_for_selector("#os[data-stand=desk]")
     t.app("Terminal")
     assert "second" in t.term("cat ~/a.txt")
+
+
+def test_een_andere_tab_hoort_in_webkit_dat_alles_gewist_is(tab):
+    """Dat er gewist is staat maar heel even in de browser, en is dan weer weg (vm/shell/opslag.js). Ook Safari moet het de andere tab vertellen."""
+    t = tab()
+    t.verwacht += ('Viewport argument key "interactive-widget"',)
+    ander = twee_tabs_die_bewaren(t)
+    assert apparaat(t.pg) == {}
+    wis_alles(t)
+    ander.pg.locator(".os-toast", has_text="deleted on another device").wait_for()
+    assert ander.pg.evaluate("() => localStorage.length") == 0
 
 
 def test_na_delete_met_de_muis_sta_je_op_de_volgende_mail(tab):

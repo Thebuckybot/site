@@ -20,7 +20,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import vm_echte_backend as veb  # noqa: E402
 import vm_preview_data as data  # noqa: E402
 import vm_preview_server as vps  # noqa: E402
-from test_vm_opslag import lees, schrijf, voet, wacht  # noqa: E402
+from test_vm_opslag import APPARAAT, lees, schrijf, voet, wacht  # noqa: E402
 from vm_hulp import browser, tab  # noqa: E402,F401
 
 TABELLEN = ("vm_profiles", "vm_files", "vm_card_public")
@@ -280,6 +280,7 @@ def test_de_prullenbak_en_vastgezette_mappen_via_de_echte_server(als, backend):
 def test_downloaden_en_wissen_terwijl_er_nog_een_tab_openstaat(als, backend):
     mara = backend.account("mara3")
     t, ander = als(mara), als(mara)
+    t.mag_even = ander.mag_even = {APPARAAT}
     t.bewaar()
     schrijf(t, "~/a.txt", "van mij")
     wacht(t, lambda: in_db(backend, mara))

@@ -76,6 +76,8 @@ class Tab:
         self.ctx, self.adres, self.stand = ctx, adres, stand
         self.fouten, self.buiten, self.verwacht, self.mag_buiten = [], [], (), ()
         self.mag_opslaan: set[str] = set()
+        #: Mag er even staan en moet aan het eind weg zijn: wie alles wist, zegt dat zo tegen zijn andere tabs (vm/shell/opslag.js).
+        self.mag_even: set[str] = set()
         self.gecrasht = False
         ctx.add_init_script(LUISTER)
         self.pg = ctx.new_page()
@@ -183,8 +185,8 @@ class Tab:
 
     def controle(self):
         if "vm.html" in self.pg.url and not self.gecrasht:
-            assert {(s, k) for s, k in self.pg.evaluate("() => window.__opslag")} <= {("storage", k) for k in self.mag_opslaan}, "er is iets opgeslagen"
-            assert set(self.pg.evaluate("() => Object.keys(localStorage)")) <= self.mag_opslaan
+            assert {(s, k) for s, k in self.pg.evaluate("() => window.__opslag")} <= {("storage", k) for k in self.mag_opslaan | self.mag_even}, "er is iets opgeslagen"
+            assert set(self.pg.evaluate("() => Object.keys(localStorage)")) <= self.mag_opslaan, "er staat nog iets"
             assert self.pg.evaluate("() => [sessionStorage.length, document.cookie]") == [0, ""]
             assert self.pg.evaluate("() => window.__csp") == []
         over = [f for f in self.fouten if not any(v in f for v in self.verwacht)]

@@ -18,7 +18,7 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import vm_preview_data as data  # noqa: E402
 from test_vm_files import TERUG, menu, namen, plek  # noqa: E402
-from test_vm_opslag import _om, bewaard, draai, leeg_de_bak, lees, schrijf, voet, wacht, weggegooid  # noqa: E402
+from test_vm_opslag import APPARAAT, _om, bewaard, draai, leeg_de_bak, lees, schrijf, voet, wacht, weggegooid  # noqa: E402
 from test_vm_prullenbak import bak, knop, rij, toast  # noqa: E402
 from vm_hulp import browser, tab  # noqa: E402,F401
 
@@ -325,6 +325,7 @@ def test_een_gast_houdt_de_prullenbak_in_deze_tab(tab):
 
 def test_downloaden_en_wissen_gaan_ook_over_de_prullenbak(tab):
     t = tab()
+    t.mag_even = {APPARAAT}
     pg = t.bewaar()
     schrijf(t, "~/a.txt", "weggegooid")
     t.term("rm ~/a.txt")

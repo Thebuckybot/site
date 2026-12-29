@@ -184,6 +184,7 @@ def test_een_gast_kan_er_later_alsnog_voor_kiezen(tab):
 def test_enter_ingedrukt_houden_kiest_en_wist_maar_een_keer(tab):
     """De muis komt niet twee keer op een knop die bezig is, het toetsenbord wel."""
     t = tab()
+    t.mag_even = {APPARAAT}
     pg = t.binnen()
     schrijf(t, "~/a.txt", "van de gast")
     settings = t.app("Settings")
@@ -459,6 +460,7 @@ def test_het_andere_apparaat_loopt_bij_als_je_ernaar_terugkeert(tab):
 
 def test_elders_gewist_is_hier_ook_gast(tab):
     t = tab()
+    t.mag_even = {APPARAAT}
     t.bewaar()
     schrijf(t, "~/a.txt", "x")
     wacht(t, lambda: bewaard(t))
