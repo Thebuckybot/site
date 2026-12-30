@@ -1,0 +1,204 @@
+/* =========================================================================
+   v3/changelog.html. The page itself is built by ../v2/js/changelog.js with its timeline variant
+   (changelog-var-c.js): same behaviour, same words, same cl- classes as v2. This file gives it the v3 look and keeps
+   the shape of variant C (few boxes and buttons: a timeline, a row is one link that opens in place).
+   Colours only from the tokens of v3-basis.css, so light and dark follow the theme button.
+   ========================================================================= */
+
+.v3 .cl { min-height: 70vh; padding: var(--space-6) 0 var(--space-8); }
+.v3 .cl:focus { outline: none; }
+.v3 .cl [hidden] { display: none !important; }
+.v3 .cl-kop h1:focus,
+.v3 .cl-detail-titel:focus,
+.v3 .cl-bericht:focus { outline: none; }
+.v3 .cl code { font-family: var(--mono); font-size: .9em; padding: 1px 6px; border-radius: 6px; background: var(--surface-2); color: var(--ink); }
+.v3 .cl :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 3px; }
+html.v3[data-variant="c"] .cl-breed { max-width: calc(760px + 2 * var(--page-pad)); }
+
+/* the words the core script uses from v2: .title-l, .lead, .label */
+.v3 .cl .title-l { font-weight: var(--fw-bold); line-height: var(--lh-tight); letter-spacing: var(--ls-display); color: var(--ink); }
+.v3 .cl .lead { line-height: var(--lh-body); color: var(--muted); }
+.v3 .cl .label { font-size: var(--fs-label); font-weight: var(--fw-semi); letter-spacing: var(--ls-label); text-transform: uppercase; color: var(--muted); }
+.v3 .cl-noscript { margin-top: var(--space-5); }
+
+/* a button without a look of its own: the rules below give it one */
+.v3 .cl-knop { appearance: none; background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-align: inherit; }
+.v3 .cl-knop[disabled] { opacity: .6; cursor: progress; }
+.v3 .cl input[type="search"],
+.v3 .cl input[type="text"] { font: 400 16px var(--font); color: var(--ink); }
+.v3 .cl-veld { margin: 0; padding: 0; border: 0; min-width: 0; }
+.v3 .cl-chips { display: flex; flex-wrap: wrap; }
+.v3 .cl-status { color: var(--muted); font-size: 15px; min-height: 1.5em; }
+.v3 .cl-meer-vak p { color: var(--muted); }
+
+/* ---- states ------------------------------------------------------------------ */
+.v3 .cl-staat { margin-top: var(--space-5); padding: var(--space-5) 0; overflow-wrap: anywhere; }
+.v3 .cl-staat h2 { font-size: var(--fs-h3); font-weight: var(--fw-bold); line-height: 1.3; color: var(--ink); }
+.v3 .cl-staat p { margin-top: var(--space-2); color: var(--muted); }
+.v3 .cl-staat .cl-knop { margin-top: var(--space-3); }
+.v3 .cl-skelet { display: grid; gap: var(--space-3); margin-top: var(--space-5); }
+.v3 .cl-skelet span { display: block; height: 14px; border-radius: 7px; background: var(--line-soft); }
+.v3 .cl-skelet .is-kop { height: 20px; width: 55%; }
+.v3 .cl-skelet .is-kort { width: 30%; }
+.v3 .cl-traag { margin-top: var(--space-3); color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .v3 .cl-skelet span { animation: cl-puls 1.4s ease-in-out infinite; }
+}
+@keyframes cl-puls { 50% { opacity: .45; } }
+
+/* ---- the head ---------------------------------------------------------------- */
+html.v3[data-variant="c"] .cl-kop h1 { margin: 0; font-size: clamp(2.5rem, 1.5rem + 4vw, 3.75rem); }
+html.v3[data-variant="c"] .cl-kop .lead { margin-top: var(--space-3); max-width: 52ch; }
+
+/* ---- filters: words in the text ----------------------------------------------- */
+html.v3[data-variant="c"] .cl-filters { margin-top: var(--space-5); display: grid; gap: 2px; }
+html.v3[data-variant="c"] fieldset.cl-veld { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+html.v3[data-variant="c"] .cl-veld legend { float: left; min-width: 4.2ch; margin: 0 14px 0 0; padding: 0; font: 600 14px/44px var(--font); color: var(--muted); }
+html.v3[data-variant="c"] .cl-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+html.v3[data-variant="c"] .cl-chip { min-height: 44px; min-width: 24px; padding: 0; font: 600 16px/1.2 var(--font); color: var(--muted); text-underline-offset: 6px; text-decoration-thickness: 2px; }
+html.v3[data-variant="c"] .cl-chip:hover { color: var(--ink); }
+html.v3[data-variant="c"] .cl-chip[aria-pressed="true"] { color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); }
+html.v3[data-variant="c"] .cl-aantal { color: var(--muted); font-weight: 400; font-size: 13px; }
+html.v3[data-variant="c"] .cl-zoekrij { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+html.v3[data-variant="c"] .cl input[type="search"] { flex: 1 1 200px; min-width: 0; max-width: 340px; min-height: 44px; padding: 0; border: 0; border-bottom: 1px solid var(--field-line); border-radius: 0; background: transparent; font-size: 16px; }
+html.v3[data-variant="c"] .cl input[type="search"]::placeholder { color: var(--muted); opacity: 1; }
+html.v3[data-variant="c"] .cl input[type="search"]:focus-visible { outline-offset: 2px; border-bottom-color: var(--ink); }
+html.v3[data-variant="c"] #cl-wis { min-height: 44px; color: var(--muted); text-decoration: underline; text-underline-offset: 4px; }
+html.v3[data-variant="c"] .cl-sneltoetsen { margin-top: var(--space-3); font-size: 13px; color: var(--muted); }
+html.v3[data-variant="c"] .cl-sneltoetsen kbd { font: 500 12px var(--mono); color: var(--ink); }
+@media (hover: none), (pointer: coarse) { html.v3[data-variant="c"] .cl-sneltoetsen { display: none; } }
+html.v3[data-variant="c"] .cl-status { margin-top: var(--space-5); }
+
+/* ---- the timeline --------------------------------------------------------------- */
+html.v3[data-variant="c"] .cl-tijdlijn { position: relative; margin-top: var(--space-2); padding-left: 32px; }
+html.v3[data-variant="c"] .cl-tijdlijn::before { content: ""; position: absolute; left: 5px; top: 18px; bottom: 0; width: 1px; background: var(--line-strong); }
+html.v3[data-variant="c"] .cl-release { position: relative; margin-top: 44px; }
+html.v3[data-variant="c"] .cl-release:first-child { margin-top: var(--space-5); }
+html.v3[data-variant="c"] .cl-release-kop { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+html.v3[data-variant="c"] .cl-release-kop::before { content: ""; position: absolute; left: -32px; top: .5em; width: 11px; height: 11px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--ink); background: var(--bg); }
+html.v3[data-variant="c"] .cl-release:first-child .cl-release-kop::before { background: var(--accent); border-color: var(--accent); }
+html.v3[data-variant="c"] .cl-release-kop h2 { font-size: 22px; font-weight: var(--fw-bold); line-height: 1.2; letter-spacing: -.015em; color: var(--ink); }
+html.v3[data-variant="c"] .cl-release-kop .label { margin: 0; text-transform: none; letter-spacing: 0; font: 400 15px var(--font); }
+html.v3[data-variant="c"] .cl .cl-kaarten { list-style: none; margin: var(--space-3) 0 0; padding: 0; }
+html.v3[data-variant="c"] .cl-kaart { position: relative; padding: 10px 0 12px; overflow-wrap: anywhere; }
+html.v3[data-variant="c"] .cl-kaart-titel { font-size: 18px; font-weight: var(--fw-bold); line-height: 1.35; color: var(--ink); }
+/* the date is at the release already; <time> stays in the page but costs no line here */
+html.v3[data-variant="c"] .cl-rij-datum { display: none; }
+html.v3[data-variant="c"] .cl-kaart-link { text-decoration: none; }
+html.v3[data-variant="c"] .cl-kaart-link::after { content: ""; position: absolute; inset: 0; }
+html.v3[data-variant="c"] .cl-kaart:hover .cl-kaart-link { text-decoration: underline; text-underline-offset: 4px; }
+html.v3[data-variant="c"] .cl-kaart-link:focus-visible { outline: none; }
+html.v3[data-variant="c"] .cl-kaart-link:focus-visible::after { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 3px; }
+html.v3[data-variant="c"] .cl-kaart-tekst { margin-top: 3px; color: var(--muted); }
+html.v3[data-variant="c"] .cl-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin-top: 6px; font-size: 14px; color: var(--muted); }
+html.v3[data-variant="c"] .cl-soort { font-weight: var(--fw-semi); color: var(--ink); }
+html.v3[data-variant="c"] .cl-tag { position: relative; z-index: 2; padding: 0; font: inherit; color: var(--muted); }
+html.v3[data-variant="c"] button.cl-tag { appearance: none; background: none; border: 0; cursor: pointer; }
+html.v3[data-variant="c"] button.cl-tag::before { content: "#"; }
+html.v3[data-variant="c"] button.cl-tag:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+html.v3[data-variant="c"] .cl-bericht .cl-tag::before { content: "#"; }
+html.v3[data-variant="c"] .cl-meer-vak { margin-top: var(--space-5); display: grid; justify-items: start; gap: 10px; }
+html.v3[data-variant="c"] #cl-meer { min-height: 44px; font-weight: var(--fw-semi); text-decoration: underline; text-underline-offset: 4px; }
+
+/* ---- a row that opens ------------------------------------------------------------- */
+html.v3[data-variant="c"] .cl-kaart.is-open > .cl-meta { display: none; }       /* the tags are in the message then */
+html.v3[data-variant="c"] .cl-kaart-link[aria-expanded="true"] { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; }
+html.v3[data-variant="c"] .cl-open { position: relative; z-index: 2; margin-top: 10px; }
+html.v3[data-variant="c"] .cl-bericht { position: relative; padding-top: 4px; overflow-wrap: anywhere; }
+html.v3[data-variant="c"] .cl-bericht-label { margin: 0; padding-right: 100px; text-transform: none; letter-spacing: 0; font: 400 14px var(--font); }
+html.v3[data-variant="c"] .cl-bericht .cl-meta { margin-top: var(--space-2); }
+html.v3[data-variant="c"] .cl-tekst { max-width: 68ch; margin-top: 14px; font-size: 17px; line-height: 1.75; }
+html.v3[data-variant="c"] .cl-tekst p { margin-bottom: var(--space-4); }
+html.v3[data-variant="c"] .cl .cl-tekst ul { margin: 0 0 18px; padding-left: 22px; list-style: disc; }
+html.v3[data-variant="c"] .cl-tekst li { margin: 6px 0; padding-left: 4px; }
+html.v3[data-variant="c"] .cl-tekst li::marker { color: var(--muted); }
+html.v3[data-variant="c"] .cl-gekopieerd { color: var(--muted); min-width: 0; }
+html.v3[data-variant="c"] .cl-gekopieerd input { margin-top: var(--space-2); width: min(420px, 80vw); min-height: 44px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: var(--radius-s); background: var(--field-bg); }
+html.v3[data-variant="c"] .cl-verwant-lijst { list-style: none; margin: 0; padding: 0; }
+html.v3[data-variant="c"] .cl-acties { display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; margin-top: var(--space-3); }
+html.v3[data-variant="c"] #cl-kopieer,
+html.v3[data-variant="c"] .cl-sluit { display: inline-flex; align-items: center; min-height: 44px; font-weight: var(--fw-semi); font-size: 15px; text-decoration: underline; text-underline-offset: 4px; color: var(--ink); }
+html.v3[data-variant="c"] .cl-buren { position: absolute; top: -8px; right: 0; display: flex; gap: 0; }
+html.v3[data-variant="c"] .cl-buur { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; font-size: 20px; text-decoration: none; color: var(--muted); }
+html.v3[data-variant="c"] .cl-buur:hover { color: var(--ink); }
+@media (min-width: 1200px) {
+  html.v3[data-variant="c"] .cl-buren { right: -64px; flex-direction: column; }          /* in the margin, outside the text */
+  html.v3[data-variant="c"] .cl-bericht-label { padding-right: 0; }
+}
+html.v3[data-variant="c"] .cl-verwant { margin-top: 18px; }
+html.v3[data-variant="c"] .cl-verwant-kop { font: 600 14px/1.4 var(--font); color: var(--muted); }
+html.v3[data-variant="c"] .cl-verwant-lijst a { display: inline-block; padding: 10px 0; text-underline-offset: 4px; }
+html.v3[data-variant="c"] .cl-los { margin: var(--space-5) 0 0 32px; }
+html.v3[data-variant="c"] .cl-detail-titel { font-size: var(--fs-h3); }
+html.v3[data-variant="c"] .cl-detail-titel + .lead { font-size: 16px; }
+@media (prefers-reduced-motion: no-preference) {
+  html.v3[data-variant="c"] .cl-open:not([hidden]) { animation: cl-c-open var(--dur-2) var(--ease); }
+}
+@keyframes cl-c-open { from { opacity: 0; } }
+
+/* ---- wide screen: a wider column, and the timeline scrolls by itself (as in v2) ------- */
+/* Only with enough width AND height; on a phone (and an upright tablet) the page just scrolls. */
+@media (min-width: 1100px) and (min-height: 600px) {
+  html.v3[data-variant="c"] .cl-breed { max-width: calc(940px + 2 * var(--page-pad)); }
+  html.v3[data-variant="c"] .cl { padding: var(--space-2) 0 40px; min-height: 0; }
+  html.v3[data-variant="c"] .cl-kaart-tekst,
+  html.v3[data-variant="c"] .cl-verwant-tekst { max-width: 68ch; }
+
+  /* a low head, so the list gets the screen: title and lead on one line, search next to the tags, the state and the
+     keys on one line */
+  html.v3[data-variant="c"] #cl-lijst { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-4); }
+  html.v3[data-variant="c"] #cl-lijst > * { grid-column: 1 / -1; }
+  html.v3[data-variant="c"] .cl-kop { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 20px; }
+  html.v3[data-variant="c"] .cl-kop h1 { font-size: 40px; line-height: 1.15; }
+  html.v3[data-variant="c"] .cl-kop .lead { margin-top: 0; max-width: 68ch; font-size: 16px; }
+  html.v3[data-variant="c"] .cl-filters { margin-top: 4px; gap: 0 16px; grid-template-columns: minmax(0, 1fr) 280px; }
+  html.v3[data-variant="c"] .cl-filters > fieldset { grid-column: 1; }
+  html.v3[data-variant="c"] .cl-filters > fieldset:first-child { grid-column: 1 / -1; }
+  html.v3[data-variant="c"] .cl-zoekrij { grid-column: 2; grid-row: 2; flex-wrap: nowrap; align-self: start; }
+  html.v3[data-variant="c"] .cl-zoekrij input[type="search"] { flex-basis: 0; }
+  html.v3[data-variant="c"] #cl-wis { flex: none; font-size: 14px; }
+  html.v3[data-variant="c"] #cl-lijst > .cl-status { grid-column: 1; grid-row: 3; margin-top: 4px; }
+  html.v3[data-variant="c"] #cl-lijst > .cl-sneltoetsen { grid-column: 2; grid-row: 3; margin-top: 4px; align-self: center; }
+
+  /* No box: only the timeline that fades out at the top and the bottom. The mask uses alpha only; 0 = no fade.
+     scroll-padding: what is scrolled into view lands outside the fade. 8 px on the right for the focus ring. The height:
+     down to 48 px above the bottom of the screen (Load more fits there); 296 = what is above it plus those 48. */
+  html.v3[data-variant="c"] .cl-kader { --cl-uitloop-boven: 0px; --cl-uitloop-onder: 0px; max-height: clamp(420px, calc(100vh - 296px), 880px); overflow-y: auto; margin-top: 6px; padding: 0 8px 16px 0; scroll-padding: 32px 0 72px; mask-image: linear-gradient(to bottom, transparent, black var(--cl-uitloop-boven), black calc(100% - var(--cl-uitloop-onder)), transparent); }
+  html.v3[data-variant="c"] .cl-kader.is-meer-boven { --cl-uitloop-boven: 24px; }
+  html.v3[data-variant="c"] .cl-kader.is-meer-onder { --cl-uitloop-onder: 64px; }
+
+  /* the scrollbar: invisible at rest (its room stays, so nothing jumps), thin on hover or focus; Firefox gets the
+     standard properties (they would switch off the WebKit bar) */
+  html.v3[data-variant="c"] .cl-kader { --cl-balk: transparent; }
+  html.v3[data-variant="c"] .cl-kader:hover,
+  html.v3[data-variant="c"] .cl-kader:focus-within { --cl-balk: var(--line-strong); }
+  html.v3[data-variant="c"] .cl-kader::-webkit-scrollbar { width: 8px; background: transparent; }
+  html.v3[data-variant="c"] .cl-kader::-webkit-scrollbar-button { display: none; }
+  html.v3[data-variant="c"] .cl-kader::-webkit-scrollbar-thumb { background: var(--cl-balk); border-radius: 4px; }
+  @supports not selector(::-webkit-scrollbar) {
+    html.v3[data-variant="c"] .cl-kader { scrollbar-width: thin; scrollbar-color: var(--cl-balk) transparent; }
+  }
+
+  /* no margin next to the text in a scrolling frame: the arrows stay at the top right of the message */
+  html.v3[data-variant="c"] .cl-buren { right: 0; flex-direction: row; }
+  html.v3[data-variant="c"] .cl-bericht-label { padding-right: 100px; }
+  html.v3[data-variant="c"] .cl-meer-vak { margin-top: 2px; gap: 4px; }
+}
+
+/* ---- states of the timeline variant -------------------------------------------- */
+html.v3[data-variant="c"] .cl-staat { padding-left: 32px; margin-top: var(--space-4); }
+html.v3[data-variant="c"] .cl-staat .cl-knop,
+html.v3[data-variant="c"] .cl-open .cl-knop { min-height: 44px; font-weight: var(--fw-semi); text-decoration: underline; text-underline-offset: 4px; }
+html.v3[data-variant="c"] .cl-skelet { padding-left: 32px; }
+
+@media (max-width: 639px) {
+  html.v3[data-variant="c"] .cl { padding-top: var(--space-5); }
+  html.v3[data-variant="c"] .cl-tijdlijn { padding-left: 24px; }
+  html.v3[data-variant="c"] .cl-release-kop::before { left: -24px; }
+  html.v3[data-variant="c"] .cl-chips { gap: 0 14px; }
+  html.v3[data-variant="c"] .cl-meta { gap: 0 4px; }
+  html.v3[data-variant="c"] button.cl-tag { min-height: 44px; padding: 0 8px 0 0; }
+  html.v3[data-variant="c"] .cl-staat,
+  html.v3[data-variant="c"] .cl-skelet { padding-left: 0; }
+  html.v3[data-variant="c"] .cl-los { margin-left: 0; }
+}

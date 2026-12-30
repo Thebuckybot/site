@@ -163,7 +163,8 @@ async function terugval(vak, uit) {
         const lijst = el("ul", { class: "flow-orgs" });
         for (const [slug, naam] of Object.entries(NAMEN)) {
             const tal = document.querySelector(`[data-leden="${slug}"]`);
-            const anker = document.querySelector(`.op-${slug === "nulldiv" ? "null" : slug}`);
+            // Het paneel (met id), niet de sprongkaart bovenaan die dezelfde klasse draagt.
+            const anker = document.querySelector(`.op-${slug === "nulldiv" ? "null" : slug}[id]`);
             lijst.append(el("li", {},
                 el("a", { href: anker ? `#${anker.id}` : "#main" }, naam),
                 tal && tal.textContent ? ` · ${tal.textContent}` : ""));
@@ -240,10 +241,13 @@ function start() {
     }
 }
 
-// Onder v1 stuurt site-version.js deze pagina weg; dan niets starten.
+// Twee pagina's delen dit bestand: v2/organisations.html en v3/organisations.html. Alleen de pagina die bij de
+// versie hoort, mag starten; de andere stuurt site-version.js weg, en een pagina die weggaat mag niets doen (en
+// zeker geen DM versturen).
+const hoortHier = (versie) => versie === (window.BuckySiteVersion && window.BuckySiteVersion.pagina);
 const besloten = window.BuckySiteVersion && window.BuckySiteVersion.versie;
-if (besloten === "v2") {
-    start();
-} else if (!besloten) {
-    document.addEventListener("bucky:site-versie", (e) => { if (e.detail === "v2") start(); }, { once: true });
+if (besloten) {
+    if (hoortHier(besloten)) start();
+} else {
+    document.addEventListener("bucky:site-versie", (e) => { if (hoortHier(e.detail)) start(); }, { once: true });
 }

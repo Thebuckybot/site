@@ -75,9 +75,14 @@ class _Inhoud(HTMLParser):
             self.tekst.append(data)
 
 
+#: Alleen v3: elke link die een nieuw tabblad opent, zegt dat er verborgen bij (test_v3_componenten.py eist het). Alleen
+#: precies deze span telt niet mee; een andere tekst erin zou de gelijkheid breken.
+NIEUW_TABBLAD = '<span class="sr-only opens-new"> (opens in a new tab)</span>'
+
+
 def inhoud(pad: pathlib.Path):
     p = _Inhoud()
-    p.feed(pad.read_text(encoding="utf-8"))
+    p.feed(pad.read_text(encoding="utf-8").replace(NIEUW_TABBLAD, ""))
     return " ".join(" ".join(p.tekst).split()), p.links
 
 
@@ -89,7 +94,7 @@ def bestemming(href: str, map_: str) -> str:
         return href
     pad = posixpath.normpath(posixpath.join(map_, href.split("#")[0]))
     anker = "#" + href.split("#")[1] if "#" in href else ""
-    if pad.startswith("v2/") and pad[3:] in IN_V2:
+    if pad[:3] in ("v2/", "v3/") and pad[3:] in IN_V2:
         pad = pad[3:]
     return pad + anker
 
@@ -116,6 +121,18 @@ def test_elke_link_in_v2_bestaat(naam):
         if h.startswith(("http", "#", "mailto:")):
             continue
         assert (SITE / "v2" / h.split("#")[0]).resolve().exists(), h
+
+
+@pytest.mark.parametrize("naam", PAGINAS)
+def test_v3_draagt_letterlijk_de_tekst_en_de_links(naam):
+    t1, l1 = inhoud(SITE / f"{naam}.html")
+    t3, l3 = inhoud(SITE / "v3" / f"{naam}.html")
+    assert t3 == t1 == inhoud(SITE / "v2" / f"{naam}.html")[0]
+    assert [bestemming(h, ".") for h in l1] == [bestemming(h, "v3") for h in l3]
+    for h in l3:
+        if h.startswith(("http", "#", "mailto:")):
+            continue
+        assert (SITE / "v3" / h.split("#")[0]).resolve().exists(), h
 
 
 def test_de_vangrail_ziet_een_tekst_die_uit_de_pas_loopt(tmp_path):
@@ -196,6 +213,11 @@ def _open(pg, server, pad):
     return urlsplit(pg.url).path
 
 
+def _open_na_sprong(pg):
+    pg.wait_for_function("() => window.BuckySiteVersion && document.readyState === 'complete'", timeout=8000)
+    pg.wait_for_timeout(500)          # een lus zou nu al weer weg zijn gesprongen
+
+
 @pytest.mark.parametrize("naam", PAGINAS)
 def test_de_sitebrede_schakelaar_stuurt_in_beide_richtingen(browser, server, naam):
     ctx, pg = _tab(browser, server, "v2")
@@ -206,6 +228,21 @@ def test_de_sitebrede_schakelaar_stuurt_in_beide_richtingen(browser, server, naa
     ctx, pg = _tab(browser, server, "v1")
     try:
         assert _open(pg, server, f"/v2/{naam}.html") == f"/{naam}.html"
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("naam", PAGINAS)
+@pytest.mark.parametrize("start,versie,eind", [("/{n}.html", "v3", "/v3/{n}.html"), ("/v2/{n}.html", "v3", "/v3/{n}.html"),
+                                               ("/v3/{n}.html", "v1", "/{n}.html"), ("/v3/{n}.html", "v2", "/v2/{n}.html")],
+                         ids=["v1-naar-v3", "v2-naar-v3", "v3-naar-v1", "v3-naar-v2"])
+def test_de_schakelaar_kent_v3(browser, server, naam, start, versie, eind):
+    ctx, pg = _tab(browser, server, versie)
+    try:
+        pg.goto(server + start.format(n=naam), wait_until="commit")
+        pg.wait_for_url(f"**{eind.format(n=naam)}", wait_until="commit", timeout=8000)
+        _open_na_sprong(pg)
+        assert urlsplit(pg.url).path == eind.format(n=naam)
     finally:
         ctx.close()
 

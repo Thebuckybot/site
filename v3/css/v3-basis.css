@@ -108,6 +108,13 @@ html.v3 {
   --scrim: rgba(20, 0, 5, .5);
   --pill-active: #FBDFDC;      /* the current page in the header */
 
+  /* the four organisations (org_config.json theme, the same colours as v2/css/v2.css): -mark for a stroke or a
+     rule (3:1), -text for words (4.5:1) */
+  --null-mark: #626C7E;    --null-text: #626C7E;
+  --vanta-mark: #1E9D34;   --vanta-text: #187B29;
+  --aether-mark: #102A54;  --aether-text: #102A54;
+  --cytek-mark: #AF7E0C;   --cytek-text: #8B640A;
+
   /* status: the plain colour is for a dot or an icon, -text for words, -bg for a soft fill */
   --ok: #1C8A33;      --ok-text: #14692A;      --ok-bg: #E2F3E5;
   --warn: #9A6108;    --warn-text: #7A4A00;    --warn-bg: #FEE5BD;
@@ -243,6 +250,10 @@ html.v3[data-thema="donker"] {
   --warn: #E0A23A;    --warn-text: #F5C876;    --warn-bg: #33230A;
   --danger: #FF5468;  --danger-text: #FF8A96;  --danger-bg: #3A0D15;
   --info: #6EA8FF;    --info-text: #A8CBFF;    --info-bg: #101F38;
+  --null-mark: #8C95A6;    --null-text: #A9B1C0;
+  --vanta-mark: #2BE04A;   --vanta-text: #4BE466;
+  --aether-mark: #5B86D6;  --aether-text: #8DAEEA;
+  --cytek-mark: #E0A210;   --cytek-text: #E8B132;
   --shadow-card: 0 1px 2px rgba(0, 0, 0, .4), 0 10px 24px -16px rgba(0, 0, 0, .7);
   --shadow-pop: 0 24px 50px -24px rgba(0, 0, 0, .8);
   --shadow-inset: inset 0 1px 2px rgba(0, 0, 0, .5);

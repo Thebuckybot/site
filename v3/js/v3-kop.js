@@ -41,7 +41,10 @@ function nav() {
 /* ---- Login: the same session as v1 and v2 (js/sessie.js) ------------------ */
 function returnPath() {
     const base = new URL("../../", import.meta.url).pathname;
-    let path = window.location.pathname;
+    // The backend only returns to (v2/)name.html (sessions.safe_return_path), so a v3 page names the v2 page from its
+    // switch tag; that page sends a visitor who runs v3 straight back here.
+    const tag = document.querySelector("script[data-page][data-v2]");
+    let path = tag ? new URL(tag.getAttribute("data-v2"), window.location.href).pathname : window.location.pathname;
     if (!path.startsWith(base)) return "";
     path = path.slice(base.length);
     if (path === "" || path.endsWith("/")) path += "index.html";

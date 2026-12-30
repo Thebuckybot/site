@@ -1,0 +1,93 @@
+/* =========================================================================
+   v3/organisations.html: the four organisations and the "Open the org app" button.
+   The shared layer is v3-basis.css (tokens, header, footer, ui- components). Colours only from tokens
+   (tests/test_v3_basis.py); the organisation colours are the --<org>-mark and --<org>-text tokens there.
+   The class names are those of v2/organisations.html: ../v2/js/orgs.js works on them.
+   ========================================================================= */
+
+/* each organisation: a mark (strokes and rules), words, and the look of its banner (org_config.json: img_sat) */
+.v3 .op-null   { --org-mark: var(--null-mark);   --org-text: var(--null-text);   --m-img-sat: .35;  --banner-x: 8%; }
+.v3 .op-vanta  { --org-mark: var(--vanta-mark);  --org-text: var(--vanta-text);  --m-img-sat: 1.1;  --banner-x: 12%; }
+.v3 .op-aether { --org-mark: var(--aether-mark); --org-text: var(--aether-text); --m-img-sat: 1;    --banner-x: 10%; }
+.v3 .op-cytek  { --org-mark: var(--cytek-mark);  --org-text: var(--cytek-text);  --m-img-sat: 1.05; --banner-x: 4%; }
+
+.v3 .crest { flex: none; }
+.v3 .crest path { fill: none; stroke: var(--org-mark); stroke-linecap: round; stroke-linejoin: round; }
+.v3 .crest .crest-rand { fill: color-mix(in srgb, var(--org-mark) 12%, var(--surface)); }
+.v3 .crest .crest-detail { stroke-opacity: .7; }
+.v3 .crest path[stroke-linecap="butt"] { stroke-linecap: butt; }
+
+/* ---- the page head ------------------------------------------------------------ */
+.v3 .org-head { padding-top: var(--space-7); }
+.v3 .org-head .ui-pagehead-wave { -webkit-mask-image: linear-gradient(to bottom, black 55%, transparent); mask-image: linear-gradient(to bottom, black 55%, transparent); }
+.v3 .org-head-grid { display: grid; gap: var(--space-6); }
+.v3 .org-head-copy { display: grid; gap: var(--space-3); justify-items: start; min-width: 0; }
+.v3 .org-head .ui-display { margin: 0; font-size: clamp(2.25rem, 1rem + 5vw, 4rem); }
+.v3 .org-line { display: block; }
+.v3 .org-head .ui-lead { max-width: 52ch; }
+
+.v3 .oc { display: grid; gap: var(--space-3); justify-items: start; width: 100%; max-width: 620px; margin-top: var(--space-4); }
+.v3 .oc .btn[aria-busy="true"] { cursor: progress; }
+.v3 .oc-hint { max-width: 52ch; font-size: var(--fs-small); color: var(--muted); }
+
+.v3 .org-jumps ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.v3 .org-jumps .oj { gap: var(--space-3); padding: var(--space-3) var(--space-4); }
+.v3 .org-jumps .ui-card-title { min-width: 0; font-size: var(--fs-small); line-height: 1.3; }
+.v3 .org-jumps .oj:hover { border-color: var(--org-mark); }
+
+/* ---- the four organisations ---------------------------------------------------- */
+.v3 .ops { padding-top: var(--space-5); }
+.v3 .ops-lijst { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.v3 .op { position: relative; overflow: hidden; padding: 0; scroll-margin-top: var(--space-4); border-top: 4px solid var(--org-mark); }
+.v3 .op-banner { aspect-ratio: 1360 / 300; overflow: hidden; background: var(--surface-2); }
+.v3 .op-banner img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: var(--banner-x) 50%; filter: saturate(var(--m-img-sat)); }
+.v3 .op-body { padding: 0 var(--space-5) var(--space-5); }
+.v3 .op-head { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; column-gap: var(--space-4); row-gap: var(--space-2); margin-top: -28px; }
+.v3 .op-head .crest { width: 64px; height: 64px; border-radius: 50%; background: var(--surface); }
+.v3 .op-titels { min-width: 0; padding-top: 36px; }
+.v3 .op-naam { overflow-wrap: anywhere; }
+.v3 .op-motto { margin-top: var(--space-1); font-weight: var(--fw-semi); font-size: var(--fs-small); color: var(--org-text); }
+.v3 .op-leden { grid-column: 2; justify-self: start; min-height: 1.6em; font-size: var(--fs-small); color: var(--muted); }
+.v3 .op-leden:not(:empty) { padding: 2px var(--space-3); border-radius: var(--radius-pill); background: var(--surface-2); color: var(--ink); font-weight: var(--fw-semi); }
+.v3 .op-lore { max-width: 66ch; margin-top: var(--space-4); line-height: 1.65; }
+.v3 .op-spec { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--line-soft); }
+.v3 .op-spec dt { font-size: var(--fs-label); font-weight: var(--fw-bold); letter-spacing: var(--ls-label); text-transform: uppercase; color: var(--org-text); }
+.v3 .op-spec dd { margin-top: var(--space-1); font-size: var(--fs-small); line-height: 1.6; color: var(--muted); }
+
+/* ---- the closing card ------------------------------------------------------------ */
+.v3 .oslot-card { display: grid; gap: var(--space-3); justify-items: start; padding: var(--space-6); }
+.v3 .oslot-text { max-width: 52ch; color: var(--muted); }
+
+/* ---- the status box of the button (built by ../v2/js/orgs.js) ---------------------- */
+.v3 .flow { width: 100%; margin-top: var(--space-2); padding: var(--space-4) var(--space-5); border: 1px solid var(--line-soft); border-left: 3px solid var(--accent); border-radius: var(--radius-s); background: var(--surface); color: var(--text); text-align: left; }
+.v3 .flow[data-staat="bezig"], .v3 .flow[data-staat="login"], .v3 .flow[data-staat="vm"] { border-left-color: var(--line-strong); }
+.v3 .flow-titel { font-size: var(--fs-h3); font-weight: var(--fw-bold); line-height: 1.3; color: var(--ink); }
+.v3 .flow-tekst { margin-top: var(--space-2); line-height: var(--lh-body); }
+.v3 .flow-titel + .flow-tekst { margin-top: var(--space-1); }
+.v3 .flow-klein { font-size: var(--fs-small); color: var(--muted); }
+.v3 .flow code, .v3 .oslot code { font-family: var(--mono); font-size: .92em; padding: 1px 6px; border-radius: 6px; background: var(--surface-2); color: var(--ink); }
+.v3 .flow-kaart { margin-top: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-s); background: var(--surface-2); }
+.v3 .flow-kaart code { background: var(--surface-raised); }
+.v3 .flow-kaart-titel { font-weight: var(--fw-bold); color: var(--ink); }
+.v3 .flow-feiten { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3) var(--space-5); margin-top: var(--space-2); }
+.v3 .flow-feiten dt { font-family: var(--mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.v3 .flow-feiten dd { margin-top: 2px; font-weight: var(--fw-semi); color: var(--ink); }
+.v3 .flow-orgs { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
+.v3 .flow-orgs a { display: inline-flex; align-items: center; min-height: var(--hit); font-weight: var(--fw-semi); text-decoration: underline; text-underline-offset: 3px; }
+.v3 .flow .btn.flow-knop { height: auto; min-height: var(--hit); margin-top: var(--space-3); padding: var(--space-3) var(--space-5); border-radius: var(--radius-pill); background: var(--accent); color: var(--on-accent); font-size: var(--fs-small); }
+
+@media (max-width: 599px) {
+  .v3 .oc .btn.btn--page { width: 100%; }
+  .v3 .op-body { padding: 0 var(--space-4) var(--space-4); }
+  .v3 .op-head .crest { width: 56px; height: 56px; }
+  .v3 .flow-feiten { grid-template-columns: minmax(0, 1fr); }
+  .v3 .oslot-card { padding: var(--space-5); }
+}
+@media (min-width: 640px) and (max-width: 1099px) {
+  .v3 .org-jumps ul { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .v3 .org-jumps .oj { flex-direction: column; justify-content: center; text-align: center; }
+}
+@media (min-width: 1100px) {
+  .v3 .org-head-grid { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); align-items: center; gap: var(--space-6); }
+  .v3 .ops-lijst { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
