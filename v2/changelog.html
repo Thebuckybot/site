@@ -4,8 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https://cdn.discordapp.com; connect-src 'self' https://api.buckybot.app; base-uri 'self'; form-action 'none'; object-src 'none'" />
-  <!-- Licht/donker: blokkerend, vóór de stylesheets: geen flits (../js/thema.js). Geen versieschakelaar: de changelog
-       bestaat alleen in v2; ../changelog.html (de plek van v1) stuurt hierheen door. -->
+  <!-- De versieschakelaar (ADR 0011): deze pagina geldt voor v1 en v2 ("beide", dus geen sprong), alleen onder v3 naar
+       ../v3/changelog.html. ../changelog.html (de plek van v1) stuurt hierheen door. -->
+  <script src="../js/site-version.js" data-page="beide" data-v3="../v3/changelog.html"></script>
+  <!-- Licht/donker: blokkerend, vóór de stylesheets: geen flits (../js/thema.js). -->
   <script src="../js/thema.js"></script>
   <title>Changelog - Bucky</title>
   <meta name="description" content="What changed in Bucky, release by release: new features, changes, fixes and security." />

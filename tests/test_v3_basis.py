@@ -31,6 +31,8 @@ COLOUR_TOKENS = [
     "info", "info-text", "info-bg",
     "field-bg", "field-line", "field-placeholder", "row-hover", "row-stripe", "head-bg",
     "wave-soft-1", "wave-soft-2",
+    # the four organisations (v3/organisations.html)
+    "null-mark", "null-text", "vanta-mark", "vanta-text", "aether-mark", "aether-text", "cytek-mark", "cytek-text",
 ]
 #: Set once, the same in both themes (a var() that follows the theme, or not a colour).
 OTHER_TOKENS = [
@@ -97,6 +99,9 @@ PAIRS = (
     + [("field-placeholder", "field-bg", 4.5), ("text", "field-bg", 4.5), ("field-line", "field-bg", 3.0),
        ("ink", "pill-active", 4.5), ("accent-text", "pill-active", 4.5), ("warn", "warn-bg", 3.0),
        ("text", "row-hover", 4.5), ("text", "row-stripe", 4.5), ("ink", "head-bg", 4.5)]
+    # the words in an organisation colour only stand on a card, never straight on the page
+    + [(f"{o}-text", s, 4.5) for o in ("null", "vanta", "aether", "cytek") for s in ("surface", "surface-2", "surface-raised")]
+    + [(f"{o}-mark", s, 3.0) for o in ("null", "vanta", "aether", "cytek") for s in ("surface", "surface-2")]
 )
 
 

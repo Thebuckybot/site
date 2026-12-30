@@ -81,7 +81,10 @@ def test_de_pagina_heeft_een_strenge_csp_en_geen_inline_code():
 def test_v2_heeft_de_pagina_en_v1_stuurt_door():
     """Nieuwe pagina's bestaan alleen in v2 (zoals organisations en cards); changelog.html is de deur van v1."""
     v2 = PAGINA.read_text(encoding="utf-8")
-    assert 'src="../js/site-version.js"' not in v2, "met de schakelaar zou v1 heen en weer springen"
+    # "beide" springt onder v1 en v2 niet (v1 stuurt juist hierheen door, een sprong terug zou heen en weer gaan);
+    # alleen onder v3 gaat hij naar ../v3/changelog.html (test_v3_changelog.py).
+    tags = re.findall(r'<script src="\.\./js/site-version\.js"[^>]*>', v2)
+    assert tags == ['<script src="../js/site-version.js" data-page="beide" data-v3="../v3/changelog.html">'], tags
     v1 = (SITE / "changelog.html").read_text(encoding="utf-8")
     assert 'src="js/changelog-redirect.js"' in v1 and 'content="1; url=v2/changelog.html"' in v1
     assert 'href="v2/changelog.html"' in v1 and 'rel="canonical" href="https://buckybot.app/v2/changelog.html"' in v1
