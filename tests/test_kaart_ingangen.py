@@ -36,6 +36,9 @@ def _api(stand):
 
 
 def _open_v2(t, pad):
+    # De v2-pagina's blijven alleen staan met v2 als sitekeuze. Mislukt de features-aanroep, dan geldt site-version.json, en dat
+    # staat sinds de omschakeling op v3: leg de voorwaarde hier vast.
+    t.page.route("**/site-version.json*", lambda r: r.fulfill(status=200, content_type="application/json", body='{"version": "v2"}'))
     t.page.goto(f"{t.server}{pad}", wait_until="commit")
     t.page.wait_for_function("() => document.readyState === 'complete'", timeout=8000)
     t.page.wait_for_function("() => !document.querySelector('[data-auth-in]') || document.querySelector('.nav-user')?.hidden === false", timeout=8000)
