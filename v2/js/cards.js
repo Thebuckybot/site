@@ -58,6 +58,7 @@ const REDEN = {
     tier_required: "That needs a premium tier you do not have right now.",
     level_required: "Your level is too low for that.",
     buy_in_discord: "Buy that one in Discord with +cardstyle.",
+    economy_banned: "You are banned from the Bucky economy. Ask in the support server.",
     unknown_item: "That item does not exist any more.",
     not_owned: "You do not own that yet.",
     not_on_card: "That does not fit on this card.",
@@ -673,7 +674,9 @@ async function equip() {
         } else if (r.netwerk) {
             melding("We could not reach Bucky. Nothing was saved. Try again.", "fout");
         } else {
-            const tekst = r.code && REDEN[r.code] ? REDEN[r.code] : "That did not work. Nothing was saved.";
+            // Bij een economy-ban zegt de zin van Bucky tot wanneer en waarom.
+            const eigen = r.code === "economy_banned" ? r.bericht : null;
+            const tekst = eigen || (r.code && REDEN[r.code] ? REDEN[r.code] : "That did not work. Nothing was saved.");
             melding(r.code === "busy" ? `${tekst}` : `${tekst} Nothing was changed.`, "fout");
             if (r.code === "no_profile") toonStaat("geenprofiel");
         }
