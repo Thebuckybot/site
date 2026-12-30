@@ -42,6 +42,9 @@ COMPANIES = [("GOLDWR", "Goldwire Systems", "security hardware", "cytek", 8600),
              ("DPBL", "Deepblue Relay", "networking", "aether", 11900), ("GRNF", "Greenframe Labs", "research", "vanta", 5400),
              ("LNTF", "Lantern Freight", "logistics", None, 12700), ("PPKT", "Paperkite Cloud", "hosting", None, 4800),
              ("QHBR", "Quiet Harbor Mutual", "insurance", None, 15300), ("MOSSBY", "Mossbyte Foods", "consumer", None, 7900)]
+#: The fund of ADR 0023: only with `put_in(fund=True)`, so the other tests see the exchange as it is now.
+FUND = ("BKY8", "Bucky 8 Fund", "all eight companies", None, 10000)
+YEAR = ("1 year", "in a year", 96)
 NEWS = {"report": ("Report", 400, "{c} reports a better quarter than expected", "{c} reports a weaker quarter than expected"),
         "deal": ("Deal", 150, "{c} signs a new customer", "{c} drops a deal at the last moment"),
         "setback": ("Setback", 150, "{c} settles an old dispute early", "{c} recalls a product"),
@@ -104,15 +107,16 @@ def tick_time(tick):
 class Trade:
     """The exchange and the market of one made-up world. `now` is a fixed moment, or None for the real clock."""
 
-    def __init__(self, now=None, seed=7):
+    def __init__(self, now=None, seed=7, fund=False):
+        self.has_fund = fund
         self.lock = threading.RLock()
         self.fixed, self.extra = now, 0
         self.chance = random.Random(seed)
         self.can_buy, self.paused, self.buying, self.lost = True, set(), True, False
         self.executed: list[tuple] = []             # everything that really happened: (who, what, key fields)
-        self.first = self.tick() - 31 * DAY
+        self.first = self.tick() - (370 if fund else 31) * DAY
         self.price, self.traded, self.news = {}, {}, []
-        for ticker, *_, start in COMPANIES:
+        for ticker, *_, start in COMPANIES + ([FUND] if fund else []):
             self.price[ticker], self.traded[ticker] = {self.first: start * 1000}, {}
         self.grow()
         self.people = {}
@@ -129,6 +133,7 @@ class Trade:
 
     def grow(self):
         """Prices up to this quarter of an hour. An ordinary step is at most half a percent; now and then there is news."""
+        self.upto = max(self.tick(), max(self.price[COMPANIES[0][0]]))
         for at, (ticker, name, _, org, _start) in enumerate(COMPANIES):
             row = self.price[ticker]
             for t in range(max(row) + 1, self.tick() + 1):
@@ -143,10 +148,19 @@ class Trade:
                 row[t] = max(1_200_000, row[t - 1] * (10_000 + bp) // 10_000)
                 if self.chance.randrange(6 + at) == 0:
                     self.traded[ticker][t] = self.chance.choice([1, 2, 3, 4, 5, 8, 12, 20, 31])
+        if not self.has_fund:
+            return
+        row = self.price[FUND[0]]
+        for t in range(max(row) + 1, self.tick() + 1):
+            step = sum(self.price[c[0]][t] / self.price[c[0]][t - 1] - 1 for c in COMPANIES) / len(COMPANIES)
+            row[t] = round(row[t - 1] * (1 + step))
+            if t % (DAY * 9) == 0:
+                self.news.append({"ticker": None, "name": "Market", "kind": "market", "label": "Market", "tick": t, "before": 0,
+                                  "headline": "A good week for the whole exchange: every company gets 1.5% on top of its own step"})
 
     def shown(self, ticker, tick):
-        row = self.price[ticker]
-        return (row[max(self.first, min(tick, max(row)))] + 500) // 1000
+        # `upto`: max() over a year of quarters on every call makes a year chart take half a minute.
+        return (self.price[ticker][max(self.first, min(tick, self.upto))] + 500) // 1000
 
     def buy(self, ticker):
         return up(self.shown(ticker, self.tick()) * 10_025, 10_000)
@@ -193,27 +207,27 @@ class Trade:
                 "reopens": iso(tick_time(t + 3)) if halted else None, "line": today[:: max(1, len(today) // 24)]}
 
     def news_rows(self, ticker=None, most=30):
-        rows = [n for n in self.news if n["tick"] > self.tick() - 30 * DAY and ticker in (None, n["ticker"])]
+        rows = [n for n in self.news if n["tick"] > self.tick() - 30 * DAY and (ticker is None or n["ticker"] in (ticker, None))]
         rows.sort(key=lambda n: -n["tick"])
         return [{**{k: n[k] for k in ("ticker", "name", "kind", "label", "headline", "tick")}, "time": iso(tick_time(n["tick"])),
-                 "change": {**change(n["before"], self.shown(n["ticker"], n["tick"])), "to": self.shown(n["ticker"], n["tick"])}} for n in rows[:most]]
+                 "change": None if n["ticker"] is None else {**change(n["before"], self.shown(n["ticker"], n["tick"])), "to": self.shown(n["ticker"], n["tick"])}} for n in rows[:most]]
 
     def board(self, me):
         rows = [self.row(c) for c in COMPANIES]
-        return {"as_of": self.as_of(), "companies": rows, "higher": sum(r["change"]["bp"] > 0 for r in rows), "lower": sum(r["change"]["bp"] < 0 for r in rows), "news": self.news_rows(most=6), "state": self.state(), "watching": list(me["watching"])}
+        fund = {"fund": self.row(FUND)} if self.has_fund else {}
+        return fund | {"as_of": self.as_of(), "companies": rows, "higher": sum(r["change"]["bp"] > 0 for r in rows), "lower": sum(r["change"]["bp"] < 0 for r in rows), "news": self.news_rows(most=6), "state": self.state(), "watching": list(me["watching"])}
 
-    @staticmethod
-    def find(ticker):
-        for c in COMPANIES:
+    def find(self, ticker):
+        for c in COMPANIES + ([FUND] if self.has_fund else []):
             if c[0] == ticker:
                 return c
         raise No("no_company", MESSAGES["no_company"], 404)
 
     def company(self, me, ticker, range_):
         found = self.find(ticker)
-        label, since, size = RANGES[range_]
+        label, since, size = (RANGES | ({"year": YEAR} if self.has_fund else {}))[range_]
         t, own = self.tick(), me["shares"].get(ticker, {"qty": 0, "paid": 0})
-        begin = t - t % DAY if range_ == "today" else t - (7 if range_ == "week" else 30) * DAY
+        begin = t - t % DAY if range_ == "today" else t - {"week": 7, "month": 30, "year": 365}[range_] * DAY
         points, at = [], begin + 1 if range_ != "today" else begin
         while at <= t:
             last = min(t, at + size - (at % size) - 1 if size > 1 else at)
@@ -223,9 +237,15 @@ class Trade:
         price = self.shown(ticker, t)
         page = self.row(found) | {"as_of": self.as_of(), "begin": self.shown(ticker, begin), "first": begin, "range": range_, "range_label": label, "range_since": since, "range_change": change(self.shown(ticker, begin), price),
                                   "points": points, "news": [n for n in self.news_rows(ticker) if n["tick"] >= begin or range_ == "today"][:5]}
+        if self.has_fund:
+            page["ranges"] = [[name, value[0]] for name, value in (RANGES | {"year": YEAR}).items()]
+            if ticker == FUND[0]:
+                page |= {"kind": "fund", "about": "One BKY8 is all eight companies in equal parts. On average it grows by 3% in 30 days, but it can still go down. It is play money.",
+                         "inside": [{"ticker": c[0], "name": c[1], "month": change(self.shown(c[0], t - 30 * DAY), self.shown(c[0], t)),
+                                     "year": change(self.shown(c[0], t - 365 * DAY), self.shown(c[0], t)), "year_since": None} for c in COMPANIES]}
         each = self.buy(ticker)
         most = me["coins"] * 100 // (each * 101)
-        return {"company": page, "menu": [{"ticker": c[0], "name": c[1], "price": self.shown(c[0], t)} for c in COMPANIES], "mine": {"qty": own["qty"], "paid": own["paid"], "worth": own["qty"] * self.sell(ticker), "watching": ticker in me["watching"], "coins": me["coins"], "enough_for": most}, "state": self.state()}
+        return {"company": page, "menu": [{"ticker": c[0], "name": c[1], "price": self.shown(c[0], t)} for c in ([FUND] if self.has_fund else []) + COMPANIES], "mine": {"qty": own["qty"], "paid": own["paid"], "worth": own["qty"] * self.sell(ticker), "watching": ticker in me["watching"], "coins": me["coins"], "enough_for": most}, "state": self.state()}
 
     def side_sum(self, ticker, side, qty):
         each = self.buy(ticker) if side == "buy" else self.sell(ticker)
@@ -276,7 +296,8 @@ class Trade:
         t, own = self.tick(), me["shares"].get(ticker)
         cost = own["paid"] * qty // own["qty"] if side == "sell" else 0
         return {"ticker": ticker, "name": self.find(ticker)[1], "side": side, "qty": qty, **s, "fee_percent": 1, "price": self.shown(ticker, t), "tick": t, "holds_until": iso(tick_time(t + 1)), "until": clock(tick_time(t + 1)),
-                "coins": me["coins"], "coins_after": me["coins"] + (s["total"] if side == "sell" else -s["total"]), "profit": s["total"] - cost if side == "sell" else None, "key": "".join(self.chance.choice("abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789") for _ in range(24))}
+                "coins": me["coins"], "coins_after": me["coins"] + (s["total"] if side == "sell" else -s["total"]), "profit": s["total"] - cost if side == "sell" else None, "key": "".join(self.chance.choice("abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789") for _ in range(24))} | (
+                    {"note": "Prices can go down. This is play money."} if self.has_fund and side == "buy" else {})
 
     def book(self, me, ticker, side, qty, tick):
         """Shares change hands."""
@@ -726,9 +747,9 @@ class Trade:
 MONDAY = dt.datetime(2026, 12, 21, 18, 0, 5, tzinfo=dt.timezone.utc)
 
 
-def put_in(stand, *, now=MONDAY, seed=7, exchange=True, market=True):
+def put_in(stand, *, now=MONDAY, seed=7, exchange=True, market=True, fund=False):
     """Give the preview server a bot for these two apps, and turn their switches on or off. Gives the made-up world."""
-    world = Trade(now, seed)
+    world = Trade(now, seed, fund)
     before = stand.wereld.antwoord
 
     def answer(method, path, query, body, user):

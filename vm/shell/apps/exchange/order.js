@@ -69,6 +69,7 @@ export function makeQuote({ ask, frame }) {
             about: action, title: `${VERB[side][0]} ${number(q.qty)} ${q.ticker}?`, sub: q.name,
             body: [sum(lines(q, `Fee ${q.fee_percent}%, rounded up`)),
                 h("p", { text: `${number(q.coins)} shards now, ${number(q.coins_after)} after this. The price holds until ${q.until}.` }),
+                q.note && quiet(q.note),
                 side === "sell" && q.profit !== null && h("p", { text: compared(q.profit) })],
             main: { text: `${VERB[side][0]} for ${number(q.total)}`, look: side === "buy" ? "is-go" : "is-stop", act: () => frame.flow.send(action) }
         });

@@ -10,10 +10,15 @@ import { makePane } from "../trade/frame.js";
 import { button, card, change, chip, facts, link, quiet, segment, sum, table } from "../trade/parts.js";
 import { makeOrder } from "./order.js";
 
+/** A year only when the server offers it (`company.ranges`). */
 const PERIODS = [["today", "Today"], ["week", "7 days"], ["month", "30 days"]];
 const LOOKS = [["line", "Line"], ["candles", "Candles"], ["table", "Table"]];
 /** Ticks (quarters of an hour) in one point of the chart. */
-const SIZE = { today: 1, week: 4, month: 16 };
+const SIZE = { today: 1, week: 4, month: 16, year: 96 };
+const SINCE = { today: "at 00:00", week: "7 days ago", month: "30 days ago", year: "1 year ago" };
+/** What the bot says when the chart of a year covers a whole year. */
+const SINCE_YEAR = "in a year";
+export const FUND_NOTE = "Equal parts, set again every quarter of an hour. When a company leaves the exchange, the next one takes its place.";
 export const MAKER = "You trade with the Bucky Market Maker. It is a program, not a player: it buys and sells at the listed price, "
     + "never looks at pending orders, and your trades do not move the price.";
 
@@ -37,14 +42,18 @@ export function range(low, high, begin, price) {
 /** A line of news: when, what, and the step the price made in that quarter of an hour. `open` adds the company. */
 export const newsList = (news, now, open) => h("ul", { class: "os-tr-news" }, news.map((n) => h("li", {},
     h("p", { class: "os-tr-headline", text: n.headline }),
-    h("p", { class: "os-tr-news-line" }, open && link(n.ticker, () => open(n.ticker), { key: `news:${n.ticker}:${n.tick}` }), h("span", { text: moment(n.time) }),
+    h("p", { class: "os-tr-news-line" }, open && n.ticker && link(n.ticker, () => open(n.ticker), { key: `news:${n.ticker}:${n.tick}` }), h("span", { text: moment(n.time) }),
         h("span", { class: "os-tr-kind", text: n.label })),
     n.change && change(n.change))));
 export const NEWS_NOTE = "The percentage is the step the price made in that quarter of an hour. Every price moved at once, so reading it first does not help.";
 
-/** Which points get a word along the bottom: every third hour, every day, or every fifth day. */
+/** Which points get a word along the bottom: every third hour, every day, every fifth day, or every second month. */
 function marksOf(points, period) {
     if (period === "today") return points.map((p, i) => [i, clock(p.time)]).filter(([, text]) => text.endsWith(":00") && Number(text.slice(0, 2)) % 3 === 0);
+    if (period === "year") {
+        const month = (p) => day(p.time).split(" ")[1];
+        return points.map((p, i) => [i, month(p)]).filter(([i, text]) => i > 0 && text !== month(points[i - 1])).filter((_, i) => i % 2 === 0);
+    }
     const days = points.map((p, i) => [i, day(p.time)]).filter(([i, text]) => i > 0 && text !== day(points[i - 1].time));
     return period === "week" ? days : days.filter((_, i) => i % 5 === 4);
 }
@@ -52,11 +61,11 @@ function marksOf(points, period) {
 /** `ui` remembers the period and the look for the next company. `orders()` gives the own orders, for the B and the S in the chart. */
 export function companyPage({ ask, frame, quote, orders, ui, board }) {
     return (ticker, title) => {
-        const seen = (board() ? board().companies : []).find((c) => c.ticker === ticker);
+        const seen = (board() ? [board().fund, ...board().companies] : []).find((c) => c && c.ticker === ticker);
         const where = h("p", { class: "os-stiltekst" });
         const chips = h("div", { class: "os-tr-chips" });
         const watch = h("button", { type: "button", class: "os-knop", "data-k": "watch", onclick: toggle }, icoon("osint"), h("span"));
-        const [note, price, plot, tail, news, own] = Array.from({ length: 6 }, () => h("div", { class: "os-tr-slot" }));
+        const [note, price, plot, tail, news, own, inside] = Array.from({ length: 7 }, () => h("div", { class: "os-tr-slot" }));
         const order = makeOrder({ ask, frame, quote, ticker });
         let chart = null;
 
@@ -92,21 +101,36 @@ export function companyPage({ ask, frame, quote, orders, ui, board }) {
                 mine.qty ? [sum([[`${number(mine.qty)} \u00d7 ${number(c.sell)}`, number(mine.worth), true], ["You paid, with fees", number(mine.paid)]]),
                     quiet("What they sell for right now, before the fee.")]
                 : quiet(`You own no ${ticker} yet.`), h("div", {}, link("All your shares", () => frame.go("shares"), { key: "own:shares" }))));
+            drawInside(c);
             order.set(data);
             frame.moment(`${c.as_of.text}`);
             return pane.el.contains(plot) ? null : h("div", { class: "os-tr-company" }, note,
                 h("div", { class: "os-tr-main" }, price, h("section", { class: "os-tr-card", "aria-label": "Price and trades" }, plot, tail)), order.el, own,
-                news, h("p", { class: "os-stiltekst os-tr-maker", text: MAKER }));
+                inside, news, h("p", { class: "os-stiltekst os-tr-maker", text: MAKER }));
+        }
+
+        /** The fund only: the companies in it and what they did. */
+        function drawInside(c) {
+            inside.hidden = c.kind !== "fund";
+            if (inside.hidden) return;
+            inside.replaceChildren(card("What is in it", quiet(c.about),
+                table([["Company", "is-left"], ["Part"], ["30 days"], ["1 year"]], c.inside.map((r) => [
+                    [link(r.ticker, () => frame.go("company", r.ticker), { key: `inside:${r.ticker}` }), h("span", { class: "os-stiltekst", text: r.name })],
+                    `1 of ${c.inside.length}`, change(r.month),
+                    r.year_since ? [change(r.year), h("span", { class: "os-stiltekst", text: r.year_since })] : change(r.year)]),
+                    { label: "What is in the fund", narrow: "list" }),
+                quiet(FUND_NOTE)));
         }
 
         function drawPlot({ company: c, orders: mine }) {
             const { look } = ui;
             const narrow = () => plot.clientWidth < 560;
-            const since = { today: "at 00:00", week: "7 days ago" }[c.range] || "30 days ago";
+            // A year that is not a year old yet starts at the first price; the bot says since when in `range_since`.
+            const since = c.range === "year" && c.range_since !== SINCE_YEAR ? "at the start" : SINCE[c.range];
             const hint = look === "candles" ? "Solid: closed higher. Hollow: closed lower."
                 : look === "line" ? `Dotted line: the price ${since}, ${number(c.begin)}.` : "Times are in UTC. Each line is the time until that moment.";
             const what = `${c.name}, ${c.range_label}`;
-            const tools = h("div", { class: "os-tr-tools" }, segment("Period", PERIODS, c.range, (id) => { ui.period = id; pane.load(); }, "period"),
+            const tools = h("div", { class: "os-tr-tools" }, segment("Period", c.ranges || PERIODS, c.range, (id) => { ui.period = id; pane.load(); }, "period"),
                 segment("Show as", LOOKS, look, (id) => { ui.look = id; pane.redraw(); }, "look"));
             if (chart) chart.stop();
             chart = null;
