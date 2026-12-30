@@ -71,6 +71,59 @@ def test_the_fund_pages_meet_the_requirements(fund, width, height, touch, theme)
     assert t.pg.evaluate("() => window.__errors") == []
 
 
+#: The blocks of a company page by what they are, not by their number in the document: the grid of a wide page places them.
+PLACES = """() => {
+  const page = document.querySelector('.os-tr-company');
+  const box = (e) => { const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom }; };
+  const what = (e) => e.matches('.os-tr-main') ? 'main' : e.matches('.os-tr-maker') ? 'maker' : (e.querySelector('h3, h4')?.textContent ?? 'note').split(' ')[0];
+  return Object.fromEntries([['page', box(page)], ...[...page.children].filter((e) => e.checkVisibility()).map((e) => [what(e), box(e)])]);
+}"""
+
+
+def near(a, b):
+    return abs(a - b) <= 1
+
+
+@pytest.mark.parametrize("on, ticker", [(False, "GOLDWR"), (True, "GOLDWR"), (True, "BKY8")])
+@pytest.mark.parametrize("width, height, touch", SIZES)
+def test_the_news_stands_under_the_chart_and_the_trading(fund, width, height, touch, on, ticker):
+    """A wide page has the buying and selling beside the chart. The news is under both, across the whole page, one gap below what is above it:
+    a block the page does not show may not push the news to the top or leave a gap of its own."""
+    t, _ = fund(width, height, on=on)
+    w = t.app("Exchange")
+    ready(w)
+    go(w, "company", ticker)
+    places = t.pg.evaluate(PLACES)
+    page, main, trade, news = places["page"], places["main"], places["Trade"], places["News"]
+    if width == 1440:                               # otherwise this measures the narrow page
+        assert trade["left"] >= main["right"] and near(trade["top"], main["top"]), places
+    else:
+        assert trade["top"] >= main["bottom"], places
+    above = [box for name, box in places.items() if name not in ("page", "News") and box["top"] < news["top"]]
+    assert news["top"] >= main["bottom"] and near(news["top"] - max(box["bottom"] for box in above), 16), places
+    assert near(news["left"], main["left"]) and near(news["right"], page["right"]), places
+    assert ("What" in places) == (ticker == "BKY8"), places
+    if "What" in places:
+        inside = places["What"]
+        assert inside["top"] >= main["bottom"] and near(news["top"] - inside["bottom"], 16), places
+        assert near(inside["left"], main["left"]) and near(inside["right"], page["right"]), places
+
+
+def test_news_without_a_percentage_gets_no_explanation_of_one(fund):
+    """The fund has only market news, and market news names no step of a price."""
+    t, _ = fund()
+    w = t.app("Exchange")
+    ready(w)
+    page = w.locator(".os-tr-page")
+    go(w, "company", "BKY8")
+    assert page.locator(".os-tr-news li").count() > 0 and page.locator(".os-tr-news .os-tr-ch").count() == 0
+    assert page.get_by_text("The percentage is the step").count() == 0
+    assert page.get_by_text("reading it first does not help").count() == 1
+    go(w, "company", "GOLDWR")
+    assert page.locator(".os-tr-news .os-tr-ch").count() > 0
+    assert page.get_by_text("The percentage is the step").count() == 1
+
+
 def test_market_news_names_no_company(fund):
     t, _ = fund()
     w = t.app("Exchange")

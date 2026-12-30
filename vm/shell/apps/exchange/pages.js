@@ -8,7 +8,7 @@ import { letterSize, sharesChart, spark, tiles } from "../trade/chart.js";
 import { day, moment, number, plural, signed } from "../trade/format.js";
 import { makePane } from "../trade/frame.js";
 import { button, card, change, chip, empty, facts, link, meter, quiet, table } from "../trade/parts.js";
-import { companyRow, MAKER, NEWS_NOTE, newsList, range, stateNote } from "./company.js";
+import { companyRow, MAKER, newsList, newsNote, range, stateNote } from "./company.js";
 
 /** From this change on a tile has its full colour. */
 const FULL_BP = 500;
@@ -218,7 +218,7 @@ export function newsPage({ ask, frame }) {
             draw(d) {
                 frame.moment(d.as_of ? d.as_of.text : "");
                 return d.news.length ? h("div", { class: "os-tr-card is-wide" }, newsList(d.news, d.as_of.time, (ticker) => frame.go("company", ticker)),
-                    quiet(NEWS_NOTE)) : empty("No news yet", "News comes when something happens to a company.");
+                    quiet(newsNote(d.news))) : empty("No news yet", "News comes when something happens to a company.");
             }
         });
         return { title: "Exchange news", sub: "The last 30 days", el: pane.el, load: pane.load, stop: pane.stop };

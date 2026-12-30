@@ -156,7 +156,7 @@ class Trade:
             row[t] = round(row[t - 1] * (1 + step))
             if t % (DAY * 9) == 0:
                 self.news.append({"ticker": None, "name": "Market", "kind": "market", "label": "Market", "tick": t, "before": 0,
-                                  "headline": "A good week for the whole exchange: every company gets 1.5% on top of its own step"})
+                                  "headline": "A good moment for the whole exchange: every company gets 1.5% on top of its own step"})
 
     def shown(self, ticker, tick):
         # `upto`: max() over a year of quarters on every call makes a year chart take half a minute.

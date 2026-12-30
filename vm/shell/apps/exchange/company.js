@@ -45,7 +45,9 @@ export const newsList = (news, now, open) => h("ul", { class: "os-tr-news" }, ne
     h("p", { class: "os-tr-news-line" }, open && n.ticker && link(n.ticker, () => open(n.ticker), { key: `news:${n.ticker}:${n.tick}` }), h("span", { text: moment(n.time) }),
         h("span", { class: "os-tr-kind", text: n.label })),
     n.change && change(n.change))));
-export const NEWS_NOTE = "The percentage is the step the price made in that quarter of an hour. Every price moved at once, so reading it first does not help.";
+/** Under a list of news. Without a single percentage in it there is nothing to explain about one (market news has none). */
+export const newsNote = (news) => `${news.some((n) => n.change) ? "The percentage is the step the price made in that quarter of an hour. " : ""}`
+    + "Every price moved at once, so reading it first does not help.";
 
 /** Which points get a word along the bottom: every third hour, every day, every fifth day, or every second month. */
 function marksOf(points, period) {
@@ -96,7 +98,7 @@ export function companyPage({ ask, frame, quote, orders, ui, board }) {
                 c.status === "paused" ? ["Opens again", c.reopens ? near(c.reopens, now) : "Later today"] : c.as_of.still ? ["Next price", "Later"] : ["Next price",
                     near(c.as_of.next, now)]],
                 "is-row"));
-            news.replaceChildren(card(`News about ${c.name}`, c.news.length ? newsList(c.news, now) : quiet("No news yet."), c.news.length > 0 && quiet(NEWS_NOTE)));
+            news.replaceChildren(card(`News about ${c.name}`, c.news.length ? newsList(c.news, now) : quiet("No news yet."), c.news.length > 0 && quiet(newsNote(c.news))));
             own.replaceChildren(card("Your shares",
                 mine.qty ? [sum([[`${number(mine.qty)} \u00d7 ${number(c.sell)}`, number(mine.worth), true], ["You paid, with fees", number(mine.paid)]]),
                     quiet("What they sell for right now, before the fee.")]
@@ -104,15 +106,16 @@ export function companyPage({ ask, frame, quote, orders, ui, board }) {
             drawInside(c);
             order.set(data);
             frame.moment(`${c.as_of.text}`);
-            return pane.el.contains(plot) ? null : h("div", { class: "os-tr-company" }, note,
+            // The grid of a wide page places these by their number, so only the fund has a block of its own for what is in it.
+            const fund = c.kind === "fund";
+            return pane.el.contains(plot) ? null : h("div", { class: fund ? "os-tr-company is-fund" : "os-tr-company" }, note,
                 h("div", { class: "os-tr-main" }, price, h("section", { class: "os-tr-card", "aria-label": "Price and trades" }, plot, tail)), order.el, own,
-                inside, news, h("p", { class: "os-stiltekst os-tr-maker", text: MAKER }));
+                fund && inside, news, h("p", { class: "os-stiltekst os-tr-maker", text: MAKER }));
         }
 
         /** The fund only: the companies in it and what they did. */
         function drawInside(c) {
-            inside.hidden = c.kind !== "fund";
-            if (inside.hidden) return;
+            if (c.kind !== "fund") return;
             inside.replaceChildren(card("What is in it", quiet(c.about),
                 table([["Company", "is-left"], ["Part"], ["30 days"], ["1 year"]], c.inside.map((r) => [
                     [link(r.ticker, () => frame.go("company", r.ticker), { key: `inside:${r.ticker}` }), h("span", { class: "os-stiltekst", text: r.name })],
