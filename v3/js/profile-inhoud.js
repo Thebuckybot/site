@@ -66,7 +66,7 @@ export function tekenInhoud(doel, { verander }) {
     onderdelen.push(el("fieldset", { class: "mp-groep" }, el("legend", { class: "ui-label" }, "What others see on your card"),
         el("div", { class: "mp-schakelaars" }, ...i.blokken.map((b) => schakelaar({
             label: st.BLOK_NAAM[b.id] || b.naam,
-            uitleg: b.id === "networth" ? "The leaderboard still shows it" : "",
+            uitleg: b.id === "networth" ? "Still shown on +balance and the leaderboard" : "",
             aan: zichtbaar.includes(b.id),
             focus: `blok-${b.id}`,
             wissel: (aan) => {

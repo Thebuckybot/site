@@ -104,6 +104,8 @@ const perKaart = (kaart) => (S.staat && S.staat.per_kaart && S.staat.per_kaart[k
 export const getoond = (kaart, cat) => (perKaart(kaart).getoond || {})[cat] || `${cat}_standaard`;
 export const opgeslagen = (kaart, cat) => (perKaart(kaart).gekozen || {})[cat] || null;
 export const gekozen = (kaart, cat) => S.wijzig[kaart][cat] || getoond(kaart, cat);
+/** With the Classic style Discord shows that card as text only. The bank card follows the balance card. */
+export const isClassic = (kaart) => Boolean(S.staat && S.staat.classic && S.staat.classic[kaart === "bank" ? "saldo" : kaart] === true);
 
 export function zetKaart(kaart, cat, id) {
     if (!ID.test(id)) return;

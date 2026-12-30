@@ -3,7 +3,7 @@
    while you are still clicking, and a pause when the server says it is too many. */
 import { el, plaatImg, tekenOpbouw } from "../../js/kaart-opbouw.js";
 import { TRAAG, v1 } from "./profile-api.js";
-import { S, WEERGAVEN, gewijzigdIn, voorbeeldVerzoek } from "./profile-stand.js";
+import { S, WEERGAVEN, gewijzigdIn, isClassic, voorbeeldVerzoek } from "./profile-stand.js";
 
 const DEBOUNCE = 350;
 const MASCOTTE = "v3/img/bucky-mark-96.webp";
@@ -41,9 +41,12 @@ export function maakVoorbeeld({ speler, opSessie, opBot }) {
                 vak));
         const status = el("p", { class: "mp-klein", role: "status", "data-vb-status": true });
         const commando = el("strong", {});
-        const noot = el("p", { class: "mp-klein" }, "As Discord shows it, built from the bot's own layout. Your numbers are live. In Discord: ", commando);
-        doel.replaceChildren(el("div", { class: "mp-vb-kop" }, seg, podKnop), badge, bericht, status, noot);
-        const k = { seg, podKnop, badge, tijd, vak, bericht, status, commando };
+        const herkomst = el("span", {});
+        const noot = el("p", { class: "mp-klein" }, herkomst, "built from the bot's own layout. Your numbers are live. In Discord: ", commando);
+        const classic = el("p", { class: "mp-noot", "data-vb-classic": true, hidden: true },
+            "You use the Classic style, so Discord shows text only. Change it with ", el("code", {}, "+cardstyle"), ".");
+        doel.replaceChildren(el("div", { class: "mp-vb-kop" }, seg, podKnop), badge, classic, bericht, status, noot);
+        const k = { seg, podKnop, badge, tijd, vak, bericht, status, commando, classic, herkomst };
         seg.addEventListener("click", (e) => {
             const b = e.target.closest("[data-weergave]");
             if (b) kiesWeergave(b.dataset.weergave);
@@ -78,6 +81,8 @@ export function maakVoorbeeld({ speler, opSessie, opBot }) {
             k.bericht.dataset.pod = pod;
             k.tijd.textContent = tijd;
             k.commando.textContent = WEERGAVEN[w].commando;
+            k.classic.hidden = !isClassic(w);
+            k.herkomst.textContent = isClassic(w) ? "The Styled look, " : "As Discord shows it, ";
             k.badge.hidden = !paskamer && !gewijzigdIn(w);
             k.badge.textContent = paskamer ? "Trying it on · not yours yet" : "Preview · not saved yet";
             tekenKaart(k.vak, data);

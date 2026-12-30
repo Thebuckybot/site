@@ -137,6 +137,11 @@ export function tekenLook(doel, { verander }) {
         ...kies.map((x) => tegel(x, kaart, cat, verander)));
     onderdelen.push(radios(groep));
     if (!kies.length) onderdelen.push(el("p", { class: "mp-klein" }, "There is nothing to pick here yet."));
+    // The bank card is not on +balance while the bank shows as plain text (the default).
+    if (cat === "bankkaart" && st.huidig("bank_modus") === "tekst") {
+        onderdelen.push(el("p", { class: "mp-noot", "data-bank-tekst": true }, "Your bank shows as plain text, so this card is not visible yet. "
+            + (st.S.inst ? "Pick Bank card above." : "Change it with +cardstyle.")));
+    }
 
     const keuze = st.alleItems().get(st.S.wijzig[kaart][cat] || "");
     if (keuze && st.statusVan(keuze.id) === "claimable") {

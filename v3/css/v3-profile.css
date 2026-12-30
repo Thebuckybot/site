@@ -4,6 +4,10 @@
 
 .v3 .mp { display: block; padding-top: var(--space-5); padding-bottom: var(--space-7); }
 .v3 .mp-met-balk .mp { padding-bottom: 16rem; }
+/* Keyboard focus never ends up behind the bar: scrolling to a control keeps clear of it, and the page has that room at its end
+   too, for the links in the footer. --mp-balk is the measured height of the bar (profile-cards.js). */
+html.v3:has(> body.mp-met-balk) { scroll-padding-bottom: calc(var(--mp-balk, 0px) + var(--space-5)); }
+.v3 .mp-met-balk .foot { padding-bottom: calc(var(--mp-balk, 0px) + var(--space-5)); }
 .v3 .mp-klein { font-size: var(--fs-small); color: var(--muted); }
 .v3 .profiel .ui-dialog > * + * { margin-top: var(--space-4); }
 

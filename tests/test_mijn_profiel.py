@@ -7,6 +7,8 @@ Vastgelegd:
   * kiezen verandert alleen het voorbeeld; Save changes bewaart per onderdeel; "Saved" alleen als alles lukte; weigeringen, 504,
     429, een verlopen sessie en een herstartende bot;
   * titel, achievements, statistieken, wat anderen zien, de bankweergave en de herinneringen;
+  * de Classic-stijl en "Plain text": de pagina zegt wat Discord dan niet toont, en net worth verbergen noemt +balance;
+  * met de balk onderaan komt de toetsenbordfocus er nooit achter;
   * VM: toestemming (16+) voor het eerste bewaren, instellingen bewaren (alleen wat veranderde), resetten, downloaden, wissen,
     met dezelfde routes, `?user_id=`, register en toestemmingstekst als de VM zelf;
   * 44 px, niet zijwaarts scrollen, licht en donker, geen CSP-melding, niets van buiten;
@@ -77,7 +79,7 @@ ITEMS = [
 KAARTEN_MAP = {"profiel": ["banner", "titelachtergrond"], "saldo": ["bankbanner"], "bank": ["bankkaart"]}
 
 STAAT = {
-    "versie": "x", "bank_modus": "plaat", "level": 7, "verborgen_bezit": [],
+    "versie": "x", "bank_modus": "plaat", "level": 7, "verborgen_bezit": [], "classic": {"profiel": False, "saldo": False},
     "per_kaart": {
         "profiel": {"gekozen": {}, "getoond": {"banner": "banner_standaard", "titelachtergrond": "titelachtergrond_standaard"}, "ongeldig": []},
         "saldo": {"gekozen": {}, "getoond": {}, "ongeldig": []},
@@ -869,6 +871,126 @@ def test_lukken_de_instellingen_niet_dan_werkt_de_kaart_gewoon(pagina):
     api.vast.clear()
     blok.get_by_role("button", name="Retry").click()
     expect(vak(pg, "inhoud").get_by_label("Title")).to_be_visible()
+
+
+# ---- herstel na de review (31-12-2026) --------------------------------------------
+CLASSIC_ZIN = "You use the Classic style, so Discord shows text only. Change it with +cardstyle."
+
+
+def _toast(pg):
+    return pg.locator("[data-toasts]")
+
+
+def test_bij_classic_zegt_het_voorbeeld_dat_discord_alleen_tekst_toont(pagina):
+    pg, _ = pagina(voor=lambda a: a.staat.update(classic={"profiel": False, "saldo": True}))
+    staat(pg, "open")
+    kaart_klaar(pg)
+    vb = pg.locator("[data-voorbeeld]")
+    zin = vb.locator("[data-vb-classic]")
+    expect(zin).to_be_hidden()
+    expect(vb).to_contain_text("As Discord shows it")
+    vb.locator("[data-weergave='saldo']").click()
+    expect(zin).to_be_visible()
+    expect(zin).to_have_text(CLASSIC_ZIN)
+    expect(vb).not_to_contain_text("As Discord shows it")     # het plaatje is dan niet wat Discord toont
+    vb.locator("[data-weergave='profiel']").click()
+    expect(zin).to_be_hidden()
+    expect(vb).to_contain_text("As Discord shows it")
+
+
+@pytest.mark.parametrize("classic,doe,melding", [
+    ({"profiel": True, "saldo": False}, "look", "Saved. You use the Classic style, so Discord shows text only."),
+    ({"profiel": False, "saldo": True}, "bankkaart", "Saved. You use the Classic style, so Discord shows text only."),
+    ({"profiel": True, "saldo": False}, "titel", "Saved. Your card in Discord is updated."),   # de titel staat ook als tekst
+    ({"profiel": False, "saldo": True}, "look", "Saved. Your card in Discord is updated."),    # Classic op de andere kaart
+], ids=["look", "bankkaart", "titel", "andere-kaart"])
+def test_na_bewaren_belooft_de_melding_bij_classic_niet_meer_dan_discord_toont(pagina, classic, doe, melding):
+    pg, _ = pagina(voor=lambda a: a.staat.update(classic=classic))
+    staat(pg, "open")
+    kaart_klaar(pg)
+    if doe == "look":
+        kies(pg, "banner_nacht")
+    elif doe == "bankkaart":
+        pg.locator("[data-voorbeeld] [data-weergave='saldo']").click()
+        kies(pg, "bankkaart_goud")
+    else:
+        vak(pg, "inhoud").get_by_label("Title").select_option("keeper")
+    bewaar(pg)
+    expect(balk(pg)).to_be_hidden()
+    expect(_toast(pg)).to_contain_text(melding)
+
+
+def test_een_bankkaart_bij_plain_text_zegt_dat_hij_niet_te_zien_is(pagina):
+    pg, _ = pagina(voor=lambda a: (a.staat.update(bank_modus="tekst"), a.inst.update(bank_modus="tekst")))
+    staat(pg, "open")
+    kaart_klaar(pg)
+    pg.locator("[data-voorbeeld] [data-weergave='saldo']").click()
+    zin = pg.locator("[data-look] [data-bank-tekst]")
+    expect(zin).to_have_text("Your bank shows as plain text, so this card is not visible yet. Pick Bank card above.")
+    kies(pg, "bankkaart_goud")
+    expect(zin).to_be_visible()
+    pg.locator("[data-look] [data-modus='plaat']").click()
+    expect(zin).to_have_count(0)
+    pg.locator("[data-look] [data-modus='tekst']").click()
+    expect(zin).to_be_visible()
+    pg.locator("[data-look] [data-cat='bankbanner']").click()        # alleen bij de bankkaart zelf
+    expect(zin).to_have_count(0)
+
+
+def test_zonder_instellingen_wijst_de_zin_niet_naar_een_keuze_die_er_niet_staat(pagina):
+    pg, _ = pagina(voor=lambda a: (a.staat.update(bank_modus="tekst"),
+                                   a.vast.update({INSTEL: fout("bot_unavailable", 503)})))
+    staat(pg, "open")
+    kaart_klaar(pg)
+    pg.locator("[data-voorbeeld] [data-weergave='saldo']").click()
+    expect(pg.locator("[data-look] [data-bank-tekst]")).to_have_text(
+        "Your bank shows as plain text, so this card is not visible yet. Change it with +cardstyle.")
+
+
+def test_net_worth_verbergen_noemt_ook_balance(pagina):
+    pg, _ = pagina()
+    staat(pg, "open")
+    kaart_klaar(pg)
+    rij = vak(pg, "inhoud").locator(".mp-schakel", has_text="Net worth")
+    expect(rij).to_contain_text("Still shown on +balance and the leaderboard")
+
+
+#: Het element met de focus en hoeveel pixels ervan onder de balk liggen; None als het er vrij van ligt (of in de balk zit).
+_BEDEKT = r"""() => {
+  const a = document.activeElement, balk = document.querySelector('[data-balk]');
+  if (!a || a === document.body || balk.hidden || balk.contains(a)) return null;
+  const r = a.getBoundingClientRect(), b = balk.getBoundingClientRect();
+  if (r.right <= b.left || r.left >= b.right || r.bottom <= b.top + 1 || r.top >= b.bottom) return null;
+  const naam = (a.textContent || a.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  return [a.tagName, naam, Math.round(Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top))];
+}"""
+
+
+@pytest.mark.parametrize("width,height", [(390, 844), (320, 568), (1440, 700)], ids=["390", "320", "1440"])
+def test_met_de_balk_komt_de_toetsenbordfocus_er_niet_achter(pagina, width, height):
+    pg, _ = pagina(width=width, height=height, voor=lambda a: a.bewaar_aan(**{"personalisation.accent": "moss"}))
+    staat(pg, "open")
+    kaart_klaar(pg)
+    for naam in ("inhoud", "herinneringen", "vm", "privacy"):
+        vak(pg, naam)
+    slot = pg.locator("[data-look] details.mp-slot")
+    if not slot.evaluate("e => e.open"):
+        slot.locator(":scope > summary").click()
+    kies(pg, "banner_nacht")
+    expect(balk(pg)).to_be_visible()
+    expect(vak(pg, "vm").get_by_role("button", name="Save VM settings")).to_be_visible()
+    pg.locator(".skip").focus()
+    bedekt, gezien = [], 0
+    for toets in ("Tab", "Shift+Tab"):               # heen tot voorbij de voet, en terug
+        for _ in range(250):
+            pg.keyboard.press(toets)
+            if pg.evaluate("document.activeElement === document.body || document.activeElement.matches('.skip')"):
+                break
+            gezien += 1
+            mis = pg.evaluate(_BEDEKT)
+            if mis:
+                bedekt.append([toets, *mis])
+    assert gezien > 60 and bedekt == [], bedekt
 
 
 # ---- de telefoon ----------------------------------------------------------------

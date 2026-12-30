@@ -42,6 +42,11 @@ export function maakKaarten({ features, speler, uitgelogd }) {
     const vakken = { look: $("[data-look]"), inhoud: $("[data-inhoud]"), herinneringen: $("[data-herinneringen]") };
     const balk = $("[data-balk]");
     const blad = $("[data-blad]");
+    /* Keyboard: while the bar is up, a focused control is scrolled to above it and the page gets that room at the end
+       (v3-profile.css). The height is measured, because the bar grows with its reasons and wraps on a phone. */
+    if ("ResizeObserver" in window) {
+        new ResizeObserver(() => document.documentElement.style.setProperty("--mp-balk", `${balk.offsetHeight}px`)).observe(balk);
+    }
     let bezig = false;
     let fouten = [];
     let notitie = "";
@@ -194,6 +199,7 @@ export function maakKaarten({ features, speler, uitgelogd }) {
         fouten = [];
         notitie = "";
         const metKaart = st.raaktKaart();
+        const looks = new Set();                        // the cards of which a look or the bank display was saved
         let gelukt = 0;
         let gestopt = false;
         tekenBalk();
@@ -207,6 +213,7 @@ export function maakKaarten({ features, speler, uitgelogd }) {
                     gestopt = Boolean(u.stop);
                     if (!u.ok) continue;
                     gelukt += 1;
+                    looks.add(kaart);
                     delete st.S.wijzig[kaart][cat];
                     if (u.data) {
                         if (u.data.per_kaart) st.S.staat.per_kaart[kaart] = u.data.per_kaart;
@@ -223,6 +230,7 @@ export function maakKaarten({ features, speler, uitgelogd }) {
                 gestopt = Boolean(u.stop);
                 if (!u.ok) continue;
                 gelukt += 1;
+                if (deel === "bank_modus") looks.add("bank");
                 delete st.S.delen[deel];
                 if (u.data) st.S.inst = u.data;
             }
@@ -237,7 +245,9 @@ export function maakKaarten({ features, speler, uitgelogd }) {
         }
         voorbeeld.plan(true);
         if (!fouten.length && !sessieVoorbij && !gestopt) {
-            toast(metKaart ? "Saved. Your card in Discord is updated." : "Saved.");
+            // Classic shows titles and achievements as text, but no looks: do not promise a changed card then.
+            if ([...looks].some(st.isClassic)) toast("Saved. You use the Classic style, so Discord shows text only.");
+            else toast(metKaart ? "Saved. Your card in Discord is updated." : "Saved.");
             if (blad.open) blad.close();
         }
     }
