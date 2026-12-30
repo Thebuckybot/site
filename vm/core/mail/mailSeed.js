@@ -32,20 +32,20 @@ export function buildSeed(operatorAddress) {
                 "Operator,\n\n" +
                 "An intrusion attempt was detected and blocked by your active firewall.\n\n" +
                 "Threat Level:  High\n" +
-                "Source IP:  195.22.134.76\n" +
+                "Source IP:  203.0.113.76\n" +
                 "Action Taken:  Connection Blocked\n" +
                 "Firewall:  Firewall III\n" +
                 "Timestamp:  2025-05-23 13:31:02\n\n" +
                 "No further action is required.\n\n" +
                 "Stay secure,\n" +
-                "– Bucky Security System",
+                "Bucky Security System",
             attachments: [{
                 filename: "firewall_log_20250523_133102.txt", mime: "text/plain",
                 content:
-                    "[2025-05-23 13:31:02] BLOCK src=195.22.134.76 dst=10.0.0.4 proto=TCP dport=22 flags=SYN\n" +
+                    "[2025-05-23 13:31:02] BLOCK src=203.0.113.76 dst=10.0.0.4 proto=TCP dport=22 flags=SYN\n" +
                     "[2025-05-23 13:31:02] RULE firewall-iii/deny-bruteforce matched (threshold 12/min)\n" +
-                    "[2025-05-23 13:31:03] BLOCK src=195.22.134.76 dst=10.0.0.4 proto=TCP dport=22 flags=SYN\n" +
-                    "[2025-05-23 13:31:04] GEOIP src=195.22.134.76 cc=?? asn=AS-UNKNOWN\n" +
+                    "[2025-05-23 13:31:03] BLOCK src=203.0.113.76 dst=10.0.0.4 proto=TCP dport=22 flags=SYN\n" +
+                    "[2025-05-23 13:31:04] GEOIP src=203.0.113.76 cc=?? asn=AS-UNKNOWN\n" +
                     "[2025-05-23 13:31:05] SUMMARY blocked=37 window=60s action=connection-dropped\n"
             }]
         },
@@ -72,7 +72,7 @@ export function buildSeed(operatorAddress) {
                 "Here is your weekly briefing. Stay sharp.\n\n" +
                 "1. Corporate target HELIX-DYNAMICS rotated their VPN certs early.\n" +
                 "2. The Financial District contract board is unusually active.\n" +
-                "3. Three new operators flagged on the watchlist - see attachment.\n\n" +
+                "3. Three new operators flagged on the watchlist, see attachment.\n\n" +
                 "Burn after reading.",
             attachments: [{
                 filename: "weekly_briefing.txt", mime: "text/plain",
@@ -84,7 +84,7 @@ export function buildSeed(operatorAddress) {
             subject: "New Contract Opportunity", priority: "normal",
             source: "authored", read: false, ago: 210 * MIN, to,
             body:
-                "Data Recovery – Financial District\n\n" +
+                "Data Recovery: Financial District\n\n" +
                 "A client needs a corrupted ledger archive recovered from a decommissioned\n" +
                 "node. Discretion required.\n\n" +
                 "Payout:   4,500 cr\n" +
@@ -104,7 +104,7 @@ export function buildSeed(operatorAddress) {
                 "Scheduled maintenance will occur at 02:00 node-local time.\n\n" +
                 "Expect a brief interruption to BuckyNet and the leak index. Open sessions\n" +
                 "will be preserved. No action is required.\n\n" +
-                "– Bucky OS"
+                "Bucky OS"
         },
 
         // ----- Yesterday --------------------------------------------------------
@@ -136,7 +136,7 @@ export function buildSeed(operatorAddress) {
             from: "intel@shadownet.mail", display: "ShadowNet",
             subject: "Leak: City Infrastructure", priority: "normal",
             source: "authored", read: true, ago: 28 * HOUR, to,
-            body: "Attached is what you asked for. Handle carefully - this one is hot.",
+            body: "Attached is what you asked for. Handle with care, this one is hot.",
             attachments: [{
                 filename: "city_infrastructure.csv", mime: "text/csv",
                 content: "node,district,status,exposed\nwater-04,industrial,online,yes\ngrid-11,financial,degraded,yes\ntransit-02,central,offline,no\n"

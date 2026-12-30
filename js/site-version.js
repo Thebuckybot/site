@@ -3,8 +3,9 @@
  * sinds 13-10-2026).
  * ADR: docs/adr/0011-twee-voorpaginas-gekozen-door-de-config-en-een-router-in-de-head.md
  *
- * buckybot.app heeft twee versies naast elkaar: v1 (de huidige) en v2 ("Clean &
- * Epic", in v2/). Welke het publiek krijgt, zet de eigenaar met `+ownerconfig` in
+ * buckybot.app heeft drie versies naast elkaar: v1 (de eerste), v2 ("Clean &
+ * Epic", in v2/) en v3 ("Bold Editorial", in v3/: alleen de voorpagina en "Choose
+ * a server"). Welke het publiek krijgt, zet de eigenaar met `+ownerconfig` in
  * site_features.json (`site.version`, tot 13-10-2026 `homepage.version`); de
  * backend geeft die stand mee in /api/site/features. Omzetten is dus geen deploy.
  *
@@ -34,7 +35,7 @@
  * scripts uit eigen bestanden toe (bucky1.0/tests/test_site_csp.py).
  *
  * DE VOLGORDE VAN BESLISSEN
- *   1. `?site=v1` of `?site=v2` in de adresbalk: een preview, alleen voor dit
+ *   1. `?site=v1`, `?site=v2` of `?site=v3` in de adresbalk: een preview, alleen voor dit
  *      tabblad (sessionStorage). Het publiek merkt er niets van. `?site=live`
  *      haalt de preview weer weg.
  *   2. De keuze uit de browser (localStorage), als die jonger is dan tien
@@ -112,7 +113,7 @@
      * Het besluit, zonder bijwerkingen, zodat het los te testen is.
      *   invoer: { query, preview, cache, nu }
      *   uit:    { versie, bron, ophalen: "nee" | "achtergrond" | "wachten",
-     *             preview: undefined (laten) | "" (wissen) | "v1"/"v2" (zetten) }
+     *             preview: undefined (laten) | "" (wissen) | een versie (zetten) }
      */
     function kies(invoer) {
         var query = typeof invoer.query === "string" ? invoer.query.toLowerCase() : null;
@@ -140,9 +141,9 @@
      * De scheidsrechter voor een bezoek zonder verse keuze, zonder bijwerkingen.
      *   staat:       { oud, bestand, apiFout, bestandFout }
      *   gebeurtenis: { soort: "api"|"apiFout"|"bestand"|"bestandFout"|"genade"|"deadline", v }
-     *   uit:         { staat, besluit: "v1"|"v2"|null, genade: true = start de genadeklok }
+     *   uit:         { staat, besluit: een versie of null, genade: true = start de genadeklok }
      * De backend is de baas; het eigen bestand de snelle tweede; de oude keuze en
-     * v1 zijn het vangnet.
+     * v1 zijn het vangnet. Wat een pagina met v3 doet, beslist `ga` verderop.
      */
     function scheids(staat, g) {
         var s = { oud: geldig(staat && staat.oud), bestand: geldig(staat && staat.bestand),
@@ -169,7 +170,7 @@
         return uit(null);
     }
 
-    /** Vraagt de stand op. Geeft "v1"/"v2", of gooit bij een netwerk- of HTTP-fout. */
+    /** Vraagt de stand op. Geeft een versie, of gooit bij een netwerk- of HTTP-fout. */
     function haal() {
         // `?switch=1` doet niets aan het antwoord; het maakt dit verzoek
         // herkenbaar naast dat van js/features.js (in de tests en in een log).
@@ -187,7 +188,7 @@
             });
     }
 
-    /** Het eigen bestand: /site-version.json, naast js/. Geeft "v1"/"v2" of gooit. */
+    /** Het eigen bestand: /site-version.json, naast js/. Geeft een versie of gooit. */
     function haalBestand() {
         // `no-cache` = altijd even navragen (een 304 kost een rondje over een
         // verbinding die al open staat), zodat een deploy meteen telt.
@@ -214,7 +215,7 @@
         v2: (script && script.getAttribute("data-v2")) || "v2/",
         v3: (script && script.getAttribute("data-v3")) || "v3/"
     };
-    // v3 (Bold Editorial, fase 1: alleen de voorpagina, v3/). Een pagina zonder v3
+    // v3 (Bold Editorial: de voorpagina en "Choose a server", in v3/). Een pagina zonder v3
     // (data-page="v3" of een data-v3) laat v3 voor wat het is en gedraagt zich als
     // v2: zo blijft elke andere pagina precies wat hij was, ook als v3 live gaat.
     var kentV3 = pagina === "v3" || !!(script && script.hasAttribute("data-v3"));

@@ -13,8 +13,8 @@
  * route through the shared FileSystemService, and save() auto-creates any
  * missing parent directories.
  */
-import { mod, def, raise } from "./kit.js";
-import { parseData } from "../../pseudoPython.js";
+import { mod, def, raise, jsonText } from "./kit.js";
+import { checkText, parseData } from "../../pseudoPython.js";
 
 export function createJsonModule(ctx) {
     const fs = ctx.filesystem;
@@ -31,8 +31,9 @@ export function createJsonModule(ctx) {
 
     function stringify(value, indent) {
         try {
-            return JSON.stringify(value, null, indent || 0);
+            return jsonText(value, indent);
         } catch (e) {
+            if (e.buckyType) throw e;
             raise("ValueError", `cannot serialise value to JSON: ${e.message}`);
         }
     }
@@ -47,6 +48,7 @@ export function createJsonModule(ctx) {
     function save(path, value, indent) {
         ctx.caps.require("filesystem", "json.save");
         const text = stringify(value, indent == null ? 2 : indent);
+        checkText(text.length);
         const target = resolve(path);
         const info = fs.parentOf(target);
         if (info.parentPath && info.parentPath !== "/" && !fs.exists(info.parentPath)) {

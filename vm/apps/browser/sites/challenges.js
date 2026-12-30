@@ -32,6 +32,7 @@
  */
 import { escapeHtml, link, chip, sitePage, crossRefs } from "./kit.js";
 import { gatewayClient } from "../../../core/gatewayClient.js";
+import { writeHtml } from "../../../core/htmlSink.js";
 
 const SITE = "bucky";
 const SITE_URL = "bucky://bucky/challenges";
@@ -62,7 +63,7 @@ function range(span) {
     if (!span) return "";
     const lo = Number(span.min) || 0;
     const hi = Number(span.max) || lo;
-    return lo === hi ? num(lo) : `${num(lo)}–${num(hi)}`;
+    return lo === hi ? num(lo) : `${num(lo)} to ${num(hi)}`;
 }
 
 /** The noun behind a number - mirrors `unit_suffix` on the Discord card. */
@@ -97,7 +98,8 @@ function rewardRangeText(reward) {
 
 function closesText(iso) {
     if (!iso) return "";
-    const end = Date.parse(iso);
+    // Zonder zone erachter is het UTC; JavaScript leest het anders als lokale tijd.
+    const end = Date.parse(/(Z|[+-]\d\d:?\d\d)$/i.test(iso) ? iso : `${iso}Z`);
     if (Number.isNaN(end)) return "";
     const left = end - Date.now();
     if (left <= 0) return "closing";
@@ -279,8 +281,8 @@ function renderRules() {
         <div class="vm-chal-rules-grid">
             <div class="vm-chal-rule"><strong>Three timescales.</strong> A daily, a weekly and a monthly, always running. A weekly asks ${x("weekly", "target_multiplier")} the daily's target and pays ${x("weekly", "reward_multiplier")}; a monthly asks ${x("monthly", "target_multiplier")} and pays ${x("monthly", "reward_multiplier")}. The premium is on sticking with it.</div>
             <div class="vm-chal-rule"><strong>All or nothing.</strong> A challenge pays when every line on it is full, at the moment it closes. Finishing early does not pay early; it means you are in. Nothing is paid per objective.</div>
-            <div class="vm-chal-rule"><strong>The one-minute rule.</strong> An objective that counts <em>activity</em> - any command - is ${escapeHtml(cooldown)}: ten commands inside a minute are one point. Objectives on a real action (a shift, a solved word, a bout, a sweep) count every time, because the action has its own cooldown.</div>
-            <div class="vm-chal-rule"><strong>Where it is scored.</strong> In Discord, on the action itself. The card under <code>work</code>, <code>deposit</code>, <code>scan</code> and the word games tells you what it counted for - and says so when it did not. <code>org challenges</code> shows the same board as this page.</div>
+            <div class="vm-chal-rule"><strong>The one-minute rule.</strong> An objective that counts <em>activity</em> (any command) is ${escapeHtml(cooldown)}: ten commands inside a minute are one point. Objectives on a real action (a shift, a solved word, a bout, a sweep) count every time, because the action has its own cooldown.</div>
+            <div class="vm-chal-rule"><strong>Where it is scored.</strong> In Discord, on the action itself. The card under <code>work</code>, <code>deposit</code>, <code>scan</code> and the word games tells you what it counted for, and says so when it did not. <code>org challenges</code> shows the same board as this page.</div>
             <div class="vm-chal-rule"><strong>Fair play.</strong> Rob and hack objectives never count against your own faction. Small amounts do not count for a haul. Saving counts only what is new: withdraw and redeposit adds nothing.</div>
         </div>
     </section>`;
@@ -340,7 +342,7 @@ function renderCoding() {
             <span class="vm-chal-kicker">${escapeHtml(t.date || "")} · ${escapeHtml(t.family || "")}</span>
             <h3 class="vm-chal-title">${escapeHtml(t.title || "Today's task")}</h3>
             <p class="vm-chal-statement">${escapeHtml(t.statement || "")}</p>
-            <p class="vm-chal-small">Paste the data into the editor or the terminal, write the few lines, and enter the number it prints. The server checks the number, not your code - solve it any way you like.</p>
+            <p class="vm-chal-small">Paste the data into the editor or the terminal, write the few lines, and enter the number it prints. The server checks the number, not your code: solve it any way you like.</p>
             <pre class="vm-chal-pre" data-chal="data">${escapeHtml(dataLines)}</pre>
             <details class="vm-chal-details">
                 <summary>Show a starting point</summary>
@@ -391,7 +393,7 @@ function renderPage() {
                 { url: "bucky://docs", label: "Coding reference", note: "the VM's language" },
             ])}
         </div>`;
-    return { title: "Bucky - Challenges", html: `<div class="vm-bucky-site">${body}</div>` };
+    return { title: "Bucky challenges", html: `<div class="vm-bucky-site">${body}</div>` };
 }
 
 // ---------------------------------------------------------------------------
@@ -480,7 +482,7 @@ function repaintCoding(host) {
     const scope = host || (typeof document !== "undefined" && document.querySelector('[data-inpage="challenges"]'));
     if (!scope) return;
     const el = scope.querySelector('[data-chal="coding"]');
-    if (el) el.innerHTML = renderCoding();
+    if (el) writeHtml(el, renderCoding());
 }
 
 const controller = {
@@ -503,10 +505,12 @@ async function submit(answer, host) {
     try { res = await gatewayClient.submitCodingAnswer(answer); }
     catch (_e) { res = { ok: false, status: 0, data: null }; }
     c.busy = false;
-    if (res && res.data && typeof res.data === "object") {
-        // The envelope the backend sends back is the fresh state; the verdict
-        // rides on `correct` / `error`.
-        const { correct, error, reward_result, ...state } = res.data;
+    const reply = res && (res.data || res.reply);
+    if (reply && typeof reply === "object" && res.status !== 401) {
+        // The envelope the backend sends back is the fresh state, also when it
+        // refuses (already solved, no attempts left); the verdict rides on
+        // `correct` / `error`.
+        const { correct, error, reward_result, ...state } = reply;
         c.last = { correct, error, reward_result, attempts_left: state.attempts_left };
         if (state.task) c.data = state;
         c.fetchedAt = Date.now();
@@ -533,11 +537,11 @@ export function registerChallengesSite(registry) {
         id: "bucky-challenges",
         url: SITE_URL,
         site: SITE,
-        title: "Bucky - Challenges",
+        title: "Bucky challenges",
         type: "page",
         keywords: ["challenge", "challenges", "daily", "weekly", "monthly", "reward",
                    "shards", "rep", "code", "coding", "puzzle", "task", "objective"],
-        description: "What is open, how far you are, what is coming, what it pays - and the day's code challenge.",
+        description: "What is open, how far you are, what is coming, what it pays, and the day's code challenge.",
         tags: ["bucky", "challenges", "official"],
         render: () => renderPage(),
     });

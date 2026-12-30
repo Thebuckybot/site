@@ -12,6 +12,11 @@
  * Languages: python, json, javascript, markdown, log. Unknown types fall back
  * to plain escaped text. Regex tokenizing is intentionally approximate — it
  * is a readability aid, not a parser, and stays O(n) over the source.
+ *
+ * Staying O(n) is why a string or comment that never closes still counts as one,
+ * up to the end of its line or of the file. Insisting on the closing quote made
+ * every opening one read the whole rest for nothing, and a file made of opening
+ * quotes (a file can come from another player) took seconds per keystroke.
  */
 import { escapeHtml } from "./util.js";
 
@@ -35,9 +40,9 @@ const JS_KEYWORDS = new Set([
 ]);
 const JS_CONSTANTS = new Set(["true", "false", "null", "undefined", "NaN", "Infinity"]);
 
-const PY_RE = /(?<comment>#[^\n]*)|(?<string>"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|(?<number>\b\d[\d_]*\.?\d*\b)|(?<word>[A-Za-z_]\w*)/g;
-const JS_RE = /(?<comment>\/\/[^\n]*|\/\*[\s\S]*?\*\/)|(?<string>"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)|(?<number>\b\d[\d_.]*\b)|(?<word>[A-Za-z_$][\w$]*)/g;
-const JSON_RE = /(?<string>"(?:[^"\\]|\\.)*")|(?<number>-?\b\d[\d.eE+-]*\b)|(?<literal>\b(?:true|false|null)\b)|(?<punct>[{}\[\],:])/g;
+const PY_RE = /(?<comment>#[^\n]*)|(?<string>"""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|"(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?)|(?<number>\b\d[\d_]*\.?\d*\b)|(?<word>[A-Za-z_]\w*)/g;
+const JS_RE = /(?<comment>\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|(?<string>"(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?|`(?:[^`\\]|\\[\s\S])*`?)|(?<number>\b\d[\d_.]*\b)|(?<word>[A-Za-z_$][\w$]*)/g;
+const JSON_RE = /(?<string>"(?:[^"\\\n]|\\.)*"?)|(?<number>-?\b\d[\d.eE+-]*\b)|(?<literal>\b(?:true|false|null)\b)|(?<punct>[{}\[\],:])/g;
 
 /** Walk regex matches, escaping gaps and wrapping classified tokens. */
 function scan(code, regex, classify) {
@@ -113,7 +118,7 @@ function highlightMarkdown(code) {
         out = out.replace(/^(\s*)([-*+]|\d+\.)(\s)/, '$1<span class="tok-md-marker">$2</span>$3');
         out = out.replace(/`[^`]+`/g, (m) => `<span class="tok-md-code">${m}</span>`);
         out = out.replace(/\*\*[^*]+\*\*/g, (m) => `<span class="tok-md-strong">${m}</span>`);
-        out = out.replace(/\[[^\]]+\]\([^)\s]+\)/g, (m) => `<span class="tok-md-link">${m}</span>`);
+        out = out.replace(/\[[^\[\]]+\]\([^()\s]+\)/g, (m) => `<span class="tok-md-link">${m}</span>`);
         return out;
     }).join("\n");
 }

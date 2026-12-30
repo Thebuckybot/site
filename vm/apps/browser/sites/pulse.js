@@ -50,7 +50,7 @@ function renderHome() {
     const body = `
         <div class="vm-wiki-body">
             <p class="vm-wiki-intro">
-                PulseNet is the Grid's heartbeat - the live combined feed of incidents,
+                PulseNet is the Grid's heartbeat: the live combined feed of incidents,
                 credential leaks, news and rankings. Everything here is real-time and
                 drawn from the same backend the VM consumes elsewhere.
             </p>
@@ -161,17 +161,17 @@ function renderTopOfBoards() {
 function renderStatus() {
     if (state.status === "live") {
         return `<div class="vm-dev-feedstatus is-live">
-            <span class="vm-dev-feeddot"></span>PulseNet online - incidents, leaks, news and rankings refreshing in the background.
+            <span class="vm-dev-feeddot"></span>PulseNet online: incidents, leaks, news and rankings refreshing in the background.
         </div>`;
     }
     if (state.status === "partial") {
         return `<div class="vm-dev-feedstatus is-idle">
-            <span class="vm-dev-feeddot"></span>PulseNet partial - some channels are still warming up.
+            <span class="vm-dev-feeddot"></span>PulseNet partial: some channels are still warming up.
         </div>`;
     }
     if (state.status === "offline") {
         return `<div class="vm-dev-feedstatus is-offline">
-            <span class="vm-dev-feeddot"></span>PulseNet offline - backend unreachable.
+            <span class="vm-dev-feeddot"></span>PulseNet offline: backend unreachable.
         </div>`;
     }
     return `<div class="vm-dev-feedstatus is-loading">
@@ -288,7 +288,7 @@ export function registerPulseSite(registry) {
         type: "home",
         keywords: ["pulse", "pulsenet", "grid", "live", "feed", "dashboard",
                    "incidents", "leaks", "news", "rankings", "world", "state"],
-        description: "The Grid's combined live state - incidents, leaks, news and the top of every leaderboard.",
+        description: "The Grid's combined live state: incidents, leaks, news and the top of every leaderboard.",
         tags: ["pulse", "live", "dashboard"],
         render: () => renderHome(),
     });

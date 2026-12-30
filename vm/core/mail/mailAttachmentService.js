@@ -50,7 +50,7 @@ export function createMailAttachmentService(storage, filesystem) {
             if (made && made.ok === false) return { ok: false, error: made.error };
         }
 
-        const safeName = sanitizeName(att.filename, attachmentId);
+        const safeName = safeFilename(att.filename, attachmentId);
         const path = `${dir}/${safeName}`;
         const result = filesystem.write(path, att.content, {
             create: true,
@@ -90,7 +90,7 @@ export function createMailAttachmentService(storage, filesystem) {
  */
 const MAX_FILENAME = 200;
 
-function sanitizeName(name, id) {
+export function safeFilename(name, id) {
     const cleaned = String(name || "")
         .replace(/[\\/]+/g, "_")
         .replace(/[<>"'&]/g, "")
@@ -98,6 +98,8 @@ function sanitizeName(name, id) {
         .replace(/[\u0000-\u001f\u007f]/g, "")
         .trim()
         .slice(0, MAX_FILENAME)
-        .trim();
+        .trim()
+        // Only dots is a folder ("." and ".."), not a name.
+        .replace(/^\.+$/, "");
     return cleaned || `attachment_${id}.txt`;
 }

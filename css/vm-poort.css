@@ -1,0 +1,10 @@
+/* vm.html zolang de vlag niet aan staat: een lege pagina met een melding, in licht en donker. De schil laadt vm/styles/os.css. */
+html { background: #F6F1F1; color: #2B2527; font: 16px/1.5 system-ui, sans-serif; }
+html[data-thema="donker"] { background: #0C090A; color: #E8DFE1; color-scheme: dark; }
+body { margin: 0; }
+.vm-gate { max-width: 32rem; margin: 0 auto; padding: 20vh 24px 24px; }
+.vm-gate[hidden] { display: none; }
+.vm-gate h1 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; }
+.vm-gate p { margin: 0; }
+.vm-gate a { display: inline-block; padding: 10px 0; color: inherit; }
+.vm-gate a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

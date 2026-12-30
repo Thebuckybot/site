@@ -154,7 +154,7 @@ export const MODULE_CAPABILITY = {
 
 /** Capability for a module name, or null when the module needs none. */
 export function moduleCapability(moduleName) {
-    return MODULE_CAPABILITY[moduleName] || null;
+    return Object.hasOwn(MODULE_CAPABILITY, moduleName) ? MODULE_CAPABILITY[moduleName] : null; // the name comes from an import in a script
 }
 
 /**
@@ -221,7 +221,7 @@ export function scanImportedModules(source) {
         m = line.match(/^import\s+(.+)$/);
         if (m) {
             m[1].split(",").forEach((part) => {
-                const mod = part.trim().split(/\s+as\s+/)[0].trim();
+                const mod = part.split(/\sas\s/)[0].trim();
                 if (/^[A-Za-z_][\w.]*$/.test(mod)) names.add(mod);
             });
         }

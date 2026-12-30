@@ -11,11 +11,12 @@ import { API_URL } from "./config.js";
 
 const FETCH_DEADLINE_MS = 8000;
 
+/** De klok loopt door tot het hele antwoord gelezen is, niet tot de kop binnen is. */
 function fetchMetDeadline(url, opts = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_DEADLINE_MS);
   return fetch(url, { ...opts, signal: controller.signal })
-    .finally(() => clearTimeout(timer));
+    .catch((err) => { clearTimeout(timer); throw err; });
 }
 
 function clearUserData() {
@@ -72,9 +73,9 @@ function loginUrl(terug) {
   return terug ? `${API_URL}/login?redirect=${encodeURIComponent(terug)}` : `${API_URL}/login`;
 }
 
-/** Uitloggen bij de server en de cache wissen. `true` als de server het bevestigde. */
+/** Uitloggen bij de server en de cache wissen. `true` als de server het bevestigde; gooit zonder antwoord. */
 async function uitloggen() {
-  const res = await fetch(`${API_URL}/logout`, {
+  const res = await fetchMetDeadline(`${API_URL}/logout`, {
     method: "POST",
     credentials: "include",
     headers: {

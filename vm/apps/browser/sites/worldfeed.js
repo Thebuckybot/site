@@ -45,7 +45,7 @@
  * Each `createWorldFeedSite(...)` call is an INDEPENDENT instance with its
  * own private state — calling it twice gives two unrelated sites.
  */
-import { escapeHtml, link, chip, sitePage, crossRefs } from "./kit.js";
+import { escapeHtml, link, chip, sitePage, crossRefs, hydrated } from "./kit.js";
 import { renderMarkdown } from "../../../core/markdown.js";
 import { gatewayClient } from "../../../core/gatewayClient.js";
 
@@ -192,17 +192,17 @@ export function createWorldFeedSite(config) {
         const status = feedState.status;
         if (status === "live") {
             return `<div class="vm-dev-feedstatus is-live">
-                <span class="vm-dev-feeddot"></span>Live feed online - ${feedState.items.length} item(s) served by the backend.
+                <span class="vm-dev-feeddot"></span>Live feed online: ${feedState.items.length} item(s) served by the backend.
             </div>`;
         }
         if (status === "empty") {
             return `<div class="vm-dev-feedstatus is-idle">
-                <span class="vm-dev-feeddot"></span>Live feed online - nothing published yet. Showing the bundled briefing.
+                <span class="vm-dev-feeddot"></span>Live feed online, nothing published yet. Showing the bundled briefing.
             </div>`;
         }
         if (status === "offline") {
             return `<div class="vm-dev-feedstatus is-offline">
-                <span class="vm-dev-feeddot"></span>Live feed offline - showing the bundled briefing.
+                <span class="vm-dev-feeddot"></span>Live feed offline. Showing the bundled briefing.
             </div>`;
         }
         return `<div class="vm-dev-feedstatus is-loading">
@@ -336,6 +336,12 @@ export function createWorldFeedSite(config) {
 
     async function refresh() {
         if (fetchInFlight) return;
+        await fetchAndApply();
+        // Every outcome counts, a failure too: without this an open page stays on "Connecting to the live feed…".
+        hydrated(SITE);
+    }
+
+    async function fetchAndApply() {
         fetchInFlight = true;
         const firstLoad = feedState.fetchedAt === 0;
         if (firstLoad) feedState.status = "loading";

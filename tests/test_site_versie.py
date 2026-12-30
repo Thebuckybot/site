@@ -656,6 +656,46 @@ def test_een_gedeelde_pagina_zonder_data_v3_doet_onder_v3_wat_hij_onder_v2_deed(
     assert o.page.get_attribute("html", "data-site-versie") == "v2"
 
 
+def _vm_open(versie):
+    return {"features": {"wordle": True, "vm_pagina": True}, "site": {"version": versie}}
+
+
+def _ingelogd(o, antwoord):
+    """Een ingelogde bezoeker. js/vm-vlag.js vraagt de vlaggen met `credentials: "include"`, en dan weigert de browser
+    `Access-Control-Allow-Origin: *`: de twee verzoeken krijgen hier dus de echte CORS-vorm van de backend."""
+    kop = {"access-control-allow-origin": o.server, "access-control-allow-credentials": "true"}
+    o.page.route(f"{API}/api/me", lambda r: r.fulfill(
+        status=200, content_type="application/json", body='{"logged_in": true, "user": {"id": "1", "username": "x"}}', headers=kop))
+    o.page.route(f"{API}/api/site/features", lambda r: r.fulfill(
+        status=200, content_type="application/json", body=json.dumps(antwoord), headers=kop))
+
+
+@pytest.mark.parametrize("versie, start, pad", [("v3", "/", "/v3/"), ("v2", "/", "/v2/")])
+def test_de_deur_naar_de_vm_is_vanaf_de_voorpagina_te_vinden(opstelling, versie, start, pad):
+    """Met vm_pagina aan: vanaf de voorpagina (v3 en v2) via "Arcade" in het menu naar de deur "Open the VM on its own page"."""
+    o = opstelling(_vm_open(versie))
+    _ingelogd(o, _vm_open(versie))
+    o.open(start)
+    assert o.pad == pad
+    link = o.page.locator("#nav-menu a[href$='arcade.html']").first
+    link.wait_for(state="visible", timeout=6000)
+    link.click()
+    deur = o.page.locator("[data-vm-ingang]")
+    deur.wait_for(state="visible", timeout=8000)
+    assert o.pad == "/arcade.html"
+    assert deur.locator("a").get_attribute("href") == "vm.html"
+
+
+@pytest.mark.parametrize("versie", ["v3", "v2"])
+def test_de_deur_naar_de_vm_blijft_dicht_met_de_vlag_uit(opstelling, versie):
+    """Dezelfde arcade met vm_pagina uit: de deur blijft verborgen (ook onder v3)."""
+    o = opstelling(stand(versie))
+    _ingelogd(o, stand(versie))
+    o.open("/arcade.html")
+    o.page.wait_for_timeout(800)
+    assert o.page.locator("[data-vm-ingang]").is_hidden()
+
+
 def test_de_login_poort_van_een_gedeelde_pagina_met_v3_blijft_onder_v2(opstelling):
     o = _gedeeld(opstelling, stand("v2"), 'data-page="beide" data-v3="v3/" data-gate="login"')
     gezien = []
