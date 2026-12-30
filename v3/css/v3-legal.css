@@ -1,0 +1,58 @@
+/* =========================================================================
+   v3 legal pages (privacy, tos, cookie, rules) and contact. The text is that of v2 (tests/test_v2_legal.py);
+   this is only the look: the v3 page head, a table of contents and readable prose, the tables stacked on a phone,
+   the contact cards in two columns. Colours only from the tokens of v3-basis.css.
+   ========================================================================= */
+
+.v3 .legal-hero { padding: var(--space-6) 0 var(--space-6); }
+.v3 .legal-hero .ui-page { gap: var(--space-2); }
+.v3 .legal-hero .ui-display { margin: 0; font-size: clamp(2.25rem, 1rem + 5vw, 4rem); overflow-wrap: anywhere; }
+.v3 .legal-hero .ui-pagehead-wave { -webkit-mask-image: linear-gradient(to bottom, black 55%, transparent); mask-image: linear-gradient(to bottom, black 55%, transparent); }
+
+.v3 .legal-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); align-items: start; padding-top: var(--space-5); padding-bottom: var(--space-8); }
+
+/* ---- table of contents --------------------------------------------------------- */
+.v3 .legal-toc { display: flex; flex-wrap: wrap; column-gap: var(--space-4); padding: var(--space-4) var(--space-5); border: 1px solid var(--line-soft); border-radius: var(--radius-card); background: var(--surface); }
+.v3 .legal-toc .ui-eyebrow { flex-basis: 100%; color: var(--muted); }
+.v3 .legal-toc a { color: var(--ink); font-size: var(--fs-small); font-weight: var(--fw-semi); text-decoration: none; }
+.v3 .legal-toc a:hover { color: var(--accent-text); text-decoration: underline; }
+
+/* ---- the text --------------------------------------------------------------------- */
+.v3 .legal-content { min-width: 0; font-size: 1.0625rem; line-height: 1.7; overflow-wrap: break-word; }
+.v3 .legal-content > * + * { margin-top: var(--space-4); }
+.v3 .legal-content h2 { margin-top: var(--space-7); font-size: var(--fs-h2); font-weight: var(--fw-bold); line-height: 1.3; letter-spacing: -.01em; color: var(--ink); scroll-margin-top: var(--space-5); }
+.v3 .legal-content h2:first-child { margin-top: 0; }
+.v3 .legal-content h3 { margin-top: var(--space-5); font-size: var(--fs-body); font-weight: var(--fw-bold); color: var(--ink); }
+.v3 .legal-content ul { list-style: disc; padding-left: var(--space-5); }
+.v3 .legal-content li + li { margin-top: var(--space-2); }
+.v3 .legal-content li::marker { color: var(--accent-text); }
+.v3 .legal-content strong { font-weight: var(--fw-semi); color: var(--ink); }
+.v3 .legal-content a:not(.btn) { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
+.v3 .legal-content a:not(.btn):hover { text-decoration-thickness: 2px; }
+.v3 .legal-content code { font-family: var(--mono); font-size: .9em; padding: 1px 6px; border-radius: 6px; background: var(--surface-2); color: var(--ink); overflow-wrap: anywhere; }
+.v3 .legal-card { padding: var(--space-4) var(--space-5); border: 1px solid var(--line-soft); border-left: 3px solid var(--accent); border-radius: var(--radius-s); background: var(--surface); }
+
+/* ---- tables (stacked under 640 px by .ui-table, each cell named by its column) ----------- */
+.v3 .legal-table { line-height: 1.55; border: 1px solid var(--line-soft); }
+.v3 .legal-table code { white-space: normal; }
+
+/* ---- contact ---------------------------------------------------------------------- */
+.v3 .legal-content-wide { max-width: 940px; width: 100%; margin: 0 auto; }
+.v3 .contact-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.v3 .contact-card { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); padding: var(--space-5); }
+.v3 .contact-card .ic { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--radius-m); background: var(--surface-2); color: var(--ink); }
+.v3 .contact-card .ic svg { width: 24px; height: 24px; }
+.v3 .contact-card h3 { margin: 0; font-size: var(--fs-h3); line-height: 1.3; }
+.v3 .contact-card p { color: var(--muted); font-size: var(--fs-body); line-height: 1.6; }
+.v3 .contact-card .btn { margin-top: auto; }
+
+@media (min-width: 861px) {
+  .v3 .legal-body:not(.legal-body-single) { grid-template-columns: 240px minmax(0, 1fr); gap: var(--space-8); }
+  .v3 .legal-toc { position: sticky; top: var(--space-4); flex-direction: column; flex-wrap: nowrap; padding: var(--space-4) var(--space-4) var(--space-3); }
+  .v3 .legal-toc .ui-eyebrow { flex-basis: auto; }
+}
+@media (max-width: 639px) {
+  .v3 .contact-grid { grid-template-columns: minmax(0, 1fr); }
+  .v3 .contact-card .btn { width: 100%; justify-content: center; white-space: normal; text-align: center; }
+  .v3 .legal-table td { display: block; }
+}

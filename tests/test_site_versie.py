@@ -258,8 +258,22 @@ def test_config_op_v3_toont_de_v3_voorpagina(opstelling):
 
 
 def test_een_pagina_zonder_v3_gedraagt_zich_als_v2_als_de_config_v3_is(opstelling):
-    """De v1-privacypagina heeft geen v3: onder config v3 gaat hij naar v2, niet naar een kapotte v3-URL."""
-    o = opstelling(stand("v3")).open("/privacy.html")
+    """Een v1-pagina zonder v3 gaat onder config v3 naar v2, niet naar een kapotte v3-URL.
+
+    Elke openbare pagina heeft inmiddels een v3, dus de twee privacypagina's worden hier zonder hun `data-v3`
+    geserveerd."""
+    o = opstelling(stand("v3"))
+
+    def geef(body):
+        # Eén argument: met twee geeft Playwright het verzoek als tweede mee.
+        return lambda route: route.fulfill(status=200, content_type="text/html; charset=utf-8", body=body)
+
+    for pad in ("privacy.html", "v2/privacy.html"):
+        bron = (SITE / pad).read_text(encoding="utf-8")
+        kaal = re.sub(r'(site-version\.js"[^>]*?) data-v3="[^"]*"', r"\1", bron)
+        assert kaal != bron, pad
+        o.page.route(f"{o.server}/{pad}*", geef(kaal))
+    o.open("/privacy.html")
     assert o.versie == "v2"
     assert o.pad == "/v2/privacy.html"
 

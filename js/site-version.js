@@ -4,15 +4,16 @@
  * ADR: docs/adr/0011-twee-voorpaginas-gekozen-door-de-config-en-een-router-in-de-head.md
  *
  * buckybot.app heeft drie versies naast elkaar: v1 (de eerste), v2 ("Clean &
- * Epic", in v2/) en v3 ("Bold Editorial", in v3/: alleen de voorpagina en "Choose
- * a server"). Welke het publiek krijgt, zet de eigenaar met `+ownerconfig` in
+ * Epic", in v2/) en v3 ("Bold Editorial", in v3/: de voorpagina, "Choose a
+ * server", de organisaties, de changelog, contact en de juridische pagina's).
+ * Welke het publiek krijgt, zet de eigenaar met `+ownerconfig` in
  * site_features.json (`site.version`, tot 13-10-2026 `homepage.version`); de
  * backend geeft die stand mee in /api/site/features. Omzetten is dus geen deploy.
  *
  * DRIE SOORTEN PAGINA, gekozen met `data-page` op de scripttag:
  *   "v1" / "v2" / "v3"  een pagina met een tegenhanger (`data-v1` / `data-v2`, relatief).
  *                Klopt de versie niet, dan gaat hij daarheen. Een pagina zonder
- *                tegenhanger (de org-pagina bestaat alleen in v2) wijst in
+ *                tegenhanger (de org-pagina bestaat niet in v1) wijst in
  *                `data-v1` naar wat v1 op die plek deed.
  *   "beide"      een pagina die in allebei hetzelfde is (de arcade). Geen sprong;
  *                de versie bepaalt alleen gedrag. Met `data-gate="login"` eist
@@ -215,7 +216,7 @@
         v2: (script && script.getAttribute("data-v2")) || "v2/",
         v3: (script && script.getAttribute("data-v3")) || "v3/"
     };
-    // v3 (Bold Editorial: de voorpagina en "Choose a server", in v3/). Een pagina zonder v3
+    // v3 (Bold Editorial, in v3/). Een pagina zonder v3
     // (data-page="v3" of een data-v3) laat v3 voor wat het is en gedraagt zich als
     // v2: zo blijft elke andere pagina precies wat hij was, ook als v3 live gaat.
     var kentV3 = pagina === "v3" || !!(script && script.hasAttribute("data-v3"));
