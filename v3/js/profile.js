@@ -1,23 +1,28 @@
-/* buckybot.app: profile.html, "My Profile" (VM-stap 1c with S-4).
-   Only your own things, from routes that already existed. Behind the flag `my_profile`: off means "not open yet" and nothing
-   else is asked. Names come from Discord: textContent only. */
+/* buckybot.app: profile.html, "My Profile" (VM-stap 1c with S-4; version 1 of the merged page, 30-12-2026).
+   Only your own things: your card (the former editor v2/cards.html), what it shows, your reminders, your VM settings and your
+   VM data. Behind the flags `my_profile` and `kaart_editor`: both off means "not open yet" and nothing else is asked. With
+   only `kaart_editor` on the page is open too, so the redirect of v2/cards.html never ends on a closed page. Names come from
+   Discord: textContent only. */
 import { clearUserData, loginUrl, uitloggen } from "../../js/sessie.js";
-import { getal, vraag } from "./profile-api.js";
+import { discordAvatar } from "../../js/kaart-opbouw.js";
+import { getal, kort, vraag } from "./profile-api.js";
 import { maakKaarten } from "./profile-cards.js";
 import { maakVm } from "./profile-vm.js";
 import "./v3-componenten.js";                // starts the user menu
 
 const ICON = /^(a_)?[a-f0-9]{8,64}$/;
-const TABS = ["overview", "cards", "vm", "privacy"];
+/** Old links (the tabs of VM-stap 1c, and #cards): they open that group. */
+const HASH = { "#cards": "cards", "#vm": "vm", "#privacy": "privacy" };
 const $ = (sel) => document.querySelector(sel);
 
 let features = {};
 let user = null;
-let onderdelen = null;              // { cards, vm }: made once, after the login is known
+let onderdelen = null;              // { kaart, vm }: made once, after the login is known
 
 const toon = (staat) => { for (const el of document.querySelectorAll("[data-staat]")) el.hidden = el.dataset.staat !== staat; };
 
 function uitgelogd() {
+    if (onderdelen && onderdelen.kaart.aantal()) onderdelen.kaart.bewaarConcept();
     clearUserData();
     $("[data-login]").href = loginUrl("profile.html");
     for (const el of document.querySelectorAll("[data-auth-in]")) el.hidden = true;
@@ -30,15 +35,21 @@ function avatarUrl(u, size) {
         : "https://cdn.discordapp.com/embed/avatars/0.png";
 }
 
+/** What the preview needs: your name as Discord shows it and your avatar. */
+const speler = () => ({
+    naam: String((user && (user.global_name || user.username)) || "").slice(0, 60),
+    avatarUrl: user ? discordAvatar(String(user.id || ""), user.avatar) || "https://cdn.discordapp.com/embed/avatars/0.png" : null,
+});
+
 function schilderGebruiker(u) {
-    const naam = u.username || "You";
+    const naam = u.global_name || u.username || "You";
     for (const [sel, size] of [["[data-avatar]", 128], ["[data-user-avatar]", 64]]) $(sel).src = avatarUrl(u, size);
     $("[data-naam]").textContent = naam;
-    $("[data-user-name]").textContent = naam;
+    $("[data-user-name]").textContent = u.username || "You";
     for (const el of document.querySelectorAll("[data-auth-in]")) el.hidden = false;
 }
 
-/* ---- Overview ------------------------------------------------------------- */
+/* ---- your numbers ----------------------------------------------------------- */
 function cijfer(naam, waarde) {
     $(`[data-cijfer="${naam}"]`).textContent = waarde;
 }
@@ -56,9 +67,11 @@ async function overzicht() {
     org.hidden = !item;
     if (!item) return;
     const lid = item.organization;
-    org.textContent = lid && lid.name ? `${lid.name}, ${lid.rank || "member"}` : "Join an organisation in Discord to earn REP.";
+    const rang = (lid && lid.rank) || "member";
+    org.textContent = lid && lid.name ? `${lid.name} · ${rang[0].toUpperCase()}${rang.slice(1)}` : "Join an organisation in Discord to earn REP.";
     cijfer("shards", getal(item.coins));
-    cijfer("bank", item.bank_limit ? `${getal(item.bank)} of ${getal(item.bank_limit)}` : getal(item.bank));
+    cijfer("bank", getal(item.bank));
+    $("[data-limiet]").textContent = item.bank_limit ? `of ${kort(item.bank_limit)}` : "";
     cijfer("rep", getal(lid ? lid.reputation : 0));
     cijfer("level", getal(item.level));
     // Cipher only when the server sends it (premium on).
@@ -66,7 +79,7 @@ async function overzicht() {
     if ("cipher" in item) cijfer("cipher", getal(item.cipher));
 }
 
-/* ---- the confirm window ---------------------------------------------------- */
+/* ---- the confirm window ----------------------------------------------------- */
 function bevestig({ titel, tekst, ja, nee }) {
     const venster = $("[data-venster]");
     const terug = document.activeElement;
@@ -93,40 +106,15 @@ function bevestig({ titel, tekst, ja, nee }) {
     });
 }
 
-/* ---- tabs ------------------------------------------------------------------ */
-function kies(naam, { focus = false } = {}) {
-    for (const t of TABS) {
-        const knop = $(`#tab-${t}`);
-        const aan = t === naam;
-        knop.setAttribute("aria-selected", String(aan));
-        knop.tabIndex = aan ? 0 : -1;
-        $(`#panel-${t}`).hidden = !aan;
-    }
-    if (focus) $(`#tab-${naam}`).focus();
-    if (naam === "cards") onderdelen.cards.zorg();
-    if (naam === "vm" || naam === "privacy") onderdelen.vm.zorg();
-    history.replaceState(history.state, "", `${location.pathname}${location.search}#${naam}`);
+/* ---- groups ------------------------------------------------------------------ */
+function openVanHash() {
+    const vak = HASH[location.hash] && $(`[data-vak="${HASH[location.hash]}"]`);
+    if (!vak) return;                        // "#main" (skip link) and "#top" leave the page as it is
+    vak.open = true;
+    vak.scrollIntoView({ block: "start" });
 }
 
-const uitHash = () => (TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "overview");
-
-function tabs() {
-    for (const t of TABS) {
-        const knop = $(`#tab-${t}`);
-        knop.addEventListener("click", () => kies(t));
-        knop.addEventListener("keydown", (e) => {
-            const i = TABS.indexOf(t);
-            const naar = { ArrowRight: (i + 1) % TABS.length, ArrowLeft: (i + TABS.length - 1) % TABS.length, Home: 0, End: TABS.length - 1 }[e.key];
-            if (naar === undefined) return;
-            e.preventDefault();
-            kies(TABS[naar], { focus: true });
-        });
-    }
-    // "#main" (skip link) and "#top" are not tabs: stay where you are.
-    window.addEventListener("hashchange", () => { if (TABS.includes(location.hash.slice(1))) kies(uitHash()); });
-}
-
-/* ---- start ----------------------------------------------------------------- */
+/* ---- start ------------------------------------------------------------------- */
 /* 401 has two meanings (backend/api/auth.py): no session, or a session whose request to Discord just failed. The second one
    carries logged_in: false and an error: that is a failure to retry, not a logout. */
 const geenSessie = (r) => (r.status === 401 && !(r.body.logged_in === false && r.body.error)) || (r.ok && r.body.logged_in === false);
@@ -136,8 +124,8 @@ async function start() {
     const f = await vraag("/api/site/features");
     if (!f.ok || !f.body.features) return void toon("fout");
     features = f.body.features;
-    if (features.my_profile !== true) return void toon("dicht");
-    for (const el of document.querySelectorAll("[data-profiel-ingang]")) el.hidden = false;
+    if (features.my_profile !== true && features.kaart_editor !== true) return void toon("dicht");
+    for (const el of document.querySelectorAll("[data-profiel-ingang]")) el.hidden = features.my_profile !== true;
 
     const me = await vraag("/api/me");
     if (geenSessie(me)) return void uitgelogd();
@@ -147,14 +135,15 @@ async function start() {
     schilderGebruiker(user);
     if (!onderdelen) {
         onderdelen = {
-            cards: maakKaarten({ paneel: $("#panel-cards"), features, uitgelogd }),
-            vm: maakVm({ features, user, uitgelogd, bevestig }),
+            kaart: maakKaarten({ features, speler, uitgelogd }),
+            vm: maakVm({ features, user, uitgelogd, bevestig, opKort: (tekst) => { $("[data-kort='vm']").textContent = tekst; } }),
         };
-        tabs();
     }
     toon("open");
-    kies(uitHash());
+    openVanHash();
     overzicht();
+    onderdelen.kaart.laad();
+    onderdelen.vm.zorg();
 }
 
 async function logout() {
@@ -167,6 +156,7 @@ async function logout() {
     window.location.href = "./";
 }
 
+window.addEventListener("hashchange", openVanHash);
 $("[data-opnieuw]").addEventListener("click", start);
 $("[data-cijfers-opnieuw]").addEventListener("click", overzicht);
 $("[data-logout]").addEventListener("click", logout);

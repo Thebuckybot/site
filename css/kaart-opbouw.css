@@ -1,7 +1,7 @@
-/* De look-alike van Discords container (11-11-2026), gedeeld door de editorpagina (v2/cards.html) en de tegel op het dashboard.
+/* De look-alike van Discords container (11-11-2026), gedeeld door My Profile (profile.html) en de tegel op het dashboard.
    De INDELING komt uit de beschrijving van de bot (js/kaart-opbouw.js); dit bestand tekent alleen de omlijsting: een donkere kaart
-   met een accentstreep links en afgeronde hoeken. De kleuren hebben een Discord-donker als standaard; de editorpagina zet ze per
-   podiumstand (Discord dark / light) met --pod-*. */
+   met een accentstreep links en afgeronde hoeken. De kleuren hebben een Discord-donker als standaard; My Profile zet ze per
+   stand (Discord: dark / light) met --pod-*. */
 
 /* Het bericht: een donkere kaart met een accentstreep links en afgeronde hoeken. De inhoud is de beschrijving van de bot. */
 .kc-dc {
@@ -39,6 +39,19 @@
 .kc-dc-emoji { display: inline-block; width: 20px; height: 20px; vertical-align: -4px; }
 .kc-dc-media { display: block; width: 100%; height: auto; border-radius: 4px; }
 .kc-dc-hr { width: 100%; height: 0; margin: 4px 0; border: 0; border-top: 1px solid var(--pod-lijn, #3F4147); }
+
+/* ---- Het bericht om de preview heen (My Profile, versie 1): zo staat het in Discord. De kaartplaatjes blijven donker, ook
+   in licht Discord: zo tekent de bot ze. -------------------------------------------------------------------------------- */
+.kc-bericht { display: flex; gap: 12px; min-width: 0; padding: 14px; border-radius: 12px; background: var(--pod-bg, #313338); color: var(--pod-ink, #F2F3F5); }
+.kc-bericht[data-pod="donker"] { --pod-bg: #313338; --pod-kaart: #2B2D31; --pod-ink: #F2F3F5; --pod-dim: #B5BAC1; --pod-lijn: #3F4147; --pod-spoor: #1E1F22; }
+.kc-bericht[data-pod="licht"] { --pod-bg: #FFFFFF; --pod-kaart: #F2F3F5; --pod-ink: #060607; --pod-dim: #4E5058; --pod-lijn: #DCDEE1; --pod-spoor: #E3E5E8; }
+.kc-bericht-avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #111214; }
+.kc-bericht-inhoud { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; }
+.kc-bericht-kop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: 15px; }
+.kc-bericht-app { padding: 1px 5px; border-radius: 4px; background: #4752C4; color: #FFFFFF; font-size: 10px; font-weight: 700; }
+.kc-bericht-tijd { font-size: 12px; color: var(--pod-dim, #B5BAC1); }
+.kc-bericht-kaart { min-width: 0; }
+.kc-bericht-laden { margin: 0; padding: 24px 0; font-size: 14px; color: var(--pod-dim, #B5BAC1); }
 
 /* ---- De tegel "Cards" op het dashboard (js/kaart-tegel.js): verborgen tot de vlag kaart_editor aan staat ---------------- */
 .kc-tegel-dash { max-width: 640px; margin: 0 0 24px; padding: 16px; border: 1px solid var(--border, #2E2833); border-radius: 12px; background: var(--surface, #17141B); color: var(--text, inherit); }

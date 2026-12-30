@@ -1,39 +1,131 @@
-/* profile.html, "My Profile" (VM-stap 1c). Loaded after v3-basis.css and v3-dashboard.css (the header of the signed-in
-   pages). Colours come from tokens only (tests/test_v3_basis.py). */
+/* profile.html, "My Profile" (VM-stap 1c; version 1 of the merged page, 30-12-2026). Loaded after v3-basis.css and
+   v3-dashboard.css (the header of the signed-in pages). Colours come from tokens only (tests/test_v3_basis.py); the Discord
+   look-alike around the preview lives in css/kaart-opbouw.css. */
 
-.v3 .mp { display: block; padding-bottom: var(--space-7); }
-.v3 .mp-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-5); }
-.v3 .mp-tabs .ui-chip[aria-selected="true"] { border-color: var(--accent); background: var(--pill-active); color: var(--accent-text); font-weight: var(--fw-semi); }
-.v3 .mp-paneel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-content: start; }
-.v3 .mp-paneel:focus-visible { outline-offset: 6px; }
-.v3 .mp-paneel .ui-card { display: grid; gap: var(--space-4); }
-/* running text keeps its own spacing: a grid gap on top of the prose margins doubles it */
-.v3 .mp-paneel .ui-card.ui-prose { display: block; }
-.v3 .mp-paneel .ui-prose > :first-child { margin-top: 0; }
-.v3 [data-vm-inhoud] { display: grid; justify-items: start; gap: var(--space-4); min-width: 0; }
-.v3 .profiel .ui-dialog > * + * { margin-top: var(--space-4); }
-.v3 .mp-wie.ui-card { display: flex; align-items: center; }
-.v3 .mp-wie .ui-avatar { width: 72px; height: 72px; }
-.v3 .mp-wie div { min-width: 0; overflow-wrap: anywhere; }
-
-.v3 .mp-dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
-@media (min-width: 640px) { .v3 .mp-dl { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); } }
-.v3 .mp-dl > div { min-width: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-s); background: var(--surface-2); }
-.v3 .mp-dl dt { font-size: var(--fs-label); color: var(--muted); }
-.v3 .mp-dl dd { font-size: var(--fs-h3); font-weight: var(--fw-bold); color: var(--ink); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.v3 .mp { display: block; padding-top: var(--space-5); padding-bottom: var(--space-7); }
+.v3 .mp-met-balk .mp { padding-bottom: 16rem; }
 .v3 .mp-klein { font-size: var(--fs-small); color: var(--muted); }
+.v3 .profiel .ui-dialog > * + * { margin-top: var(--space-4); }
 
-/* ---- cards ----------------------------------------------------------------- */
-.v3 .mp-draagt { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: var(--space-2) var(--space-4); font-size: var(--fs-small); }
-.v3 .mp-draagt dt { color: var(--muted); }
-.v3 .mp-draagt dd { color: var(--ink); font-weight: var(--fw-semi); overflow-wrap: anywhere; }
-.v3 .mp summary { display: flex; align-items: center; min-height: var(--hit); cursor: pointer; font-size: var(--fs-small); font-weight: var(--fw-semi); color: var(--accent-text); }
-.v3 .mp summary::after { content: ""; width: .45em; height: .45em; margin-left: var(--space-3); border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+/* ---- who you are and your numbers ------------------------------------------ */
+.v3 .mp-kop { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-4); margin-bottom: var(--space-4); }
+.v3 .mp-kop .mp-avatar { width: 72px; height: 72px; border: 1px solid var(--line-soft); }
+.v3 .mp-wie { min-width: 0; overflow-wrap: anywhere; }
+.v3 .mp-naam { font-size: var(--fs-h2); font-weight: var(--fw-bold); line-height: 1.2; color: var(--ink); }
+.v3 .mp-cijfers { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.v3 .mp-cijfers > div { min-width: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--line-soft); border-radius: var(--radius-s); background: var(--surface); }
+.v3 .mp-cijfers dt { font-size: var(--fs-label); color: var(--muted); }
+.v3 .mp-cijfers dd { font-size: var(--fs-h3); font-weight: var(--fw-bold); color: var(--ink); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.v3 .mp-limiet { font-size: var(--fs-label); font-weight: var(--fw-regular); color: var(--muted); }
+@media (min-width: 981px) {
+  .v3 .mp-kop { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .v3 .mp-cijfers { grid-column: auto; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(8rem, auto); }
+}
+
+/* ---- two columns: the preview stays in view, the choices scroll ------------- */
+.v3 .mp-kolommen { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; margin-top: var(--space-4); }
+.v3 .mp-links { min-width: 0; }
+.v3 .mp-rechts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); min-width: 0; }
+.v3 .mp-blok { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-width: 0; }
+@media (min-width: 981px) {
+  .v3 .mp-kolommen { grid-template-columns: minmax(0, 28rem) minmax(0, 1fr); }
+  .v3 .mp-kolommen:has(> [data-kolom][hidden]) { grid-template-columns: minmax(0, 1fr); }
+  .v3 .mp-links { position: sticky; top: var(--space-4); max-height: calc(100vh - 2 * var(--space-4)); overflow: auto; }
+}
+
+/* ---- the preview ------------------------------------------------------------ */
+.v3 .mp-voorbeeld { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-4); }
+.v3 .mp-blad [data-blad-voorbeeld] { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.v3 .mp-vb-kop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.v3 .mp-seg { display: inline-flex; gap: var(--space-1); padding: var(--space-1); border: 1px solid var(--line-soft); border-radius: var(--radius-pill); background: var(--surface-2); }
+.v3 .mp-seg-knop { min-height: var(--hit); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-small); font-weight: var(--fw-semi); cursor: pointer; }
+.v3 .mp-seg-knop[aria-pressed="true"] { background: var(--surface); box-shadow: var(--shadow-card); }
+.v3 .mp-voorbeeld .ui-badge, .v3 .mp-blad .ui-badge { justify-self: start; }
+
+/* ---- the groups ------------------------------------------------------------- */
+.v3 .mp-vak.ui-card { padding: 0; }
+.v3 .mp-vak > summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-height: 64px; padding: var(--space-3) var(--space-5); cursor: pointer; list-style: none; border-radius: var(--radius-card); }
+.v3 .mp summary::-webkit-details-marker { display: none; }
+.v3 .mp summary::after { content: ""; flex: none; width: .5em; height: .5em; margin-left: var(--space-2); border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .v3 .mp details[open] > summary::after { transform: rotate(225deg); }
-.v3 .mp-nog { display: grid; gap: var(--space-2); font-size: var(--fs-small); }
-.v3 .mp-nog li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--line-soft); }
-.v3 .mp-nog strong { color: var(--ink); }
-.v3 .mp-nog span:not(.ui-badge) { flex: 1; color: var(--muted); }
+.v3 .mp-vak > summary > .ui-h3 { margin-right: auto; }
+.v3 .mp-kort { min-width: 0; font-size: var(--fs-small); color: var(--muted); text-align: right; overflow-wrap: anywhere; }
+.v3 .mp-vak[open] > summary { border-bottom: 1px solid var(--line-soft); border-radius: var(--radius-card) var(--radius-card) 0 0; }
+.v3 .mp-vak[open] > summary .mp-kort { display: none; }
+@media (max-width: 599px) {
+  .v3 .mp-vak > summary { padding: var(--space-3) var(--space-4); }
+  .v3 .mp-kort { order: 3; flex: 1 1 100%; text-align: left; }
+}
+.v3 .mp-inhoud { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-content: start; padding: var(--space-4) var(--space-5) var(--space-5); min-width: 0; }
+@media (max-width: 599px) { .v3 .mp-inhoud { padding: var(--space-4); } }
+.v3 .mp-melding { display: grid; gap: var(--space-3); }
+.v3 [data-vm-inhoud] { justify-items: start; }
+.v3 .mp-gegevens { display: grid; gap: var(--space-3); }
+.v3 .mp-kop .ui-eyebrow { color: var(--muted); }
+.v3 .mp-vak[data-vak="privacy"] a { color: var(--accent-text); font-weight: var(--fw-semi); }
+
+/* ---- card look: chips and tiles --------------------------------------------- */
+.v3 .mp-cats { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.v3 .mp-cats .ui-chip { flex: none; padding: 0 var(--space-3); }
+@media (max-width: 599px) { .v3 .mp-cats { flex-wrap: nowrap; overflow-x: auto; padding-bottom: var(--space-2); } }
+.v3 .mp-anders { width: 8px; height: 8px; margin-left: var(--space-2); border-radius: 50%; background: var(--warn); }
+.v3 .mp-tegels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+@media (max-width: 599px) { .v3 .mp-tegels { grid-template-columns: minmax(0, 1fr); } }
+.v3 .mp-tegel { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "beeld beeld" "naam status"; align-content: start; gap: var(--space-2); min-width: 0; min-height: var(--hit); padding: var(--space-2); border: 2px solid var(--line-soft); border-radius: var(--radius-s); background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.v3 .mp-tegel[aria-checked="true"], .v3 .mp-tegel[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--pill-active); }
+.v3 .mp-tegel-beeld, .v3 .mp-tegel-kleur, .v3 .mp-tegel-leeg { grid-area: beeld; display: block; width: 100%; border-radius: var(--radius-s); }
+.v3 .mp-tegel-beeld { height: auto; }
+.v3 .mp-tegel-leeg { display: grid; place-items: center; height: 56px; background: var(--surface-2); font-weight: var(--fw-bold); }
+.v3 .mp-tegel-kleur { height: 56px; background: var(--sw-a, var(--surface-2)); border: var(--sw-d, 3px) solid var(--sw-r, var(--line-strong)); }
+.v3 .mp-tegel-kleur[data-stijl="dubbel"] { border-style: double; border-width: calc(3 * var(--sw-d, 3px)); }
+.v3 .mp-tegel-kleur[data-stijl="gloed"] { box-shadow: 0 0 8px var(--sw-r, var(--line-strong)); }
+.v3 .mp-tegel-naam { grid-area: naam; min-width: 0; font-size: var(--fs-small); font-weight: var(--fw-semi); overflow-wrap: anywhere; }
+.v3 .mp-tegel-status { grid-area: status; align-self: center; font-size: var(--fs-label); color: var(--muted); text-align: right; }
+.v3 .mp-tegel-status.is-nu { color: var(--ok-text); font-weight: var(--fw-bold); }
+.v3 .mp-tegel.is-slot { border-style: dashed; border-color: var(--line-strong); }
+.v3 .mp-tegel.is-slot .mp-tegel-beeld, .v3 .mp-tegel.is-slot .mp-tegel-kleur { opacity: .6; }
+.v3 .mp-slot > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--hit); cursor: pointer; font-size: var(--fs-label); font-weight: var(--fw-bold); letter-spacing: var(--ls-label); text-transform: uppercase; color: var(--ink); }
+.v3 .mp-slot > .mp-tegels { margin-top: var(--space-3); }
+.v3 .mp-modi { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+@media (max-width: 639px) { .v3 .mp-modi { grid-template-columns: minmax(0, 1fr); } }
+.v3 .mp-modus { display: grid; gap: var(--space-1); align-content: start; min-height: var(--hit); padding: var(--space-3); border: 2px solid var(--line-soft); border-radius: var(--radius-s); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-small); text-align: left; cursor: pointer; }
+.v3 .mp-modus span { color: var(--muted); }
+.v3 .mp-modus[aria-checked="true"] { border-color: var(--accent); background: var(--pill-active); }
+.v3 .mp-look-voet { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.v3 .mp-linkknop { min-height: var(--hit); padding: 0 var(--space-2); border: 0; background: transparent; color: var(--accent-text); font: inherit; font-size: var(--fs-small); font-weight: var(--fw-semi); cursor: pointer; }
+
+/* ---- what your profile shows, reminders ------------------------------------- */
+.v3 .mp-twee-vakken { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+@media (min-width: 640px) { .v3 .mp-twee-vakken { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.v3 .mp-veld { display: grid; gap: var(--space-2); min-width: 0; }
+.v3 .mp-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.v3 .mp-chip { display: inline-flex; align-items: center; gap: var(--space-1); max-width: 100%; min-height: var(--hit); padding-left: var(--space-4); border: 1px solid var(--line-soft); border-radius: var(--radius-pill); background: var(--surface-2); color: var(--ink); font-size: var(--fs-small); overflow-wrap: anywhere; }
+.v3 .mp-chip-weg { display: inline-grid; place-items: center; flex: none; width: var(--hit); height: var(--hit); padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-h3); cursor: pointer; }
+.v3 .mp-toevoegen { min-height: var(--hit); max-width: 100%; padding: 0 var(--space-3); border: 1px dashed var(--line-strong); border-radius: var(--radius-pill); background: var(--surface); color: var(--accent-text); font: inherit; font-size: var(--fs-small); font-weight: var(--fw-semi); cursor: pointer; width: 7.5rem; }
+.v3 .mp-schakelaars { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 var(--space-5); margin-bottom: var(--space-2); }
+@media (min-width: 640px) { .v3 .mp-schakelaars { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.v3 .mp-schakel.ui-switch { justify-content: space-between; min-width: 0; padding: var(--space-2) 0; border-bottom: 1px solid var(--line-soft); }
+.v3 .mp-schakel-tekst { display: grid; min-width: 0; }
+.v3 .mp-noot { padding: var(--space-3) var(--space-4); border-radius: var(--radius-s); background: var(--surface-2); font-size: var(--fs-small); color: var(--ink); }
+
+/* ---- the bar with your unsaved changes, the preview button and its sheet ----- */
+.v3 .mp-balk { position: fixed; left: var(--page-pad); right: var(--page-pad); bottom: var(--space-4); z-index: var(--z-pop); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-5); max-width: 48rem; max-height: 60vh; overflow: auto; margin: 0 auto; padding: var(--space-3) var(--space-5); border: 1px solid var(--line-soft); border-radius: var(--radius-l); background: var(--surface-raised); box-shadow: var(--shadow-pop); color: var(--text); }
+.v3 .mp-balk-tekst { flex: 1 1 16rem; min-width: 0; }
+.v3 .mp-balk-aantal { font-weight: var(--fw-semi); color: var(--ink); }
+.v3 .mp-balk-fouten { font-size: var(--fs-small); color: var(--danger-text); }
+.v3 .mp-balk-knoppen { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); }
+.v3 .mp-alleen-smal { display: none; }
+.v3 .mp-voorbeeld-open.btn.btn--page { position: fixed; right: var(--page-pad); bottom: var(--space-4); z-index: var(--z-pop); background: var(--surface-raised); box-shadow: var(--shadow-pop); }
+@media (max-width: 980px) { .v3 .mp-alleen-smal { display: inline-flex; } }
+@media (min-width: 981px) { .v3 .mp-voorbeeld-open.btn.btn--page { display: none; } }
+@media (max-width: 599px) {
+  .v3 .mp-balk { left: 0; right: 0; bottom: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-l) var(--radius-l) 0 0; }
+  .v3 .mp-balk-knoppen { width: 100%; }
+  .v3 .mp-balk-knoppen .btn { flex: 1; padding-left: var(--space-2); padding-right: var(--space-2); }
+}
+.v3 .mp-blad.ui-dialog { width: min(36rem, 100vw); max-width: 100vw; max-height: 92vh; margin: auto auto 0; padding: var(--space-4); border-radius: var(--radius-l) var(--radius-l) 0 0; overflow: auto; }
+.v3 .mp-blad-kop { display: flex; justify-content: flex-end; }
+.v3 .mp-blad .mp-balk-knoppen .btn { flex: 1; }
 
 /* ---- the VM settings form -------------------------------------------------- */
 .v3 .mp-vorm { display: grid; gap: var(--space-5); justify-items: start; min-width: 0; width: 100%; }

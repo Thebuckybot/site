@@ -24,7 +24,7 @@ JS = [SITE / "v2" / "js" / "changelog.js", *sorted((SITE / "v2" / "js").glob("ch
       SITE / "js" / "platform-version.js", SITE / "js" / "changelog-redirect.js"]
 CSS = [SITE / "v2" / "css" / "changelog.css", *sorted((SITE / "v2" / "css").glob("changelog-?.css"))]
 VOET_V1 = ["index", "contact", "cookie", "dashboard", "premium", "privacy", "rules", "tos"]
-VOET_V2 = ["index", "cards", "changelog", "contact", "cookie", "organisations", "privacy", "rules", "tos"]
+VOET_V2 = ["index", "changelog", "contact", "cookie", "organisations", "privacy", "rules", "tos"]      # cards.html: sinds 30-12-2026 een doorstuurpagina
 OPENBAAR = re.compile(r"/api/site/(version|changelog(/[a-z0-9-]+)?)")
 
 

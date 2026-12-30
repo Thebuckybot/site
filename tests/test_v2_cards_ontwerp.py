@@ -1,283 +1,337 @@
-"""De editorpagina als Mac-ontwerp met een preview die Discord toont (11-11-2026).
+"""Het voorbeeld "zoals Discord het toont" (11-11-2026), sinds 30-12-2026 op profile.html (My Profile versie 1).
 
-Twee dingen worden bewezen:
-  1. DE PREVIEW IS DE BESCHRIJVING VAN DE BOT. De site tekent `opbouw` (de onderdelen van het bericht in volgorde) in een
-     look-alike van Discords container, en voegt er niets aan toe: volgorde, tekstregels, scheidingen, platen en accentkleur zijn
-     die van de beschrijving. Tekst blijft tekst (ook `<img onerror>`), een plaat komt alleen uit `platen` en alleen als de URL
-     veilig is, een eigen emoji komt van cdn.discordapp.com.
-  2. HET ONTWERP: een venster met een matglas zijbalk (backdrop-filter), een segmented control, een systeemlettertype-stack, 12 en
-     8 px ronding, en op een telefoon een horizontale rij in plaats van een zijbalk; zonder horizontale scroll.
+Deze toetsen liepen tegen de oude kaarteditor v2/cards.html. Die stuurt nu door; de tekencode (js/kaart-opbouw.js) is dezelfde
+gebleven, dus wat ze bewezen geldt hier opnieuw:
+  1. DE PREVIEW IS DE BESCHRIJVING VAN DE BOT: volgorde, tekstregels, scheidingen, platen en accentkleur zijn die van `opbouw`.
+     Tekst blijft tekst (ook `<img onerror>`), een plaat komt alleen als de URL veilig is, een eigen emoji van cdn.discordapp.com.
+  2. TOEGANKELIJKHEID EN VEILIGHEID van de editor: contrast in licht en donker, toetsenbord, luie staaltjes, geen vreemd frame.
+Het Mac-ontwerp van de oude pagina (matglas, zijbalk, segmented control) is met die pagina verdwenen.
 
-De gelijkheid met het echte Discord-bericht (dezelfde bouwcode) wordt aan de botkant bewezen in
-bucky1.0/tests/test_kaart_beschrijving.py; hier wordt bewezen dat de site die beschrijving getrouw tekent."""
+De gelijkheid met het echte Discord-bericht (dezelfde bouwcode) staat aan de botkant in bucky1.0/tests/test_kaart_beschrijving.py.
+
+DRAAIEN:  python -m pytest tests/test_v2_cards_ontwerp.py"""
 from __future__ import annotations
 
+import copy
 import json
 
 import pytest
 
-from test_v2_cards import (  # noqa: F401  (fixtures en nep-API van de paginatests)
-    API, HASH, NepApi, browser, ok, plaat, preview_basis, server, tab, tegel, wacht_op)
+from test_mijn_profiel import (  # noqa: F401  (fixtures en nep-API van de paginatests)
+    API_URL, HASH, ITEMS, PAGE, USER, VOORBEELD, Api, _item, _media, _url, _voorbeeld, browser, expect, kaart_klaar, pagina,
+    server, staat)
 
-PROFIEL_OPBOUW = {"accent": "#4BC987", "onderdelen": [
+PROFIEL = [
     {"type": "sectie", "tekst": "## Robin's Profile\n-# Elite\n-# Vault Breaker", "plaat": "plaat:embleem"},
-    {"type": "media", "plaat": "plaat:plaquette", "alt": "Title: Vault Breaker"},
-    {"type": "media", "plaat": "plaat:banner", "alt": ""},
-    {"type": "media", "plaat": "plaat:profiel", "alt": "Level 27, 400 of 1,000 XP, 1,234,567 shards"},
-    {"type": "tekst", "tekst": "**Bank Bonus:** +500"},
-    {"type": "media", "plaat": "plaat:divider", "alt": ""},
-    {"type": "media", "plaat": "plaat:blokken", "alt": "Stack: A 2 / B 1."}]}
+    _media("plaquette", "Title: Vault Breaker"), _media("banner"),
+    _media("profiel", "Level 27, 400 of 1,000 XP, 1,234,567 shards"),
+    {"type": "tekst", "tekst": "**Bank Bonus:** +500"}, _media("divider"), _media("blokken", "Stack: A 2 / B 1.")]
 
-SALDO_OPBOUW = {"accent": "#F35168", "onderdelen": [
+SALDO = [
     {"type": "sectie", "tekst": "## Robin's Balance", "plaat": "avatar:discord"},
-    {"type": "media", "plaat": "plaat:banner", "alt": ""}, {"type": "scheiding"},
-    {"type": "tekst", "tekst": "**Status**\n- Your bank code is still the default.\n\n**Bank Capacity:** 12%\n**Bank:** <:vault:123456789> 5,678\n**Net Worth:** 6,912\n\n-# Global net worth rank: #1"},
-    {"type": "media", "plaat": "plaat:divider", "alt": ""}]}
+    _media("banner"), {"type": "scheiding"},
+    {"type": "tekst", "tekst": "**Status**\n- Your bank code is still the default.\n\n**Bank Capacity:** 12%\n**Bank:** <:vault:123456789> 5,678\n"
+                               "**Net Worth:** 6,912\n\n-# Global net worth rank: #1"},
+    _media("divider")]
+
+DC = "[data-voorbeeld] .kc-dc"
 
 
 def _platen(*namen):
-    return {n: (plaat(n[0]) if n != "embleem" else {"url": f"/api/v1/me/kaart/preview/{HASH}", "beweegt": False}) for n in namen}
+    tekens = {"banner": "b", "divider": "d", "plaquette": "e", "profiel": "f", "blokken": "a"}
+    uit = {n: {"url": _url(tekens[n]), "beweegt": False} for n in namen if n != "embleem"}
+    if "embleem" in namen:
+        uit["embleem"] = {"url": f"/api/v1/me/kaart/preview/{HASH}", "beweegt": False}
+    return uit
 
 
-def _api(opbouw, *platen):
-    api = NepApi()
-    api.preview = preview_basis(opbouw=opbouw, **{n: v for n, v in _platen(*platen).items()})
-    api.preview["accent"] = opbouw["accent"]
-    return api
+def _antwoord(onderdelen, namen=(), accent="#4BC987", **platen):
+    status, body = _voorbeeld(onderdelen, **{**_platen(*namen), **platen})
+    body["data"]["opbouw"]["accent"] = accent
+    return status, body
 
 
-def _volgorde(t):
-    return t.page.evaluate("""() => [...document.querySelector('.kc-dc').children].map(e => {
-      if (e.classList.contains('kc-dc-sectie')) return 'sectie';
-      if (e.classList.contains('kc-dc-tekst')) return 'tekst';
-      if (e.classList.contains('kc-dc-media')) return 'media';
-      if (e.classList.contains('kc-dc-hr')) return 'scheiding';
-      return e.tagName.toLowerCase();
+PROFIEL_ANTWOORD = _antwoord(PROFIEL, ("embleem", "plaquette", "banner", "profiel", "divider", "blokken"))
+SALDO_ANTWOORD = _antwoord(SALDO, ("banner", "divider"))
+
+
+def _open(pagina, antwoord=PROFIEL_ANTWOORD, **kw):
+    voor_extra = kw.pop("voor", None)
+
+    def voor(api):
+        api.vast[VOORBEELD] = antwoord
+        if voor_extra:
+            voor_extra(api)
+
+    pg, api = pagina(voor=voor, **kw)
+    staat(pg, "open")
+    return pg, api
+
+
+def _klaar(pg):
+    """De editor staat er en het voorbeeld is getekend (met het vaste antwoord van deze tests)."""
+    expect(pg.locator("[data-look] [role='radio']").first).to_be_visible()
+    expect(pg.locator(DC)).to_be_visible()
+
+
+def _saldo(pg):
+    pg.locator("[data-voorbeeld] [data-weergave='saldo']").click()
+
+
+def _volgorde(pg):
+    return pg.locator(DC).evaluate("""e => [...e.children].map(k => {
+      if (k.classList.contains('kc-dc-sectie')) return 'sectie';
+      if (k.classList.contains('kc-dc-tekst')) return 'tekst';
+      if (k.classList.contains('kc-dc-media')) return 'media';
+      if (k.classList.contains('kc-dc-hr')) return 'scheiding';
+      return k.tagName.toLowerCase();
     })""")
 
 
-def _wacht_op_container(t):
-    wacht_op(t, "() => document.querySelector('[data-kc-pod] .kc-dc')")
-
-
 # --------------------------------------------------------------------------- #
-# 1. De preview is de beschrijving van de bot
+# 1. Het voorbeeld is de beschrijving van de bot
 # --------------------------------------------------------------------------- #
-def test_de_site_tekent_de_onderdelen_in_de_volgorde_van_de_beschrijving_voor_profiel(tab):
-    t = tab(_api(PROFIEL_OPBOUW, "embleem", "plaquette", "banner", "profiel", "divider", "blokken")).open()
-    _wacht_op_container(t)
-    verwacht = [o["type"] for o in PROFIEL_OPBOUW["onderdelen"]]
-    assert _volgorde(t) == verwacht
-    assert t.page.locator('[data-kc-podium-vak]').get_attribute("data-weergave") == "discord"
-    srcs = t.page.eval_on_selector_all(".kc-dc img.kc-dc-media", "els => els.map(e => e.src)")
-    assert srcs == [f"{API}/kaart/plaat/{n * 40}.webp" for n in ("p", "b", "p", "d", "b")] or len(srcs) == 5
-    assert t.page.locator(".kc-dc .kc-dc-duim").get_attribute("src") == f"{API}/api/v1/me/kaart/preview/{HASH}"
+@pytest.mark.parametrize("onderdelen,antwoord,saldo", [(PROFIEL, PROFIEL_ANTWOORD, False), (SALDO, SALDO_ANTWOORD, True)])
+def test_elk_onderdeel_en_elke_plaat_staat_er_een_keer_in_de_volgorde_van_de_beschrijving(pagina, onderdelen, antwoord, saldo):
+    pg, api = _open(pagina, antwoord)
+    if saldo:
+        _saldo(pg)
+    expect(pg.locator(DC)).to_contain_text("Balance" if saldo else "Profile")
+    expect(pg.locator(f"{DC} > *")).to_have_count(len(onderdelen))
+    assert pg.locator(DC).count() == 1
+    assert _volgorde(pg) == [o["type"] for o in onderdelen]
+    assert pg.locator(f"{DC} img.kc-dc-media").count() == len([o for o in onderdelen if o["type"] == "media"])
+    if not saldo:
+        assert pg.locator(f"{DC} .kc-dc-duim").get_attribute("src") == f"{API_URL}/api/v1/me/kaart/preview/{HASH}"
+    assert api.buiten == [] and pg.evaluate("window.__csp") == []
 
 
-def test_de_site_tekent_de_onderdelen_in_de_volgorde_van_de_beschrijving_voor_balance(tab):
-    t = tab(_api(SALDO_OPBOUW, "banner", "divider")).open()
-    t.page.locator('[data-kc-tab="saldo"]').click()
-    wacht_op(t, "() => document.querySelector('.kc-dc .kc-dc-hr')")
-    assert _volgorde(t) == [o["type"] for o in SALDO_OPBOUW["onderdelen"]]
+def test_de_accentkleur_van_het_bericht_staat_op_de_streep_links(pagina):
+    pg, _ = _open(pagina)
+    expect(pg.locator(DC)).to_be_visible()
+    assert pg.locator(DC).evaluate("e => e.style.getPropertyValue('--kc-accent')") == "#4BC987"
+    assert pg.locator(DC).evaluate("e => getComputedStyle(e).borderLeftColor") == "rgb(75, 201, 135)"
+    assert pg.locator(DC).evaluate("e => parseFloat(getComputedStyle(e).borderLeftWidth)") == 4
 
 
-@pytest.mark.parametrize("opbouw,platen", [(PROFIEL_OPBOUW, ("embleem", "plaquette", "banner", "profiel", "divider", "blokken")),
-                                           (SALDO_OPBOUW, ("banner", "divider"))])
-def test_elk_onderdeel_en_elke_plaat_staat_precies_een_keer_op_de_pagina(tab, opbouw, platen):
-    t = tab(_api(opbouw, *platen)).open()
-    if opbouw is SALDO_OPBOUW:
-        t.page.locator('[data-kc-tab="saldo"]').click()
-    wacht_op(t, "() => document.querySelectorAll('.kc-dc > *').length >= 4")
-    assert t.page.locator(".kc-dc").count() == 1
-    assert t.page.locator(".kc-dc > *").count() == len(opbouw["onderdelen"])
-    assert t.page.locator(".kc-dc img.kc-dc-media").count() == len([o for o in opbouw["onderdelen"] if o["type"] == "media"])
+def test_een_slechte_kleur_van_de_bot_wordt_genegeerd(pagina):
+    pg, api = _open(pagina, _antwoord([{"type": "tekst", "tekst": "klaar"}], accent="rood;}</style><img src=x>"))
+    expect(pg.locator(DC)).to_contain_text("klaar")
+    assert pg.locator(DC).evaluate("e => e.style.getPropertyValue('--kc-accent')") == ""
+    assert api.buiten == [] and pg.evaluate("window.__csp") == []
 
 
-def test_de_accentkleur_van_het_bericht_staat_op_de_streep_links(tab):
-    t = tab(_api(PROFIEL_OPBOUW, "embleem")).open()
-    _wacht_op_container(t)
-    assert t.page.evaluate("() => document.querySelector('.kc-dc').style.getPropertyValue('--kc-accent')") == "#4BC987"
-    kleur = t.page.evaluate("() => getComputedStyle(document.querySelector('.kc-dc')).borderLeftColor")
-    assert kleur == "rgb(75, 201, 135)"
-    assert t.page.evaluate("() => parseFloat(getComputedStyle(document.querySelector('.kc-dc')).borderLeftWidth)") == 4
-    assert t.page.evaluate("() => getComputedStyle(document.querySelector('.kc-dc')).borderTopLeftRadius") == "8px"
-
-
-def test_discord_markdown_wordt_koppen_vet_kleine_tekst_opsommingen_en_emoji_zonder_html(tab):
-    t = tab(_api(SALDO_OPBOUW, "banner", "divider")).open()
-    t.page.locator('[data-kc-tab="saldo"]').click()
-    wacht_op(t, "() => document.querySelector('.kc-dc h3')")
-    assert t.page.locator(".kc-dc h3").inner_text() == "Robin's Balance"
-    assert t.page.locator(".kc-dc strong").all_inner_texts() == ["Status", "Bank Capacity:", "Bank:", "Net Worth:"]
-    assert t.page.locator(".kc-dc .kc-dc-punt").inner_text() == "Your bank code is still the default."
-    assert t.page.locator(".kc-dc .kc-dc-klein").inner_text() == "Global net worth rank: #1"
-    emoji = t.page.locator(".kc-dc img.kc-dc-emoji")
+def test_discord_markdown_wordt_koppen_vet_kleine_tekst_opsommingen_en_emoji_zonder_html(pagina):
+    pg, _ = _open(pagina, SALDO_ANTWOORD)
+    _saldo(pg)
+    expect(pg.locator(f"{DC} h3")).to_have_text("Robin's Balance")
+    assert pg.locator(f"{DC} strong").all_inner_texts() == ["Status", "Bank Capacity:", "Bank:", "Net Worth:"]
+    assert pg.locator(f"{DC} .kc-dc-punt").inner_text() == "Your bank code is still the default."
+    assert pg.locator(f"{DC} .kc-dc-klein").inner_text() == "Global net worth rank: #1"
+    emoji = pg.locator(f"{DC} img.kc-dc-emoji")
     assert emoji.get_attribute("src") == "https://cdn.discordapp.com/emojis/123456789.webp?size=48"
     assert emoji.get_attribute("alt") == ":vault:"
 
 
-def test_een_vijandige_tekst_in_de_beschrijving_komt_als_tekst_op_de_pagina(tab):
+def test_een_vijandige_tekst_in_de_beschrijving_komt_als_tekst_op_de_pagina(pagina):
     hostiel = '<img src=x onerror="window.__pwn=1"><script>window.__pwn=2</script> **vet** <:x:1>'
-    opbouw = {"accent": "#4BC987", "onderdelen": [
-        {"type": "sectie", "tekst": "## " + hostiel, "plaat": "avatar:discord"}, {"type": "tekst", "tekst": hostiel},
-        {"type": "media", "plaat": "plaat:banner", "alt": hostiel}]}
-    api = _api(opbouw, "banner")
-    api.gebruiker["global_name"] = hostiel
-    t = tab(api).open()
-    _wacht_op_container(t)
-    tekst = t.page.locator(".kc-dc").inner_text()
+    antwoord = _antwoord([{"type": "sectie", "tekst": "## " + hostiel, "plaat": "avatar:discord"}, {"type": "tekst", "tekst": hostiel},
+                          _media("banner", hostiel)], ("banner",))
+    pg, api = _open(pagina, antwoord)
+    expect(pg.locator(f"{DC} h3")).to_be_visible()
+    tekst = pg.locator(DC).inner_text()
     assert tekst.count("onerror") >= 2 and "window.__pwn" in tekst
-    assert t.page.evaluate("() => window.__pwn") is None
-    assert t.page.locator('.kc-dc img[src="x"], .kc-dc img[onerror], .kc-dc script').count() == 0
-    assert t.page.locator(".kc-dc img.kc-dc-media").get_attribute("alt") == hostiel
-    assert t.page.evaluate("() => window.__csp") == []
+    assert pg.evaluate("window.__pwn") is None
+    assert pg.locator(f'{DC} img[src="x"], {DC} img[onerror], {DC} script').count() == 0
+    assert pg.locator(f"{DC} img.kc-dc-media").get_attribute("alt") == hostiel
+    assert pg.evaluate("window.__csp") == [] and api.buiten == []
 
 
-def test_een_plaat_die_niet_veilig_is_of_ontbreekt_wordt_niet_getekend_en_er_komt_niets_voor_in_de_plaats(tab):
-    opbouw = {"accent": "#4BC987", "onderdelen": [
-        {"type": "media", "plaat": "plaat:banner", "alt": ""}, {"type": "media", "plaat": "plaat:divider", "alt": ""},
-        {"type": "media", "plaat": "https://evil.example/x.webp", "alt": ""}, {"type": "media", "plaat": "plaat:onbekend", "alt": ""},
-        {"type": "tekst", "tekst": "blijft"}, {"type": "knoppen", "labels": ["Customise"]}, {"type": "raar"}]}
-    api = NepApi()
-    api.preview = preview_basis(opbouw=opbouw, banner={"url": "https://evil.example/kaart/plaat/x.webp", "beweegt": False},
-                                divider=plaat("d"))
-    t = tab(api).open()
-    _wacht_op_container(t)
-    assert _volgorde(t) == ["media", "tekst"], "alleen wat veilig en bekend is; de knoppen staan er niet (de preview heeft er geen)"
-    assert api.extern == []
+def test_een_onbekend_onderdeel_of_onveilige_plaat_wordt_niet_getekend_en_er_komt_niets_voor_in_de_plaats(pagina):
+    antwoord = _antwoord(
+        [_media("banner"), _media("divider"), {"type": "media", "plaat": "https://evil.example/x.webp", "alt": ""},
+         {"type": "media", "plaat": "plaat:onbekend", "alt": ""}, {"type": "tekst", "tekst": "blijft"},
+         {"type": "knoppen", "labels": ["Customise"]}, {"type": "raar"}],
+        ("divider",), banner={"url": "https://evil.example/kaart/plaat/x.webp", "beweegt": False})
+    pg, api = _open(pagina, antwoord)
+    expect(pg.locator(DC)).to_contain_text("blijft")
+    assert _volgorde(pg) == ["media", "tekst"], "alleen wat veilig en bekend is; knoppen heeft het voorbeeld niet"
+    assert api.buiten == []
 
 
-def test_zonder_opbouw_van_een_oudere_bot_valt_de_pagina_terug_op_de_eenvoudige_preview(tab):
-    api = NepApi()
-    api.preview = preview_basis()
-    t = tab(api).open()
-    wacht_op(t, "() => document.querySelector('[data-kc-pod] .kc-pod-naam')")
-    assert t.page.locator('[data-kc-podium-vak]').get_attribute("data-weergave") == "eenvoudig"
-    assert t.page.locator(".kc-dc").count() == 0
+def test_zonder_opbouw_van_een_oudere_bot_valt_de_pagina_terug_op_de_eenvoudige_preview(pagina):
+    antwoord = 200, {"ok": True, "data": {"accent": "#F35168", "rand": None, "platen": {"banner": {"url": _url("b"), "beweegt": False}},
+                                          "tekst": {"bank_regels": False}}}
+    pg, _ = _open(pagina, antwoord)
+    expect(pg.locator(DC)).to_contain_text("Simple preview")
+    assert pg.locator(f"{DC} img.kc-dc-media").get_attribute("src") == _url("b")
 
 
-def test_een_bewegende_plaat_in_de_opbouw_speelt_alleen_op_hover_en_nooit_met_reduced_motion(tab):
-    opbouw = {"accent": "#4BC987", "onderdelen": [{"type": "media", "plaat": "plaat:banner", "alt": "Banner"}]}
-    api = NepApi()
-    api.preview = preview_basis(opbouw=opbouw, banner={"url": f"{API}/kaart/plaat/{'a' * 40}.webp", "beweegt": True,
-                                                       "stil": f"{API}/kaart/plaat/{'c' * 40}.webp"})
-    t = tab(api, reduced="no-preference").open()
-    img = t.page.locator(".kc-dc img.kc-dc-media")
-    img.wait_for()
-    assert img.get_attribute("src").endswith("c" * 40 + ".webp")
-    img.hover()
-    wacht_op(t, "() => document.querySelector('.kc-dc-media').src.endsWith('" + "a" * 40 + ".webp')")
-    api2 = NepApi()
-    api2.preview = api.preview
-    t2 = tab(api2, reduced="reduce").open()
-    img2 = t2.page.locator(".kc-dc img.kc-dc-media")
-    img2.wait_for()
-    img2.hover()
-    img2.dispatch_event("click")
-    t2.page.wait_for_timeout(300)
-    assert img2.get_attribute("src").endswith("c" * 40 + ".webp")
-    assert not any("a" * 40 in u for u in api2.plaatverzoeken)
+def test_zonder_staat_van_je_kaart_wordt_er_geen_voorbeeld_gevraagd(pagina):
+    pg, api = pagina(voor=lambda a: a.wacht.add("/api/v1/me/kaart"))
+    pg.wait_for_timeout(900)
+    assert api.lichamen(VOORBEELD) == []
+    api.wacht.clear()
+    api.vrij((200, {"ok": True, "data": copy.deepcopy(api.staat)}))
+    staat(pg, "open")
+    kaart_klaar(pg)
+    assert api.lichamen(VOORBEELD), "daarna wel"
+
+
+def test_een_bewegende_plaat_gaat_met_een_tik_aan_en_weer_uit(browser, server):
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="no-preference")
+    try:
+        api = Api(server)
+        api.vast[VOORBEELD] = _antwoord([_media("banner", "Banner")], banner={"url": _url("a"), "beweegt": True, "stil": _url("c")})
+        ctx.add_init_script("sessionStorage.setItem('user_info', JSON.stringify(%s))" % json.dumps(USER))
+        pg = ctx.new_page()
+        pg.route("**/*", api.route)
+        pg.goto(server + PAGE)
+        img = pg.locator(f"{DC} img.kc-dc-media")
+        expect(img).to_have_attribute("src", _url("c"))
+        img.dispatch_event("click")                      # een tik of Enter: aan
+        expect(img).to_have_attribute("src", _url("a"))
+        img.dispatch_event("click")                      # en weer uit
+        expect(img).to_have_attribute("src", _url("c"))
+    finally:
+        ctx.close()
+
+
+def test_een_bewegende_plaat_zonder_stil_beeld_blijft_met_reduced_motion_weg(pagina):
+    antwoord = _antwoord([_media("banner"), {"type": "tekst", "tekst": "klaar"}], banner={"url": _url("a"), "beweegt": True, "stil": None})
+    pg, api = _open(pagina, antwoord)
+    expect(pg.locator(DC)).to_contain_text("klaar")
+    assert pg.locator(f"{DC} img").count() == 0
+    assert not any("a" * 40 in u for u in api.plaatverzoeken)
 
 
 # --------------------------------------------------------------------------- #
-# 2. Het Mac-ontwerp
+# 2. Toegankelijkheid en veiligheid van de editor
 # --------------------------------------------------------------------------- #
-def test_het_venster_heeft_matglas_een_systeemlettertype_segmented_control_en_ronding(tab):
-    t = tab().open()
-    m = t.page.evaluate("""() => {
-      const s = (sel) => getComputedStyle(document.querySelector(sel));
-      return {
-        glas: [s('.kc-zijbalk').backdropFilter || s('.kc-zijbalk').webkitBackdropFilter, s('.kc-balk').backdropFilter],
-        font: s('.kc-venster').fontFamily, venster: s('.kc-venster').borderTopLeftRadius,
-        segment: s('.kc-segment').borderTopLeftRadius, seg: s('.kc-seg').borderTopLeftRadius,
-        tegel: s('.kc-tegel').borderTopLeftRadius, knop: s('[data-kc-podium]').borderTopLeftRadius,
-        rol: document.querySelector('.kc-segment').getAttribute('role'),
-        tabs: [...document.querySelectorAll('.kc-segment [role=tab]')].map(e => e.textContent),
-      };
-    }""")
-    assert all(g and g != "none" and "blur" in g for g in m["glas"]), m["glas"]
-    assert m["font"].startswith("-apple-system, BlinkMacSystemFont, \"SF Pro Text\", Inter, system-ui") or "-apple-system" in m["font"]
-    assert m["venster"] == "12px" and m["tegel"] == "12px" and m["knop"] == "8px" and m["seg"] == "6px" and m["segment"] == "8px"
-    assert m["rol"] == "tablist" and m["tabs"] == ["Profile", "Balance"]
+#: (klasse of tag, voorgrond, achtergrond) van elk zichtbaar stuk tekst onder `wortel`; doorzichtige lagen worden gemengd.
+_KLEUREN = """(wortel) => {
+  const rgba = (s) => { const m = s.match(/[\\d.]+/g); return m ? [+m[0], +m[1], +m[2], m.length > 3 ? +m[3] : 1] : [0, 0, 0, 0]; };
+  const meng = (boven, onder) => [0, 1, 2].map(i => boven[i] * boven[3] + onder[i] * (1 - boven[3])).concat(1);
+  const achter = (e) => {
+    const lagen = [];
+    for (let n = e; n; n = n.parentElement) { const c = rgba(getComputedStyle(n).backgroundColor); if (c[3] > 0) { lagen.push(c); if (c[3] === 1) break; } }
+    let uit = [255, 255, 255, 1];
+    for (let i = lagen.length - 1; i >= 0; i--) uit = meng(lagen[i], uit);
+    return uit;
+  };
+  const uit = [];
+  for (const e of document.querySelector(wortel).querySelectorAll('*')) {
+    if (![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
+    if (e.closest('[disabled], [aria-disabled="true"], .sr-only, option, [hidden]') || !e.checkVisibility()) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) continue;
+    const bg = achter(e);
+    uit.push([(e.className || e.tagName) + ': ' + e.textContent.trim().slice(0, 40), meng(rgba(getComputedStyle(e).color), bg), bg]);
+  }
+  return uit;
+}"""
 
 
-def test_er_staan_geen_merknamen_logos_of_externe_afbeeldingen_in_de_pagina(tab):
-    t = tab().open()
-    tekst = t.page.locator("main").inner_text().lower()
-    for merk in ("apple", "macos", "mac os", "finder", "iphone", "ipad", "safari"):
-        assert merk not in tekst, merk
-    from test_v2_cards import CSS, PAGINA
-    html = PAGINA.read_text(encoding="utf-8").lower()
-    main = html[html.index("<main"):html.index("</main>")]
-    assert "apple" not in main and ".svg" not in main and "<svg" not in main
-    css = CSS.read_text(encoding="utf-8")
-    assert "url(" not in css, "alleen systeemlettertypes en kleuren: geen afbeeldingen of lettertypebestanden"
+def _lum(rgb):
+    def k(v):
+        v = v / 255
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    return 0.2126 * k(rgb[0]) + 0.7152 * k(rgb[1]) + 0.0722 * k(rgb[2])
 
 
-def test_de_geselecteerde_staat_is_duidelijk_in_de_zijbalk_het_segment_en_het_raster(tab):
-    t = tab().open()
-    zij = t.page.evaluate("""() => {
-      const a = document.querySelector('.kc-zij[aria-pressed=true]'); const b = document.querySelector('.kc-zij[aria-pressed=false]');
-      return [getComputedStyle(a).backgroundColor, getComputedStyle(b).backgroundColor];
-    }""")
-    assert zij[0] != zij[1] and zij[1] in ("rgba(0, 0, 0, 0)", "transparent")
-    seg = t.page.evaluate("""() => [getComputedStyle(document.querySelector('.kc-seg[aria-selected=true]')).backgroundColor,
-                                     getComputedStyle(document.querySelector('.kc-seg[aria-selected=false]')).backgroundColor]""")
-    assert seg[0] != seg[1]
-    t.page.locator('[data-kc-item="banner_circuit"]').click()
-    uit = t.page.evaluate("() => getComputedStyle(document.querySelector('[data-kc-item=banner_circuit]')).outlineStyle")
-    assert uit == "solid"
+def _contrast(a, b):
+    la, lb = sorted((_lum(a), _lum(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
 
 
-def test_op_een_telefoon_wordt_de_zijbalk_een_horizontale_rij_zonder_horizontale_scroll(tab):
-    t = tab(breedte=390, hoogte=800).open()
-    m = t.page.evaluate("""() => {
-      const cats = document.querySelector('.kc-cats'); const s = getComputedStyle(cats);
-      return {richting: s.flexDirection, scroll: document.documentElement.scrollWidth <= window.innerWidth,
-              kop: getComputedStyle(document.querySelector('.kc-zij-kop')).display,
-              zij: document.querySelector('.kc-zijbalk').getBoundingClientRect().width,
-              raster: document.querySelector('.kc-grid').getBoundingClientRect().width};
-    }""")
-    assert m["richting"] == "row" and m["scroll"] and m["kop"] == "none"
-    assert m["zij"] >= m["raster"] - 40, "de rij staat boven het raster, niet ernaast"
+def _te_flets(waarden):
+    return [(n, round(_contrast(fg, bg), 2), fg, bg) for n, fg, bg in waarden if _contrast(fg, bg) < 4.5]
 
 
-def test_breed_staan_zijbalk_raster_en_preview_naast_elkaar_en_de_preview_blijft_staan(tab):
-    t = tab(breedte=1280, hoogte=900).open()
-    _wacht = wacht_op
-    _wacht(t, "() => document.querySelector('[data-kc-pod]')")
-    r = t.page.evaluate("""() => {
-      const b = (s) => document.querySelector(s).getBoundingClientRect();
-      const z = b('.kc-zijbalk'), m = b('.kc-midden'), p = b('.kc-rechts');
-      return {z: [z.left, z.right], m: [m.left, m.right], p: [p.left, p.right], sticky: getComputedStyle(document.querySelector('.kc-rechts')).position};
-    }""")
-    assert r["z"][1] <= r["m"][0] + 1 and r["m"][1] <= r["p"][0] + 1 and r["sticky"] == "sticky"
+@pytest.mark.parametrize("thema", ["licht", "donker"])
+@pytest.mark.parametrize("discord", ["dark", "light"])
+def test_de_tekst_van_de_discord_preview_haalt_4_5_in_licht_en_donker_en_in_beide_discordstanden(pagina, thema, discord):
+    pg, _ = _open(pagina, SALDO_ANTWOORD, thema=thema)
+    _saldo(pg)
+    expect(pg.locator(f"{DC} h3")).to_be_visible()
+    knop = pg.locator("[data-voorbeeld] [data-pod-knop]")
+    if discord not in knop.inner_text():
+        knop.click()
+    expect(knop).to_contain_text(discord)
+    waarden = pg.evaluate(_KLEUREN, "[data-voorbeeld] .kc-bericht")
+    assert len(waarden) >= 6
+    assert _te_flets(waarden) == [], (thema, discord)
 
 
-@pytest.mark.parametrize("schema", ["light", "dark"])
-@pytest.mark.parametrize("stand", ["licht", "donker"])
-def test_de_tekst_van_de_discord_preview_haalt_4_5_in_licht_en_donker_en_in_beide_podiumstanden(tab, schema, stand):
-    t = tab(_api(SALDO_OPBOUW, "banner", "divider"), schema=schema).open()
-    t.page.locator('[data-kc-tab="saldo"]').click()
-    wacht_op(t, "() => document.querySelector('.kc-dc h3')")
-    if t.page.locator("[data-kc-podium-vak]").get_attribute("data-podium") != stand:
-        t.page.locator("[data-kc-podium]").click()
-        t.page.wait_for_timeout(250)
-    waarden = t.page.evaluate("""() => {
-      const bg = (e) => { for (let n = e; n; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (c !== 'rgba(0, 0, 0, 0)') return c; } return 'rgb(255,255,255)'; };
-      return [...document.querySelectorAll('.kc-dc h3, .kc-dc .kc-dc-regel, .kc-dc .kc-dc-klein, .kc-dc .kc-dc-punt')]
-        .map(e => [e.className || e.tagName, getComputedStyle(e).color, bg(e)]);
-    }""")
-    from test_v2_cards import _contrast, _rgb
-    assert len(waarden) >= 4
-    for klasse, fg, achter in waarden:
-        assert _contrast(_rgb(fg), _rgb(achter)) >= 4.5, (schema, stand, klasse, fg, achter)
+@pytest.mark.parametrize("thema", ["licht", "donker"])
+def test_alle_tekst_van_de_pagina_haalt_4_5(pagina, thema):
+    pg, _ = _open(pagina, thema=thema)
+    _klaar(pg)
+    pg.evaluate("() => document.querySelectorAll('details').forEach(d => d.open = true)")
+    pg.wait_for_timeout(600)
+    waarden = pg.evaluate(_KLEUREN, "main")
+    assert len(waarden) >= 30
+    assert _te_flets(waarden) == [], thema
 
 
-def test_de_pagina_blijft_werken_met_het_toetsenbord_in_de_zijbalk(tab):
-    t = tab().open()
-    t.page.locator('[data-kc-cat="divider"]').focus()
-    t.page.keyboard.press("Enter")
-    assert t.page.locator('[data-kc-cat="divider"]').get_attribute("aria-pressed") == "true"
-    uit = t.page.evaluate("() => { document.querySelector('[data-kc-cat=banner]').focus(); const s = getComputedStyle(document.activeElement); return [s.outlineStyle, s.outlineWidth]; }")
-    assert uit[0] != "none" and uit[1] != "0px"
+def test_de_discordknop_wisselt_alleen_het_voorbeeld(pagina):
+    pg, api = _open(pagina)
+    bericht = pg.locator("[data-voorbeeld] .kc-bericht")
+    expect(bericht).to_have_attribute("data-pod", "donker")
+    pg.wait_for_timeout(600)
+    pagina_kleur = pg.evaluate("() => getComputedStyle(document.body).backgroundColor")
+    verzoeken = len(api.verzoeken)
+    pg.locator("[data-voorbeeld] [data-pod-knop]").click()
+    expect(bericht).to_have_attribute("data-pod", "licht")
+    assert pg.evaluate("() => getComputedStyle(document.body).backgroundColor") == pagina_kleur
+    pg.wait_for_timeout(600)
+    assert len(api.verzoeken) == verzoeken, "er gaat niets naar de server"
+
+
+def test_het_toetsenbord_bedient_de_onderdelen_en_de_tegels_met_een_zichtbare_focus(pagina):
+    pg, _ = _open(pagina)
+    _klaar(pg)
+    chip = pg.locator("[data-look] [data-cat='titelachtergrond']")
+    chip.focus()
+    pg.keyboard.press("Enter")
+    expect(chip).to_have_attribute("aria-pressed", "true")
+    assert pg.evaluate("() => document.activeElement.dataset.cat") == "titelachtergrond", "de focus blijft op de knop"
+    pg.locator("[data-look] [data-cat='banner']").focus()
+    pg.keyboard.press("Enter")
+    pg.locator("[data-look] [role='radio']").first.focus()
+    pg.keyboard.press("ArrowRight")
+    expect(pg.locator("[data-look] [role='radio'][aria-checked='true']")).to_have_count(1)
+    assert pg.evaluate("() => document.activeElement.getAttribute('aria-checked')") == "true", "de pijl verplaatst en kiest"
+    rand = pg.evaluate("() => { const s = getComputedStyle(document.activeElement); return [s.outlineStyle, s.outlineWidth, s.boxShadow]; }")
+    assert (rand[0] != "none" and rand[1] != "0px") or rand[2] != "none", rand
+
+
+def test_staaltjes_laden_lui(pagina):
+    def voor(api):
+        extra = [_item(f"banner_extra{i:02d}", f"Extra {i}", "banner", "profiel") for i in range(30)]
+        for i, x in enumerate(extra):
+            x["staal"] = {"stil": f"{API_URL}/kaart/plaat/{i:040x}.webp", "beweegt": None}
+            api.staat["items"][x["id"]] = "owned"
+        api.catalogus[1]["data"]["items"] = copy.deepcopy(ITEMS) + extra
+
+    pg, api = _open(pagina, width=390, height=700, voor=voor)
+    pg.wait_for_timeout(700)
+    assert pg.locator("[data-look] img.mp-tegel-beeld[loading='lazy']").count() >= 30
+    assert len(api.plaatverzoeken) < 30, "buiten beeld niet alles laden"
+
+
+def test_in_een_vreemd_frame_blijft_de_pagina_leeg(pagina):
+    """Review A8: deze pagina bewaart keuzes en instellingen, dus niemand mag je er ongezien op laten klikken. Een frame zonder
+    toestemming om het bovenste venster te sturen krijgt een lege pagina. De gastpagina heeft geen eigen CSP, zodat het frame laadt."""
+    pg, api = _open(pagina)
+    _klaar(pg)
+    gast = f"{api.origin}/__gast.html"
+    pg.route(gast, lambda r: r.fulfill(status=200, content_type="text/html",
+                                       body='<!doctype html><title>gast</title><iframe sandbox="allow-scripts" src="/profile.html"></iframe>'))
+    pg.goto(gast, wait_until="load")
+    voor = len(api.verzoeken)
+    pg.wait_for_timeout(1500)
+    frame = [f for f in pg.frames if f != pg.main_frame][0]
+    assert "profile.html" in frame.url, frame.url
+    assert frame.evaluate("() => document.documentElement.children.length") == 0
+    assert len(api.verzoeken) == voor, "de pagina in het frame vraagt niets"
