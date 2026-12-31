@@ -395,8 +395,8 @@ const toetsenbord = (_ctx, { ga }) => ({
 
 const meer = () => ({
     el: h("div", { class: "os-set-stapel" },
-        h("p", { text: "This is the Bucky VM on a page of its own. The one in the arcade is still there, with the same mail and the same organization." }),
-        h("p", {}, h("a", { href: "arcade.html#the-vm", text: "Open the arcade" })),
+        h("p", { text: "This is the Bucky VM on its own page. The arcade is where the games are." }),
+        h("p", {}, h("a", { href: "arcade.html", text: "Open the arcade" })),
         // In een nieuw tabblad: een gast raakt anders alles kwijt wat hij in deze tab maakte.
         h("p", {}, h("a", { href: "privacy.html", target: "_blank", rel: "noopener", text: "Privacy policy" }))),
     blok: true

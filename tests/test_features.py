@@ -150,15 +150,14 @@ def main():
         else:
             print("  OK   de hele sectie verdwijnt met de grove knop")
 
-        # DE VM BLIJFT ALTIJD STAAN. Dat is de ene uitzondering, en die hoort
-        # bewaakt te worden: hem per ongeluk een vlag geven zou de arcade leeg
-        # achterlaten.
-        vm = zichtbaar(page, "#the-vm")
-        if vm.get("ontbreekt") or not vm.get("zichtbaar"):
-            print("  FOUT de VM is verdwenen; die hoort geen vlag te hebben")
-            mislukt.append("VM weg")
+        # HET KOPBLOK BOVEN DE SPELLEN BLIJFT. Dat heeft geen vlag voor de
+        # minigames; het per ongeluk meenemen zou de arcade leeg achterlaten.
+        kop = zichtbaar(page, ".ar-hero")
+        if kop.get("ontbreekt") or not kop.get("zichtbaar"):
+            print("  FOUT het kopblok is verdwenen; dat hoort niet bij de minigames-vlag")
+            mislukt.append("kop weg")
         else:
-            print("  OK   de VM staat er nog, want die heeft geen vlag")
+            print("  OK   het kopblok staat er nog")
         ctx.close()
 
         # --- geen antwoord van de server -----------------------------------

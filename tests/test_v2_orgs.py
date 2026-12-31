@@ -8,15 +8,12 @@ wie het register of de config aanpast, ziet deze test rood tot de pagina mee is.
 De knop kiest een route:
 
   * niet ingelogd          -> eerst Discord (login), daarna gaat de flow vanzelf door;
-  * scherm van 768 px+     -> de VM, gemaximaliseerd, met de org-app open
-                              (arcade.html?app=org&maximize=1, deel 0.2);
-  * smaller (telefoon)     -> de bot stuurt een DM (POST /api/org/dm, deel 0.3)
-                              en de pagina zegt "Check your Discord DMs";
-  * DM mislukt             -> dezelfde informatie op de pagina, met de melding
-                              dat de DM niet lukte. Nooit stil.
+  * ingelogd               -> de VM, gemaximaliseerd, met de org-app open
+                              (vm.html?app=org&maximize=1), op elk scherm.
 
-768 is niet gekozen maar gemeten: daaronder sluit de VM zich af
-(vm/styles/vm.css, `@media (max-width: 767px)`). Een test houdt die twee gelijk.
+Tot 31-12-2026 kreeg een telefoon (smaller dan 768 px) een DM van de bot; sinds
+die dag opent ook daar vm.html. De test hieronder houdt vast dat de pagina de
+DM-route niet meer aanroept.
 
 DRAAIEN:  python -m pytest tests/test_v2_orgs.py
 """
@@ -76,7 +73,7 @@ def test_de_pagina_bestaat_en_valt_onder_v1_terug_op_de_vm():
     assert 'src="../js/site-version.js"' in eerste
     assert 'data-page="v2"' in eerste
     # Onder v1 het oude gedrag: Organisations bracht je naar de VM.
-    assert 'data-v1="../arcade.html#the-vm"' in eerste
+    assert 'data-v1="../vm.html"' in eerste
 
 
 @pytest.mark.parametrize("slug", list(SLUGS))
@@ -114,19 +111,16 @@ def test_kleur_en_materiaal_komen_uit_org_config(slug):
         assert float(m.group(1)) == pytest.approx(float(waarde)), (slug, naam)
 
 
-def test_de_drempel_is_die_van_de_vm():
-    """Daaronder sluit de VM zich af; de pagina stuurt er dan niemand heen."""
-    vm = (SITE / "vm" / "styles" / "vm.css").read_text(encoding="utf-8")
-    slot = re.search(r"@media \(max-width: (\d+)px\)\s*\{[^@]*?\.bucky-vm-shell,\s*\.bucky-vm-backdrop\s*\{\s*display: none", vm)
-    assert slot, "het VM-slot is niet meer te vinden"
+def test_de_knop_kent_de_dm_route_niet_meer():
     js = (SITE / "v2" / "js" / "orgs.js").read_text(encoding="utf-8")
-    drempel = int(re.search(r"VM_MIN_BREEDTE\s*=\s*(\d+)", js).group(1))
-    assert drempel == int(slot.group(1)) + 1
+    assert "/api/org/dm" not in js and "matchMedia" not in js
+    for pagina in (PAGINA, SITE / "v3" / "organisations.html"):
+        assert "Discord DMs" not in pagina.read_text(encoding="utf-8"), pagina
 
 
 def test_de_vm_link_is_die_van_deel_0_2():
     js = (SITE / "v2" / "js" / "orgs.js").read_text(encoding="utf-8")
-    assert '"../arcade.html?app=org&maximize=1#the-vm"' in js
+    assert '"../vm.html?app=org&maximize=1"' in js
 
 
 @pytest.mark.parametrize("naam", ["index", "tos", "privacy", "cookie", "rules", "contact", "organisations"])
@@ -148,7 +142,7 @@ def test_nav_en_footer_zijn_die_van_de_voorpagina():
 def test_v1_is_niet_aangeraakt():
     """Onder v1 blijft Organisations wat het was: naar de VM."""
     v1 = (SITE / "index.html").read_text(encoding="utf-8")
-    assert 'href="arcade.html#the-vm"' in v1
+    assert 'href="vm.html?app=org"' in v1
     assert "organisations.html" not in v1
 
 
@@ -189,14 +183,10 @@ def _orgs_lijst():
 
 
 class Tab:
-    """Een tab met een nagebootste backend. `dm` is wat POST /api/org/dm antwoordt
-    (dict + status), of "netwerk" voor een verbinding die wegvalt."""
+    """Een tab met een nagebootste backend. `dm_verzoeken` telt wat er naar de oude DM-route gaat: niets."""
 
-    def __init__(self, browser, server, breedte=1280, hoogte=900, versie="v2", ingelogd=False,
-                 dm=None, me=None, orgs=None):
+    def __init__(self, browser, server, breedte=1280, hoogte=900, versie="v2", ingelogd=False, orgs=None):
         self.server, self.versie, self.ingelogd = server, versie, ingelogd
-        self.dm = dm if dm is not None else ({"delivered": True, "kind": "myorg", "reason": None}, 200)
-        self.me = me if me is not None else ({"available": True, "viewer": None, "org": None}, 200)
         self.orgs = orgs if orgs is not None else (_orgs_lijst(), 200)
         self.logins, self.dm_verzoeken, self.extern = [], [], []
         self.ctx = browser.new_context(viewport={"width": breedte, "height": hoogte}, reduced_motion="reduce")
@@ -238,16 +228,8 @@ class Tab:
             body, status = self.orgs
             stuur(body, status)
         elif deel.path == "/api/org/dm":
-            self.dm_verzoeken.append({"methode": route.request.method, "body": route.request.post_data})
-            if self.dm == "netwerk":
-                route.abort()
-            else:
-                stuur(*self.dm)
-        elif deel.path == "/api/org/me":
-            if not self.ingelogd:
-                stuur({"error": "login required"}, 401)
-            else:
-                stuur(*self.me)
+            self.dm_verzoeken.append(route.request.method)
+            stuur({"error": "not used"}, 404)
         elif self.ingelogd:
             stuur({})
         else:
@@ -287,9 +269,8 @@ def tab(browser, server):
         t.sluit()
 
 
-def _wacht_op_arcade(t, patroon):
-    """De test gaat over WAAR de pagina heen gaat. Op het volledig laden van arcade.html (de VM) wachten was op een
-    drukke machine langer dan 8 s; "commit" is het moment dat de navigatie er is."""
+def _wacht_op_de_vm(t, patroon):
+    """De test gaat over WAAR de pagina heen gaat, niet over het laden van de VM: "commit" is het moment dat de navigatie er is."""
     t.page.wait_for_url(patroon, wait_until="commit", timeout=8000)
 
 
@@ -301,44 +282,23 @@ def test_uitgelogd_eerst_naar_discord_en_daarna_verder(tab):
     assert t.logins == ["v2/organisations.html?flow=org"]
 
 
-def test_terug_van_de_login_op_een_groot_scherm_gaat_vanzelf_naar_de_vm(tab):
-    t = tab(ingelogd=True, breedte=1280)
-    t.page.goto(f"{t.server}/v2/organisations.html?flow=org", wait_until="commit")
-    _wacht_op_arcade(t, "**/arcade.html?app=org&maximize=1#the-vm")
+SCHERMEN = [(1280, 900), (768, 1024), (767, 1024), (390, 844)]
+
+
+@pytest.mark.parametrize("breedte,hoogte", SCHERMEN)
+def test_ingelogd_naar_de_vm_op_elk_scherm(tab, breedte, hoogte):
+    t = tab(ingelogd=True, breedte=breedte, hoogte=hoogte).open()
+    t.klik()
+    _wacht_op_de_vm(t, "**/vm.html?app=org&maximize=1")
     assert t.dm_verzoeken == []
 
 
-def test_ingelogd_op_768_breed_naar_de_vm(tab):
-    t = tab(ingelogd=True, breedte=768, hoogte=1024).open()
-    t.klik()
-    _wacht_op_arcade(t, "**/arcade.html?app=org&maximize=1#the-vm")
-
-
-def test_ingelogd_op_een_telefoon_een_dm(tab):
-    t = tab(ingelogd=True, breedte=390, hoogte=844).open()
-    t.klik()
-    vak = t.staat("dm-verstuurd")
-    assert "Check your Discord DMs" in vak.inner_text()
-    assert t.dm_verzoeken[0]["methode"] == "POST"
-    # Wie de DM krijgt, weet de backend uit de sessie; de pagina noemt niemand.
-    assert not (t.dm_verzoeken[0]["body"] or "").strip("{} ")
-    assert urlsplit(t.page.url).path == "/v2/organisations.html"
-
-
-def test_767_breed_is_een_telefoon(tab):
-    t = tab(ingelogd=True, breedte=767, hoogte=1024).open()
-    t.klik()
-    t.staat("dm-verstuurd")
-    assert len(t.dm_verzoeken) == 1
-
-
-def test_terug_van_de_login_op_een_telefoon_stuurt_de_dm_vanzelf(tab):
-    t = tab(ingelogd=True, breedte=390, hoogte=844)
-    t.open("/v2/organisations.html?flow=org")
-    t.staat("dm-verstuurd")
-    assert len(t.dm_verzoeken) == 1
-    # De parameter is weg: verversen stuurt geen tweede DM.
-    assert "flow=org" not in t.page.url
+@pytest.mark.parametrize("breedte,hoogte", [(1280, 900), (390, 844)])
+def test_terug_van_de_login_gaat_vanzelf_naar_de_vm(tab, breedte, hoogte):
+    t = tab(ingelogd=True, breedte=breedte, hoogte=hoogte)
+    t.page.goto(f"{t.server}/v2/organisations.html?flow=org", wait_until="commit")
+    _wacht_op_de_vm(t, "**/vm.html?app=org&maximize=1")
+    assert t.dm_verzoeken == []
 
 
 def test_flow_zonder_login_lust_niet_terug_naar_discord(tab):
@@ -349,78 +309,7 @@ def test_flow_zonder_login_lust_niet_terug_naar_discord(tab):
     assert "Log in" in vak.inner_text()
     t.page.wait_for_timeout(400)
     assert t.logins == [] and t.dm_verzoeken == []
-
-
-@pytest.mark.parametrize("soort,verwacht", [("myorg", "/myorg"), ("chooseorg", "/chooseorg"), ("start", "/start")])
-def test_de_dm_zegt_wat_er_komt(tab, soort, verwacht):
-    t = tab(ingelogd=True, breedte=390, hoogte=844,
-            dm=({"delivered": True, "kind": soort, "reason": None}, 200)).open()
-    t.klik()
-    assert verwacht in t.staat("dm-verstuurd").inner_text()
-
-
-def test_een_tweede_klik_binnen_de_afkoeltijd_zegt_dat_hij_al_onderweg_is(tab):
-    t = tab(ingelogd=True, breedte=390, hoogte=844,
-            dm=({"delivered": True, "kind": "myorg", "reason": None, "repeat": True}, 200)).open()
-    t.klik()
-    assert "already" in t.staat("dm-verstuurd").inner_text().lower()
-
-
-# ---- de DM mislukt: nooit stil -------------------------------------------
-LID = ({"available": True,
-        "viewer": {"user_id": GEBRUIKER["id"], "org_id": 3, "rank": "specialist", "specialisation": "infiltrator",
-                   "contribution": 0, "season_contribution": 0, "personal_rep": 0, "joined_at": None},
-        "org": {"org_id": 3, "slug": "vanta", "name": "Vanta Collective", "emblem": "▽", "members": 7, "active": 4,
-                "rep": 0, "invite": None, "theme": {}, "leader_id": None}}, 200)
-
-
-def test_dms_dicht_toont_de_myorg_info_op_de_pagina(tab):
-    t = tab(ingelogd=True, breedte=390, hoogte=844, me=LID,
-            dm=({"delivered": False, "kind": "myorg", "reason": "dms_closed"}, 200)).open()
-    t.klik()
-    tekst = t.staat("dm-fallback").inner_text()
-    assert "We couldn't DM you" in tekst and "Open Discord" in tekst
-    assert "Vanta Collective" in tekst and "specialist" in tekst and "infiltrator" in tekst
-    assert t.page.locator('[data-flow][data-staat="dm-fallback"] a[href^="https://discord.com"]').count() >= 1
-
-
-def test_bot_onbereikbaar_zonder_org_toont_de_keuzelijst(tab):
-    t = tab(ingelogd=True, breedte=390, hoogte=844,
-            dm=({"delivered": False, "kind": None, "reason": "unavailable"}, 503)).open()
-    t.klik()
-    tekst = t.staat("dm-fallback").inner_text()
-    assert "We couldn't DM you" in tekst
-    assert "/chooseorg" in tekst
-    for naam in ("Null Division", "Vanta Collective", "Aether Systems", "CyTek Industries"):
-        assert naam in tekst
-
-
-def test_geen_profiel_toont_start(tab):
-    t = tab(ingelogd=True, breedte=390, hoogte=844,
-            dm=({"delivered": False, "kind": "start", "reason": "dms_closed"}, 200)).open()
-    t.klik()
-    assert "/start" in t.staat("dm-fallback").inner_text()
-
-
-def test_een_wegvallende_verbinding_is_ook_een_fallback(tab):
-    t = tab(ingelogd=True, breedte=390, hoogte=844, dm="netwerk").open()
-    t.klik()
-    assert "We couldn't DM you" in t.staat("dm-fallback").inner_text()
-
-
-def test_te_vaak_geklikt_is_ook_een_fallback(tab):
-    t = tab(ingelogd=True, breedte=390, hoogte=844, me=LID,
-            dm=({"error": "rate limited"}, 429)).open()
-    t.klik()
-    assert "Vanta Collective" in t.staat("dm-fallback").inner_text()
-
-
-def test_ook_als_org_me_faalt_staat_er_iets_bruikbaars(tab):
-    t = tab(ingelogd=True, breedte=390, hoogte=844, me=({"error": "boom"}, 500),
-            dm=({"delivered": False, "kind": "myorg", "reason": "failed"}, 200)).open()
-    t.klik()
-    tekst = t.staat("dm-fallback").inner_text()
-    assert "We couldn't DM you" in tekst and "/myorg" in tekst
+    assert "flow=org" not in t.page.url
 
 
 # ---- de panelen -------------------------------------------------------------
@@ -462,19 +351,18 @@ def test_elke_zichtbare_tekst_haalt_aa(tab, breedte, hoogte):
     assert geteld > 30 and totaal == [], totaal
 
 
-def test_de_fallback_haalt_ook_aa(tab):
+def test_de_melding_na_een_afgebroken_login_haalt_ook_aa(tab):
     from test_v2_pagina import _AA
-    t = tab(ingelogd=True, breedte=390, hoogte=844, me=LID,
-            dm=({"delivered": False, "kind": "myorg", "reason": "dms_closed"}, 200)).open()
-    t.klik()
-    t.staat("dm-fallback")
+    t = tab(ingelogd=False, breedte=390, hoogte=844)
+    t.open("/v2/organisations.html?flow=org")
+    t.staat("uitgelogd")
     assert t.page.evaluate(_AA)["fout"] == []
 
 
 def test_onder_v1_naar_de_vm(tab):
     t = tab(versie="v1")
     t.page.goto(f"{t.server}/v2/organisations.html", wait_until="commit")
-    _wacht_op_arcade(t, "**/arcade.html#the-vm")
+    _wacht_op_de_vm(t, "**/vm.html")
 
 
 def test_de_nav_toont_de_login(tab):

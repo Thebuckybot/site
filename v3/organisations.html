@@ -6,7 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https://cdn.discordapp.com; connect-src 'self' https://api.buckybot.app; base-uri 'self'; form-action 'none'; object-src 'none'" />
   <meta name="robots" content="noindex" />
   <!-- The version switch (../js/site-version.js): under v1 and v2 this page goes back to its counterpart. -->
-  <script src="../js/site-version.js" data-page="v3" data-v1="../arcade.html#the-vm" data-v2="../v2/organisations.html"></script>
+  <script src="../js/site-version.js" data-page="v3" data-v1="../vm.html" data-v2="../v2/organisations.html"></script>
   <!-- Light/dark: blocking, before the stylesheets, so nothing flashes (../js/thema.js). -->
   <script src="../js/thema.js"></script>
   <title>The four organisations - Buckyverse</title>
@@ -69,6 +69,7 @@
           <li><a href="./#features">Features</a></li>
           <!-- Ook uitgelogd, zoals in het ontwerp: de arcade vraagt zelf om in te loggen. -->
           <li><a href="../arcade.html">Arcade</a></li>
+          <li data-vm-nav hidden><a href="../vm.html">VM</a></li>
           <li><a href="organisations.html" aria-current="page">Organisations</a></li>
           <li><a href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener">Community <span class="sr-only">(opens in a new tab)</span></a></li>
         </ul>
@@ -107,7 +108,7 @@
           <p class="ui-lead">Each has its own philosophy and its own idea of what security means. You join one in Discord, and from then on your rank, reputation and contribution count for it.</p>
           <div class="oc" data-org-flow>
             <button type="button" class="btn btn--page btn-red" data-org-cta>Open the org app</button>
-            <p class="oc-hint">On a computer it opens in the Bucky VM. On a phone, Bucky sends it to your Discord DMs. You log in with Discord first.</p>
+            <p class="oc-hint">It opens in the Bucky VM, on a computer and on a phone. You log in with Discord first.</p>
             <div class="flow" data-flow data-staat="rust" role="status" aria-live="polite" hidden></div>
           </div>
         </div>
@@ -214,7 +215,7 @@
           <p class="oslot-text">The feed, challenges, upgrades, treasury, elections and members of your organisation. Not in one yet? Choose with <code>/chooseorg</code> in Discord.</p>
           <div class="oc" data-org-flow>
             <button type="button" class="btn btn--page btn-red" data-org-cta>Open the org app</button>
-            <p class="oc-hint">On a computer it opens in the Bucky VM. On a phone, Bucky sends it to your Discord DMs. You log in with Discord first.</p>
+            <p class="oc-hint">It opens in the Bucky VM, on a computer and on a phone. You log in with Discord first.</p>
             <div class="flow" data-flow data-staat="rust" role="status" aria-live="polite" hidden></div>
           </div>
         </div>

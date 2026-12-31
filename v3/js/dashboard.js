@@ -7,6 +7,7 @@
 import { API_URL } from "../../js/config.js";
 import { clearUserData, fetchMetDeadline, loginUrl, uitloggen } from "../../js/sessie.js";
 import "../../js/kaart-ingang.js";          // shows [data-kaart-ingang] when the flag is on
+import { zetVmNav } from "../../js/vm-nav.js";  // "VM" in the menu when signed in and the flag is on
 import { toast } from "./v3-componenten.js"; // also starts the user menu
 
 const SEARCH_FROM = 7;          // the search field appears with more than 6 servers
@@ -67,6 +68,7 @@ function paintUser(user) {
     $("[data-user-name]").textContent = name;
     // The footer link to the arcade shows for a signed-in visitor (the same markup as on the homepage).
     for (const el of document.querySelectorAll("[data-auth-in]")) el.hidden = false;
+    zetVmNav(true);
 }
 
 async function getJson(path) {

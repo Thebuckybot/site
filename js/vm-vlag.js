@@ -5,32 +5,22 @@
  * een time-out of een onleesbaar antwoord is `false`. Dat is hetzelfde patroon als js/kaart-ingang.js en het omgekeerde van
  * js/features.js (bij twijfel tonen).
  *
- * Gebruikt door js/vm-pagina.js (de pagina) en js/vm-ingang.js (de deur in de arcade). Er wordt niets onthouden.
+ * Gebruikt door js/vm-pagina.js (de pagina), js/vm-ingang.js (de deur in de arcade) en js/vm-nav.js (de link in de balk).
+ * Het antwoord geldt voor deze paginalading; er wordt niets bewaard.
  *
  * Hetzelfde antwoord zegt ook welke delen van de VM open zijn, zoals `stocks_vm` en `market_vm`: `deelAan(naam)`. Dat is pas te vragen
  * als `vmPaginaAan()` klaar is, en de schil wordt pas daarna geladen. Eerder, of bij twijfel, is elk deel dicht.
  */
-import { API_URL } from "./config.js";
-import { fetchMetDeadline } from "./sessie.js";
+import { siteVlaggen } from "./site-vlaggen.js";
 
-let belofte = null;
+let vraag = null;
 let delen = null;
 
 export function vmPaginaAan() {
-    if (!belofte) {
-        belofte = (async () => {
-            try {
-                const res = await fetchMetDeadline(`${API_URL}/api/site/features`, { credentials: "include" });
-                if (!res.ok) return false;
-                const body = await res.json();
-                delen = (body && body.features) || null;
-                return deelAan("vm_pagina");
-            } catch (_e) {
-                return false;
-            }
-        })();
-    }
-    return belofte;
+    return siteVlaggen().then((stand) => {
+        delen = stand;
+        return deelAan("vm_pagina");
+    });
 }
 
 export const deelAan = (naam) => Boolean(delen) && delen[naam] === true;

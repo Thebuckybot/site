@@ -2,6 +2,7 @@
 import "../../js/features.js";
 import { API_URL } from "../../js/config.js";
 import { haalLogin, leesSessieCache, loginUrl, uitloggen } from "../../js/sessie.js";
+import { zetVmNav } from "../../js/vm-nav.js";
 
 /** Staat de bezoeker beweging toe? Zo niet: alles staat meteen stil en klaar. */
 const minderBeweging = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -258,6 +259,7 @@ function tekenAuth(user) {
     const binnen = Boolean(user && user.id);
     for (const el of document.querySelectorAll("[data-auth-in]")) el.hidden = !binnen;
     for (const el of document.querySelectorAll("[data-auth-uit]")) el.hidden = binnen;
+    zetVmNav(binnen);
     if (!binnen) return;
     const naam = user.global_name || user.username || "Signed in";
     for (const el of document.querySelectorAll("[data-auth-naam]")) el.textContent = naam;

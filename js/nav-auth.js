@@ -5,6 +5,8 @@ import { API_URL } from "./config.js";
 import { clearUserData, fetchMetDeadline, haalLogin, uitloggen } from "./sessie.js";
 // "My cards" (of "My Profile") staat er alleen als de site dat meldt (kaart-ingang.js: bij twijfel verborgen).
 import { toonIngangen } from "./kaart-ingang.js";
+// "VM" in de balk: alleen ingelogd (hier) en met de vlag aan (vm-nav.js).
+import { zetVmNav } from "./vm-nav.js";
 
 const navMenu = document.getElementById("nav-menu");
 
@@ -70,6 +72,12 @@ function renderNav(loggedIn, user = null) {
     // 🔥 Arcade (NIEUW)
     navMenu.appendChild(navLi("arcade.html", "Arcade", "arcade-link"));
 
+    // De VM op zijn eigen pagina: verborgen tot vm-nav.js de vlag kent.
+    const vmLi = navLi("vm.html", "VM", "vm-link");
+    vmLi.hidden = true;
+    vmLi.setAttribute("data-vm-nav", "");
+    navMenu.appendChild(vmLi);
+    zetVmNav(true, navMenu);
 
     // Dashboard link
     navMenu.appendChild(navLi("dashboard.html", "Dashboard", "dashboard-link"));
@@ -92,6 +100,7 @@ function renderNav(loggedIn, user = null) {
     navMenu.appendChild(logoutLi);
 
   } else {
+    zetVmNav(false, navMenu);
     // Login knop
     const loginLi = navLi(`${API_URL}/login`, "", "login-link");
     const loginBtn = document.createElement("button");

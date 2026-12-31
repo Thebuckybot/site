@@ -4,7 +4,7 @@
  * Het is geen beveiliging en dat staat er ook: wie de tab heeft, heeft de sessie. Er is geen invoerveld en dus ook niets dat op
  * een wachtwoord lijkt; inloggen gebeurt bij Discord, via de login die de site al had.
  */
-import { h } from "./dom.js";
+import { h, naarSiteLink } from "./dom.js";
 import { icoon } from "./icons.js";
 import { ONDER_16, maakKeuze } from "./keuze.js";
 
@@ -28,8 +28,10 @@ const merk = () => h("img", { class: "os-merk", src: new URL("../../v2/img/bucky
  * `keuze` is wat de server over bewaren zei (`null`: geen antwoord). `bewaarde` gaat over de sessie die net afliep: "alles" staat bij
  * Bucky, "bijna" als de laatste wijziging niet meer weg kon, en leeg voor een gast.
  * `onBinnen(knop, hoe, age16)` gaat voor het eerst naar binnen: "gast", "bewaar" of "open" (main.js, naarBinnen).
+ * `naarSite` en `onTerug(link)`: linksboven staat in elke stand de weg terug naar de site (dom.js, naarSiteLink). Bovenaan, zodat
+ * hij ook op een telefoon meteen te zien is en niet onder een lange keuzekaart.
  */
-export function maakLock({ stand, user, klok, keuze, bewaarde, login: adres, onOpen, onBinnen, onUit }) {
+export function maakLock({ stand, user, klok, keuze, bewaarde, login: adres, onOpen, onBinnen, onUit, naarSite, onTerug }) {
     const hoofd = [];
     let doel;
     const knop = (tekst, bij, ic) => {
@@ -76,6 +78,7 @@ export function maakLock({ stand, user, klok, keuze, bewaarde, login: adres, onO
         hoofd.push(doel === kop ? h("div", { class: "os-lock-voet" }, h("a", { class: "os-stil", href: "privacy.html", text: "Privacy policy" }), uit()) : uit());
     }
     const el = h("main", { class: "os-lock", "data-slot": stand },
+        naarSiteLink(naarSite, onTerug, "os-stil os-lock-terug", icoon),
         h("div", { class: "os-lock-klok os-op-beeld" }, klok.tijd(), klok.datum()),
         h("div", { class: "os-lock-kaart" }, ...hoofd));
     return {

@@ -698,7 +698,7 @@ def test_de_arcadedeur_volgt_de_vlag(browser, vlag):
         assert deur.count() == 1
         assert deur.evaluate("e => e.checkVisibility()") is vlag
         assert deur.locator("a").get_attribute("href") == "vm.html"
-        assert pg.locator("#bucky-vm-root").count() == 1, "de oude VM blijft staan"
+        assert pg.locator("#bucky-vm-root").count() == 0, "de oude VM is uit de arcade"
     finally:
         ctx.close()
         srv.shutdown()

@@ -719,20 +719,32 @@ def test_geen_fouten_in_de_console(browser, server):
 #: overheen gaat, voegt iets zwaars toe en moet dat met een reden doen.
 #: Op 11-11-2026 van 260 naar 263 KB: de ingang naar de kaarteditor (js/kaart-ingang.js, 2 KB, en een verborgen menu-item en een
 #: regel CSS op elke v2-pagina) kostte 2,7 KB. De pagina zelf is niet zwaarder geworden; het script is klein en wordt maar eenmaal geladen.
-BUDGET_BYTES = 263_000
+#: Op 31-12-2026 van 263 naar 268 KB: de link "VM" in de navigatie (js/vm-nav.js en js/vm-vlag.js) en de vlaggen een keer per pagina
+#: vragen (js/site-vlaggen.js). Gemeten met LF, zoals de site ze serveert: 262,8 KB ervoor, 266,1 KB erna. De pagina zelf is gelijk.
+BUDGET_BYTES = 268_000
 
 
 @pytest.mark.parametrize("breedte,hoogte", [(390, 844), (1280, 900)])
 def test_de_pagina_blijft_binnen_het_budget(v2, breedte, hoogte):
     t = v2(breedte=breedte, hoogte=hoogte)
     t.page.wait_for_timeout(500)
-    bytes_ = t.page.evaluate("""() => {
+    opgehaald = t.page.evaluate("""() => {
       const nav = performance.getEntriesByType('navigation')[0];
       return [nav, ...performance.getEntriesByType('resource')]
         .filter(e => e.name.startsWith(location.origin))
-        .reduce((s, e) => s + (e.decodedBodySize || 0), 0);
+        .map(e => [new URL(e.name).pathname, e.decodedBodySize || 0]);
     }""")
+    bytes_ = sum(_zoals_geserveerd(pad, groot) for pad, groot in opgehaald)
     assert 0 < bytes_ < BUDGET_BYTES, bytes_
+
+
+def _zoals_geserveerd(pad, groot):
+    """De grootte zoals GitHub Pages het bestand serveert: met LF. Een werkmap op Windows heeft CRLF, en dan telde
+    elke regel een byte te zwaar, waardoor de basis hier rood leek terwijl de site onder het budget zat (31-12-2026)."""
+    bestand = SITE / pad.lstrip("/")
+    if groot and bestand.is_file() and bestand.suffix in (".html", ".css", ".js", ".json", ".svg"):
+        return len(bestand.read_bytes().replace(b"\r\n", b"\n"))
+    return groot
 
 
 def test_alleen_de_eigen_site_en_de_eigen_api(v2):

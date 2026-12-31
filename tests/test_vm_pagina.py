@@ -45,6 +45,7 @@ def _zonder_commentaar(js):
 
 def _nieuwe_bestanden():
     return [PAGINA, *STIJLEN, SITE / "js" / "vm-pagina.js", SITE / "js" / "vm-vlag.js", SITE / "js" / "vm-ingang.js",
+            SITE / "js" / "vm-nav.js", SITE / "js" / "vm-oude-link.js",
             *sorted(SCHIL.rglob("*.js"))]
 
 
@@ -166,7 +167,7 @@ def test_er_is_een_plek_die_bewaart_en_er_draait_geen_vreemde_code():
     assert opslag.count("localStorage") == len(re.findall(r"window\.localStorage\.(?:getItem|setItem|removeItem)\(APPARAAT\b", opslag)) == 3, "in de browser staat alleen de ene sleutel met instellingen van dit apparaat"
     gebruikt = {n.strip() for p, js in BOOM.items() for m in re.findall(r"""import\s*\{([^}]*)\}\s*from\s*["'][^"']*sessie\.js["']""", js) for n in m.split(",") if n.strip()}
     assert gebruikt == {"fetchMetDeadline", "loginUrl", "uitloggen"}
-    assert _met("fetch(") == {"js/sessie.js", "js/kaart-ingang.js", "vm/core/gatewayClient.js", "vm/shell/haal.js"}, "een nieuwe plek die met de server praat hoort hier een keuze te zijn"
+    assert _met("fetch(") == {"js/sessie.js", "vm/core/gatewayClient.js", "vm/shell/haal.js"}, "een nieuwe plek die met de server praat hoort hier een keuze te zijn"
 
 
 def test_geen_lange_streepjes():

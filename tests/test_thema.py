@@ -40,9 +40,9 @@ SITE = pathlib.Path(__file__).resolve().parent.parent
 FOUTEN = []
 
 # Elke pagina die het thema hoort te hebben, en de v1-pagina's die het niet mogen hebben.
-MET_THEMA = ["dashboard.html", "server.html", "security.html", "premium.html", "transcript.html"] + [
+MET_THEMA = ["dashboard.html", "server.html", "security.html", "premium.html", "transcript.html", "arcade.html"] + [
     f"v2/{n}.html" for n in tp.V2_PAGINAS]
-ZONDER_THEMA = ["index.html", "contact.html", "cookie.html", "privacy.html", "rules.html", "tos.html", "arcade.html"]
+ZONDER_THEMA = ["index.html", "contact.html", "cookie.html", "privacy.html", "rules.html", "tos.html"]
 
 # Wat er op <html> stond op het moment dat de eerste stylesheet of <body> verscheen.
 VROEG = """(() => {
@@ -76,7 +76,7 @@ def bron():
         eis(s.count("data-thema-knop") >= 1, f"{pad}: heeft een themaknop")
     for pad in ZONDER_THEMA:
         s = (SITE / pad).read_text(encoding="utf-8")
-        eis("thema.js" not in s and "data-thema-knop" not in s, f"{pad}: v1/arcade laadt het thema niet")
+        eis("thema.js" not in s and "data-thema-knop" not in s, f"{pad}: v1 laadt het thema niet")
 
 
 def _open(browser, naam, breed="desktop", thema=None, **kw):

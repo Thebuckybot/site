@@ -19,6 +19,8 @@ import { terugNaarBegin } from "./terugknop.js";
 const NAKIJKEN_NA_MS = 60000;
 /** Een antwoord dat jonger is dan dit telt nog als "nu", voor wie alleen de verbinding wil zien. */
 const VERS_MS = 10000;
+/** Waar "Back to buckybot.app" heen gaat. Daar kiest js/site-version.js zelf de versie van de site die live is. */
+const SITE_URL = new URL("../../index.html", import.meta.url).href;
 
 export function start(body) {
     document.title = "Bucky VM";
@@ -47,7 +49,7 @@ export function start(body) {
         if (slot) slot.el.remove();
         // Geen werkplek (net geladen of uitgelogd): dan ook geen regels van de terugknop meer.
         if (!werkplek) terugNaarBegin();
-        slot = maakLock({ stand, user, klok, keuze, bewaarde, login: loginLink(begin), onOpen: openen, onBinnen: naarBinnen, onUit: uitloggenVanaf });
+        slot = maakLock({ stand, user, klok, keuze, bewaarde, login: loginLink(begin), onOpen: openen, onBinnen: naarBinnen, onUit: uitloggenVanaf, naarSite: SITE_URL, onTerug: terugNaarSite });
         if (werkplek) {
             werkplek.el.hidden = true;
             werkplek.opSlot();
@@ -62,7 +64,7 @@ export function start(body) {
     function toonBureau(bewaard = null) {
         const nieuw = !werkplek;
         if (nieuw) {
-            werkplek = maakWerkplek({ os, user, klok, meldingen, avatar, kijk, kluis, bewaard, vergrendel: () => toonLock("slot"), uitloggen: uitloggenVanaf, uitloggenOveral: (knop) => uitloggenVanaf(knop, false, true) });
+            werkplek = maakWerkplek({ os, user, klok, meldingen, avatar, kijk, kluis, bewaard, vergrendel: () => toonLock("slot"), uitloggen: uitloggenVanaf, uitloggenOveral: (knop) => uitloggenVanaf(knop, false, true), naarSite: SITE_URL, onTerug: terugNaarSite });
             gebruikt = true;
             toneel.append(werkplek.el);
         }
@@ -193,6 +195,25 @@ export function start(body) {
         }
         gekeken = 0;
         meldingen.meld(uitslag === "nee" ? "Could not sign out. You are still signed in." : "Bucky did not answer. You may still be signed in, so try again.", null, true);
+    }
+
+    /**
+     * "Back to buckybot.app": je blijft ingelogd, alleen deze pagina gaat dicht. Staat er werk nergens, of loopt er iets, dan eerst
+     * dezelfde waarschuwing als bij Sign out. Wie daarna toch gaat, krijgt niet ook nog de vraag van de browser.
+     */
+    async function terugNaarSite(knop, toch = false) {
+        if (bezig) return;
+        if (!toch && werkplek) {
+            await metKnop(knop, werkplek.opslag.klaar);
+            const rest = werkplek.rest();
+            if (rest) {
+                meldingen.meld(rest === true ? "Some of your work is not saved. Leave now and it is gone." : rest,
+                    { naam: "Leave anyway", doe: () => terugNaarSite(null, true) });
+                return;
+            }
+        }
+        werkplek?.weg();
+        window.location.assign(SITE_URL);
     }
 
     async function terugInBeeld() {

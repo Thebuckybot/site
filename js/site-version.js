@@ -174,12 +174,18 @@
     /** Vraagt de stand op. Geeft een versie, of gooit bij een netwerk- of HTTP-fout. */
     function haal() {
         // `?switch=1` doet niets aan het antwoord; het maakt dit verzoek
-        // herkenbaar naast dat van js/features.js (in de tests en in een log).
-        return fetch(API_URL + "/api/site/features?switch=1", { credentials: "omit" })
+        // herkenbaar naast dat van js/site-vlaggen.js (in de tests en in een log).
+        var antwoord = fetch(API_URL + "/api/site/features?switch=1", { credentials: "omit" })
             .then(function (res) {
                 if (!res.ok) throw new Error("HTTP " + res.status);
                 return res.json();
-            })
+            });
+        // Dezelfde vlaggen als in features: js/site-vlaggen.js vraagt ze dan niet nog een keer.
+        if (window.BuckySiteVersion) {
+            window.BuckySiteVersion.vlaggen = antwoord.then(function (body) { return (body && body.features) || null; },
+                                                            function () { return null; });
+        }
+        return antwoord
             .then(function (body) {
                 // Een backend zonder dit veld (van voor deze ronde) of met een
                 // onzinwaarde betekent v1: dat is wat de eigenaar dan ook ziet.
@@ -251,16 +257,19 @@
     }
 
     function vraagSessie() {
-        return fetch(API_URL + "/api/me", { credentials: "include" }).then(function (res) {
-            if (res.status === 401) return false;
+        var vraag = fetch(API_URL + "/api/me", { credentials: "include" }).then(function (res) {
+            if (res.status === 401) return { loggedIn: false, user: null };
             if (!res.ok) throw new Error("HTTP " + res.status);
             return res.json().then(function (body) {
-                if (body && body.logged_in && body.user) {
-                    schrijf("sessionStorage", SESSIE_SLEUTEL, JSON.stringify(body.user));
-                    return true;
-                }
-                return false;
+                var binnen = !!(body && body.logged_in && body.user);
+                return { loggedIn: binnen, user: binnen ? body.user : null };
             });
+        });
+        // Voor de pagina zelf (js/login-stand.js): wie er is, zonder een tweede /api/me.
+        if (window.BuckySiteVersion) window.BuckySiteVersion.sessie = vraag;
+        return vraag.then(function (stand) {
+            if (stand.loggedIn) schrijf("sessionStorage", SESSIE_SLEUTEL, JSON.stringify(stand.user));
+            return stand.loggedIn;
         });
     }
 
@@ -320,8 +329,8 @@
         var doel = new URL(adressen[versie], window.location.href);
         schrijf("sessionStorage", SPRONG_SLEUTEL, JSON.stringify({ naar: versie, pad: doel.pathname, at: Date.now() }));
         doel.search = window.location.search;
-        // Een doel met een eigen anker (v1 van de org-pagina: arcade.html#the-vm)
-        // houdt dat; anders gaat het anker van deze pagina mee.
+        // Een doel met een eigen anker houdt dat; anders gaat het anker van
+        // deze pagina mee.
         if (!doel.hash) doel.hash = window.location.hash;
         // Onzichtbaar blijven tot de andere versie er staat: geen vangnet meer,
         // want dat zou juist de verkeerde versie laten zien.

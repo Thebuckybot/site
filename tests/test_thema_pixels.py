@@ -8,7 +8,7 @@ vorige commit), NIEUWE_BASIS de huidige. Drie groepen:
   * de pagina's die DONKER waren (dashboard, serverkeuze, premium, transcript) in
     "donker": gelijk aan de oude;
   * de v2-pagina's, die LICHT waren, in "licht": gelijk aan de oude;
-  * de pagina's zonder thema (de v1-site, de arcade, de oude doorverwijzers):
+  * de pagina's zonder thema (de v1-site, de oude doorverwijzers):
     gelijk aan de oude, zonder enige keuze.
 
 Het enige toegestane verschil is de rij waar de themaknop in kwam (de balk, de
@@ -34,7 +34,7 @@ import thema_paginas as tp  # noqa: E402
 
 RIJEN = ".site-nav .nav-inner, .dv2-ik, .tr-top, .v2 .nav-bar"
 ZONDER_THEMA = ["index.html", "contact.html", "cookie.html", "privacy.html", "rules.html", "tos.html",
-                "arcade.html", "settings.html", "soc.html", "rule-builder.html"]
+                "settings.html", "soc.html", "rule-builder.html"]
 
 
 def _stil(page):

@@ -3,7 +3,8 @@
    VM data. Behind the flags `my_profile` and `kaart_editor`: both off means "not open yet" and nothing else is asked. With
    only `kaart_editor` on the page is open too, so the redirect of v2/cards.html never ends on a closed page. Names come from
    Discord: textContent only. */
-import { clearUserData, loginUrl, uitloggen } from "../../js/sessie.js";
+import { clearUserData, leesSessieCache, loginUrl, uitloggen } from "../../js/sessie.js";
+import { zetVmNav } from "../../js/vm-nav.js";
 import { discordAvatar } from "../../js/kaart-opbouw.js";
 import { getal, kort, vraag } from "./profile-api.js";
 import { maakKaarten } from "./profile-cards.js";
@@ -26,6 +27,7 @@ function uitgelogd() {
     clearUserData();
     $("[data-login]").href = loginUrl("profile.html");
     for (const el of document.querySelectorAll("[data-auth-in]")) el.hidden = true;
+    zetVmNav(false);
     toon("uitgelogd");
 }
 
@@ -47,6 +49,7 @@ function schilderGebruiker(u) {
     $("[data-naam]").textContent = naam;
     $("[data-user-name]").textContent = u.username || "You";
     for (const el of document.querySelectorAll("[data-auth-in]")) el.hidden = false;
+    zetVmNav(true);
 }
 
 /* ---- your numbers ----------------------------------------------------------- */
@@ -124,7 +127,10 @@ async function start() {
     const f = await vraag("/api/site/features");
     if (!f.ok || !f.body.features) return void toon("fout");
     features = f.body.features;
-    if (features.my_profile !== true && features.kaart_editor !== true) return void toon("dicht");
+    if (features.my_profile !== true && features.kaart_editor !== true) {
+        zetVmNav(Boolean(leesSessieCache()?.id));               // nothing else is asked here: what this tab already knows
+        return void toon("dicht");
+    }
     for (const el of document.querySelectorAll("[data-profiel-ingang]")) el.hidden = features.my_profile !== true;
 
     const me = await vraag("/api/me");

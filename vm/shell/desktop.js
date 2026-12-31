@@ -12,7 +12,7 @@ import { fromUsername } from "../core/mail/mailAddress.js";
 import { APPS, appMet } from "./apps/index.js";
 import { basis, naamFout, plak, snelkoppeling } from "./bestanden.js";
 import { maakDiensten } from "./diensten.js";
-import { h, opentBij } from "./dom.js";
+import { h, naarSiteLink, opentBij } from "./dom.js";
 import { maakFly } from "./fly.js";
 import { maakHandelingen } from "./handelingen.js";
 import { icoon } from "./icons.js";
@@ -57,7 +57,7 @@ const TABLET_TWEE = 590;
 const typt = (doel) => Boolean(doel && doel.closest && doel.closest("input, textarea, [contenteditable]"));
 
 /** `bewaard` is wat er bij de server stond, met `mag` (mag er iets bij) en `vers` (net pas gekozen); `null` voor een gast. */
-export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, uitloggen, uitloggenOveral, kijk, kluis, bewaard }) {
+export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, uitloggen, uitloggenOveral, kijk, kluis, bewaard, naarSite, onTerug }) {
     const bus = createEventBus();
     const fs = maakBestanden(user.username, bus);
     const bak = maakPrullenbak(bus);
@@ -195,7 +195,7 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
         const s = maakStart({ fs, apps: APPS, recent, open: openApp, openPad, kies, zeg: meldingen.zeg, los,
             // De codeverwijzing halen we pas bij de eerste letter; is zij er, dan tekenen we de uitkomst nog eens.
             zoek: (vraag) => { laadHulp(() => s.opnieuw()); return zoek(vraag); },
-            voet: !los && [h("div", { class: "os-wieis" }, avatar(user), h("strong", { text: user.username })), laatste()] });
+            voet: !los && [h("div", { class: "os-wieis" }, avatar(user), h("strong", { text: user.username })), laatste(), terugSite()] });
         return s;
     }
     const centrum = () => maakMeldcentrum({ meldingen, klok, bronNaam, zetGedempt });
@@ -465,9 +465,12 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
         h("button", { type: "button", class: "os-knop", onclick: () => { fly.sluit(false); vergrendel(); } }, icoon("lock"), h("span", { text: "Lock" })),
         h("button", { type: "button", class: "os-knop", onclick: (e) => uitloggen(e.currentTarget) }, icoon("signout"), h("span", { text: "Sign out" })));
 
+    /** De weg terug naar de site, bij Sign out: je blijft ingelogd (main.js, terugNaarSite). */
+    const terugSite = () => naarSiteLink(naarSite, onTerug, "os-knop", icoon);
+
     function toonWie() {
         const kop = h("h2", { tabindex: "-1", text: "Account" });
-        fly.toon(paneel("os-p-rechts", "Account", kop, wie(true), laatste(true)), { opener: wieKnop, focus: () => kop.focus({ preventScroll: true }) });
+        fly.toon(paneel("os-p-rechts", "Account", kop, wie(true), laatste(true), terugSite()), { opener: wieKnop, focus: () => kop.focus({ preventScroll: true }) });
     }
 
     /* ---------- pocket: open apps en Profile ---------- */
@@ -496,7 +499,7 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
             const helder = schermStand();
             pagina.replaceChildren(kop, h("div", { class: "os-profile" }, wie(true), uiterlijk.keuzes(),
                 helder && h("button", { type: "button", class: "os-knop", onclick: () => openApp("settings", { pagina: "display" }) }, icoon("preview"), h("span", { text: `${helder}. Open Display` })),
-                statusBlok({ fs, kijk, opslag }), laatste(true)));
+                statusBlok({ fs, kijk, opslag }), laatste(true), terugSite()));
         }
         kop.focus({ preventScroll: true });
     }
@@ -651,7 +654,10 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
         return open.includes(true) || Boolean(diensten.openKladje && diensten.openKladje()) || open[0] || false;
     };
     /** De browser vraagt alleen of je zeker weg wilt als er iets verloren gaat. */
-    const bijSluiten = (e) => { if (opslag.mist() || losseTekst()) e.preventDefault(); };
+    let weggaanMag = false;              // na "Leave anyway" is de vraag al gesteld; terug met de browser zet hem weer aan
+    const bijSluiten = (e) => { if (!weggaanMag && (opslag.mist() || losseTekst())) e.preventDefault(); };
+    const terugGekomen = () => { weggaanMag = false; };
+    window.addEventListener("pageshow", terugGekomen);
     window.addEventListener("beforeunload", bijSluiten);
     window.addEventListener("resize", meet);
     if (window.visualViewport) window.visualViewport.addEventListener("resize", meet);
@@ -666,6 +672,8 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
         opslag,
         /** Is er werk dat nog nergens bewaard is (`true`), of loopt er nog iets (een zin)? */
         rest: () => opslag.rest() || losseTekst(),
+        /** Dit venster gaat zo naar de site, met de vraag al gesteld. */
+        weg() { weggaanMag = true; },
         /** Het bureaublad komt in beeld: de eerste keer, of na het slot. `begin` is wat een link vroeg te openen. */
         binnen(eerste, begin) {
             meet();
@@ -701,6 +709,7 @@ export function maakWerkplek({ os, user, klok, meldingen, avatar, vergrendel, ui
             opslag.stop();
             bus.clear();
             window.removeEventListener("beforeunload", bijSluiten);
+            window.removeEventListener("pageshow", terugGekomen);
             window.removeEventListener("resize", meet);
             if (window.visualViewport) window.visualViewport.removeEventListener("resize", meet);
             document.removeEventListener("keydown", toets);

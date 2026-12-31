@@ -17,6 +17,19 @@ export function h(tag, props = {}, ...kinderen) {
     return el;
 }
 
+/**
+ * "Back to buckybot.app". Een echte link: met Ctrl, Shift of de middelste knop gaat de site ernaast open en blijft de VM staan. Een
+ * gewone klik gaat via `onTerug(link)`, die eerst naar niet-opgeslagen werk kijkt. `icoonVan` is icoon() uit icons.js.
+ */
+export function naarSiteLink(naarSite, onTerug, klasse, icoonVan) {
+    const link = h("a", { class: `${klasse} os-naar-site`, href: naarSite, onclick: (e) => {
+        if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        onTerug(link);
+    } }, icoonVan("back"), h("span", { text: "Back to buckybot.app" }));
+    return link;
+}
+
 /** Maten en plekken via CSSOM: dat mag onder de strikte CSP, een style-attribuut niet. */
 export function zetMaten(el, maten) {
     for (const [naam, waarde] of Object.entries(maten)) el.style.setProperty(naam, waarde);

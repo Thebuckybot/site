@@ -121,10 +121,8 @@ def main():
         # Dat is erger dan geen test: een test die van de machinebelasting
         # afhangt leert je zijn uitslag te negeren, en dan mis je de keer dat
         # hij gelijk heeft. Elke stap wacht nu op iets dat er moet ZIJN.
-        page.goto(f"{BASIS}/arcade.html", wait_until="domcontentloaded")
-        page.wait_for_selector("#the-vm", timeout=30000)
-        page.evaluate("""() => { const v = document.querySelector('#the-vm');
-                                 if (v) window.scrollTo(0, v.offsetTop); }""")
+        # Sinds de oude VM uit arcade.html is (31-12-2026) staat hij alleen nog in zijn testpagina.
+        page.goto(f"{BASIS}/vm/vm-test.html", wait_until="domcontentloaded")
 
         instap = page.locator("button:has-text('ENTER SYSTEM')")
         try:
