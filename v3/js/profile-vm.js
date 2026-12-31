@@ -1,4 +1,4 @@
-/* buckybot.app: the VM tab and the data buttons of profile.html (design S-4, 33.4).
+/* buckybot.app: the group "Your Bucky VM" and the data buttons of profile.html (design S-4, 33.4).
    The same routes as the VM itself, the same register check (vm/settings/register.js) and the same question before the first
    save (vm/shell/keuze.js): this page validates nothing of its own. Device settings stay in the VM; they are only added to the
    download. */
@@ -32,7 +32,7 @@ function bewaarBestand(naam, data) {
     setTimeout(() => URL.revokeObjectURL(adres), 10000);
 }
 
-export function maakVm({ features, user, uitgelogd, bevestig }) {
+export function maakVm({ features, user, uitgelogd, bevestig, opKort = () => {} }) {
     const inhoud = document.querySelector("[data-vm-inhoud]");
     const blokken = [...document.querySelectorAll("[data-gegevens]")];
     let gevraagd = false;
@@ -71,7 +71,7 @@ export function maakVm({ features, user, uitgelogd, bevestig }) {
         kop.focus();
     }
 
-    /* ---- the buttons for your data, the same on the VM and the Privacy tab -------------------------------------- */
+    /* ---- the buttons for your data ------------------------------------------------------------------------------ */
     async function download() {
         const r = await api("storage/export");
         if (r.status === 401) return;
@@ -140,6 +140,13 @@ export function maakVm({ features, user, uitgelogd, bevestig }) {
         const register = maakRegister(data);
         const nu = (sleutel) => s[sleutel] ?? register.van(sleutel).default;
         const lijst = (naam) => data.lists[naam] || [];
+        /** The line shown while the group is closed: "Night sky, Red, quiet-otter". */
+        const kort = () => {
+            const van = (naam, id) => (lijst(naam).find((x) => x.id === id) || {}).name;
+            opKort([van("wallpaper", nu("personalisation.wallpaper")) || "Own background",
+                    van("accent", nu("personalisation.accent")), nu("account.device_name")].filter(Boolean).join(", "));
+        };
+        kort();
 
         const achtergronden = lijst("wallpaper").map((w) => [w.id, w.name]);
         const huidig = nu("personalisation.wallpaper");
@@ -159,7 +166,7 @@ export function maakVm({ features, user, uitgelogd, bevestig }) {
             h("div", { class: "mp-twee" }, een.veld, twee.veld), h("p", { class: "mp-klein" }, "Your computer is called ", voorbeeld, "."));
 
         const fout = h("p", { class: "ui-field-error", role: "alert" });
-        const opslaan = h("button", { type: "submit", class: "btn btn--page btn-red" }, "Save changes");
+        const opslaan = h("button", { type: "submit", class: "btn btn--page btn-red" }, "Save VM settings");
 
         async function bewaar() {
             const gekozen = {
@@ -181,6 +188,7 @@ export function maakVm({ features, user, uitgelogd, bevestig }) {
             if (r.status === 401) return;
             if (!r.ok) return void (fout.textContent = zin(r));
             s = r.body.s || s;
+            kort();
             toast("Saved.");
         }
 
@@ -240,6 +248,7 @@ export function maakVm({ features, user, uitgelogd, bevestig }) {
     async function laad() {
         if (features.vm_pagina !== true) {
             inhoud.replaceChildren(h("p", { text: "The VM is not open yet." }));
+            opKort("Not open yet");
             tekenGegevens();
             return;
         }
@@ -248,10 +257,12 @@ export function maakVm({ features, user, uitgelogd, bevestig }) {
         if (r.status === 401) return;
         if (!r.ok || typeof r.body.saving !== "boolean") {
             opslag = null;
+            opKort("");
             tekenGegevens();
             return void mislukt("Could not check what is saved for you.", laad);
         }
         opslag = r.body;
+        opKort(opslag.saving && opslag.can_save ? "" : "Nothing new is saved");
         tekenGegevens();
         if (opslag.saving && !opslag.can_save) {
             inhoud.replaceChildren(h("p", { text: "Saving is for players aged 16 or older, so nothing new is saved. What you saved before stays for 30 days. You can still download or delete it." }));

@@ -3,15 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https://cdn.discordapp.com; connect-src 'self' https://api.buckybot.app; base-uri 'self'; form-action 'none'; object-src 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https://cdn.discordapp.com https://api.buckybot.app; connect-src 'self' https://api.buckybot.app; base-uri 'self'; form-action 'none'; object-src 'none'" />
   <meta name="robots" content="noindex" />
-  <!-- My Profile (VM-stap 1c, 28-12-2026). Geen versieschakelaar: zoals de kaarteditor heeft ze geen v1- of v2-tegenhanger
-       en staat ze achter de vlag my_profile, dus ze werkt los van de sitekeuze. In v3-stijl; in de hoofdmap omdat de login
-       alleen daar en in v2/ terug mag komen (safe_return_path). -->
+  <!-- My Profile (VM-stap 1c, 28-12-2026; versie 1 met de kaarteditor erin, 30-12-2026). Geen versieschakelaar: ze heeft geen
+       v1- of v2-tegenhanger en staat achter de vlaggen my_profile en kaart_editor, dus ze werkt los van de sitekeuze. In
+       v3-stijl; in de hoofdmap omdat de login alleen daar en in v2/ terug mag komen (safe_return_path). img-src kent
+       api.buckybot.app voor de platen en stalen van je kaart. -->
   <script src="js/framebuster.js"></script>
   <script src="js/thema.js"></script>
   <title>My Profile - Buckyverse</title>
-  <meta name="description" content="Your shards, REP and level, your Bucky cards, and the settings of your Bucky VM." />
+  <meta name="description" content="Your Bucky card, what it shows, your reminders and the settings of your Bucky VM." />
   <meta name="theme-color" content="#FDF1ED" data-thema-donker="#0C0909" />
 
   <link rel="preload" href="v3/fonts/inter-800.woff2" as="font" type="font/woff2" crossorigin />
@@ -19,6 +20,7 @@
   <link rel="preload" href="v3/fonts/inter-600.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="v3/css/v3-basis.css" />
   <link rel="stylesheet" href="v3/css/v3-dashboard.css" />
+  <link rel="stylesheet" href="css/kaart-opbouw.css" />
   <link rel="stylesheet" href="v3/css/v3-profile.css" />
   <link rel="stylesheet" href="css/thema.css" />
   <noscript><link rel="stylesheet" href="v3/css/geen-js.css" /></noscript>
@@ -85,19 +87,7 @@
   </header>
 
   <main id="main">
-    <section class="ui-pagehead" aria-labelledby="page-title">
-      <svg class="ui-pagehead-wave" viewBox="0 0 1024 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-        <path class="a" d="M0 70C170 30 330 100 512 72S850 20 1024 48V120H0Z"/><path class="b" d="M0 100C200 60 380 120 600 90S900 60 1024 82V120H0Z"/>
-      </svg>
-      <div class="ui-page">
-        <div>
-          <p class="ui-eyebrow">Account</p>
-          <h1 class="ui-display" id="page-title">My <em>profile.</em></h1>
-          <p class="ui-lead">Your numbers, your cards and your Bucky VM, in one place.</p>
-        </div>
-      </div>
-    </section>
-
+    <h1 class="sr-only">My Profile</h1>
     <noscript><div class="ui-page"><div class="ui-empty"><p class="ui-h3">My Profile needs JavaScript.</p><a class="btn btn--page btn-line" href="./">Back to Buckyverse</a></div></div></noscript>
 
     <div class="ui-page mp">
@@ -129,67 +119,85 @@
         </div>
 
         <div data-staat="open" hidden>
-          <div class="mp-tabs" role="tablist" aria-label="My Profile sections">
-            <button type="button" class="ui-chip" role="tab" id="tab-overview" aria-controls="panel-overview" aria-selected="true" data-tab="overview">Overview</button>
-            <button type="button" class="ui-chip" role="tab" id="tab-cards" aria-controls="panel-cards" aria-selected="false" tabindex="-1" data-tab="cards">Cards</button>
-            <button type="button" class="ui-chip" role="tab" id="tab-vm" aria-controls="panel-vm" aria-selected="false" tabindex="-1" data-tab="vm">VM</button>
-            <button type="button" class="ui-chip" role="tab" id="tab-privacy" aria-controls="panel-privacy" aria-selected="false" tabindex="-1" data-tab="privacy">Privacy</button>
+          <section class="mp-kop" aria-label="You">
+            <img class="ui-avatar mp-avatar" data-avatar src="v3/img/bucky-mark-96.webp" alt="" width="72" height="72" />
+            <div class="mp-wie">
+              <p class="ui-eyebrow">My Profile</p>
+              <p class="mp-naam" data-naam></p>
+              <p class="mp-klein" data-org hidden></p>
+            </div>
+            <dl class="mp-cijfers" data-cijfers hidden>
+              <div><dt>Shards</dt><dd data-cijfer="shards"></dd></div>
+              <div><dt>In the bank</dt><dd><span data-cijfer="bank"></span> <span class="mp-limiet" data-limiet></span></dd></div>
+              <div><dt>REP</dt><dd data-cijfer="rep"></dd></div>
+              <div><dt>Level</dt><dd data-cijfer="level"></dd></div>
+              <div data-rij="cipher" hidden><dt>Cipher</dt><dd data-cijfer="cipher"></dd></div>
+            </dl>
+          </section>
+          <p class="mp-klein" data-eerste hidden>Your profile starts the first time you play in Discord. Try +work or +daily.</p>
+          <div role="alert">
+            <div class="ui-error" data-cijfers-fout hidden>
+              <p>Could not load your numbers.</p>
+              <button type="button" class="btn btn--page btn-line" data-cijfers-opnieuw>Retry</button>
+            </div>
           </div>
 
-          <div class="mp-paneel" role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" tabindex="0">
-            <section class="ui-card mp-wie" aria-label="You">
-              <img class="ui-avatar" data-avatar src="v3/img/bucky-mark-96.webp" alt="" width="72" height="72" />
-              <div>
-                <p class="ui-h3" data-naam></p>
-                <p class="ui-card-sub" data-org hidden></p>
-              </div>
-            </section>
-            <section class="ui-card" aria-labelledby="h-cijfers">
-              <h2 class="ui-h2" id="h-cijfers">Your numbers</h2>
-              <p class="mp-klein" data-eerste hidden>Your profile starts the first time you play in Discord. Try +work or +daily.</p>
-              <dl class="mp-dl" data-cijfers hidden>
-                <div><dt>Shards</dt><dd data-cijfer="shards"></dd></div>
-                <div><dt>In the bank</dt><dd data-cijfer="bank"></dd></div>
-                <div><dt>REP</dt><dd data-cijfer="rep"></dd></div>
-                <div><dt>Level</dt><dd data-cijfer="level"></dd></div>
-                <div data-rij="cipher" hidden><dt>Cipher</dt><dd data-cijfer="cipher"></dd></div>
-              </dl>
-              <div role="alert">
-                <div class="ui-error" data-cijfers-fout hidden>
-                  <p>Could not load your numbers.</p>
-                  <button type="button" class="btn btn--page btn-line" data-cijfers-opnieuw>Retry</button>
-                </div>
-              </div>
-            </section>
+          <div class="mp-kolommen">
+            <div class="mp-links" data-kolom hidden>
+              <section class="ui-card mp-voorbeeld" aria-label="Preview of your card" data-voorbeeld></section>
+            </div>
+            <div class="mp-rechts">
+              <section class="mp-blok" aria-labelledby="h-kaart">
+                <h2 class="ui-eyebrow" id="h-kaart">Your card</h2>
+                <div class="ui-card mp-melding" data-kaart-melding hidden></div>
+                <details class="ui-card mp-vak" data-vak="cards" data-kaart-deel open>
+                  <summary><h3 class="ui-h3">Card look</h3><span class="mp-kort" data-kort="look"></span></summary>
+                  <div class="mp-inhoud" data-look></div>
+                </details>
+                <details class="ui-card mp-vak" data-vak="inhoud" data-kaart-deel>
+                  <summary><h3 class="ui-h3">What your profile shows</h3><span class="mp-kort" data-kort="inhoud"></span></summary>
+                  <div class="mp-inhoud" data-inhoud></div>
+                </details>
+              </section>
+
+              <section class="mp-blok" aria-labelledby="h-instellingen">
+                <h2 class="ui-eyebrow" id="h-instellingen">Settings</h2>
+                <details class="ui-card mp-vak" data-vak="herinneringen">
+                  <summary><h3 class="ui-h3">Reminders</h3><span class="mp-kort" data-kort="herinneringen"></span></summary>
+                  <div class="mp-inhoud" data-herinneringen></div>
+                </details>
+                <details class="ui-card mp-vak" data-vak="vm">
+                  <summary><h3 class="ui-h3" id="h-vm">Your Bucky VM</h3><span class="mp-kort" data-kort="vm"></span></summary>
+                  <div class="mp-inhoud" data-vm-inhoud></div>
+                </details>
+                <details class="ui-card mp-vak" data-vak="privacy">
+                  <summary><h3 class="ui-h3">Privacy and data</h3><span class="mp-kort">What others see, download and delete</span></summary>
+                  <div class="mp-inhoud">
+                    <p data-privacy-kaart>Your Discord card shows your level, shards and bank to anyone who opens your profile. Net worth, stack, range, achievements and statistics are your choice above.</p>
+                    <p>The Bucky VM keeps nothing until you choose &quot;Save my workstation&quot;. After that: your files and folders, your VM settings, that you chose to save, that you said you are 16 or older, and when you last opened the VM. No other player can see it. It is deleted after 12 months without opening the VM.</p>
+                    <div class="mp-gegevens" data-gegevens="privacy"></div>
+                    <p><a href="v3/privacy.html">Privacy Policy</a></p>
+                  </div>
+                </details>
+              </section>
+            </div>
           </div>
 
-          <div class="mp-paneel" role="tabpanel" id="panel-cards" aria-labelledby="tab-cards" tabindex="0" hidden></div>
+          <button type="button" class="btn btn--page btn-line mp-voorbeeld-open" data-voorbeeld-open hidden>Preview</button>
 
-          <div class="mp-paneel" role="tabpanel" id="panel-vm" aria-labelledby="tab-vm" tabindex="0" hidden>
-            <section class="ui-card" aria-labelledby="h-vm">
-              <h2 class="ui-h2" id="h-vm">Your Bucky VM</h2>
-              <div data-vm-inhoud></div>
-            </section>
-            <section class="ui-card" data-gegevens="vm" aria-label="Your VM data"></section>
+          <div class="mp-balk" data-balk role="region" aria-label="Unsaved changes" hidden>
+            <div class="mp-balk-tekst">
+              <p class="mp-balk-aantal" data-balk-aantal></p>
+              <p class="mp-klein" data-balk-uitleg></p>
+              <ul class="mp-balk-fouten" data-balk-fouten role="alert"></ul>
+            </div>
+            <div class="mp-balk-knoppen">
+              <button type="button" class="btn btn--page btn-line mp-alleen-smal" data-balk-voorbeeld>Preview</button>
+              <button type="button" class="btn btn--page btn-line" data-ongedaan>Undo</button>
+              <button type="button" class="btn btn--page btn-red" data-bewaar>Save changes</button>
+            </div>
           </div>
-
-          <div class="mp-paneel" role="tabpanel" id="panel-privacy" aria-labelledby="tab-privacy" tabindex="0" hidden>
-            <section class="ui-card ui-prose" aria-labelledby="h-privacy">
-              <h2 class="ui-h2" id="h-privacy">What the VM keeps</h2>
-              <p>Nothing, until you choose &quot;Save my workstation&quot;. After that:</p>
-              <ul>
-                <li>The files and folders you make or change. What you delete stays in your Trash for 30 days.</li>
-                <li>Your VM settings, like the background, the accent colour and the computer name.</li>
-                <li>That you chose to save, when, and with which text.</li>
-                <li>That you said you are 16 or older.</li>
-                <li>When you last opened the VM.</li>
-              </ul>
-              <p>It is stored with your Bucky account. No other player can see it. It is deleted after 12 months without opening the VM. VM mail is separate and stays in the VM.</p>
-              <p>This page only shows what the bot and the VM already keep for you. It does not store anything new.</p>
-              <p><a href="v2/privacy.html">Privacy Policy</a></p>
-            </section>
-            <section class="ui-card" data-gegevens="privacy" aria-label="Your VM data"></section>
-          </div>
+          <p class="sr-only" role="status" data-aantal-live></p>
         </div>
       </div>
     </div>
@@ -201,6 +209,16 @@
     <div class="ui-row">
       <button type="button" class="btn btn--page btn-line" data-venster-nee autofocus>Cancel</button>
       <button type="button" class="btn btn--page btn-red" data-venster-ja>OK</button>
+    </div>
+  </dialog>
+
+  <dialog class="ui-dialog mp-blad" data-blad aria-label="Preview of your card">
+    <div class="mp-blad-kop"><button type="button" class="btn btn--page btn-line" data-blad-sluit autofocus>Close</button></div>
+    <div data-blad-voorbeeld></div>
+    <p class="mp-klein" data-blad-status role="status"></p>
+    <div class="mp-balk-knoppen">
+      <button type="button" class="btn btn--page btn-line" data-ongedaan>Undo</button>
+      <button type="button" class="btn btn--page btn-red" data-bewaar>Save changes</button>
     </div>
   </dialog>
 
@@ -221,18 +239,18 @@
           </a>
         </div>
         <nav aria-label="Product"><h2 class="fh">Product</h2>
-          <ul><li><a href="./#features">Features</a></li><li data-auth-in hidden><a href="arcade.html">Arcade</a></li><li><a href="v2/organisations.html">Organisations</a></li><li><a href="security.html">Security</a></li></ul>
+          <ul><li><a href="./#features">Features</a></li><li data-auth-in hidden><a href="arcade.html">Arcade</a></li><li><a href="v3/organisations.html">Organisations</a></li><li><a href="security.html">Security</a></li></ul>
         </nav>
         <nav aria-label="Community"><h2 class="fh">Community</h2>
-          <ul><li><a href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener">Discord server <span class="sr-only">(opens in a new tab)</span></a></li><li><a href="https://discord.com/oauth2/authorize?client_id=907664862493167680&amp;scope=bot%20applications.commands&amp;permissions=8">Invite Bucky</a></li><li><a href="v2/rules.html">Community rules</a></li></ul>
+          <ul><li><a href="https://discord.gg/sjESUgXguQ" target="_blank" rel="noopener">Discord server <span class="sr-only">(opens in a new tab)</span></a></li><li><a href="https://discord.com/oauth2/authorize?client_id=907664862493167680&amp;scope=bot%20applications.commands&amp;permissions=8">Invite Bucky</a></li><li><a href="v3/rules.html">Community rules</a></li></ul>
         </nav>
         <nav aria-label="Buckyverse"><h2 class="fh">Buckyverse</h2>
-          <ul><li><a href="v2/changelog.html">Changelog</a></li><li><a href="v2/contact.html">Contact</a></li></ul>
+          <ul><li><a href="v3/changelog.html">Changelog</a></li><li><a href="v3/contact.html">Contact</a></li></ul>
         </nav>
       </div>
       <div class="fbot">
         <p>&copy; 2026 Buckyverse. All rights reserved.</p>
-        <ul class="flegal"><li><a href="v2/privacy.html">Privacy Policy</a></li><li><a href="v2/tos.html">Terms of Service</a></li><li><a href="v2/cookie.html">Cookie Policy</a></li></ul>
+        <ul class="flegal"><li><a href="v3/privacy.html">Privacy Policy</a></li><li><a href="v3/tos.html">Terms of Service</a></li><li><a href="v3/cookie.html">Cookie Policy</a></li></ul>
       </div>
     </div>
   </footer>

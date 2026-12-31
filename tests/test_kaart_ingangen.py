@@ -36,6 +36,9 @@ def _api(stand):
 
 
 def _open_v2(t, pad):
+    # De v2-pagina's blijven alleen staan met v2 als sitekeuze. Mislukt de features-aanroep, dan geldt site-version.json, en dat
+    # staat sinds de omschakeling op v3: leg de voorwaarde hier vast.
+    t.page.route("**/site-version.json*", lambda r: r.fulfill(status=200, content_type="application/json", body='{"version": "v2"}'))
     t.page.goto(f"{t.server}{pad}", wait_until="commit")
     t.page.wait_for_function("() => document.readyState === 'complete'", timeout=8000)
     t.page.wait_for_function("() => !document.querySelector('[data-auth-in]') || document.querySelector('.nav-user')?.hidden === false", timeout=8000)
@@ -54,7 +57,7 @@ def _ingang(t):
 # --------------------------------------------------------------------------- #
 # v2: het menu van het account-bolletje
 # --------------------------------------------------------------------------- #
-@pytest.mark.parametrize("pad", ["/v2/index.html", "/v2/organisations.html", "/v2/cards.html"])
+@pytest.mark.parametrize("pad", ["/v2/index.html", "/v2/organisations.html", "/v2/changelog.html"])
 def test_met_de_vlag_aan_staat_my_cards_in_het_menu_van_het_account_bolletje(tab, pad):
     t = tab(_api(AAN), breedte=1280)
     _open_v2(t, pad)
@@ -210,7 +213,7 @@ VM_MODULE = "/vm/apps/browser/sites/profile.js"
 
 
 def _vm(t):
-    t.page.goto(f"{t.server}/v2/cards.html", wait_until="commit")
+    t.page.goto(f"{t.server}/v2/changelog.html", wait_until="commit")
     t.page.wait_for_function("() => document.readyState === 'complete'", timeout=8000)
 
 
