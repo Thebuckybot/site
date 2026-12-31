@@ -6,10 +6,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
     initArcadeScrollEffects();
 
-    // De opening is CSS (arcade.css); hier gaat alleen de laag weg als de
-    // laatste beweging klaar is. Met minder beweging is er geen animatie en is
-    // hij meteen weg.
+    // De opening is CSS (arcade.css). Hier starten de luiken na twee beelden (dan
+    // staat de pagina eronder er), en gaat de laag weg als de laatste beweging
+    // klaar is. De klok is voor een tabblad op de achtergrond, waar geen beelden
+    // komen. Met minder beweging is er geen animatie en is hij meteen weg.
     const opening = document.getElementById("arcade-opening");
+    const gaOpen = () => opening.classList.add("gaat");
+    requestAnimationFrame(() => requestAnimationFrame(gaOpen));
+    setTimeout(gaOpen, 1500);
     const luiken = opening.getAnimations({ subtree: true }).map((a) => a.finished);
     Promise.all(luiken).then(() => opening.remove(), () => opening.remove());
 

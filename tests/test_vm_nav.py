@@ -62,7 +62,8 @@ def _open(browser, server, pad, versie, ingelogd, vlag, breedte=1440):
             status, body = (200, {"logged_in": True, "user": {"id": "111111111111111112", "username": "tester", "avatar": None},
                                   "guilds": []}) if ingelogd else (401, {"logged_in": False})
         elif pad_ == "/api/site/features":
-            body = {"features": {"vm_pagina": vlag, "premium": True}, "site": {"version": versie}}
+            # my_profile aan: een gesloten profielpagina vraagt met opzet niet wie je bent (test_mijn_profiel.py).
+            body = {"features": {"vm_pagina": vlag, "premium": True, "my_profile": True}, "site": {"version": versie}}
         route.fulfill(status=status, content_type="application/json", body=json.dumps(body), headers=kop)
 
     ctx = browser.new_context(viewport={"width": breedte, "height": 900}, reduced_motion="reduce")

@@ -100,11 +100,12 @@ a {
 @keyframes luik-boven { to { transform: translate3d(0, -101%, 0); } }
 @keyframes luik-onder { to { transform: translate3d(0, 101%, 0); } }
 
-/* Zolang js/site-version.js de pagina verborgen houdt (versie of login nog niet
-   bekend), staat de opening stil: anders speelt hij ongezien af. */
-:root[style*="hidden"] .segment {
-    animation-play-state: paused;
-}
+/* De luiken wachten tot de pagina eronder een keer getekend is (js/arcade.js zet `gaat`): tijdens die eerste verf
+   tekent de browser soms een seconde niets, en dan verschieten ze in plaats van te bewegen. Ze wachten ook zolang
+   js/site-version.js de pagina verborgen houdt (versie of login nog niet bekend): anders spelen ze ongezien af. */
+.segment { animation-play-state: paused; }
+#arcade-opening.gaat .segment { animation-play-state: running; }
+:root[style*="hidden"] #arcade-opening.gaat .segment { animation-play-state: paused; }
 
 @media (prefers-reduced-motion: reduce) {
     #arcade-opening {

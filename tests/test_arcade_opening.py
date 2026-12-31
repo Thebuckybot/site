@@ -45,7 +45,7 @@ def browser():
 def open_(browser, server):
     contexten = []
 
-    def maak(minder=False, me_wacht=None):
+    def maak(minder=False, me_wacht=None, init=None):
         def api(route):
             pad = urlsplit(route.request.url).path
             kop = {"Access-Control-Allow-Origin": route.request.headers.get("origin", "*"), "Access-Control-Allow-Credentials": "true"}
@@ -69,6 +69,8 @@ def open_(browser, server):
         pg.route(f"{API}/**", api)
         fouten = []
         pg.on("pageerror", lambda e: fouten.append(str(e)))
+        if init:
+            pg.add_init_script(init)
         pg.goto(f"{server}/arcade.html?site=v3", wait_until="commit")
         return pg, fouten
 
@@ -93,6 +95,22 @@ def test_de_luiken_bewegen_alleen_met_transform_en_gaan_dan_weg(open_):
     assert stand["aantal"] == 14 and stand["eigenschappen"] == ["transform"], stand
     assert len(set(stand["hoogtes"])) == 7 and stand["inline"] == 0, stand          # vast in CSS, niets verspringt
     pg.wait_for_function("() => !document.getElementById('arcade-opening')", timeout=4000)
+    assert fouten == []
+
+
+def test_de_luiken_wachten_tot_de_pagina_getekend_is(open_):
+    """Op een verse browser tekent de eerste verf soms een seconde niets; luiken die dan al lopen verschieten."""
+    pg, fouten = open_(init="""
+      sessionStorage.setItem('user_info', JSON.stringify({id: '1'}));       // de poort laat de pagina meteen zien
+      document.addEventListener('DOMContentLoaded', () => {
+        window.__bijStart = {verborgen: document.documentElement.style.visibility === 'hidden',
+                             stand: [...new Set([...document.querySelectorAll('#arcade-opening .segment')]
+                                                .map((s) => s.getAnimations()[0].playState))]};
+      });
+    """)
+    pg.wait_for_function("() => window.__bijStart")
+    assert pg.evaluate("() => window.__bijStart") == {"verborgen": False, "stand": ["paused"]}
+    pg.wait_for_function("() => !document.getElementById('arcade-opening')", timeout=5000)
     assert fouten == []
 
 
