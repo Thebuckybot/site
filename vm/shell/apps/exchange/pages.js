@@ -8,7 +8,7 @@ import { letterSize, sharesChart, spark, tiles } from "../trade/chart.js";
 import { day, moment, number, plural, signed } from "../trade/format.js";
 import { makePane } from "../trade/frame.js";
 import { button, card, change, chip, empty, facts, link, meter, quiet, table } from "../trade/parts.js";
-import { MAKER, NEWS_NOTE, newsList, range, stateNote } from "./company.js";
+import { companyRow, MAKER, newsList, newsNote, range, stateNote } from "./company.js";
 
 /** From this change on a tile has its full colour. */
 const FULL_BP = 500;
@@ -105,6 +105,7 @@ export function allPage({ board, frame, ui, left }) {
             map = heatmap(d.companies, go);
             return [stateNote(d.state, d.as_of.still),
                 h("p", { class: "os-stiltekst", text: `${d.higher} of ${d.companies.length} are higher than at 00:00, ${d.lower} are lower.` }),
+                d.fund && card("Fund", h("div", { class: "os-tr-list" }, companyRow(d.fund, frame.go)), quiet("All eight companies in one.")),
                 h("div", { class: "os-tr-board" },
                     card("Where the trading is",
                         h("div", { class: "os-tr-scale" }, map.says,
@@ -217,7 +218,7 @@ export function newsPage({ ask, frame }) {
             draw(d) {
                 frame.moment(d.as_of ? d.as_of.text : "");
                 return d.news.length ? h("div", { class: "os-tr-card is-wide" }, newsList(d.news, d.as_of.time, (ticker) => frame.go("company", ticker)),
-                    quiet(NEWS_NOTE)) : empty("No news yet", "News comes when something happens to a company.");
+                    quiet(newsNote(d.news))) : empty("No news yet", "News comes when something happens to a company.");
             }
         });
         return { title: "Exchange news", sub: "The last 30 days", el: pane.el, load: pane.load, stop: pane.stop };
