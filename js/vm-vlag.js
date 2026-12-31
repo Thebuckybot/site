@@ -11,30 +11,10 @@
  * Hetzelfde antwoord zegt ook welke delen van de VM open zijn, zoals `stocks_vm` en `market_vm`: `deelAan(naam)`. Dat is pas te vragen
  * als `vmPaginaAan()` klaar is, en de schil wordt pas daarna geladen. Eerder, of bij twijfel, is elk deel dicht.
  */
-import { API_URL } from "./config.js";
-import { fetchMetDeadline } from "./sessie.js";
+import { siteVlaggen } from "./site-vlaggen.js";
 
 let vraag = null;
 let delen = null;
-
-/**
- * De vlaggen van de site, een keer per pagina opgehaald en gedeeld (ook met js/kaart-ingang.js). Bij twijfel `null`.
- */
-export function siteVlaggen() {
-    if (!vraag) {
-        vraag = (async () => {
-            try {
-                const res = await fetchMetDeadline(`${API_URL}/api/site/features`, { credentials: "include" });
-                if (!res.ok) return null;
-                const body = await res.json();
-                return (body && body.features) || null;
-            } catch (_e) {
-                return null;
-            }
-        })();
-    }
-    return vraag;
-}
 
 export function vmPaginaAan() {
     return siteVlaggen().then((stand) => {

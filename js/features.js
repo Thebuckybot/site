@@ -24,24 +24,14 @@
  * tweede lijst met selectors te worden bijgehouden die uit de pas kan lopen.
  */
 
-import { API_URL } from "./config.js";
+import { siteVlaggen } from "./site-vlaggen.js";
 
-let standCache = null;
-
-/** Haalt de stand op. Faalt stil: bij twijfel tonen we alles. */
+/**
+ * Haalt de stand op. Faalt stil: bij twijfel tonen we alles. Dezelfde vraag als de VM-link en de kaartingang
+ * (js/site-vlaggen.js), zodat een pagina de vlaggen maar een keer opvraagt.
+ */
 export async function haalFeatures() {
-    if (standCache) return standCache;
-    try {
-        const res = await fetch(`${API_URL}/api/site/features`, {
-            credentials: "include",
-        });
-        if (!res.ok) return {};
-        const body = await res.json();
-        standCache = body.features || {};
-        return standCache;
-    } catch {
-        return {};
-    }
+    return (await siteVlaggen()) || {};
 }
 
 /**

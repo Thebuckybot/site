@@ -74,35 +74,64 @@ function maakSpel(fabriek, canvas, knop, canvasId, statusId) {
         knop.textContent = "Start";
     });
 
-    return () => {
-        if (spel.isRunning()) {
+    return {
+        start() {
+            if (!spel.isRunning()) {
+                spel.start();
+                knop.textContent = "Stop";
+            }
+            canvas.focus({ preventScroll: true });
+        },
+        stop() {
+            if (!spel.isRunning()) return;
             spel.stop();
             knop.textContent = "Start";
             zeg("Paused.");
-        } else {
-            spel.start();
-            knop.textContent = "Stop";
-            canvas.focus();
-        }
+        },
+        wissel() {
+            if (spel.isRunning()) this.stop();
+            else this.start();
+        },
     };
 }
 
 /**
- * Het spel laden zodra `straks` klaar is, of eerder als iemand op de knop
+ * Het spel laden zodra `straks` klaar is, of eerder als iemand op Play of Start
  * drukt. `laad` geeft de fabriek van het spel.
+ *
+ * Het speelveld (`#stage-<naam>`) staat onder de kaarten en is dicht tot iemand
+ * op Play drukt: dan gaat het open en begint het spel. Close pauzeert het en
+ * klapt het veld weer dicht.
  */
-function hangOp(laad, canvasId, knopSelector, statusId, straks) {
-    const canvas = document.getElementById(canvasId);
-    const knop = document.querySelector(knopSelector);
-    if (!canvas || !knop) return;
+function hangOp(laad, naam, straks) {
+    const canvas = document.getElementById(`mg-${naam}`);
+    const veld = document.getElementById(`stage-${naam}`);
+    const knop = document.querySelector(`.mg-btn[data-game="${naam}"]`);
+    const speel = document.querySelector(`[data-open="${naam}"]`);
+    const sluit = document.querySelector(`[data-close="${naam}"]`);
+    if (!canvas || !veld || !knop || !speel) return;
+    const zeg = statusIn(`mg-${naam}-status`);
 
     let klaar = null;
-    const spel = () => (klaar ??= laad().then((fabriek) => maakSpel(fabriek, canvas, knop, canvasId, statusId)));
-    knop.addEventListener("click", () => {
-        spel().then((wissel) => wissel(), () => {
-            klaar = null;                 // volgende klik probeert opnieuw
-            statusIn(statusId)("The game did not load. Press Start to try again.");
-        });
+    const spel = () => (klaar ??= laad().then(
+        (fabriek) => maakSpel(fabriek, canvas, knop, `mg-${naam}`, `mg-${naam}-status`)));
+    const doe = (actie) => spel().then(actie, () => {
+        klaar = null;                 // volgende klik probeert opnieuw
+        zeg("The game did not load. Reload the page to try again.");
+    });
+    knop.addEventListener("click", () => doe((s) => s.wissel()));
+    speel.addEventListener("click", () => {
+        veld.hidden = false;
+        speel.setAttribute("aria-expanded", "true");
+        veld.scrollIntoView({ block: "start" });
+        // Intussen weer dichtgedaan (traag laden): dan niet starten.
+        doe((s) => { if (!veld.hidden) s.start(); });
+    });
+    sluit?.addEventListener("click", () => {
+        if (klaar) doe((s) => s.stop());
+        veld.hidden = true;
+        speel.setAttribute("aria-expanded", "false");
+        speel.focus();
     });
     straks.then(spel).catch(() => { /* de knop meldt het als iemand speelt */ });
 }
@@ -114,9 +143,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const opening = document.getElementById("arcade-opening");
-    const straks = Promise.allSettled(opening ? opening.getAnimations({ subtree: true }).map((a) => a.finished) : []);
-    hangOp(() => import("./crossing.js").then((m) => m.createCrossing), "mg-crossing", '.mg-btn[data-game="crossing"]',
-        "mg-crossing-status", straks);
-    hangOp(() => import("./boat.js").then((m) => m.createBoat), "mg-boat", '.mg-btn[data-game="boat"]',
-        "mg-boat-status", straks);
+    // Alleen de luiken, niet het vangnet op de laag zelf (arcade.css).
+    const luiken = opening ? opening.getAnimations({ subtree: true }).filter((a) => a.effect.target !== opening) : [];
+    const straks = Promise.allSettled(luiken.map((a) => a.finished));
+    hangOp(() => import("./crossing.js").then((m) => m.createCrossing), "crossing", straks);
+    hangOp(() => import("./boat.js").then((m) => m.createBoat), "boat", straks);
 });

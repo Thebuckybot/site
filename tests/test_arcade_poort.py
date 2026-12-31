@@ -60,10 +60,10 @@ def browser():
 
 
 class Tab:
-    def __init__(self, browser, server, versie, ingelogd=False):
+    def __init__(self, browser, server, versie, ingelogd=False, breedte=1280):
         self.server, self.versie, self.ingelogd = server, versie, ingelogd
         self.logins, self.uitgelogd, self.me_fout = [], 0, False
-        self.ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+        self.ctx = browser.new_context(viewport={"width": breedte, "height": 900})
         self.page = self.ctx.new_page()
         self.page.route("**/*", self._buiten)
         self.page.route(f"{API}/**", self._api)
@@ -148,10 +148,21 @@ def test_v2_ingelogd_komt_binnen_en_kan_uitloggen(tab):
     t = tab("v2", ingelogd=True)
     t.open("/arcade.html")
     assert t.pad == "/arcade.html" and t.zichtbaar() and t.logins == []
-    knop = t.page.locator("#nav-menu [data-uitloggen]")
+    knop = t.page.locator("[data-uitloggen]:visible")          # breed scherm: rechts in de kop, zonder menu
     knop.wait_for(timeout=5000)
-    # De arcade-nav is een hamburgermenu (ook Home ligt dicht tot je het opent).
-    t.page.click(".arcade-nav .hamburger")
+    assert knop.count() == 1
+    knop.click()
+    t.page.wait_for_url("**/index.html")
+    assert t.uitgelogd == 1
+
+
+def test_op_een_telefoon_staat_uitloggen_in_het_menu(tab):
+    t = tab("v3", ingelogd=True, breedte=390)
+    t.open("/arcade.html")
+    knop = t.page.locator("#nav-menu [data-uitloggen]")
+    knop.wait_for(state="attached", timeout=5000)
+    assert not knop.is_visible()
+    t.page.click(".nav-toggle")
     knop.click()
     t.page.wait_for_url("**/index.html")
     assert t.uitgelogd == 1
@@ -165,9 +176,7 @@ def test_de_hele_kring(tab):
     t.ingelogd = True                        # terug van Discord
     t.open("/arcade.html")
     assert t.pad == "/arcade.html" and t.zichtbaar()
-    t.page.locator("#nav-menu [data-uitloggen]").wait_for(timeout=5000)
-    t.page.click(".arcade-nav .hamburger")
-    t.page.locator("#nav-menu [data-uitloggen]").click()
+    t.page.locator("[data-uitloggen]:visible").click(timeout=5000)
     t.page.wait_for_url("**/index.html")
     t.open("/arcade.html")
     assert t.logins == ["arcade.html", "arcade.html"]
@@ -209,7 +218,7 @@ def test_v1_ingelogd_geen_extra_knop(tab):
     t = tab("v1", ingelogd=True)
     t.open("/arcade.html")
     t.page.wait_for_timeout(800)
-    assert not t.page.locator("#nav-menu [data-uitloggen]").count()
+    assert not t.page.locator("[data-uitloggen]").count()
 
 
 # --------------------------------------------------------------------------- #

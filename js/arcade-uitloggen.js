@@ -1,26 +1,22 @@
 /**
- * Uitloggen op de arcade, alleen onder v2 (13-10-2026, ronde 2 deel C).
+ * Uitloggen op de arcade, alleen onder v2 en v3 (13-10-2026, ronde 2 deel C).
  *
- * Onder v2 staat de arcade achter de login (js/site-version.js, data-gate). Wie
- * binnen is, moet er ook weer uit kunnen; de nav van de arcade had alleen
- * "Home". Dit zet er één item bij, als gewone link in de bestaande stijl: de
- * arcade ziet er verder precies zo uit. Zonder JavaScript leidt de link naar de
- * voorpagina, en dat is ook waar uitloggen eindigt.
+ * Onder v2 staat de arcade achter de login (js/site-version.js, data-gate); onder v3 ook, want de arcade is zelf geen
+ * v3-pagina en doet dan wat hij onder v2 deed. Wie binnen is, moet er ook weer uit kunnen. De link komt op twee
+ * plekken in de kop: rechts naast de themaknop (breed scherm) en onder in het uitklapmenu (smal). Zonder JavaScript
+ * leidt de link naar de voorpagina, en dat is ook waar uitloggen eindigt.
  *
- * Dezelfde sessie als overal: js/sessie.js (haalLogin en uitloggen, ook gebruikt door
- * js/nav-auth.js). Onder v1
- * doet dit bestand niets.
+ * Dezelfde sessie als overal (js/sessie.js). Onder v1 doet dit bestand niets.
  */
-import { haalLogin, leesSessieCache, uitloggen } from "./sessie.js";
+import { loginStand } from "./login-stand.js";
+import { leesSessieCache, uitloggen } from "./sessie.js";
 
-function zetKnop() {
-    const menu = document.getElementById("nav-menu");
-    if (!menu || menu.querySelector("[data-uitloggen]")) return;
-    const li = document.createElement("li");
+function maakLink(klasse) {
     const a = document.createElement("a");
     a.href = "index.html";
     a.textContent = "Log out";
     a.setAttribute("data-uitloggen", "");
+    if (klasse) a.className = klasse;
     a.addEventListener("click", async (e) => {
         e.preventDefault();
         try {
@@ -30,14 +26,21 @@ function zetKnop() {
         }
         window.location.href = "index.html";
     });
-    li.appendChild(a);
-    menu.appendChild(li);
+    return a;
+}
+
+function zetKnop() {
+    const rechts = document.querySelector(".nav-right");
+    const onder = document.querySelector("#nav-menu .nav-sheet-extra");
+    if (!rechts || !onder || onder.querySelector("[data-uitloggen]")) return;
+    rechts.prepend(maakLink("nav-login"));
+    onder.append(maakLink(""));
 }
 
 async function alsV2(versie) {
     if (versie !== "v2") return;
     if (leesSessieCache()) zetKnop();
-    const stand = await haalLogin();
+    const stand = await loginStand();
     if (stand.loggedIn) zetKnop();
 }
 

@@ -47,6 +47,10 @@ function renderNav(loggedIn, user = null) {
   if (!navMenu) {
     return;
   }
+  // Een v3-kop (header[data-nav], ook die van de arcade) tekent zelf wie er is.
+  if (navMenu.closest("[data-nav]")) {
+    return;
+  }
 
   const dashboardLink = document.querySelector("#dashboard-link");
   const loginLink = document.querySelector("#login-link");

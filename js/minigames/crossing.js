@@ -257,11 +257,40 @@ export function createCrossing(canvas, options = {}) {
                     : "Arrows or WASD to hop. Click to hop forward."];
         const size = Math.max(12, Math.min(22, w * 0.045));
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        lines.forEach((text, i) => {
-            ctx.font = `${i === 0 ? size * 1.25 : size * 0.8}px ${MONO}`;
-            ctx.fillStyle = i === 0 ? (over ? C.danger : C.goal) : i === 1 ? C.player : C.muted;
-            ctx.fillText(text, w / 2, h / 2 + (i - 1) * size * 1.9);
+        // Een regel die breder is dan het veld loopt door op een volgende: op een telefoon viel de uitleg links en
+        // rechts buiten beeld. Past alles, dan staat het precies waar het stond.
+        const blokken = lines.map((text, i) => {
+            const px = i === 0 ? size * 1.25 : size * 0.8;
+            const font = `${px}px ${MONO}`;
+            ctx.font = font;
+            return { font, px, regels: breek(text, w - 16),
+                     kleur: i === 0 ? (over ? C.danger : C.goal) : i === 1 ? C.player : C.muted };
         });
+        const hoger = (blok) => (blok.regels.length - 1) * blok.px * 1.35;
+        let y = h / 2 - size * 1.9 - blokken.reduce((som, blok) => som + hoger(blok), 0) / 2;
+        for (const blok of blokken) {
+            ctx.font = blok.font;
+            ctx.fillStyle = blok.kleur;
+            blok.regels.forEach((regel, i) => ctx.fillText(regel, w / 2, y + i * blok.px * 1.35));
+            y += hoger(blok) + size * 1.9;
+        }
+    }
+
+    /** De woorden van `tekst` over regels van hooguit `breedte` pixels, in het lettertype dat nu op `ctx` staat. */
+    function breek(tekst, breedte) {
+        const regels = [];
+        let regel = "";
+        for (const woord of tekst.split(" ")) {
+            const probeer = regel ? `${regel} ${woord}` : woord;
+            if (regel && ctx.measureText(probeer).width > breedte) {
+                regels.push(regel);
+                regel = woord;
+            } else {
+                regel = probeer;
+            }
+        }
+        if (regel) regels.push(regel);
+        return regels;
     }
 
     // Eigen focusring op het canvas: een pagina die outlines wegpoetst mag deze niet

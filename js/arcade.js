@@ -1,29 +1,32 @@
 import { API_URL } from "./config.js";
 import { apiFetch } from "./dashboard.js";
+import { loginStand } from "./login-stand.js";
+import { leesSessieCache, loginUrl } from "./sessie.js";
 import { zetVmNav } from "./vm-nav.js";
 
 document.addEventListener("DOMContentLoaded", () => {
 
-    initArcadeScrollEffects();
-
     // De opening is CSS (arcade.css). Hier starten de luiken na twee beelden (dan
     // staat de pagina eronder er), en gaat de laag weg als de laatste beweging
     // klaar is. De klok is voor een tabblad op de achtergrond, waar geen beelden
-    // komen. Met minder beweging is er geen animatie en is hij meteen weg.
+    // komen. Met minder beweging, en bij een volgende keer in hetzelfde bezoek
+    // (js/arcade-opening.js), is er geen animatie en is hij meteen weg.
     const opening = document.getElementById("arcade-opening");
     const gaOpen = () => opening.classList.add("gaat");
     requestAnimationFrame(() => requestAnimationFrame(gaOpen));
     setTimeout(gaOpen, 1500);
-    const luiken = opening.getAnimations({ subtree: true }).map((a) => a.finished);
-    Promise.all(luiken).then(() => opening.remove(), () => opening.remove());
+    // Alleen de luiken: het vangnet op de laag zelf (arcade.css) telt niet mee.
+    const luiken = opening.getAnimations({ subtree: true }).filter((a) => a.effect.target !== opening).map((a) => a.finished);
+    const weg = () => { onthoudOpening(); opening.remove(); };
+    Promise.all(luiken).then(weg, weg);
 
 
     // ==============================
     // Game logic.
     // ==============================
 
-    loadProfile();
     hangRefreshOp();
+    loadProfile();
 
     const headsBtn = document.getElementById("heads-btn");
     const tailsBtn = document.getElementById("tails-btn");
@@ -35,25 +38,46 @@ document.addEventListener("DOMContentLoaded", () => {
 
 });
 
-async function loadProfile() {
-    let data;
-
+/** Een keer per bezoek: onthouden dat de opening gezien is (per tabblad, niets naar de server). */
+function onthoudOpening() {
     try {
-        const res = await apiFetch(`${API_URL}/api/me`);
-        data = await res.json();
-    } catch (error) {
-        console.error("Arcade profile load failed:", error);
-        return;
+        window.sessionStorage.setItem("bucky.arcade.opened", "1");
+    } catch (_e) { /* geen opslag: dan speelt hij een volgende keer weer */ }
+}
+
+// WIE ER IS. Eerst wat dit tabblad al weet (zonder netwerk), dan de echte stand:
+// dezelfde /api/me als de login-poort van js/site-version.js, niet nog een.
+async function loadProfile() {
+    for (const link of document.querySelectorAll("[data-auth-login]")) link.href = loginUrl("arcade.html");
+    const bekend = leesSessieCache();
+    if (bekend) tekenSpeler(bekend);
+
+    const stand = await loginStand();
+    tekenSpeler(stand.loggedIn ? stand.user : null);
+    if (stand.loggedIn) await ververisStats();
+}
+
+/** De kop en de spelerskaart. textContent: alles hier komt van de server. */
+function tekenSpeler(user) {
+    const binnen = Boolean(user && user.id);
+    for (const el of document.querySelectorAll("[data-auth-in]")) el.hidden = !binnen;
+    for (const el of document.querySelectorAll("[data-auth-uit]")) el.hidden = binnen;
+    zetVmNav(binnen);
+    document.querySelector(".player-hero-card").hidden = !binnen;
+    if (!binnen) return;
+
+    const naam = String(user.username || "");
+    document.getElementById("hero-username").textContent = naam;
+    document.getElementById("hero-initial").textContent = naam.trim().charAt(0).toUpperCase();
+
+    // Zonder eigen avatar (of als hij niet laadt) blijft de beginletter staan.
+    const plaatje = document.getElementById("hero-avatar");
+    const adres = getDiscordAvatar(user);
+    if (adres && plaatje.getAttribute("src") !== adres) {
+        plaatje.hidden = true;
+        plaatje.onload = () => { plaatje.hidden = false; };
+        plaatje.src = adres;
     }
-
-    if (!data.logged_in) return;
-
-    zetVmNav(true);
-    const user = data.user;
-    document.getElementById("hero-username").innerText = user.username;
-    document.getElementById("hero-avatar").src = getDiscordAvatar(user);
-
-    await ververisStats();
 }
 
 // DE STATS APART, ZODAT DE REFRESH-KNOP ZE OPNIEUW KAN HALEN.
@@ -73,9 +97,10 @@ async function ververisStats() {
     if (!arcadeData || typeof arcadeData.coins === "undefined") return false;
 
     // textContent, geen innerText/innerHTML: dit komt van de server.
-    document.getElementById("coins").textContent = arcadeData.coins;
-    document.getElementById("xp").textContent = arcadeData.xp;
-    document.getElementById("level").textContent = arcadeData.level;
+    const getal = (n) => Number(n).toLocaleString("en-GB");
+    document.getElementById("coins").textContent = getal(arcadeData.coins);
+    document.getElementById("xp").textContent = getal(arcadeData.xp);
+    document.getElementById("level").textContent = getal(arcadeData.level);
     document.getElementById("xp-progress").style.width = (arcadeData.xp % 100) + "%";
     return true;
 }
@@ -113,102 +138,9 @@ function hangRefreshOp() {
 }
 
 function getDiscordAvatar(user) {
-    if (!user?.id || !user?.avatar) {
-        return "https://cdn.discordapp.com/embed/avatars/0.png";
-    }
-
-    return `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png`;
+    if (!user?.id || !user?.avatar) return null;
+    return `https://cdn.discordapp.com/avatars/${encodeURIComponent(user.id)}/${encodeURIComponent(user.avatar)}.png`;
 }
-
-function initArcadeScrollEffects() {
-    const heroBackground = document.querySelector(".hero-background");
-    const heroLeft = document.querySelector(".hero-left");
-    let ticking = false;
-
-    // DE KAART VERHUIST NAAR <BODY> ZODRA HIJ VASTZET, en dat is de eigenlijke
-    // reparatie van "de kaart verdwijnt onder de inhoud".
-    //
-    // WAAROM EEN HOGER GETAL NOOIT GENOEG WAS. De kaart is bij het vastzetten
-    // `position: fixed` met `z-index: 78`, maar dat getal wordt opgelost binnen
-    // de stapelcontext waar hij in hangt - en dat waren er VIER boven elkaar:
-    //
-    //     .player-hero-card   fixed, z-index 78
-    //       .hero-left        z-index 6
-    //       .hero-content     z-index 2
-    //       .arcade-hero      z-index 100
-    //       #arcade-world     position: relative + z-index 0   <-- klemt alles
-    //
-    // `#arcade-world` staat op 0, dus de hele arcade zit in een context van 0.
-    // Wat je binnen die context ook op de hero zet, hij kan nooit boven iets
-    // uitkomen dat buiten die context ligt. Dat is de reden dat de vorige twee
-    // pogingen (78, daarna 100) niets veranderden: het getal was nooit het
-    // probleem.
-    //
-    // Erger nog: `.hero-left` krijgt hieronder een inline `transform` bij het
-    // scrollen, en een ouder met een transform wordt het CONTAINING BLOCK van
-    // een `position: fixed` kind. Op dat moment is de kaart niet meer aan het
-    // scherm vastgezet maar aan een element dat zelf wegschuift.
-    //
-    // Door hem bij het vastzetten naar `<body>` te verplaatsen heeft hij geen
-    // enkele ouder meer die hem kan klemmen of verplaatsen. Er is dan niets
-    // meer tussen hem en het scherm. Bij het losmaken gaat hij terug op zijn
-    // eigen plek, want in de hero hoort hij gewoon in de indeling te staan.
-    const kaart = document.querySelector(".player-hero-card");
-    const anker = kaart ? document.createComment("player-hero-card") : null;
-    if (kaart && anker) kaart.parentNode.insertBefore(anker, kaart);
-    let verhuisd = false;
-
-    // ALLEEN VERHUIZEN ALS HIJ OOK ECHT VASTGEZET WORDT. Onder 700px laat de
-    // CSS hem bewust in de indeling staan (op een telefoon legde hij zich over
-    // de kop eronder). Zou hij daar tóch naar <body> gaan, dan staat hij als
-    // gewoon blok onderaan de pagina, onder de voettekst - precies het soort
-    // fout dat een verhuizing zonder voorwaarde oplevert. Deze grens moet
-    // gelijk blijven aan de media query in arcade.css.
-    const magVastzetten = window.matchMedia("(min-width: 701px)");
-
-    const zetVast = (vast) => {
-        if (!kaart || !anker) return;
-        vast = vast && magVastzetten.matches;
-        if (vast === verhuisd) return;
-        if (vast) {
-            document.body.appendChild(kaart);
-        } else if (anker.parentNode) {
-            anker.parentNode.insertBefore(kaart, anker);
-        }
-        verhuisd = vast;
-    };
-
-    const update = () => {
-        const scrollY = window.scrollY || 0;
-        const vast = scrollY > 260;
-        document.body.classList.toggle("arcade-profile-pinned", vast);
-        zetVast(vast);
-
-        if (heroBackground) {
-            heroBackground.style.transform = `translate3d(0, ${scrollY * 0.12}px, 0) scale(${1 + Math.min(scrollY, 700) * 0.00008})`;
-        }
-
-        if (heroLeft && scrollY <= 260) {
-            heroLeft.style.transform = `translate3d(0, ${scrollY * -0.035}px, 0)`;
-        } else if (heroLeft) {
-            heroLeft.style.transform = "";
-        }
-
-        ticking = false;
-    };
-
-    window.addEventListener("scroll", () => {
-        if (ticking) return;
-        ticking = true;
-        window.requestAnimationFrame(update);
-    }, { passive: true });
-
-    // Draaien van een tablet wisselt de kant van die grens, dus opnieuw kijken.
-    magVastzetten.addEventListener("change", update);
-
-    update();
-}
-
 
 async function playCoinflip(choice) {
     const betInput = document.getElementById("bet");

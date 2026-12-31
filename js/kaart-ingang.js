@@ -12,7 +12,7 @@
  * MY PROFILE (VM-stap 1c). Staat de vlag `my_profile` aan, dan heet dezelfde ingang "My Profile" en wijst hij naar
  * profile.html, waar de kaarteditor een onderdeel van is; hij verschijnt dan ook als alleen die vlag aan staat.
  */
-import { siteVlaggen } from "./vm-vlag.js";
+import { siteVlaggen } from "./site-vlaggen.js";
 
 const PROFIEL = new URL("../profile.html", import.meta.url).href;
 

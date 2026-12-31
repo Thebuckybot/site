@@ -51,7 +51,16 @@ export function createWordle(root, options = {}) {
     const knop = document.createElement("button");
     knop.type = "button";
     knop.className = "mg-btn wordle-start";
-    knop.textContent = "Start a round";
+    knop.textContent = "Play Word Break";
+
+    // Wat de volgende winst oplevert, groot boven het bord. Alleen met een
+    // bedrag van de server; zonder (uitgelogd, dicht, onbereikbaar) niet.
+    const prijsregel = document.createElement("p");
+    prijsregel.className = "wordle-prize";
+    prijsregel.hidden = true;
+    const prijsgetal = document.createElement("strong");
+    const prijswoorden = document.createElement("span");
+    prijsregel.append(prijsgetal, " ", prijswoorden);
 
     // HET WINMOMENT. Een regel tekst die verandert is te makkelijk te missen -
     // je kijkt naar het bord, niet naar de melding eronder. Dit legt een paneel
@@ -68,7 +77,7 @@ export function createWordle(root, options = {}) {
     bordhoes.className = "wordle-boardwrap";
     bordhoes.append(bord, viering);
 
-    root.append(melding, bordhoes, toetsen, knop);
+    root.append(prijsregel, bordhoes, melding, toetsen, knop);
 
     // De vorm van het bord, los van een ronde. Komt van de server bij het
     // laden en blijft daarna staan, zodat het lege raster ook klopt als er
@@ -134,8 +143,17 @@ export function createWordle(root, options = {}) {
         return "not in the word";
     }
 
+    function toonPrijs(bedrag) {
+        const n = Number(bedrag) || 0;
+        prijsregel.hidden = n <= 0;
+        prijsgetal.textContent = n.toLocaleString("en-GB");
+        prijswoorden.textContent = `${n === 1 ? "shard" : "shards"} for your next win today`;
+    }
+
     function tekenToetsen() {
         toetsen.textContent = "";
+        // Zonder ronde valt er niets te typen: dan staat het toetsenbord er niet.
+        toetsen.hidden = !staat;
         // Wat we van elke letter al weten, opgebouwd uit de beoordeelde gokken.
         const bekend = {};
         for (const g of (staat && staat.guesses) || []) {
@@ -256,7 +274,7 @@ export function createWordle(root, options = {}) {
     }
 
     /**
-     * WAT DE VOLGENDE WINST OPLEVERT, altijd zichtbaar.
+     * WAT DE VOLGENDE WINST OPLEVERT, altijd zichtbaar (groot boven het bord).
      *
      * De uitbetaling loopt per winst af, dus een vast bedrag noemen zou
      * onwaar worden zodra je er een paar hebt gehad. De server rekent het
@@ -265,12 +283,12 @@ export function createWordle(root, options = {}) {
      */
     function toonRuimte(body) {
         volgendeBedrag = body.next_reward || 0;
-        const shards = volgendeBedrag.toLocaleString("en-GB");
+        toonPrijs(volgendeBedrag);
         if (staat && staat.status === "playing") {
+            const shards = volgendeBedrag.toLocaleString("en-GB");
             zeg(`Guess the ${staat.length} letter word. This one pays ${shards} pixel shards.`);
         } else {
-            zeg(`Solve it and ${shards} pixel shards go to your balance. `
-                + "Play as often as you like; the payout tapers as the day goes on.");
+            zeg("Play as often as you like; the payout tapers as the day goes on.");
         }
     }
 
@@ -365,6 +383,7 @@ export function createWordle(root, options = {}) {
             // afloop geen verrassing is als je doorspeelt.
             if (beloning.next_reward) {
                 volgendeBedrag = beloning.next_reward;
+                toonPrijs(volgendeBedrag);
                 volgendeRegel = document.createElement("p");
                 volgendeRegel.className = "wordle-win-regel";
                 volgendeRegel.textContent = "Next solve pays "

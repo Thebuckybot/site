@@ -1,65 +1,43 @@
-:root {
-    --arcade-bg: #040611;
-    --arcade-surface: rgba(7, 9, 24, .68);
-    --arcade-surface-strong: rgba(7, 10, 26, .78);
-    --arcade-border: rgba(255, 255, 255, .14);
-    --arcade-cyan: #52fff3;
-    --arcade-pink: #ff3fd1;
-    --arcade-magenta: #ff00ff;
-    --arcade-green: #84ff9b;
-    --arcade-text: #ffffff;
-    --arcade-muted: rgba(255, 255, 255, .72);
-    --arcade-radius: 18px;
-    --arcade-ease: cubic-bezier(.16, 1, .3, 1);
-    --arcade-shadow: 0 24px 70px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255,255,255,.12);
-    --arcade-glow: 0 0 34px rgba(255, 0, 255, .18), 0 0 26px rgba(82, 255, 243, .1);
-}
+/* De arcade in v3-stijl (31-12-2026). Kleuren, letters, kop en knoppen komen uit v3/css/v3-basis.css (licht en donker
+   via html[data-thema], js/thema.js); hier staat alleen wat de arcade eigen is, plus de spellen. */
 
-/* RESET */
-* {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
+html.v3 {
+    /* tegels van Word Break: de letter erop haalt in beide thema's 4,5:1 */
+    --tegel-goed: #1A8230;   --tegel-goed-rand: #105A1F;
+    --tegel-bijna: #9A6108;  --tegel-bijna-2: #835206;
+    --tegel-weg: #837070;    --tegel-letter: #FFFFFF;
 }
-
-html {
-    min-height: 100%;
-    background: var(--arcade-bg);
-    scroll-behavior: smooth;
-}
-
-body {
-    min-height: 100%;
-    background:
-        radial-gradient(circle at 18% 18%, rgba(255, 0, 255, .16), transparent 30rem),
-        radial-gradient(circle at 84% 54%, rgba(82, 255, 243, .1), transparent 34rem),
-        linear-gradient(180deg, #060714 0%, var(--arcade-bg) 52%, #070617 100%);
-    overflow-x: hidden;
-    overflow-y: auto;
-    font-family: sans-serif;
-    color: var(--arcade-text);
-}
-
-button,
-a {
-    -webkit-tap-highlight-color: transparent;
+html.v3[data-thema="donker"] {
+    --tegel-goed: #3FC15A;   --tegel-goed-rand: #B7F0C3;
+    --tegel-bijna: #E0A23A;  --tegel-bijna-2: #C98F2C;
+    --tegel-weg: #6E585C;    --tegel-letter: #0C0909;
 }
 
 /* ===================== */
 /* OPENING SHUTTERS */
 /* ===================== */
 
-/* De luiken gaan open met CSS alleen (31-12-2026): ze beginnen bij de eerste
-   beeldopbouw en wachten niet op een script. Alleen `transform` beweegt. De
+/* De luiken (31-12-2026): CSS, gestart door js/arcade.js na de eerste verf, met
+   hieronder een vangnet voor als dat script niet komt. Alleen `transform` beweegt. De
    hoogte per kolom staat hier vast, zodat er niets verspringt, en de opening
    loopt van het midden naar buiten. js/arcade.js haalt de laag weg als de
-   laatste beweging klaar is. */
+   laatste beweging klaar is; een volgende keer in hetzelfde bezoek staat hij er
+   niet (js/arcade-opening.js). */
 #arcade-opening {
     position: fixed;
     inset: 0;
     z-index: 120;
     pointer-events: none; /* belangrijk */
 }
+
+.opening-gezien #arcade-opening { display: none; }
+
+/* VANGNET, zonder een regel script: komt een van de scripts niet aan, dan worden de luiken nooit opengezet. Na 8
+   seconden wordt de laag dan toch doorzichtig (hij vangt al geen klikken). Met opacity en niet met visibility: met
+   visibility kan de eindstand door afronding net niet gehaald worden. js/arcade.js en js/minigames/mount.js wachten
+   alleen op de luiken, niet op deze animatie. */
+#arcade-opening { animation: opening-vangnet 300ms linear 8s forwards; }
+@keyframes opening-vangnet { to { opacity: 0; } }
 
 .shutter-grid {
     display: flex;
@@ -84,8 +62,8 @@ a {
 
 .segment {
     flex: 0 0 var(--split);
-    background: linear-gradient(145deg, #0f2c66, #08132c);
-    border: 1px solid rgba(0, 255, 255, 0.2);
+    background: linear-gradient(145deg, #7A0C19, #3F040D);
+    border: 1px solid rgba(255, 150, 160, 0.22);
     will-change: transform;
     animation: 1000ms cubic-bezier(.72, 0, .24, 1) calc(120ms + var(--wacht)) both;
 }
@@ -113,1116 +91,174 @@ a {
     }
 }
 
-
-
 /* ===================== */
-/* ARCADE NAVIGATION */
+/* KOP */
 /* ===================== */
 
-.arcade-nav {
-    position: fixed;
-    top: clamp(18px, 3vw, 30px);
-    right: clamp(18px, 4vw, 40px);
-    /* Boven de hero (100), zodat het menu klikbaar blijft nu die is opgehoogd. */
-    z-index: 110;
+.arcade-pagina .nav .nav-bar { display: flex; max-width: 1080px; height: 64px; padding: 0 20px; gap: 16px; }
+.arcade-pagina .brand { min-height: 44px; gap: 12px; font-size: 22px; }
+.arcade-pagina .brand-mark { width: 26px; height: 34px; }
+.arcade-pagina .nav-right { gap: 10px; font-size: 14px; }
+.arcade-pagina .nav-right .thema-knop { --thema-knop-maat: 44px; margin: 0; }
+.arcade-pagina .nav-links { font-size: 14px; }
+.arcade-pagina .nav-links a[aria-current="page"] { border-bottom-color: var(--accent); }
+
+@media (min-width: 981px) {
+    .arcade-pagina .nav .nav-bar { display: grid; grid-template-columns: auto 1fr auto; column-gap: 24px; }
+    .arcade-pagina .brand { font-size: 30px; }
+    .arcade-pagina .brand-mark { width: 37px; height: 48px; }
+    .arcade-pagina .nav-menu { justify-self: center; }
+    .arcade-pagina .nav-links { gap: 38px; }
+    .arcade-pagina .nav-links li:nth-child(n) { width: auto; }
+    .arcade-pagina .nav-links a, .arcade-pagina .nav-login { display: inline-flex; align-items: center; min-height: 44px; }
 }
-
-/* ========== HAMBURGER ========== */
-
-.hamburger {
-    position: relative;
-    width: 34px;
-    height: 26px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    padding: 0;
-}
-
-.hamburger div {
-    height: 3px;
-    width: 100%;
-    background: white;
-    border-radius: 4px;
-    transition: transform .34s var(--arcade-ease), opacity .34s var(--arcade-ease), box-shadow .34s var(--arcade-ease);
-    box-shadow: 0 0 8px rgba(255,255,255,0.6);
-}
-
-/* Hamburger hover glow */
-.hamburger:hover div {
-    box-shadow: 0 0 12px var(--arcade-magenta);
-}
-
-/* Open animatie */
-.hamburger.open div:nth-child(1) {
-    transform: translateY(11px) rotate(45deg);
-}
-
-.hamburger.open div:nth-child(2) {
-    opacity: 0;
-    transform: scaleX(0);
-}
-
-.hamburger.open div:nth-child(3) {
-    transform: translateY(-11px) rotate(-45deg);
-}
-
-
-/* ========== DROPDOWN MENU ========== */
-
-#nav-menu {
-    position: absolute;
-    right: 0;
-    top: 55px;
-    list-style: none;
-    min-width: 200px;
-    padding: 18px;
-    border-radius: 16px;
-
-    background: rgba(15, 20, 45, 0.7);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-
-    border: 1px solid rgba(255, 0, 255, 0.3);
-    box-shadow:
-        0 0 20px rgba(255,0,255,0.2),
-        0 10px 40px rgba(0,0,0,0.6);
-
-    opacity: 0;
-    transform: translateY(-10px) scale(0.95);
-    pointer-events: none;
-    transition: opacity .35s var(--arcade-ease), transform .35s var(--arcade-ease);
-}
-
-/* Open state */
-#nav-menu.open {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-    pointer-events: auto;
-}
-
-#nav-menu li {
-    margin-bottom: 12px;
-}
-
-#nav-menu li:last-child {
-    margin-bottom: 0;
-}
-
-/* ========== LINKS ========== */
-
-#nav-menu a {
-    display: block;
-    text-decoration: none;
-    color: white;
-    padding: 10px 14px;
-    border-radius: 8px;
-    font-weight: 500;
-    transition: background .24s var(--arcade-ease), color .24s var(--arcade-ease), transform .24s var(--arcade-ease);
-}
-
-/* Home hover */
-#nav-menu a:hover {
-    background: rgba(255,255,255,0.08);
-    transform: translateX(-2px);
-}
-
-
-/* ===================== */
-/* ARCADE LOGOUT BUTTON */
-/* ===================== */
-
-#logout-btn {
-    position: relative;
-    display: block;
-    width: 100%;
-    padding: 12px 16px;
-
-    border-radius: 14px;
-    border: 1px solid rgba(255, 0, 100, 0.6);
-
-    background: linear-gradient(
-        180deg,
-        #ff2a6d,
-        #d6004f
-    );
-
-    color: white;
-    font-weight: 600;
-    letter-spacing: 0.5px;
-    cursor: pointer;
-
-    box-shadow:
-        0 0 12px rgba(255,0,120,0.6),
-        inset 0 1px 0 rgba(255,255,255,0.4),
-        inset 0 -2px 6px rgba(0,0,0,0.4);
-
-    transition: all 0.25s cubic-bezier(.22,1,.36,1);
-    overflow: hidden;
-}
-
-/* Hover lift + stronger neon */
-#logout-btn:hover {
-    transform: translateY(-3px);
-    box-shadow:
-        0 0 20px rgba(255,0,120,0.9),
-        0 8px 20px rgba(0,0,0,0.6),
-        inset 0 1px 0 rgba(255,255,255,0.5);
-}
-
-/* Click press */
-#logout-btn:active {
-    transform: translateY(1px);
-    box-shadow:
-        0 0 10px rgba(255,0,120,0.6),
-        inset 0 3px 6px rgba(0,0,0,0.6);
-}
-
-/* Light sweep effect */
-#logout-btn::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: -120%;
-    width: 100%;
-    height: 100%;
-
-    background: linear-gradient(
-        120deg,
-        transparent,
-        rgba(255,255,255,0.4),
-        transparent
-    );
-
-    transition: all 0.6s ease;
-}
-
-#logout-btn:hover::before {
-    left: 120%;
-}
-
-/* Subtle neon pulse */
-@keyframes logoutPulse {
-    0%, 100% {
-        box-shadow:
-            0 0 12px rgba(255,0,120,0.6),
-            inset 0 1px 0 rgba(255,255,255,0.4),
-            inset 0 -2px 6px rgba(0,0,0,0.4);
-    }
-    50% {
-        box-shadow:
-            0 0 18px rgba(255,0,120,0.9),
-            inset 0 1px 0 rgba(255,255,255,0.5),
-            inset 0 -2px 6px rgba(0,0,0,0.4);
-    }
-}
-
-#logout-btn {
-    animation: logoutPulse 3s infinite ease-in-out;
-}
-
-
-
-
-/* ===================== */
-/* ARCADE WORLD */
-/* ===================== */
-
-#arcade-world {
-    position: relative;
-    min-height: 100vh;
-    isolation: isolate;
-    overflow: visible;
-    z-index: 0;
-    background:
-        radial-gradient(circle at 20% 18%, rgba(255, 0, 255, .14), transparent 32rem),
-        radial-gradient(circle at 82% 44%, rgba(0, 255, 255, .1), transparent 36rem),
-        linear-gradient(180deg, #070817 0%, var(--arcade-bg) 46%, #070617 100%);
-}
-
-
-/* ================= HERO ================= */
-
-.arcade-hero {
-    position: relative;
-    /* De hele hero, en daarmee de spelerskaart die bij het scrollen vastzet,
-       ligt boven de lopende inhoud (`.arcade-scroll`, z-index 3). De navigatie
-       staat op 110 en de opening op 120. */
-    z-index: 100;
-    min-height: clamp(680px, 100svh, 980px);
-    width: 100%;
-    overflow: clip;
-}
-
-/* Background image */
-.hero-background {
-    position: absolute;
-    inset: 0;
-    background: url("pics/arcadeIntroBG.webp") center bottom / cover no-repeat;
-    z-index: 0;
-    will-change: transform;
-    transition: transform 120ms linear;
-}
-
-.arcade-hero::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    pointer-events: none;
-    background:
-        linear-gradient(180deg, rgba(4, 6, 17, .08), rgba(4, 6, 17, .28) 58%, var(--arcade-bg) 100%),
-        radial-gradient(circle at 48% 78%, rgba(255, 0, 255, .16), transparent 30%);
-}
-
-/* ================= LED ================= */
-
-.hero-led-wrapper {
-    position: absolute;
-    top: 70px;
-    left: 100px;
-    z-index: 3;
-}
-
-/* Ophangstangen */
-.led-hanger {
-    position: absolute;
-    width: 4px;
-    height: 70px;
-    background: linear-gradient(to bottom, #777, #444);
-}
-
-.led-hanger.left {
-    left: 25px;
-    top: -70px;
-}
-
-.led-hanger.right {
-    right: 25px;
-    top: -70px;
-}
-
-/* LED Bar */
-.led-bar {
-    width: 420px;
-    height: 18px;
-    border-radius: 50px;
-    background: linear-gradient(
-        90deg,
-        #ff00ff,
-        #ff66ff,
-        #ff0066
-    );
-    box-shadow:
-        0 0 15px #ff00ff,
-        0 0 40px #ff00ff,
-        0 0 80px rgba(255,0,255,0.5);
-    position: relative;
-    animation: ledFlicker 6s infinite;
-}
-
-.led-bar::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: linear-gradient(
-        to bottom,
-        rgba(255,255,255,0.4),
-        transparent 60%
-    );
-}
-
-/* Licht spill */
-.led-glow {
-    position: absolute;
-    top: 18px;
-    left: -40px;
-    width: 500px;
-    height: 240px;
-    background: radial-gradient(
-        ellipse at top,
-        rgba(255,0,255,0.45),
-        transparent 70%
-    );
-    filter: blur(60px);
-    pointer-events: none;
-}
-
-/* Subtiele flicker */
-@keyframes ledFlicker {
-    0%, 97%, 100% { opacity: 1; }
-    98% { opacity: 0.85; }
-    99% { opacity: 0.95; }
-}
-
-/* ================= CONTENT LAYOUT ================= */
-
-.hero-content {
-    position: relative;
-    z-index: 2;
-    min-height: clamp(680px, 100svh, 980px);
-    display: grid;
-    grid-template-columns: minmax(280px, 440px) minmax(260px, 520px);
-    align-items: center;
-    justify-content: space-between;
-    gap: 70px;
-    padding: clamp(104px, 12vh, 140px) min(8vw, 120px) clamp(96px, 14vh, 150px);
-}
-
-.hero-left {
-    max-width: 440px;
-    position: relative;
-    z-index: 6;
-}
-
-/* ================= TITLE ================= */
-
-.arcade-title {
-    font-size: clamp(58px, 7vw, 98px);
-    font-weight: 900;
-    color: white;
-    display: flex;
-    flex-direction: column;
-    line-height: 0.9;
-    margin-bottom: 44px;
-    text-shadow:
-        0 0 15px var(--arcade-magenta),
-        0 0 30px var(--arcade-magenta),
-        0 0 60px rgba(255,0,255,0.6);
-}
-.arcade-title span:last-child {
-    color: #ff66ff;
-}
-
-/* ================= GLASS CARD ================= */
-
-.glass-card {
-  width: min(380px, 100%);
-  padding: 30px;
-  background: rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  box-shadow: 
-    0 8px 32px rgba(0, 0, 0, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.1);
-  position: relative;
-  overflow: hidden;
-  color: white;
-  transition:
-    width .55s cubic-bezier(.16,1,.3,1),
-    padding .55s cubic-bezier(.16,1,.3,1),
-    transform .55s cubic-bezier(.16,1,.3,1),
-    background .55s cubic-bezier(.16,1,.3,1),
-    border-color .55s cubic-bezier(.16,1,.3,1),
-    box-shadow .55s cubic-bezier(.16,1,.3,1);
-}
-
-.glass-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.8),
-    transparent
-  );
-}
-
-.glass-card::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 1px;
-  height: 100%;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.8),
-    transparent,
-    rgba(255, 255, 255, 0.3)
-  );
-}
-
-/* ================= PLAYER INFO ================= */
-
-.player-header {
-    display: flex;
-    align-items: center;
-    gap: 15px;
-    margin-bottom: 25px;
-}
-
-.hero-avatar {
-    width: 60px;
-    height: 60px;
-    border-radius: 50%;
-    box-shadow: 0 0 15px rgba(255,255,255,0.5);
-}
-
-.hero-name {
-    font-size: 22px;
-    font-weight: 600;
-}
-
-.hero-stats {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 20px;
-    font-size: 14px;
-    transition: opacity .35s ease, max-height .45s ease, transform .45s ease, margin .45s ease;
-}
-
-.hero-stats strong {
-    font-size: 18px;
-}
-
-/* XP BAR */
-
-.xp-bar {
-    height: 8px;
-    background: rgba(0,0,0,0.4);
-    border-radius: 6px;
-    overflow: hidden;
-    transition: opacity .35s ease, max-height .45s ease, transform .45s ease;
-}
-
-.xp-progress {
-    height: 100%;
-    width: 0%;
-    background: linear-gradient(90deg, #00ffff, #ff00ff);
-}
-
-/* ================= BUCKY ================= */
-
-.hero-right {
-    position: relative;
-    margin-right: 0;
-    z-index: 4;
-    justify-self: end;
-}
-
-.bucky-hero {
-    width: min(450px, 34vw);
-    transform: translateY(70px);
-    filter: drop-shadow(0 25px 45px rgba(0,0,0,0.6));
-}
-
-body.arcade-profile-pinned .player-hero-card {
-    position: fixed;
-    top: 24px;
-    left: 24px;
-    z-index: 78;
-    width: 212px;
-    padding: 14px;
-    border-radius: 16px;
-    background: rgba(7, 10, 26, .64);
-    border-color: rgba(0, 255, 255, .28);
-    box-shadow:
-        0 18px 45px rgba(0, 0, 0, .45),
-        0 0 24px rgba(255, 0, 255, .2),
-        inset 0 1px 0 rgba(255, 255, 255, .14);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-    transform: translate3d(0, 0, 0);
-}
-
-body.arcade-profile-pinned .player-hero-card:hover {
-    width: min(350px, calc(100vw - 48px));
-    padding: 20px;
-    border-color: rgba(255, 0, 255, .44);
-}
-
-body.arcade-profile-pinned .player-hero-card .player-header {
-    margin-bottom: 0;
-}
-
-body.arcade-profile-pinned .player-hero-card:hover .player-header {
-    margin-bottom: 18px;
-}
-
-body.arcade-profile-pinned .player-hero-card .hero-avatar {
-    width: 42px;
-    height: 42px;
-}
-
-body.arcade-profile-pinned .player-hero-card:hover .hero-avatar {
-    width: 54px;
-    height: 54px;
-}
-
-body.arcade-profile-pinned .player-hero-card .hero-name {
-    max-width: 116px;
-    overflow: hidden;
-    font-size: 15px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-body.arcade-profile-pinned .player-hero-card:hover .hero-name {
-    max-width: 220px;
-    font-size: 20px;
-}
-
-body.arcade-profile-pinned .player-hero-card .hero-stats,
-body.arcade-profile-pinned .player-hero-card .xp-bar {
-    max-height: 0;
-    margin: 0;
-    opacity: 0;
-    transform: translateY(-8px);
-}
-
-body.arcade-profile-pinned .player-hero-card:hover .hero-stats {
-    max-height: 70px;
-    margin-bottom: 18px;
-    opacity: 1;
-    transform: translateY(0);
-}
-
-body.arcade-profile-pinned .player-hero-card:hover .xp-bar {
-    max-height: 8px;
-    opacity: 1;
-    transform: translateY(0);
-}
-
-.arcade-scroll {
-    position: relative;
-    z-index: 3;
-    margin-top: -1px;
-    padding: clamp(64px, 9vw, 112px) min(6vw, 90px) clamp(96px, 12vw, 150px);
-    background:
-        linear-gradient(180deg, var(--arcade-bg) 0%, #08071a 34%, #050611 72%, #070617 100%),
-        radial-gradient(circle at 16% 16%, rgba(255, 0, 255, .14), transparent 32rem),
-        radial-gradient(circle at 86% 48%, rgba(0, 255, 255, .12), transparent 38rem);
-}
-
-.arcade-scroll::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background:
-        linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,255,255,.018) 1px, transparent 1px);
-    background-size: 72px 72px;
-    mask-image: linear-gradient(180deg, transparent, black 12%, black 88%, transparent);
-}
-
-.arcade-scroll::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background:
-        radial-gradient(ellipse at 50% 24%, rgba(255, 63, 209, .1), transparent 42rem),
-        radial-gradient(ellipse at 48% 62%, rgba(82, 255, 243, .08), transparent 46rem);
-    filter: blur(2px);
-}
-
-.arcade-intro-band,
-.arcade-coming-soon {
-    position: relative;
-    max-width: 1320px;
-    margin: 0 auto;
-}
-
-.arcade-intro-band {
-    display: grid;
-    align-content: center;
-    gap: clamp(18px, 3vw, 28px);
-    padding: clamp(28px, 5vw, 54px) 0 clamp(88px, 12vw, 150px);
-}
-
-.arcade-section-kicker,
-.arcade-coming-soon span {
-    color: #52fff3;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 2.4px;
-    text-transform: uppercase;
-}
-
-.arcade-intro-band h2 {
-    max-width: 760px;
-    color: white;
-    font-size: clamp(34px, 5vw, 68px);
-    line-height: .95;
-    text-shadow: 0 0 36px rgba(255, 0, 255, .34);
-}
-
-.arcade-machine-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: clamp(14px, 2vw, 22px);
-    margin-top: 18px;
-}
-
-.arcade-machine-card,
-.arcade-coming-soon > div {
-    border: 1px solid rgba(255, 255, 255, .14);
-    background:
-        linear-gradient(135deg, rgba(255,255,255,.1), rgba(255,255,255,.025)),
-        rgba(7, 9, 24, .68);
-    box-shadow: 0 24px 70px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255,255,255,.12);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    transition:
-        transform .34s var(--arcade-ease),
-        border-color .34s var(--arcade-ease),
-        box-shadow .34s var(--arcade-ease),
-        background .34s var(--arcade-ease);
-}
-
-.arcade-machine-card {
-    min-height: 164px;
-    padding: clamp(18px, 2.4vw, 24px);
-    border-radius: var(--arcade-radius);
-    color: white;
-    overflow: hidden;
-}
-
-.arcade-machine-card:hover,
-.arcade-coming-soon > div:hover {
-    transform: translateY(-5px);
-    border-color: rgba(82, 255, 243, .32);
-    box-shadow: var(--arcade-shadow), var(--arcade-glow);
-}
-
-.arcade-machine-card span {
-    display: inline-grid;
-    place-items: center;
-    width: 34px;
-    height: 34px;
-    margin-bottom: 20px;
-    border-radius: 10px;
-    color: #52fff3;
-    border: 1px solid rgba(82, 255, 243, .32);
-    background: rgba(82, 255, 243, .08);
-}
-
-.arcade-machine-card strong {
-    display: block;
-    margin-bottom: 9px;
-    font-size: 20px;
-}
-
-.arcade-machine-card p {
-    color: rgba(255, 255, 255, .72);
-    line-height: 1.65;
-}
-
-.arcade-machine-card.is-live {
-    border-color: rgba(255, 0, 255, .42);
-    box-shadow: 0 26px 74px rgba(0, 0, 0, .42), 0 0 34px rgba(255, 0, 255, .18);
-}
-
-/* De deur naar de VM in kaart 02 (js/vm-ingang.js zet hem aan met de vlag). */
-.machine-door a {
-    display: inline-block;
-    margin-top: 12px;
-    padding: 10px 0;
-    color: #fff;
-    font-weight: 700;
-    text-underline-offset: 4px;
-}
-
-.arcade-coming-soon {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: clamp(14px, 2vw, 22px);
-    padding: clamp(24px, 4vw, 44px) 0 20px;
-}
-
-.arcade-coming-soon > div {
-    min-height: 120px;
-    display: grid;
-    align-content: center;
-    gap: 10px;
-    padding: clamp(18px, 2.4vw, 24px);
-    border-radius: var(--arcade-radius);
-    color: white;
-}
-
-.arcade-coming-soon strong {
-    font-size: 22px;
-}
-
-@media (max-width: 1280px) {
-    .hero-content {
-        grid-template-columns: minmax(260px, 390px) minmax(220px, 420px);
-        padding: 108px 48px 96px;
-    }
-}
-
 @media (max-width: 980px) {
-    body {
-        overflow-x: hidden;
-        overflow-y: auto;
-    }
-
-    #arcade-world {
-        overflow: visible;
-    }
-
-    .arcade-hero {
-        min-height: 100vh;
-    }
-
-    .hero-content {
-        grid-template-columns: 1fr;
-        align-content: start;
-        justify-items: center;
-        padding: 124px 24px 70px;
-    }
-
-    .hero-left {
-        max-width: 560px;
-        justify-self: start;
-    }
-
-    .arcade-title {
-        margin-bottom: 24px;
-    }
-
-    .hero-right {
-        display: none;
-    }
-
-    .arcade-scroll {
-        padding: 70px 22px 90px;
-    }
-
-    .arcade-machine-grid,
-    .arcade-coming-soon {
-        grid-template-columns: 1fr;
-    }
-
-    body.arcade-profile-pinned .player-hero-card {
-        top: 18px;
-        left: 18px;
-        width: 190px;
-    }
+    .arcade-pagina .nav .nav-bar { justify-content: space-between; }
 }
 
-@media (max-width: 767px) {
-    .arcade-nav {
-        top: 18px;
-        right: 18px;
-    }
+/* ===================== */
+/* PAGINA EN KOPBLOK */
+/* ===================== */
 
-    body.arcade-profile-pinned .player-hero-card {
-        position: fixed;
-        top: 18px;
-        left: 14px;
-        width: min(182px, calc(100vw - 88px));
-        padding: 12px;
-        transform: translate3d(0, 0, 0);
-    }
+.ar-page { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
 
-    body.arcade-profile-pinned .player-hero-card .player-header {
-        margin-bottom: 0;
-    }
+.ar-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: 24px 40px; align-items: end; padding-top: 48px; }
+.v3 .ar-hero h1 { font-size: var(--fs-display); line-height: 1; letter-spacing: var(--ls-display); font-weight: var(--fw-bold); color: var(--ink); }
+.ar-hero h1 em { color: var(--accent-big); }
+.v3 .ar-lead { max-width: 24em; margin-top: 16px; font-size: 17px; line-height: 1.55; color: var(--muted); }
 
-    body.arcade-profile-pinned .player-hero-card .hero-stats,
-    body.arcade-profile-pinned .player-hero-card .xp-bar {
-        max-height: 0;
-        margin: 0;
-        opacity: 0;
-        transform: translateY(-8px);
-    }
+.ar-card { min-width: 0; padding: 24px; border: 1px solid var(--line-soft); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-card); }
 
-    body.arcade-profile-pinned .player-hero-card:hover {
-        width: min(320px, calc(100vw - 28px));
-        padding: 18px;
-    }
-
-    body.arcade-profile-pinned .player-hero-card:hover .player-header {
-        margin-bottom: 16px;
-    }
-
-    body.arcade-profile-pinned .player-hero-card:hover .hero-stats {
-        max-height: 70px;
-        margin-bottom: 16px;
-        opacity: 1;
-        transform: translateY(0);
-    }
-
-    body.arcade-profile-pinned .player-hero-card:hover .xp-bar {
-        max-height: 8px;
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-
-/* ===========================================================================
-   ZWEVEN EN SCHEEFSTAAN
-   ===========================================================================
-   De pagina las als een formulier: alles recht, alles even ver uit elkaar,
-   niets bewoog. Dit is een arcade, geen invulveld.
-
-   Twee ingrepen, allebei klein gehouden zodat het niet gaat afleiden:
-
-     * ZWEVEN. Een paar elementen ademen langzaam. De cykels zijn met opzet
-       ONGELIJK (7s, 9s, 11s) en de vertragingen ook: gelijke duur laat alles
-       synchroon pompen, en dat leest als een laadscherm in plaats van als een
-       ruimte waarin iets aan staat.
-     * SCHEEFSTAAN. De machinekaarten en de "coming next"-tegels krijgen elk
-       een eigen lichte hoek. Handmatig per kaart en niet met nth-child-wiskunde,
-       want het gaat om een reeks die niet als reeks voelt.
-
-   ALLES HIERONDER STAAT UIT BIJ `prefers-reduced-motion` (zie het blok
-   daaronder, dat alle animaties en overgangen uitzet). Het scheefstaan blijft
-   wel, want dat is geen beweging.
-   ======================================================================== */
-@keyframes arcade-drift {
-    0%, 100% { transform: translate3d(0, 0, 0); }
-    50%      { transform: translate3d(0, -10px, 0); }
-}
-
-.arcade-machine-card { animation: arcade-drift 9s ease-in-out infinite; }
-.arcade-machine-card:nth-child(2) { animation-duration: 11s; animation-delay: -3.5s; }
-.arcade-machine-card:nth-child(3) { animation-duration: 7s;  animation-delay: -1.2s; }
-
-.bucky-hero { animation: arcade-drift 11s ease-in-out infinite; }
-.arcade-coming-soon > div { animation: arcade-drift 8s ease-in-out infinite; }
-.arcade-coming-soon > div:nth-child(2) { animation-duration: 10.5s; animation-delay: -2.5s; }
-.arcade-coming-soon > div:nth-child(3) { animation-duration: 9.5s;  animation-delay: -4.5s; }
-
-/* De hoeken. Klein genoeg om als toon te lezen en niet als fout. */
-.arcade-machine-card:nth-child(1) { rotate: -1.1deg; }
-.arcade-machine-card:nth-child(2) { rotate:  0.7deg; }
-.arcade-machine-card:nth-child(3) { rotate: -0.5deg; }
-.arcade-coming-soon > div:nth-child(1) { rotate:  0.8deg; }
-.arcade-coming-soon > div:nth-child(2) { rotate: -1deg; }
-.arcade-coming-soon > div:nth-child(3) { rotate:  0.5deg; }
-
-/* De kop en de kicker mogen ook uit het gelid stappen. */
-.arcade-intro-band h2 { rotate: -0.6deg; }
-.arcade-section-kicker { rotate: -1.4deg; transform-origin: left center; }
-
-/* Bij hover gaat een kaart RECHT staan: dat geeft het scheefstaan een reden
-   en maakt de kaart tegelijk beter leesbaar op het moment dat je hem leest. */
-.arcade-machine-card:hover,
-.arcade-machine-card:focus-within { rotate: 0deg; }
-
-/* ===========================================================================
-   ZICHTBARE FOCUS
-   ===========================================================================
-   WCAG 2.1 AA (2.4.7). Deze pagina is donker met veel eigen kleuren, dus de
-   standaardring van de browser verdwijnt erin. Cyaan steekt af tegen elk vlak
-   dat hier gebruikt wordt.
-   ======================================================================== */
-.arcade-nav a:focus-visible,
-.machine-door a:focus-visible,
-.arcade-machine-card:focus-visible,
-.arcade-coming-soon > div:focus-visible,
-.wordle-key:focus-visible,
-.mg-canvas:focus-visible,
-.mg-btn:focus-visible {
-    outline: 3px solid #52fff3;
-    outline-offset: 3px;
-    border-radius: 6px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-        animation-duration: .001ms !important;
-        animation-iteration-count: 1 !important;
-        scroll-behavior: auto !important;
-        transition-duration: .001ms !important;
-    }
-}
-
-
-/* ===========================================================================
-   DE SPELLEN ONDER DE DECK
-   ======================================================================== */
-.arcade-minigames { padding: clamp(40px, 6vw, 80px) 0 clamp(30px, 5vw, 60px); }
-.arcade-minigames h2 { font-size: clamp(1.6rem, 3vw, 2.4rem); margin: 6px 0 14px; rotate: -0.4deg; }
-.mg-intro { max-width: 62ch; color: rgba(214, 230, 245, .74); line-height: 1.7; margin: 0 0 30px; }
-
-.mg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; align-items: start; }
-/* Het woordspel is het spel dat ertoe doet, dus het krijgt de brede plek. */
-.mg-card-wide { grid-column: 1 / -1; }
-@media (min-width: 1100px) { .mg-card-wide { grid-column: span 2; } }
-
-.mg-card { background: linear-gradient(160deg, rgba(15, 27, 56, .78), rgba(6, 10, 26, .82));
-  border: 1px solid rgba(82, 255, 243, .18); border-radius: 18px; padding: 20px 20px 24px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, .38); }
-.mg-card:nth-child(2) { rotate: 0.5deg; }
-.mg-card:nth-child(3) { rotate: -0.6deg; }
-
-.mg-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px; }
-.mg-head h3 { margin: 0; font-size: 1.25rem; letter-spacing: .4px; }
-
-/* HET LABEL IS TEKST, GEEN KLEURCODE (WCAG 1.4.1): er staat letterlijk of het
-   spel betaalt. De kleur bevestigt het en draagt het niet. */
-.mg-tag { font-size: 11px; font-weight: 800; letter-spacing: 1.3px; text-transform: uppercase;
-  padding: 4px 10px; border-radius: 999px; color: rgba(214, 230, 245, .82);
-  background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .16); }
-.mg-tag.is-paid { color: #061018; background: #52fff3; border-color: #52fff3; }
-
-.mg-note { color: rgba(214, 230, 245, .62); font-size: 14px; margin: 8px 0 16px; }
-.mg-status { color: rgba(214, 230, 245, .8); font-size: 13.5px; min-height: 1.4em; margin: 12px 0 0; }
-
-.mg-canvas { width: 100%; height: auto; display: block; border-radius: 12px;
-  background: #060b1a; border: 1px solid rgba(82, 255, 243, .16); }
-
-.mg-btn { margin-top: 14px; cursor: pointer; font: inherit; font-weight: 800; letter-spacing: .6px;
-  padding: 10px 20px; border-radius: 10px; color: #061018; background: #52fff3;
-  border: 1px solid #52fff3; }
-.mg-btn:hover { filter: brightness(1.08); }
-.mg-btn:disabled { opacity: .45; cursor: not-allowed; }
-
-/* --------------------------------------------------------------------------
-   Het woordspel
-   -------------------------------------------------------------------------- */
-.wordle-message { color: rgba(214, 230, 245, .9); font-size: 14.5px; min-height: 2.6em;
-  margin: 0 0 14px; line-height: 1.6; }
-
-.wordle-board { display: grid; gap: 6px; justify-content: center; margin-bottom: 16px; }
-.wordle-board:focus-visible { outline: 3px solid #52fff3; outline-offset: 6px; border-radius: 8px; }
-.wordle-row { display: grid; grid-template-columns: repeat(5, minmax(0, 52px)); gap: 6px; }
-
-.wordle-tile { aspect-ratio: 1; display: grid; place-items: center; border-radius: 8px;
-  font-size: clamp(18px, 4vw, 26px); font-weight: 800; text-transform: uppercase;
-  color: #eaf2ff; background: rgba(255, 255, 255, .04);
-  border: 2px solid rgba(255, 255, 255, .14); }
-.wordle-tile.is-filled { border-color: rgba(82, 255, 243, .55); }
-
-/* NOOIT ALLEEN KLEUR. Elke uitslag heeft ook een eigen VORM:
-     goed     = dichte vlakke vulling, dikke rand
-     bijna    = diagonale streping, dus zichtbaar anders van textuur
-     ernaast  = dof en vlak, zonder rand
-   Iemand die groen en oranje niet uit elkaar houdt leest het verschil nog
-   steeds af, en de aria-label eronder zegt het voluit. */
-.wordle-tile.is-correct { background: #2f8f5b; border-color: #47c982; color: #f2fff8; }
-.wordle-tile.is-present { border-color: #e0a53a; color: #fff6e4;
-  background: repeating-linear-gradient(135deg, rgba(224,165,58,.85) 0 7px, rgba(224,165,58,.45) 7px 14px); }
-.wordle-tile.is-absent { background: rgba(255, 255, 255, .05); border-color: transparent;
-  color: rgba(234, 242, 255, .5); }
-
-.wordle-keyboard { display: grid; gap: 6px; justify-content: center; }
-.wordle-keyrow { display: flex; gap: 5px; justify-content: center; }
-.wordle-key { cursor: pointer; font: inherit; font-weight: 700; font-size: 13px;
-  min-width: 30px; padding: 11px 8px; border-radius: 7px; color: #eaf2ff;
-  background: rgba(255, 255, 255, .09); border: 1px solid rgba(255, 255, 255, .14); }
-.wordle-key:hover { background: rgba(255, 255, 255, .16); }
-.wordle-key.is-correct { background: #2f8f5b; border-color: #47c982; }
-.wordle-key.is-present { background: rgba(224, 165, 58, .8); border-color: #e0a53a; color: #1a1204; }
-.wordle-key.is-absent { opacity: .38; }
-.wordle-key[data-key="enter"], .wordle-key[data-key="back"] { min-width: 54px; }
-
-@media (max-width: 560px) {
-  .wordle-row { grid-template-columns: repeat(5, minmax(0, 44px)); }
-  .wordle-key { min-width: 26px; padding: 10px 5px; font-size: 12px; }
-}
-
-/* ===========================================================================
-   DE REFRESH-KNOP OP DE SPELERSKAART
-   ===========================================================================
-   Je shards bijwerken zonder de pagina te herladen, want dan raak je je potje
-   in de spellen eronder kwijt.
-
-   De knop zit IN de kaartkop en niet ernaast, zodat hij meekrimpt als de kaart
-   bij het scrollen vastzet en smaller wordt. 34px is boven de 24px die WCAG
-   2.1 AA als minimum doelwit noemt (2.5.8), en op aanraakschermen wordt hij
-   niet kleiner.
-   ======================================================================== */
-.player-header { display: flex; align-items: center; gap: 10px; }
-.hero-refresh { margin-left: auto; flex: 0 0 auto; display: grid; place-items: center;
-  width: 34px; height: 34px; padding: 0; cursor: pointer;
-  border-radius: 10px; color: #bfe9ff;
-  background: rgba(82, 255, 243, .10); border: 1px solid rgba(82, 255, 243, .30); }
-.hero-refresh svg { width: 17px; height: 17px; }
-.hero-refresh:hover { background: rgba(82, 255, 243, .20); color: #eaffff; }
-.hero-refresh:focus-visible { outline: 3px solid #52fff3; outline-offset: 3px; }
+/* de spelerskaart */
+.ar-player { padding: 24px; border: 1px solid var(--line-soft); border-radius: var(--radius-l); background: var(--surface); box-shadow: var(--shadow-card); }
+.player-header { display: flex; align-items: center; gap: 12px; }
+.hero-badge { position: relative; flex: none; display: grid; place-items: center; width: 52px; height: 52px; overflow: hidden; border-radius: 50%; background: linear-gradient(145deg, var(--accent), var(--accent-deep)); color: var(--on-accent); font-size: 22px; font-weight: var(--fw-bold); }
+.hero-avatar { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hero-name { min-width: 0; overflow-wrap: anywhere; font-size: 18px; font-weight: var(--fw-bold); color: var(--ink); }
+.hero-refresh { margin-left: auto; flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line-strong); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; }
+.hero-refresh svg { width: 18px; height: 18px; }
+.hero-refresh:hover { background: var(--row-hover); }
 .hero-refresh:disabled { cursor: progress; opacity: .6; }
-
 /* Draaien terwijl hij bezig is. Het is de bevestiging NIET: die staat als tekst
    in de aria-live eronder, want een animatie zegt alleen dat er iets gebeurt. */
 @keyframes hero-refresh-spin { to { transform: rotate(360deg); } }
 .hero-refresh.is-busy svg { animation: hero-refresh-spin 900ms linear infinite; }
 
-.hero-refresh-status { margin: 8px 0 0; min-height: 1.2em;
-  font-size: 12px; color: rgba(214, 230, 245, .7); }
+.hero-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
+.hero-stats span { display: block; font-size: 13px; letter-spacing: var(--ls-label); text-transform: uppercase; color: var(--muted); }
+.hero-stats strong { display: block; overflow-wrap: anywhere; font-size: 30px; line-height: 1.2; letter-spacing: -.02em; font-weight: var(--fw-bold); color: var(--ink); }
+.xp-bar { height: 8px; margin-top: 10px; overflow: hidden; border-radius: 999px; background: var(--surface-2); }
+.xp-progress { width: 0; height: 100%; border-radius: 999px; background: var(--accent); }
+.v3 .hero-refresh-status { font-size: 13px; color: var(--muted); }
+.v3 .hero-refresh-status:not(:empty) { margin-top: 8px; }
 
-/* Vastgezet is de kaart smal; dan past de statusregel er niet meer bij en zou
-   hij de kaart laten verspringen. De knop blijft, de tekst gaat naar de
-   schermlezer alleen. */
-body.arcade-profile-pinned .hero-refresh-status {
-  position: absolute; width: 1px; height: 1px; overflow: hidden;
-  clip-path: inset(50%); white-space: nowrap; }
-body.arcade-profile-pinned:not(:hover) .hero-refresh { width: 30px; height: 30px; }
+/* ===================== */
+/* DE SPELLEN */
+/* ===================== */
+
+.ar-games { padding-top: 72px; }
+.ar-sectionhead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.v3 .ar-sectionhead h2 { font-size: var(--fs-h2); line-height: 1.2; letter-spacing: -.02em; font-weight: var(--fw-bold); color: var(--ink); }
+.v3 .ar-count { font-size: var(--fs-small); color: var(--muted); }
+
+.ar-grid { display: grid; grid-template-columns: minmax(0, 563fr) minmax(0, 452fr); gap: 25px; }
+.ar-side { display: grid; grid-auto-rows: 1fr; gap: 25px; }
+/* Staat een spel uit (js/features.js zet `hidden`), dan krijgt de rest de ruimte. */
+.ar-grid:has(> .ar-word[hidden]), .ar-grid:not(:has(.ar-game:not([hidden]))) { grid-template-columns: minmax(0, 1fr); }
+.ar-grid:not(:has(.ar-game:not([hidden]))) > .ar-side { display: none; }
+
+.ar-cardhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.v3 .ar-card h3 { font-size: var(--fs-h3); line-height: 1.3; font-weight: var(--fw-bold); color: var(--ink); }
+/* Het label is tekst, geen kleurcode (WCAG 1.4.1): er staat letterlijk of het spel betaalt. */
+.ar-pill { display: inline-block; padding: 5px 12px; border-radius: 999px; background: var(--surface-2); color: var(--ink); font-size: var(--fs-label); font-weight: var(--fw-semi); }
+.ar-pill.is-paid { background: var(--ok-bg); color: var(--ok-text); }
+.v3 .ar-note { margin-top: 10px; color: var(--muted); }
+
+/* een spel voor de lol: plaatje links, de rest ernaast */
+.ar-game { display: grid; grid-template-columns: 148px minmax(0, 1fr); grid-template-rows: repeat(4, max-content); column-gap: 16px; align-content: start; justify-items: start; }
+.ar-game > * { grid-column: 2; }
+.ar-game > .ar-thumb { grid-column: 1; grid-row: 1 / span 4; align-self: center; width: 148px; height: 112px; border-radius: var(--radius-s); object-fit: cover; }
+.ar-game > .ar-pill { margin-top: 10px; }
+.ar-game > .ar-play { margin-top: 10px; }
+
+.ar-play, .ar-close { min-width: 92px; min-height: var(--hit); padding: 0 24px; border: 1px solid var(--btn-line); border-radius: var(--radius-s); background: transparent; color: var(--ink); font: inherit; font-weight: var(--fw-semi); cursor: pointer; }
+.ar-play:hover, .ar-close:hover { background: var(--row-hover); }
+
+/* het speelveld onder de kaarten */
+.ar-stage { margin-top: 25px; scroll-margin-top: 12px; }
+.ar-stage .mg-btn { margin-top: 12px; }
+
+.mg-btn { min-height: var(--hit); padding: 0 28px; border: 1px solid var(--accent); border-radius: var(--radius-s); background: var(--accent); color: var(--on-accent); font: inherit; font-weight: var(--fw-bold); cursor: pointer; }
+.mg-btn:hover { filter: brightness(1.08); }
+.mg-btn:disabled { opacity: .55; cursor: default; filter: none; }
+
+.v3 .mg-status { min-height: 1.4em; margin-top: 12px; font-size: var(--fs-small); color: var(--muted); }
+.mg-canvas { display: block; width: 100%; height: auto; margin-top: 16px; border: 1px solid var(--line-soft); border-radius: 12px; background: #060b1a; aspect-ratio: 7 / 5; }
+/* Het canvas mag hoger op een groot scherm: de wereld is veel groter dan het
+   beeld, dus meer zicht is meer spel. */
+@media (min-width: 900px) { .mg-canvas { aspect-ratio: 16 / 10; } }
+#mg-crossing { max-width: 720px; }
 
 /* ===========================================================================
-   HET WINMOMENT VAN DE WORDLE
-   ===========================================================================
-   Een regel tekst die verandert wordt gemist: je kijkt naar het bord, niet
-   naar de melding eronder. Dit legt een paneel OVER het bord.
+   Het woordspel
+   =========================================================================== */
+.ar-word .wordle-root { margin-top: 12px; }
+.v3 .wordle-prize { display: flex; align-items: baseline; gap: 12px; color: var(--text); }
+.wordle-prize span { min-width: 0; }
+.wordle-prize strong { font-size: 40px; line-height: 1.1; letter-spacing: -.02em; font-weight: var(--fw-bold); color: var(--accent-big); }
 
-   Het valt niet vanzelf weg. Je sluit het zelf, zodat het bedrag te lezen is
-   en je daarna nog naar je eigen oplossing kunt kijken. De focus springt naar
-   de sluitknop, dus een toetsenbordgebruiker staat in het paneel en typt niet
-   verder achter een bord dat hij niet meer ziet.
-   ======================================================================== */
-.wordle-boardwrap { position: relative; }
+.wordle-boardwrap { position: relative; margin-top: 22px; }
+.wordle-board { display: grid; gap: 6px; justify-content: center; }
+.wordle-board:focus-visible { outline-offset: 6px; border-radius: var(--radius-s); }
+.wordle-row { display: grid; grid-template-columns: repeat(5, minmax(0, 52px)); gap: 6px; }
+.wordle-tile { aspect-ratio: 1; display: grid; place-items: center; border: 2px solid var(--line-soft); border-radius: var(--radius-s); color: var(--ink); font-size: 22px; font-weight: var(--fw-bold); text-transform: uppercase; }
+.wordle-tile.is-filled { border-color: var(--line-strong); }
+/* NOOIT ALLEEN KLEUR. Elke uitslag heeft ook een eigen VORM:
+     goed     = dichte vlakke vulling, dikke rand
+     bijna    = diagonale streping, dus zichtbaar anders van textuur
+     ernaast  = vlak, zonder rand
+   en de aria-label eronder zegt het voluit. */
+.wordle-tile.is-correct { border: 3px solid var(--tegel-goed-rand); background: var(--tegel-goed); color: var(--tegel-letter); }
+.wordle-tile.is-present { border-color: transparent; background: repeating-linear-gradient(135deg, var(--tegel-bijna) 0 7px, var(--tegel-bijna-2) 7px 14px); color: var(--tegel-letter); }
+.wordle-tile.is-absent { border-color: transparent; background: var(--tegel-weg); color: #FFFFFF; }
 
-/* HET WINPANEEL VERBORG ZICHZELF NIET, EN DAT IS DE GROENE LIJST DIE ER ALTIJD
-   STOND. `.wordle-win` zet `display: grid`, en een klasseregel wint van de
-   `[hidden] { display: none }` uit de browser-stylesheet. Het paneel droeg dus
-   keurig het `hidden`-attribuut en stond er evengoed: 811 bij 40 pixels, met
-   die groene rand, boven een bord zonder tegels.
+.v3 .wordle-message { margin-top: 14px; font-size: var(--fs-small); color: var(--muted); }
 
-   Het attribuut erbij maakt de selector specifieker dan de klasse alleen, dus
-   dit werkt zonder `!important`. Elk paneel dat later met `hidden` wordt
-   geschakeld en zelf een `display` zet, heeft precies dezelfde regel nodig. */
-.wordle-win[hidden] { display: none; }
+.wordle-keyboard { display: grid; gap: 6px; justify-content: center; margin-top: 14px; }
+.wordle-keyrow { display: flex; gap: 5px; justify-content: center; }
+.wordle-key { min-width: 32px; min-height: var(--hit); padding: 0 8px; border: 1px solid var(--line-soft); border-radius: var(--radius-s); background: var(--surface-2); color: var(--ink); font: inherit; font-size: 13px; font-weight: var(--fw-bold); cursor: pointer; }
+.wordle-key:hover { border-color: var(--line-strong); }
+.wordle-key.is-correct { border-color: var(--tegel-goed-rand); background: var(--tegel-goed); color: var(--tegel-letter); }
+.wordle-key.is-present { border-color: var(--tegel-bijna); background: var(--tegel-bijna); color: var(--tegel-letter); }
+.wordle-key.is-absent { border-style: dashed; background: transparent; color: var(--muted); text-decoration: line-through; }
+.wordle-key[data-key="enter"], .wordle-key[data-key="back"] { min-width: 54px; }
 
-.wordle-win { position: absolute; inset: -8px -8px -4px; z-index: 3;
-  display: grid; place-content: center; gap: 2px; text-align: center;
-  padding: 18px; border-radius: 14px;
-  background: linear-gradient(160deg, rgba(9, 26, 20, .96), rgba(6, 16, 26, .97));
-  border: 2px solid #47c982;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, .5), 0 0 34px rgba(71, 201, 130, .22);
-  animation: wordle-win-in 320ms cubic-bezier(.16, 1, .3, 1); }
+.wordle-start { min-height: 50px; margin-top: 18px; }
 
-@keyframes wordle-win-in {
-  from { opacity: 0; transform: scale(.94); }
-  to   { opacity: 1; transform: scale(1); }
+@media (max-width: 599px) {
+    .wordle-row { grid-template-columns: repeat(5, minmax(0, 44px)); }
+    .wordle-keyboard { gap: 5px; }
+    .wordle-keyrow { gap: 3px; }
+    .wordle-key { flex: 1 1 0; min-width: 0; max-width: 34px; padding: 0; font-size: 12px; }
+    .wordle-key[data-key="enter"], .wordle-key[data-key="back"] { flex-grow: 1.6; min-width: 0; max-width: 54px; }
 }
 
-.wordle-win-kop { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 2.4px;
-  text-transform: uppercase; color: #47c982; }
-.wordle-win-woord { margin: 2px 0 0; font-size: clamp(26px, 6vw, 40px); font-weight: 800;
-  letter-spacing: 5px; color: #eaf2ff; }
-.wordle-win-regel { margin: 4px 0 0; font-size: 13.5px; color: rgba(214, 230, 245, .72); }
-.wordle-win-prijs { margin: 12px 0 4px; font-size: clamp(17px, 3.6vw, 22px); font-weight: 800;
-  color: #52fff3; }
+/* HET WINPANEEL ligt OVER het bord: een regel tekst die verandert wordt gemist. Het valt niet vanzelf weg; je sluit
+   het zelf. `[hidden]` regelt .v3 [hidden] (display: none !important). */
+.wordle-win { position: absolute; inset: -8px -8px -4px; z-index: 3; display: grid; place-content: center; gap: 2px; justify-items: center; padding: 18px; border: 2px solid var(--ok); border-radius: var(--radius-card); background: var(--surface-raised); box-shadow: var(--shadow-pop); text-align: center; animation: wordle-win-in 320ms cubic-bezier(.16, 1, .3, 1); }
+@keyframes wordle-win-in {
+    from { opacity: 0; transform: scale(.94); }
+    to   { opacity: 1; transform: scale(1); }
+}
+.v3 .wordle-win-kop { font-size: 13px; font-weight: var(--fw-bold); letter-spacing: 2px; text-transform: uppercase; color: var(--ok-text); }
+.v3 .wordle-win-woord { margin-top: 2px; font-size: clamp(26px, 6vw, 40px); font-weight: var(--fw-bold); letter-spacing: 5px; color: var(--ink); }
+.v3 .wordle-win-regel { margin-top: 4px; font-size: var(--fs-small); color: var(--muted); }
+.v3 .wordle-win-prijs { margin: 12px 0 4px; font-size: clamp(18px, 3.6vw, 22px); font-weight: var(--fw-bold); color: var(--accent-big); }
 /* Winnen zonder uitbetaling blijft een moment, maar zegt eerlijk waarom er
    niets bij komt. Kleiner en rustiger, en nooit alleen op kleur: de tekst
    zegt het zelf. */
-.wordle-win-prijs.is-none { font-size: 13.5px; font-weight: 600;
-  color: rgba(214, 230, 245, .75); }
+.v3 .wordle-win-prijs.is-none { font-size: var(--fs-small); font-weight: var(--fw-semi); color: var(--muted); }
 .wordle-win-sluit { margin-top: 12px; }
-
-@media (prefers-reduced-motion: reduce) {
-  .wordle-win { animation: none; }
-}
 
 /* ===========================================================================
    AANRAAKBEDIENING VOOR DE SPELLEN
@@ -1357,11 +393,6 @@ body.arcade-profile-pinned:not(:hover) .hero-refresh { width: 30px; height: 30px
   .mg-knop:active, .mg-knop.is-in { transform: none; }
 }
 
-/* Het canvas mag hoger op een groot scherm: de wereld is veel groter dan het
-   beeld, dus meer zicht is meer spel. */
-.mg-card-wide .mg-canvas, .mg-card .mg-canvas { aspect-ratio: 7 / 5; height: auto; }
-@media (min-width: 900px) { .mg-canvas { aspect-ratio: 16 / 10; } }
-
 /* HET BOOTSPEL KRIJGT OP EEN TELEFOON EEN STAAND SPEELVELD.
    Op 7:5 is het canvas daar ongeveer 310 bij 221, en met een joystick van 104
    en een gasknop van 66 eronder blijft er nauwelijks water over: op de preview
@@ -1375,31 +406,53 @@ body.arcade-profile-pinned:not(:hover) .hero-refresh { width: 30px; height: 30px
 
 /* De streak. Staat er alleen als hij boven de 1 is, en zegt er zelf bij dat hij
    met de sessie verdwijnt - anders lijkt het iets waar je aan bouwt. */
-.mg-streak { margin: 4px 0 0; min-height: 1.2em; font-size: 13px; font-weight: 700;
-  color: #52fff3; letter-spacing: .4px; }
+.v3 .mg-streak { margin-top: 4px; min-height: 1.2em; font-size: 13px; font-weight: var(--fw-bold); color: var(--accent-text); }
 
-/* ===========================================================================
-   DE VASTGEZETTE KAART NIET OP EEN TELEFOON
-   ===========================================================================
-   Vastzetten linksboven is een HUD-gebaar dat werkt als er ruimte naast de
-   inhoud is. Op een telefoon is die ruimte er niet: de kaart legde zich over
-   de kop van de kaart eronder, zodat je "Open Water" niet meer kon lezen.
+/* ===================== */
+/* DE VM EN DE VOET */
+/* ===================== */
 
-   Onder 700px blijft hij dus gewoon in de hero staan waar hij hoort. Je raakt
-   er niets mee kwijt - de refresh-knop zit op de kaart zelf, dus die scrol je
-   gewoon naar boven om te gebruiken, en dat is op een telefoon een normaal
-   gebaar.
-   ======================================================================== */
-@media (max-width: 700px) {
-    body.arcade-profile-pinned .player-hero-card {
-        position: relative;
-        top: auto;
-        left: auto;
-        width: auto;
-        backdrop-filter: none;
-        -webkit-backdrop-filter: none;
-    }
-    body.arcade-profile-pinned .hero-refresh-status {
-        position: static; width: auto; height: auto; clip-path: none;
-    }
+.ar-vm { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px; margin-top: 32px; padding: 36px 32px; border-radius: var(--radius-l); background: var(--banner); color: #FFFFFF; }
+.v3 .ar-vm h2 { font-size: 30px; line-height: 1.2; letter-spacing: -.02em; font-weight: var(--fw-bold); }
+.v3 .ar-vm p { margin-top: 10px; color: #FFE2E5; }
+.ar-vm-knop { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 215px; min-height: 48px; padding: 0 24px; border-radius: var(--radius-s); background: #FFFFFF; font-size: 16px; font-weight: var(--fw-bold); }
+.v3 .ar-vm a { color: #B00A20; }
+.ar-vm-knop:hover { background: #FFF1F2; }
+.v3 .ar-vm :focus-visible { outline-color: #FFFFFF; }
+
+.ar-foot { max-width: 1040px; margin: 64px auto 0; padding: 22px 0 32px; border-top: 1px solid var(--line-soft); }
+.v3 .ar-foot ul { display: flex; flex-wrap: wrap; gap: 0 24px; }
+.ar-foot a { display: inline-flex; align-items: center; min-height: var(--hit); font-size: var(--fs-small); color: var(--muted); }
+.ar-foot a:hover { color: var(--ink); text-decoration: underline; }
+@media (max-width: 1079px) { .ar-foot { margin-left: 20px; margin-right: 20px; } }
+
+/* ===================== */
+/* SMAL */
+/* ===================== */
+
+@media (max-width: 860px) {
+    .ar-hero { grid-template-columns: minmax(0, 1fr); padding-top: 16px; }
+    .v3 .ar-lead { margin-top: 10px; font-size: 15px; }
+    .ar-player { padding: 16px; }
+    .hero-stats { margin-top: 12px; }
+    .hero-stats strong { font-size: 22px; }
+    .ar-games { padding-top: 56px; }
+    .ar-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .ar-side { gap: 16px; grid-auto-rows: auto; }
+    .ar-stage { margin-top: 16px; padding: 16px; }
+}
+@media (max-width: 599px) {
+    .ar-game { grid-template-columns: 112px minmax(0, 1fr); }
+    .ar-game > .ar-thumb { width: 112px; height: 96px; }
+    .ar-vm { padding: 32px; }
+    .ar-vm p { max-width: 30ch; }
+    .ar-foot { margin-top: 56px; }
+}
+@media (max-width: 359px) {
+    .ar-card { padding: 16px; }
+    .ar-game { grid-template-columns: minmax(0, 1fr); }
+    .ar-game > *, .ar-game > .ar-thumb { grid-column: 1; grid-row: auto; }
+    .ar-game > .ar-thumb { justify-self: start; margin-bottom: 12px; }
+    .arcade-pagina .brand { font-size: 19px; }
+    .wordle-row { grid-template-columns: repeat(5, minmax(0, 40px)); }
 }

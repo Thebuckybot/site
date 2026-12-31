@@ -150,15 +150,14 @@ def main():
         else:
             print("  OK   de hele sectie verdwijnt met de grove knop")
 
-        # DE MACHINES BOVEN DE SPELLEN BLIJVEN. Die hebben geen vlag voor de
-        # minigames (de deur naar de VM staat erin, met haar eigen vlag); ze per
-        # ongeluk meenemen zou de arcade leeg achterlaten.
-        kaarten = zichtbaar(page, ".arcade-machine-grid")
-        if kaarten.get("ontbreekt") or not kaarten.get("zichtbaar"):
-            print("  FOUT de machinekaarten zijn verdwenen; die horen niet bij de minigames-vlag")
-            mislukt.append("kaarten weg")
+        # HET KOPBLOK BOVEN DE SPELLEN BLIJFT. Dat heeft geen vlag voor de
+        # minigames; het per ongeluk meenemen zou de arcade leeg achterlaten.
+        kop = zichtbaar(page, ".ar-hero")
+        if kop.get("ontbreekt") or not kop.get("zichtbaar"):
+            print("  FOUT het kopblok is verdwenen; dat hoort niet bij de minigames-vlag")
+            mislukt.append("kop weg")
         else:
-            print("  OK   de machinekaarten staan er nog")
+            print("  OK   het kopblok staat er nog")
         ctx.close()
 
         # --- geen antwoord van de server -----------------------------------

@@ -173,15 +173,15 @@ def pak_de_stick(page):
 def start_spel(page):
     """Laadt de arcade en start het bootspel; wacht tot de bediening er staat."""
     page.goto(f"{BASIS}/arcade.html", wait_until="domcontentloaded")
-    page.wait_for_selector("#mg-boat", timeout=30000)
+    page.wait_for_selector("#mg-boat", state="attached", timeout=30000)   # dicht tot Play
     # De opening van de arcade (luiken en een fade) loopt op setTimeout en
     # duurt ruim 3,5 s. Op een stilstaande klok gaat hij anders nooit weg.
     wacht(page, 4500)
-    knop = page.locator('.mg-btn[data-game="boat"]')
+    knop = page.locator('[data-open="boat"]')
     if not knop.count():
         return False
     knop.scroll_into_view_if_needed()
-    knop.click()
+    knop.click()                      # opent het speelveld en start het spel
     try:
         page.wait_for_selector(".mg-stick", timeout=30000)
     except Exception:

@@ -5,7 +5,7 @@
  * `vm_pagina` aan staat (js/vm-vlag.js: bij twijfel dicht). Uitgelogd vraagt deze module niets op.
  *
  * Wie de navigatie tekent, weet wie er is, en zegt het hier: nav-auth.js (klassiek), v2/js/v2.js, v3-kop.js, dashboard.js en
- * profile.js, en de arcade via arcade-uitloggen.js. Zo komt er geen tweede /api/me bij.
+ * profile.js, en de arcade via arcade.js. Zo komt er geen tweede /api/me bij.
  */
 import { deelAan, vmPaginaAan } from "./vm-vlag.js";
 

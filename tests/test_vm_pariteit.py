@@ -44,8 +44,8 @@ def test_de_nodetests_van_de_vm_blijven_groen(naam):
 
 @regel("1.10.2")
 def test_de_tests_van_de_arcade_en_de_oude_vm_zijn_er_nog():
-    """Ze draaien los: drie ervan willen een eigen server op 8899."""
-    for naam in ("test_vm_start", "test_vm_challenges", "test_vm_vensterknoppen", "test_arcade_poort", "test_arcade_stapeling"):
+    """Ze draaien los; sommige willen een eigen server op 8899. test_arcade_pagina verving de stapeltoets: de vastgezette kaart is weg."""
+    for naam in ("test_vm_start", "test_vm_challenges", "test_vm_vensterknoppen", "test_arcade_poort", "test_arcade_pagina"):
         assert (SITE / "tests" / f"{naam}.py").stat().st_size > 1000, naam
 
 
