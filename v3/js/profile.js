@@ -3,7 +3,7 @@
    VM data. Behind the flags `my_profile` and `kaart_editor`: both off means "not open yet" and nothing else is asked. With
    only `kaart_editor` on the page is open too, so the redirect of v2/cards.html never ends on a closed page. Names come from
    Discord: textContent only. */
-import { clearUserData, haalLogin, loginUrl, uitloggen } from "../../js/sessie.js";
+import { clearUserData, leesSessieCache, loginUrl, uitloggen } from "../../js/sessie.js";
 import { zetVmNav } from "../../js/vm-nav.js";
 import { discordAvatar } from "../../js/kaart-opbouw.js";
 import { getal, kort, vraag } from "./profile-api.js";
@@ -128,7 +128,7 @@ async function start() {
     if (!f.ok || !f.body.features) return void toon("fout");
     features = f.body.features;
     if (features.my_profile !== true && features.kaart_editor !== true) {
-        haalLogin().then((s) => zetVmNav(s.loggedIn));          // the menu still needs to know who is there
+        zetVmNav(Boolean(leesSessieCache()?.id));               // nothing else is asked here: what this tab already knows
         return void toon("dicht");
     }
     for (const el of document.querySelectorAll("[data-profiel-ingang]")) el.hidden = features.my_profile !== true;
