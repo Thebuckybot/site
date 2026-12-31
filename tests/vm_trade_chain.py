@@ -252,7 +252,9 @@ def _bot(connector):
     loop = asyncio.new_event_loop()
     threading.Thread(target=loop.run_forever, daemon=True).start()
     items = db.load_all_items_from_folder(str(BACKEND.parent / "bucky1.0" / "cogs" / "data" / "currency" / "datacurrency" / "items"))
-    currency = types.SimpleNamespace(db=db, calculate_bank_limit=lambda p: 500 + p.get("level", 1) * 90_000, load_items_data=lambda: items)
+    currency = types.SimpleNamespace(db=db, calculate_bank_limit=lambda p: 500 + p.get("level", 1) * 90_000, load_items_data=lambda: items,
+                                    resolve_item_query=lambda q, it: next(({"status": "found", "item_id": k, "suggestions": []} for k, v in it.items() if q.lower() in (k, v["name"].lower())),
+                                                                          {"status": "not_found", "suggestions": []}))
     cogs = {"Currency": currency}
     bot = types.SimpleNamespace(get_cog=cogs.get, guilds=[], loop=loop, shard_id=None)
     cogs["Stock"], cogs["Market"] = stocks_cog.Stock(bot, stock_desk.Desk(bot)), market_cog.Market(bot)
