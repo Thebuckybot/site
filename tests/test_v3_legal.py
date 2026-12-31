@@ -137,3 +137,23 @@ def test_the_table_of_contents_jumps_to_its_heading(browser, server, naam, width
                                " return t >= 0 && t < innerHeight / 2; }", arg=hrefs[-2][1:], timeout=5000)
     finally:
         ctx.close()
+
+
+_BROKEN_WORDS = """() => { const bad = [], r = document.createRange();
+    for (const cell of document.querySelectorAll('.legal-table th, .legal-table td')) {
+        const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+        for (let node; (node = walk.nextNode());) for (const m of node.data.matchAll(/[A-Za-z]{3,14}/g)) {
+            r.setStart(node, m.index); r.setEnd(node, m.index + m[0].length);
+            if (r.getClientRects().length > 1) bad.push(m[0]); } }
+    return bad; }"""
+
+
+@pytest.mark.parametrize("width", [700, 834, 1024, 1366])
+@pytest.mark.parametrize("naam", ["privacy", "cookie"])
+def test_no_column_is_squeezed_until_its_words_break(browser, server, naam, width):
+    ctx, page = _open(browser, server, naam, width)
+    try:
+        broken = page.evaluate(_BROKEN_WORDS)
+        assert not broken, (len(broken), broken[:5])
+    finally:
+        ctx.close()

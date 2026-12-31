@@ -35,6 +35,9 @@
 /* ---- tables (stacked under 640 px by .ui-table, each cell named by its column) ----------- */
 .v3 .legal-table { line-height: 1.55; border: 1px solid var(--line-soft); }
 .v3 .legal-table code { white-space: normal; }
+/* .ui-table breaks "anywhere", which lets the column sizing squeeze a short column down to one
+   letter per line next to long texts (iPad). break-word keeps every column a word wide. */
+.v3 .legal-table th, .v3 .legal-table td { overflow-wrap: break-word; }
 
 /* ---- contact ---------------------------------------------------------------------- */
 .v3 .legal-content-wide { max-width: 940px; width: 100%; margin: 0 auto; }
