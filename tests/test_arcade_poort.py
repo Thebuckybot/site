@@ -238,6 +238,10 @@ def test_de_serverkeuze_laadt_de_schakelaar_alleen_voor_v3():
 
 def test_de_arcade_laadt_de_schakelaar_als_eerste_script_met_de_poort():
     kop = (SITE / "arcade.html").read_text(encoding="utf-8").split("</head>")[0]
-    eerste = re.search(r"<(script|link)\b[^>]*>", kop.split("Content-Security-Policy")[1]).group(0)
+    tags = re.findall(r"<(?:script|link)\b[^>]*>", kop.split("Content-Security-Policy")[1])
+    # Sinds 31-12-2026 gaat er precies een ding voor: oude links naar de VM (`#the-vm`, `?app=org`) sturen door naar vm.html,
+    # voor de poort. Daarachter zou de poort het doorsturen kunnen inhalen met een sprong naar de login. Het tekent niets.
+    assert tags[0] == '<script src="js/vm-oude-link.js">'
+    eerste = tags[1]
     assert 'src="js/site-version.js"' in eerste
     assert 'data-page="beide"' in eerste and 'data-gate="login"' in eerste
