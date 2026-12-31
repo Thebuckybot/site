@@ -104,7 +104,8 @@ html[data-thema="licht"] .os:not([data-stand="desk"]) .os-wall { filter: blur(14
 
 .os-lock { position: absolute; inset: 0; overflow: auto; display: grid; grid-template-rows: auto auto minmax(min-content, 1fr); justify-items: center; padding: calc(8px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom)); }
 /* De weg terug naar de site, linksboven; de klok eronder staat waar hij stond (9vh van boven). */
-.os-lock-terug { justify-self: start; min-height: 44px; margin-left: -12px; }
+/* Een eigen vlak: leesbaar op elke achtergrond die iemand kiest. */
+.os-lock-terug { justify-self: start; min-height: 44px; background: var(--surface); }
 .os-lock-klok { display: grid; justify-items: center; color: var(--ink); margin-top: max(0px, calc(9vh - 52px)); }
 .os-lock-klok .os-clock { font-size: calc(72px * var(--tx, 1)); line-height: 1; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .os-lock-klok .os-date { margin-top: 10px; font-size: calc(16px * var(--tx, 1)); }

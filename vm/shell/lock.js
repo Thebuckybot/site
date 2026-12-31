@@ -78,7 +78,7 @@ export function maakLock({ stand, user, klok, keuze, bewaarde, login: adres, onO
         hoofd.push(doel === kop ? h("div", { class: "os-lock-voet" }, h("a", { class: "os-stil", href: "privacy.html", text: "Privacy policy" }), uit()) : uit());
     }
     const el = h("main", { class: "os-lock", "data-slot": stand },
-        naarSiteLink(naarSite, onTerug, "os-stil os-op-beeld os-lock-terug", icoon),
+        naarSiteLink(naarSite, onTerug, "os-stil os-lock-terug", icoon),
         h("div", { class: "os-lock-klok os-op-beeld" }, klok.tijd(), klok.datum()),
         h("div", { class: "os-lock-kaart" }, ...hoofd));
     return {
