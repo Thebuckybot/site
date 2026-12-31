@@ -1,13 +1,14 @@
 // mount.js - hangt de drie spellen onder de Deck aan de pagina.
 //
-// Waarom dit een apart bestand is en niet in arcade.js staat: arcade.js draait
-// op elke bezoeker van de pagina en trekt de VM binnen, en de spellen hoeven
-// pas te bestaan als iemand er ook echt bij komt. Zo blijft de eerste render
-// van de pagina hetzelfde als hij was.
+// Waarom dit een apart bestand is en niet in arcade.js staat: de spellen
+// hoeven pas te bestaan als iemand er ook echt bij komt.
+//
+// Oversteken en Open Water worden pas geladen als de opening voorbij is
+// (31-12-2026): hun wereld opbouwen kostte op een telefoon bijna een seconde,
+// midden in de luiken. Wie eerder op Start drukt, wacht op het laden en speelt
+// dan gewoon.
 
 import { createWordle } from "./wordle.js";
-import { createCrossing } from "./crossing.js";
-import { createBoat } from "./boat.js";
 
 const MINDER_BEWEGING = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -54,11 +55,7 @@ function maakStreak(id) {
  * op een lange pagina alleen maar lawaai, en iemand die verder wil scrollen moet
  * het kunnen stilzetten.
  */
-function hangOp(fabriek, canvasId, knopSelector, statusId) {
-    const canvas = document.getElementById(canvasId);
-    const knop = document.querySelector(knopSelector);
-    if (!canvas || !knop) return null;
-
+function maakSpel(fabriek, canvas, knop, canvasId, statusId) {
     const zeg = statusIn(statusId);
     const streak = maakStreak(`${canvasId}-streak`);
     const spel = fabriek(canvas, { reducedMotion: MINDER_BEWEGING, onStatus: zeg });
@@ -77,7 +74,7 @@ function hangOp(fabriek, canvasId, knopSelector, statusId) {
         knop.textContent = "Start";
     });
 
-    knop.addEventListener("click", () => {
+    return () => {
         if (spel.isRunning()) {
             spel.stop();
             knop.textContent = "Start";
@@ -87,9 +84,27 @@ function hangOp(fabriek, canvasId, knopSelector, statusId) {
             knop.textContent = "Stop";
             canvas.focus();
         }
-    });
+    };
+}
 
-    return spel;
+/**
+ * Het spel laden zodra `straks` klaar is, of eerder als iemand op de knop
+ * drukt. `laad` geeft de fabriek van het spel.
+ */
+function hangOp(laad, canvasId, knopSelector, statusId, straks) {
+    const canvas = document.getElementById(canvasId);
+    const knop = document.querySelector(knopSelector);
+    if (!canvas || !knop) return;
+
+    let klaar = null;
+    const spel = () => (klaar ??= laad().then((fabriek) => maakSpel(fabriek, canvas, knop, canvasId, statusId)));
+    knop.addEventListener("click", () => {
+        spel().then((wissel) => wissel(), () => {
+            klaar = null;                 // volgende klik probeert opnieuw
+            statusIn(statusId)("The game did not load. Press Start to try again.");
+        });
+    });
+    straks.then(spel).catch(() => { /* de knop meldt het als iemand speelt */ });
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -98,6 +113,10 @@ document.addEventListener("DOMContentLoaded", () => {
         createWordle(wordleRoot, { onStatus: () => {} });
     }
 
-    hangOp(createCrossing, "mg-crossing", '.mg-btn[data-game="crossing"]', "mg-crossing-status");
-    hangOp(createBoat, "mg-boat", '.mg-btn[data-game="boat"]', "mg-boat-status");
+    const opening = document.getElementById("arcade-opening");
+    const straks = Promise.allSettled(opening ? opening.getAnimations({ subtree: true }).map((a) => a.finished) : []);
+    hangOp(() => import("./crossing.js").then((m) => m.createCrossing), "mg-crossing", '.mg-btn[data-game="crossing"]',
+        "mg-crossing-status", straks);
+    hangOp(() => import("./boat.js").then((m) => m.createBoat), "mg-boat", '.mg-btn[data-game="boat"]',
+        "mg-boat-status", straks);
 });

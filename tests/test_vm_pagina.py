@@ -45,6 +45,7 @@ def _zonder_commentaar(js):
 
 def _nieuwe_bestanden():
     return [PAGINA, *STIJLEN, SITE / "js" / "vm-pagina.js", SITE / "js" / "vm-vlag.js", SITE / "js" / "vm-ingang.js",
+            SITE / "js" / "vm-nav.js", SITE / "js" / "vm-oude-link.js",
             *sorted(SCHIL.rglob("*.js"))]
 
 

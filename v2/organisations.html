@@ -6,7 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https://cdn.discordapp.com; connect-src 'self' https://api.buckybot.app; base-uri 'self'; form-action 'none'; object-src 'none'" />
   <!-- De versieschakelaar (ADR 0011). Onder v1 het oude gedrag van
        "Organisations": naar de VM in de arcade; onder v3 naar ../v3/organisations.html. -->
-  <script src="../js/site-version.js" data-page="v2" data-v1="../arcade.html#the-vm" data-v3="../v3/organisations.html"></script>
+  <script src="../js/site-version.js" data-page="v2" data-v1="../vm.html" data-v3="../v3/organisations.html"></script>
   <!-- Licht/donker: blokkerend, vóór de stylesheets: geen flits (../js/thema.js). -->
   <script src="../js/thema.js"></script>
   <title>Bucky - The four organisations</title>
@@ -70,6 +70,7 @@
           <li><a href="index.html#economy">Economy</a></li>
           <li><a href="organisations.html" aria-current="page">Organisations</a></li>
           <li data-auth-in hidden><a href="../arcade.html">Arcade</a></li>
+          <li data-vm-nav hidden><a href="../vm.html">VM</a></li>
           <li data-feature="premium"><a href="../premium.html">Premium</a></li>
         </ul>
         <ul class="nav-sheet-extra">

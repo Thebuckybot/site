@@ -19,10 +19,10 @@
 import { API_URL } from "../../js/config.js";
 import { fetchMetDeadline, haalLogin, loginUrl } from "../../js/sessie.js";
 
-/** Vanaf hier kan de VM open. Daaronder sluit hij zich af: vm/styles/vm.css,
- *  `@media (max-width: 767px)`. Een test houdt die twee gelijk. */
+/** Vanaf hier gaat de knop naar de VM; daaronder stuurt de bot een DM (deel 0.3). vm.html heeft ook een
+ *  telefoonindeling, maar een telefoon de DM laten krijgen is een keuze die de eigenaar moet veranderen. */
 export const VM_MIN_BREEDTE = 768;
-export const VM_URL = "../arcade.html?app=org&maximize=1#the-vm";
+export const VM_URL = "../vm.html?app=org&maximize=1";
 /** Waar de login naar terugkeert (backend: sessions.safe_return_path). */
 export const TERUG = "v2/organisations.html?flow=org";
 const DISCORD_DMS = "https://discord.com/channels/@me";

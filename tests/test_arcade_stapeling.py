@@ -1,22 +1,19 @@
 """De stapelvolgorde van de arcade, gemeten in een echte browser.
 
-DE REGEL HEEFT TWEE HELFTEN, EN DIE SPREKEN ELKAAR BIJNA TEGEN.
+De vastgezette spelerskaart hoort boven de rest van de pagina te liggen. Twee
+keer werd gemeld dat hij eronder verdween, en twee keer werd dat beantwoord met
+een hoger getal. Dat kon niet werken: de kaart zat in vier geneste
+stapelcontexten waarvan de buitenste (`#arcade-world`) op z-index 0 staat, dus
+geen enkel getal daarbinnen tilt hem boven iets daarbuiten. En `.hero-left`
+krijgt bij het scrollen een inline transform, wat hem het containing block maakt
+van een `position: fixed` kind. De kaart wordt nu bij het pinnen naar `<body>`
+verplaatst; daar bestaat die hele klasse niet meer.
 
-1. De vastgezette spelerskaart hoort boven de rest van de pagina te liggen.
-   Twee keer werd gemeld dat hij eronder verdween, en twee keer werd dat
-   beantwoord met een hoger getal. Dat kon niet werken: de kaart zat in vier
-   geneste stapelcontexten waarvan de buitenste (`#arcade-world`) op z-index 0
-   staat, dus geen enkel getal daarbinnen tilt hem boven iets daarbuiten. En
-   `.hero-left` krijgt bij het scrollen een inline transform, wat hem het
-   containing block maakt van een `position: fixed` kind. De kaart wordt nu bij
-   het pinnen naar `<body>` verplaatst; daar bestaat die hele klasse niet meer.
+(Tot 31-12-2026 stond hier ook dat de VM in de arcade boven de kaart hoort te
+liggen; die VM is uit de arcade.)
 
-2. Maar de VM hoort boven de kaart te liggen. Zodra de kaart eenmaal boven de
-   pagina stond, stond hij ook boven de knop waarmee je de VM verlaat, en dan
-   kom je er niet meer uit. De VM is de ene uitzondering.
-
-Allebei worden hieronder gemeten, en niet afgeleid uit z-indexen: er wordt
-gekeken WIE ER LIGT op het punt waar de kaart staat.
+Er wordt niet uit z-indexen afgeleid: er wordt gekeken WIE ER LIGT op het punt
+waar de kaart staat.
 
 DRAAIEN:
     cd site && python -m http.server 8899
@@ -58,9 +55,7 @@ def wie_ligt_erop(page):
       return {raak: punten.map(([x, y]) => {
         const el = document.elementFromPoint(x, y);
         if (!el) return 'buiten beeld';
-        return kaart.contains(el) ? 'KAART'
-             : (el.closest('.bucky-vm-shell, .bucky-vm-backdrop, .arcade-vm-bay')
-                ? 'VM' : (el.className || el.tagName).toString().slice(0, 34));
+        return kaart.contains(el) ? 'KAART' : (el.className || el.tagName).toString().slice(0, 34);
       })};
     }""")
 
@@ -90,24 +85,6 @@ def klemmende_ouders(page):
     }""")
 
 
-def zet_vm_op_vol_scherm(page, aan):
-    page.evaluate("""(aan) => {
-      document.body.classList.toggle('vm-focus-active', aan);
-      const shell = document.querySelector('.bucky-vm-shell');
-      if (shell) {
-        shell.classList.toggle('is-expanded', aan);
-        shell.classList.toggle('is-embedded', !aan);
-      }
-      const bd = document.querySelector('.bucky-vm-backdrop');
-      if (bd) {
-        bd.classList.toggle('is-visible', aan);
-        bd.style.opacity = aan ? '1' : '';
-        bd.style.pointerEvents = aan ? 'auto' : '';
-      }
-    }""", aan)
-    page.wait_for_timeout(700)
-
-
 def main():
     mislukt = []
     with sync_playwright() as pw:
@@ -124,7 +101,7 @@ def main():
             # machinebelasting afhangt is erger dan geen test: hij leert je zijn
             # uitslag te negeren.
             page.wait_for_selector(".player-hero-card", timeout=30000)
-            page.wait_for_selector("#the-vm", timeout=30000)
+            page.wait_for_selector(".arcade-minigames", timeout=30000)
             # Sinds 13-10-2026 laadt de arcade de versieschakelaar (ADR 0011): bij
             # een eerste bezoek blijft de pagina heel even onzichtbaar tot de
             # keuze er is. Ook daarop wachten, op het signaal en niet op de klok.
@@ -134,13 +111,11 @@ def main():
                 timeout=30000)
             page.wait_for_timeout(600)
             page.evaluate("""() => {
-              const vm = document.querySelector('#the-vm');
-              if (vm) window.scrollTo(0, vm.offsetTop + 150);
+              const onder = document.querySelector('.arcade-minigames');
+              if (onder) window.scrollTo(0, onder.offsetTop + 150);
             }""")
             page.wait_for_timeout(700)
 
-            # --- deel 1: boven de gewone pagina, met de VM ingeklapt -------
-            zet_vm_op_vol_scherm(page, False)
             if w > 700:
                 ketting = klemmende_ouders(page)
                 if ketting.get("ouder") != "BODY":
@@ -155,7 +130,7 @@ def main():
 
                 uit = wie_ligt_erop(page)
                 if uit.get("verborgen"):
-                    print(f"  {naam:<8} FOUT de kaart is verborgen terwijl de VM dicht is")
+                    print(f"  {naam:<8} FOUT de kaart is verborgen")
                     mislukt.append(f"{naam} (verborgen)")
                 elif uit.get("raak") and all(p == "KAART" for p in uit["raak"]):
                     print(f"  {naam:<8} OK   de kaart ligt boven de pagina")
@@ -167,27 +142,14 @@ def main():
                 # hij over de inhoud eronder.
                 print(f"  {naam:<8} OK   pint niet op deze breedte, met opzet")
 
-            # --- deel 2: en de VM wint, op elke maat ----------------------
-            zet_vm_op_vol_scherm(page, True)
-            uit = wie_ligt_erop(page)
-            if uit.get("verborgen"):
-                print(f"  {naam:<8} OK   met de VM open stapt de kaart opzij")
-            elif uit.get("raak") and all(p != "KAART" for p in uit["raak"]):
-                print(f"  {naam:<8} OK   met de VM open ligt de VM erboven: {uit['raak'][0]}")
-            else:
-                print(f"  {naam:<8} FOUT de kaart ligt OVER de VM: {uit.get('raak')}")
-                print(f"           daardoor kom je de VM niet meer uit")
-                mislukt.append(f"{naam} (over de VM)")
-
             ctx.close()
         browser.close()
 
     if mislukt:
         print(f"\nMislukt: {', '.join(mislukt)}")
-        print("Zie `update` in js/arcade.js: de kaart pint niet zolang")
-        print("`vm-focus-active` op <body> staat, met een CSS-vangrail in arcade.css.")
+        print("Zie `update` in js/arcade.js: de kaart verhuist bij het pinnen naar <body>.")
         return 1
-    print("\nDe kaart ligt boven de pagina, en de VM ligt boven de kaart.")
+    print("\nDe kaart ligt boven de pagina.")
     return 0
 
 

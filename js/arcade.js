@@ -1,81 +1,17 @@
 import { API_URL } from "./config.js";
 import { apiFetch } from "./dashboard.js";
-import { BuckyVMRuntime } from "../vm/core/vmRuntime.js";
-import { leesStart } from "../vm/core/launch.js";
-
-let buckyVM = null;
+import { zetVmNav } from "./vm-nav.js";
 
 document.addEventListener("DOMContentLoaded", () => {
 
-    const opening = document.getElementById("arcade-opening");
-    const columns = document.querySelectorAll(".column");
     initArcadeScrollEffects();
 
-    // ==============================
-    // Random heights per column.
-    // ==============================
-
-    columns.forEach(column => {
-        const topSegment = column.querySelector(".segment.top");
-        const bottomSegment = column.querySelector(".segment.bottom");
-
-        // random tussen 30% en 70%
-        const topHeight = 30 + Math.random() * 40;
-
-        topSegment.style.flexBasis = `${topHeight}%`;
-        bottomSegment.style.flexBasis = `${100 - topHeight}%`;
-    });
-
-    // ==============================
-    // De opening.
-    // ==============================
-    //
-    // WAT HIER EERST MIS GING. Elke kolom kreeg `Math.random() * 1200` aan
-    // vertraging en de fade begon op een vaste 3000ms. Twee gevolgen: de
-    // luiken gingen in een willekeurige volgorde open, wat als schokkerig leest
-    // en niet als een beweging, en een kolom die pech had met zijn worp was op
-    // 3000ms nog bezig terwijl het scherm al begon te vervagen - dan zie je een
-    // half opengeschoven luik verdwijnen.
-    //
-    // Nu loopt de opening VAN HET MIDDEN NAAR BUITEN met een vaste stap. Dat is
-    // een richting in plaats van ruis, en het einde is uit te rekenen in plaats
-    // van te hopen: de fade begint precies wanneer het laatste luik klaar is.
-
-    const reduceerBeweging = window.matchMedia(
-        "(prefers-reduced-motion: reduce)").matches;
-
-    const STAP = 70;        // ms tussen twee kolommen
-    const SCHUIF = 1500;    // ms dat een luik zelf onderweg is (zie arcade.css)
-    const FADE = 500;
-
-    if (reduceerBeweging) {
-        // Geen filmische opening voor wie dat heeft uitgezet: meteen weg, en
-        // geen 3,5 seconden naar een dicht scherm kijken.
-        opening.remove();
-    } else {
-        const midden = (columns.length - 1) / 2;
-        let laatste = 0;
-
-        columns.forEach((column, i) => {
-            const topSegment = column.querySelector(".segment.top");
-            const bottomSegment = column.querySelector(".segment.bottom");
-            const vertraging = Math.round(Math.abs(i - midden) * STAP);
-            laatste = Math.max(laatste, vertraging);
-
-            setTimeout(() => {
-                topSegment.style.transform = "translateY(-120%)";
-                bottomSegment.style.transform = "translateY(120%)";
-            }, 600 + vertraging);
-        });
-
-        // Pas fade als het traagste luik echt uit beeld is.
-        const klaar = 600 + laatste + SCHUIF;
-        setTimeout(() => {
-            opening.style.transition = `opacity ${FADE}ms ease`;
-            opening.style.opacity = "0";
-            setTimeout(() => opening.remove(), FADE);
-        }, klaar);
-    }
+    // De opening is CSS (arcade.css); hier gaat alleen de laag weg als de
+    // laatste beweging klaar is. Met minder beweging is er geen animatie en is
+    // hij meteen weg.
+    const opening = document.getElementById("arcade-opening");
+    const luiken = opening.getAnimations({ subtree: true }).map((a) => a.finished);
+    Promise.all(luiken).then(() => opening.remove(), () => opening.remove());
 
 
     // ==============================
@@ -103,39 +39,22 @@ async function loadProfile() {
         data = await res.json();
     } catch (error) {
         console.error("Arcade profile load failed:", error);
-        mountBuckyVM({
-            username: "operator",
-            avatarUrl: "https://cdn.discordapp.com/embed/avatars/0.png"
-        });
         return;
     }
 
-    if (!data.logged_in) {
-        mountBuckyVM({
-            username: "operator",
-            avatarUrl: "https://cdn.discordapp.com/embed/avatars/0.png"
-        });
-        return;
-    }
+    if (!data.logged_in) return;
 
+    zetVmNav(true);
     const user = data.user;
-    user.avatarUrl = getDiscordAvatar(user);
-    // De VM hoort te weten dat deze bezoeker is ingelogd; /api/me zei net ja.
-    // Geen token meer (sessiemodel, 27-9-2026): de httpOnly-cookie gaat met
-    // `credentials: "include"` vanzelf mee naar api.buckybot.app.
-    user.signed_in = true;
-
     document.getElementById("hero-username").innerText = user.username;
-    document.getElementById("hero-avatar").src = user.avatarUrl;
-    mountBuckyVM(user);
+    document.getElementById("hero-avatar").src = getDiscordAvatar(user);
 
     await ververisStats();
 }
 
 // DE STATS APART, ZODAT DE REFRESH-KNOP ZE OPNIEUW KAN HALEN.
-// Ze zaten in `loadProfile`, samen met het monteren van de VM. Dat betekende
-// dat je je shards alleen kon bijwerken door de hele pagina te herladen - en
-// dan start de VM opnieuw op en ben je kwijt waar je was.
+// Zo werk je je shards bij zonder de hele pagina te herladen, en raak je je
+// potje in de spellen eronder niet kwijt.
 //
 // Geeft true terug als het gelukt is, zodat de knop iets kan zeggen.
 async function ververisStats() {
@@ -189,16 +108,6 @@ function hangRefreshOp() {
     });
 }
 
-function mountBuckyVM(user) {
-    const root = document.getElementById("bucky-vm-root");
-    if (!root || buckyVM) return;
-
-    // `?app=org&maximize=1`: meteen in de focusmodus en in de org-app (de
-    // org-pagina van v2 stuurt hierheen). Zonder parameters: zoals altijd.
-    buckyVM = new BuckyVMRuntime(root, user, { launch: leesStart(window.location.search) });
-    buckyVM.start();
-}
-
 function getDiscordAvatar(user) {
     if (!user?.id || !user?.avatar) {
         return "https://cdn.discordapp.com/embed/avatars/0.png";
@@ -213,7 +122,7 @@ function initArcadeScrollEffects() {
     let ticking = false;
 
     // DE KAART VERHUIST NAAR <BODY> ZODRA HIJ VASTZET, en dat is de eigenlijke
-    // reparatie van "de hero gaat onder de VM".
+    // reparatie van "de kaart verdwijnt onder de inhoud".
     //
     // WAAROM EEN HOGER GETAL NOOIT GENOEG WAS. De kaart is bij het vastzetten
     // `position: fixed` met `z-index: 78`, maar dat getal wordt opgelost binnen
@@ -267,23 +176,7 @@ function initArcadeScrollEffects() {
 
     const update = () => {
         const scrollY = window.scrollY || 0;
-        // DE VM WINT VAN DE HERO, EN ALLEEN DE VM.
-        //
-        // De vastgezette kaart hangt onder `<body>` en staat daarmee boven
-        // alles wat in `#arcade-world` zit - dat was precies de bedoeling van
-        // de vorige reparatie. Maar de VM zit daar ook in, dus toen de kaart
-        // eenmaal boven de pagina stond, stond hij ook boven het scherm waar
-        // je de VM mee verlaat.
-        //
-        // Een lager getal lost dat niet op: de kaart staat op `<body>` en de VM
-        // vier lagen diep in een context op z-index 0, dus geen enkel getal
-        // brengt de VM erboven. Wat wel kan is de kaart niet vastzetten zolang
-        // de VM het scherm heeft. Hij gaat dan terug naar de hero, waar hij
-        // achter het VM-scherm valt, en zodra je de VM verlaat pint hij weer
-        // op grond van de scrollpositie. Boven de rest van de pagina blijft
-        // hij dus staan; alleen de VM gaat voor.
-        const vmHeeftHetScherm = document.body.classList.contains("vm-focus-active");
-        const vast = scrollY > 260 && !vmHeeftHetScherm;
+        const vast = scrollY > 260;
         document.body.classList.toggle("arcade-profile-pinned", vast);
         zetVast(vast);
 
@@ -308,14 +201,6 @@ function initArcadeScrollEffects() {
 
     // Draaien van een tablet wisselt de kant van die grens, dus opnieuw kijken.
     magVastzetten.addEventListener("change", update);
-
-    // De VM zet `vm-focus-active` op `<body>` bij het openen en haalt hem er
-    // bij het sluiten weer af. Dat gebeurt zonder scrollen, dus zonder deze
-    // waarnemer zou de kaart pas verdwijnen bij de eerstvolgende scroll - en
-    // juist op dat moment kun je niet scrollen, want de VM vult het scherm.
-    new MutationObserver(update).observe(document.body, {
-        attributes: true, attributeFilter: ["class"],
-    });
 
     update();
 }

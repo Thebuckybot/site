@@ -52,7 +52,9 @@ def test_de_tests_van_de_arcade_en_de_oude_vm_zijn_er_nog():
 @regel("1.9.3")
 def test_het_woordspel_en_de_vrije_spellen_blijven_in_de_arcade():
     html = (SITE / "arcade.html").read_text(encoding="utf-8")
-    assert 'id="wordle-root"' in html and 'id="minigames"' in html and 'id="bucky-vm-root"' in html
+    assert 'id="wordle-root"' in html and 'id="minigames"' in html
+    # De oude VM is uit de arcade (31-12-2026); in zijn plaats staat de deur naar vm.html.
+    assert 'id="bucky-vm-root"' not in html and "data-vm-ingang" in html
 
 
 # --------------------------------------------------------------------------- #
@@ -228,18 +230,17 @@ def test_een_oude_link_stuurt_door_naar_de_nieuwe_pagina(tab):
 
 
 @regel("1.1.11")
-def test_met_de_vlag_uit_blijft_een_oude_link_in_de_arcade(tab):
+def test_met_de_vlag_uit_zegt_de_vm_pagina_dat_ze_dicht_is(tab):
+    """De oude VM is weg, dus een oude link kan alleen naar vm.html; met de vlag uit zegt die pagina dat ze niet open is."""
     t = tab(vlag=False)
     t.avatars()
     t.mag_buiten += ("https://api.buckybot.app/",)       # vaste adressen in scripts van de arcade; de testbrowser kan er niet bij
     pg = t.pg
     pg.goto(t.adres + "/arcade.html?app=org&maximize=1#the-vm")
-    pg.wait_for_load_state("load")
-    pg.wait_for_timeout(900)
-    assert urlsplit(pg.url).path == "/arcade.html"
-    assert pg.locator("#bucky-vm-root").count() == 1
-    # Wie er nu naartoe wijst, blijft dat doen.
-    assert "arcade.html?app=org&maximize=1#the-vm" in (SITE / "v2" / "js" / "orgs.js").read_text(encoding="utf-8")
+    pg.wait_for_url("**/vm.html?app=org&maximize=1")
+    pg.get_by_text("This page is not open").wait_for()
+    # Wie nieuw naar de VM wijst, wijst meteen naar vm.html.
+    assert '"../vm.html?app=org&maximize=1"' in (SITE / "v2" / "js" / "orgs.js").read_text(encoding="utf-8")
 
 
 @regel("1.1.12")

@@ -9,7 +9,7 @@ De knop kiest een route:
 
   * niet ingelogd          -> eerst Discord (login), daarna gaat de flow vanzelf door;
   * scherm van 768 px+     -> de VM, gemaximaliseerd, met de org-app open
-                              (arcade.html?app=org&maximize=1, deel 0.2);
+                              (vm.html?app=org&maximize=1);
   * smaller (telefoon)     -> de bot stuurt een DM (POST /api/org/dm, deel 0.3)
                               en de pagina zegt "Check your Discord DMs";
   * DM mislukt             -> dezelfde informatie op de pagina, met de melding
@@ -76,7 +76,7 @@ def test_de_pagina_bestaat_en_valt_onder_v1_terug_op_de_vm():
     assert 'src="../js/site-version.js"' in eerste
     assert 'data-page="v2"' in eerste
     # Onder v1 het oude gedrag: Organisations bracht je naar de VM.
-    assert 'data-v1="../arcade.html#the-vm"' in eerste
+    assert 'data-v1="../vm.html"' in eerste
 
 
 @pytest.mark.parametrize("slug", list(SLUGS))
@@ -114,19 +114,15 @@ def test_kleur_en_materiaal_komen_uit_org_config(slug):
         assert float(m.group(1)) == pytest.approx(float(waarde)), (slug, naam)
 
 
-def test_de_drempel_is_die_van_de_vm():
-    """Daaronder sluit de VM zich af; de pagina stuurt er dan niemand heen."""
-    vm = (SITE / "vm" / "styles" / "vm.css").read_text(encoding="utf-8")
-    slot = re.search(r"@media \(max-width: (\d+)px\)\s*\{[^@]*?\.bucky-vm-shell,\s*\.bucky-vm-backdrop\s*\{\s*display: none", vm)
-    assert slot, "het VM-slot is niet meer te vinden"
+def test_onder_768_krijgt_een_telefoon_de_dm():
+    """vm.html heeft een telefoonindeling, maar de org-knop houdt de DM onder 768 px; dat veranderen is een keuze van de eigenaar."""
     js = (SITE / "v2" / "js" / "orgs.js").read_text(encoding="utf-8")
-    drempel = int(re.search(r"VM_MIN_BREEDTE\s*=\s*(\d+)", js).group(1))
-    assert drempel == int(slot.group(1)) + 1
+    assert int(re.search(r"VM_MIN_BREEDTE\s*=\s*(\d+)", js).group(1)) == 768
 
 
 def test_de_vm_link_is_die_van_deel_0_2():
     js = (SITE / "v2" / "js" / "orgs.js").read_text(encoding="utf-8")
-    assert '"../arcade.html?app=org&maximize=1#the-vm"' in js
+    assert '"../vm.html?app=org&maximize=1"' in js
 
 
 @pytest.mark.parametrize("naam", ["index", "tos", "privacy", "cookie", "rules", "contact", "organisations"])
@@ -148,7 +144,7 @@ def test_nav_en_footer_zijn_die_van_de_voorpagina():
 def test_v1_is_niet_aangeraakt():
     """Onder v1 blijft Organisations wat het was: naar de VM."""
     v1 = (SITE / "index.html").read_text(encoding="utf-8")
-    assert 'href="arcade.html#the-vm"' in v1
+    assert 'href="vm.html?app=org"' in v1
     assert "organisations.html" not in v1
 
 
@@ -287,9 +283,8 @@ def tab(browser, server):
         t.sluit()
 
 
-def _wacht_op_arcade(t, patroon):
-    """De test gaat over WAAR de pagina heen gaat. Op het volledig laden van arcade.html (de VM) wachten was op een
-    drukke machine langer dan 8 s; "commit" is het moment dat de navigatie er is."""
+def _wacht_op_de_vm(t, patroon):
+    """De test gaat over WAAR de pagina heen gaat, niet over het laden van de VM: "commit" is het moment dat de navigatie er is."""
     t.page.wait_for_url(patroon, wait_until="commit", timeout=8000)
 
 
@@ -304,14 +299,14 @@ def test_uitgelogd_eerst_naar_discord_en_daarna_verder(tab):
 def test_terug_van_de_login_op_een_groot_scherm_gaat_vanzelf_naar_de_vm(tab):
     t = tab(ingelogd=True, breedte=1280)
     t.page.goto(f"{t.server}/v2/organisations.html?flow=org", wait_until="commit")
-    _wacht_op_arcade(t, "**/arcade.html?app=org&maximize=1#the-vm")
+    _wacht_op_de_vm(t, "**/vm.html?app=org&maximize=1")
     assert t.dm_verzoeken == []
 
 
 def test_ingelogd_op_768_breed_naar_de_vm(tab):
     t = tab(ingelogd=True, breedte=768, hoogte=1024).open()
     t.klik()
-    _wacht_op_arcade(t, "**/arcade.html?app=org&maximize=1#the-vm")
+    _wacht_op_de_vm(t, "**/vm.html?app=org&maximize=1")
 
 
 def test_ingelogd_op_een_telefoon_een_dm(tab):
@@ -474,7 +469,7 @@ def test_de_fallback_haalt_ook_aa(tab):
 def test_onder_v1_naar_de_vm(tab):
     t = tab(versie="v1")
     t.page.goto(f"{t.server}/v2/organisations.html", wait_until="commit")
-    _wacht_op_arcade(t, "**/arcade.html#the-vm")
+    _wacht_op_de_vm(t, "**/vm.html")
 
 
 def test_de_nav_toont_de_login(tab):

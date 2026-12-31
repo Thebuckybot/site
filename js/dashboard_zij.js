@@ -13,6 +13,7 @@
 import { el, clear } from "./security/ui.js";
 import { fetchMetDeadline, haalLogin, leesSessieCache, uitloggen } from "./sessie.js";
 import { API_URL } from "./config.js";
+import { zetVmNav } from "./vm-nav.js";
 
 // ---------------------------------------------------------------------------
 // Zoeken in het zijpaneel
@@ -86,7 +87,11 @@ function toonGebruiker(user) {
 
 export function gebruiker() {
   toonGebruiker(leesSessieCache());
-  haalLogin().then((r) => { if (r && r.loggedIn) toonGebruiker(r.user); }).catch(() => { /* blijft staan */ });
+  zetVmNav(Boolean(leesSessieCache()));
+  haalLogin().then((r) => {
+    zetVmNav(Boolean(r && r.loggedIn));
+    if (r && r.loggedIn) toonGebruiker(r.user);
+  }).catch(() => { /* blijft staan */ });
   const knop = document.getElementById("dv2-uitloggen");
   if (knop) {
     knop.addEventListener("click", async () => {

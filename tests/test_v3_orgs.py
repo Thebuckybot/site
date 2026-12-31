@@ -92,7 +92,7 @@ def test_the_colours_are_those_of_v2(org):
     ("/v2/organisations.html", "v3", "**/v3/organisations.html*"),
     ("/v3/organisations.html?site=v2", "v3", "**/v2/organisations.html*"),
     ("/v3/organisations.html", "v2", "**/v2/organisations.html*"),
-    ("/v3/organisations.html?site=v1", "v3", "**/arcade.html*"),
+    ("/v3/organisations.html?site=v1", "v3", "**/vm.html*"),
 ], ids=["preview-v3", "public-v3", "preview-v2", "public-v2", "preview-v1"])
 def test_the_switch_goes_to_the_right_version(tab, start, version, end):
     t = tab(versie=version)
@@ -159,7 +159,7 @@ def test_logged_in_on_a_phone_sends_one_dm(tab):
 def test_logged_in_on_a_wide_screen_goes_to_the_vm(tab):
     t = tab(ingelogd=True, breedte=1280).open(PATH)
     t.klik()
-    t.page.wait_for_url("**/arcade.html?app=org&maximize=1#the-vm", wait_until="commit", timeout=8000)
+    t.page.wait_for_url("**/vm.html?app=org&maximize=1", wait_until="commit", timeout=8000)
     assert not t.dm_verzoeken
 
 

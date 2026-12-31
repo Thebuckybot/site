@@ -7,24 +7,12 @@
      zetten; frame-ancestors (clickjacking) werkt daardoor niet. Moet vóór elk
      script en stylesheet staan. Zie bucky1.0/tests/test_site_csp.py.
 
-     style-src-attr 'unsafe-inline' - WAAROM: de VM bouwt haar schermen met
-     innerHTML-sjablonen en zet daarin style-attributen: de positie en maat van
-     elk venster (vm/components/WindowManager.js), balken en organisatiekleuren
-     (vm/apps/OrgApp.js, MailApp.js, browser/sites/*). Die sjablonen ombouwen
-     naar CSSOM is een herschrijving van de VM, geen CSP-klus. Zonder deze
-     uitzondering stapelen alle vensters linksboven. Het geldt ALLEEN voor
-     style-attributen: <style>-blokken blijven verboden (style-src-elem 'self'),
-     en scripts zijn nergens inline toegestaan. De 'unsafe-inline' in style-src
-     zelf is de terugval voor browsers die style-src-attr/-elem niet kennen.
-
-     Mission Hub staat op slot en laadt daarom niets van buiten. Gaat hij weer
-     open, dan moeten erbij: script-src https://esm.sh 'wasm-unsafe-eval'
-     (three.js, Rapier), connect-src https://www.gstatic.com (Draco-decoder),
-     worker-src blob: (Draco-worker), connect-src 'self' blob: (de GLB en zijn
-     texturen via fetch) en img-src data: - zie vm/assets/models/ygg_validate.html,
-     waar dat gemeten is; en het
-     <style>-element dat MissionHubApp.js aanmaakt moet dan naar een .css-bestand. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: https://cdn.discordapp.com https://media.discordapp.net; connect-src 'self' https://api.buckybot.app; base-uri 'self'; form-action 'none'; object-src 'none'">
+     Sinds de oude VM uit de arcade is (31-12-2026) is er geen style-attribuut
+     meer nodig: alle maten gaan via CSSOM. cdn.discordapp.com is alleen voor de
+     avatar op de spelerskaart. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://cdn.discordapp.com; connect-src 'self' https://api.buckybot.app; base-uri 'self'; form-action 'none'; object-src 'none'">
+<!-- Oude links naar de VM in de arcade gaan naar vm.html. Vóór de login-poort hieronder. -->
+<script src="js/vm-oude-link.js"></script>
 <!-- De versieschakelaar (ADR 0011): de arcade is in v1 en v2 dezelfde pagina
      ("beide"); onder v2 eist hij een login (data-gate). Verder verandert er niets. -->
 <script src="js/site-version.js" data-page="beide" data-gate="login"></script>
@@ -54,8 +42,9 @@
   <meta name="twitter:image" content="https://buckybot.app/pics/og/bucky-banner-1200x630.jpg" />
   <meta name="twitter:image:alt" content="The red Bucky mascot next to the BuckyBot logo and the line: The all-in-one Discord bot" />
 
+<!-- De achtergrond van de hero staat meteen achter de luiken. -->
+<link rel="preload" href="pics/arcadeIntroBG.webp" as="image" type="image/webp">
 <link rel="stylesheet" href="arcade.css">
-<link rel="stylesheet" href="vm/styles/vm.css">
 <script type="module" src="js/arcade.js"></script>
 <script type="module" src="js/minigames/mount.js"></script>
 
@@ -121,6 +110,7 @@
 
         <ul id="nav-menu">
             <li><a href="index.html">Home</a></li>
+            <li data-vm-nav hidden><a href="vm.html">VM</a></li>
         </ul>
     </nav>
 
@@ -206,40 +196,14 @@
                     <span>02</span>
                     <strong>The VM</strong>
                     <p>Jack into an operator workstation and read the Grid from the inside.</p>
+                    <!-- De deur naar vm.html. Verborgen tot de vlag vm_pagina aan staat: js/vm-ingang.js. -->
+                    <p class="machine-door" data-vm-ingang hidden><a href="vm.html">Open the VM</a></p>
                 </article>
                 <article class="arcade-machine-card">
                     <span>03</span>
                     <strong>Vault Runner</strong>
                     <p>Crack arcade archives and collect encrypted prizes.</p>
                 </article>
-            </div>
-        </section>
-
-        <section class="arcade-vm-section" id="the-vm" aria-label="The VM, the Bucky workstation">
-            <div class="vm-feature-panel">
-                <div class="panel-scan-code">BUCKY NETWORK // CABINET 02</div>
-                <h2>The VM</h2>
-                <p class="panel-lede">
-                    A whole workstation inside the page. Sync your Discord profile, open the terminal, read your mail, follow a handle across BuckyNet and see where your organisation stands.
-                </p>
-                <div class="panel-briefing">
-                    <span>Access Secure Workstations</span>
-                    <span>Investigate Digital Footprints</span>
-                    <span>Decrypt Hidden Archives</span>
-                    <span>Explore the Bucky Network</span>
-                </div>
-                <div class="panel-status-row">
-                    <strong>SIMULATION ONLY</strong>
-                    <em>No real system execution</em>
-                </div>
-                <!-- De deur naar de VM als eigen pagina (vm.html). Verborgen tot de vlag vm_pagina aan staat: js/vm-ingang.js. -->
-                <p class="panel-door" data-vm-ingang hidden><a href="vm.html">Open the VM on its own page</a></p>
-            </div>
-
-            <div class="arcade-vm-stage">
-                <div class="arcade-vm-bay" aria-label="Bucky VM arcade cabinet">
-                    <div id="bucky-vm-root"></div>
-                </div>
             </div>
         </section>
 

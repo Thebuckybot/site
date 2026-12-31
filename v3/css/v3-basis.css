@@ -547,6 +547,10 @@ html.v3 { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
   .v3 .nav-links li:nth-child(1) { width: calc(91 * var(--u)); }
   .v3 .nav-links li:nth-child(2) { width: calc(82 * var(--u)); }
   .v3 .nav-links li:nth-child(3) { width: calc(121 * var(--u)); }
+  /* ingelogd met de VM erbij (js/vm-nav.js) is er een link meer dan in het ontwerp: dan bepaalt de tekst de breedte */
+  .v3.heeft-vm-nav .nav-bar { grid-template-columns: auto 1fr auto; column-gap: clamp(16px, 3vw, 48px); }
+  .v3.heeft-vm-nav .nav-links { gap: clamp(14px, 2.2vw, 34px); }
+  .v3.heeft-vm-nav .nav-links li { width: auto; }
 }
 /* touch screen in the wide layout (iPad): everything you tap is at least 44 px high */
 @media (min-width: 861px) and (pointer: coarse) {

@@ -1,0 +1,134 @@
+"""De opening van de arcade: luiken in CSS, alleen transform, en de zware spellen erna (31-12-2026).
+
+DRAAIEN:  python -m pytest tests/test_arcade_opening.py
+"""
+from __future__ import annotations
+
+import functools
+import http.server
+import json
+import pathlib
+import threading
+from urllib.parse import urlsplit
+
+import pytest
+
+SITE = pathlib.Path(__file__).resolve().parent.parent
+API = "https://api.buckybot.app"
+playwright_api = pytest.importorskip("playwright.sync_api")
+
+LUIKEN = "() => document.querySelectorAll('#arcade-opening .segment')"
+
+
+class _Stil(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+
+@pytest.fixture(scope="module")
+def server():
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Stil, directory=str(SITE)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{srv.server_address[1]}"
+    srv.shutdown()
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with playwright_api.sync_playwright() as p:
+        b = p.chromium.launch()
+        yield b
+        b.close()
+
+
+@pytest.fixture
+def open_(browser, server):
+    contexten = []
+
+    def maak(minder=False, me_wacht=None):
+        def api(route):
+            pad = urlsplit(route.request.url).path
+            kop = {"Access-Control-Allow-Origin": route.request.headers.get("origin", "*"), "Access-Control-Allow-Credentials": "true"}
+            if pad == "/api/me":
+                if me_wacht is not None:
+                    me_wacht.append(route)
+                    return None
+                body = {"logged_in": True, "user": {"id": "1", "username": "tester", "avatar": None}, "guilds": []}
+            elif pad == "/api/site/features":
+                body = {"features": {}, "site": {"version": "v3"}}
+            elif pad.startswith("/api/minigames/wordle"):
+                body = {"enabled": True, "max_guesses": 6, "length": 5, "next_reward": 1000, "game": None}
+            else:
+                body = {}
+            return route.fulfill(status=200, content_type="application/json", body=json.dumps(body), headers=kop)
+
+        ctx = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce" if minder else "no-preference")
+        contexten.append(ctx)
+        pg = ctx.new_page()
+        pg.route("**/*", lambda r: r.continue_() if urlsplit(r.request.url).hostname == "127.0.0.1" else r.abort())
+        pg.route(f"{API}/**", api)
+        fouten = []
+        pg.on("pageerror", lambda e: fouten.append(str(e)))
+        pg.goto(f"{server}/arcade.html?site=v3", wait_until="commit")
+        return pg, fouten
+
+    yield maak
+    for c in contexten:
+        c.close()
+
+
+def test_de_luiken_bewegen_alleen_met_transform_en_gaan_dan_weg(open_):
+    pg, fouten = open_()
+    pg.wait_for_function("() => document.querySelectorAll('#arcade-opening .segment').length === 14")
+    stand = pg.evaluate("""() => {
+      const o = document.getElementById('arcade-opening');
+      const eigenschappen = new Set();
+      for (const a of o.getAnimations({subtree: true}))
+        for (const k of a.effect.getKeyframes())
+          for (const n of Object.keys(k)) if (!['offset', 'computedOffset', 'easing', 'composite'].includes(n)) eigenschappen.add(n);
+      const hoogtes = [...o.querySelectorAll('.segment.top')].map(s => getComputedStyle(s).flexBasis);
+      return {aantal: o.getAnimations({subtree: true}).length, eigenschappen: [...eigenschappen], hoogtes,
+              inline: [...o.querySelectorAll('.segment')].filter(s => s.getAttribute('style')).length};
+    }""")
+    assert stand["aantal"] == 14 and stand["eigenschappen"] == ["transform"], stand
+    assert len(set(stand["hoogtes"])) == 7 and stand["inline"] == 0, stand          # vast in CSS, niets verspringt
+    pg.wait_for_function("() => !document.getElementById('arcade-opening')", timeout=4000)
+    assert fouten == []
+
+
+def test_met_minder_beweging_is_er_geen_opening(open_):
+    pg, fouten = open_(minder=True)
+    pg.wait_for_load_state("domcontentloaded")
+    pg.wait_for_function("() => !document.getElementById('arcade-opening')", timeout=2000)
+    assert fouten == []
+
+
+def test_zolang_de_pagina_verborgen_is_wacht_de_opening(open_):
+    """De inlogpoort houdt de pagina verborgen tot /api/me antwoordt; de luiken mogen dan niet ongezien open gaan."""
+    wachtrij = []
+    pg, _fouten = open_(me_wacht=wachtrij)
+    pg.wait_for_function("() => document.documentElement.style.visibility === 'hidden'"
+                         " && document.querySelectorAll('#arcade-opening .segment').length === 14")
+    pg.wait_for_timeout(600)
+    assert pg.evaluate("""() => document.getElementById('arcade-opening').getAnimations({subtree: true})
+                           .every(a => a.playState === 'paused' && !a.currentTime)""")
+    pg.wait_for_function("() => true")
+    assert wachtrij, "de poort vroeg niet wie er is"
+    for route in wachtrij:
+        route.fulfill(status=200, content_type="application/json",
+                      body=json.dumps({"logged_in": True, "user": {"id": "1", "username": "tester", "avatar": None}, "guilds": []}),
+                      headers={"Access-Control-Allow-Origin": pg.url.split("/arcade")[0], "Access-Control-Allow-Credentials": "true"})
+    pg.wait_for_function("() => document.documentElement.style.visibility === ''")
+    pg.wait_for_function("() => !document.getElementById('arcade-opening') || document.getElementById('arcade-opening')"
+                         ".getAnimations({subtree: true}).some(a => a.playState !== 'paused')", timeout=3000)
+
+
+def test_een_klik_voor_de_opening_klaar_is_start_het_spel_toch(open_):
+    pg, fouten = open_()
+    pg.wait_for_load_state("domcontentloaded")
+    knop = pg.locator('.mg-btn[data-game="crossing"]')
+    knop.evaluate("k => k.click()")          # meteen, terwijl de luiken nog dicht zijn
+    pg.wait_for_function("() => document.querySelector('.mg-btn[data-game=crossing]').textContent === 'Stop'", timeout=5000)
+    knop.click()
+    assert knop.inner_text() == "Start"
+    assert fouten == []

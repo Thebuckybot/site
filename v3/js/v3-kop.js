@@ -3,6 +3,7 @@
    js/thema.js (in the <head>), so there is nothing to do for it here.
    The page works without this file; without JavaScript css/geen-js.css shows the menu open. */
 import { haalLogin, leesSessieCache, loginUrl } from "../../js/sessie.js";
+import { zetVmNav } from "../../js/vm-nav.js";
 
 /* ---- The menu ------------------------------------------------------------- */
 function nav() {
@@ -55,6 +56,7 @@ function drawAuth(user) {
     const signedIn = Boolean(user && user.id);
     for (const el of document.querySelectorAll("[data-auth-in]")) el.hidden = !signedIn;
     for (const el of document.querySelectorAll("[data-auth-uit]")) el.hidden = signedIn;
+    zetVmNav(signedIn);
 }
 
 function auth() {

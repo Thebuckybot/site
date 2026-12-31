@@ -140,8 +140,8 @@ def tab(browser, server):
 # --------------------------------------------------------------------------- #
 def test_v2_uitgelogd_gaat_naar_de_login_en_komt_terug_op_de_arcade(tab):
     t = tab("v2")
-    t.open("/arcade.html#the-vm")
-    assert t.logins == ["arcade.html#the-vm"], t.logins
+    t.open("/arcade.html#minigames")          # "#the-vm" gaat naar vm.html en komt hier niet meer langs (test_vm_start.py)
+    assert t.logins == ["arcade.html#minigames"], t.logins
 
 
 def test_v2_ingelogd_komt_binnen_en_kan_uitloggen(tab):

@@ -40,23 +40,6 @@ body {
     color: var(--arcade-text);
 }
 
-/* DE VANGRAIL ONDER DE REGEL HIERBOVEN. De JS haalt de kaart uit zijn
-   vastgezette stand zodra de VM het scherm pakt, maar als dat om welke reden
-   dan ook niet gebeurt - een fout eerder in het script, een toestand die niemand
-   voorzag - mag de kaart nog steeds niet over de VM liggen. Dan kom je er
-   namelijk niet meer uit, en dat is precies de klacht.
-
-   `visibility` en niet `display`, zodat de kaart zijn plek in de hero houdt en
-   er niets verspringt als je de VM sluit. */
-body.vm-focus-active .player-hero-card {
-  visibility: hidden;
-  pointer-events: none;
-}
-
-body.vm-focus-active {
-    overflow: hidden;
-}
-
 button,
 a {
     -webkit-tap-highlight-color: transparent;
@@ -66,6 +49,11 @@ a {
 /* OPENING SHUTTERS */
 /* ===================== */
 
+/* De luiken gaan open met CSS alleen (31-12-2026): ze beginnen bij de eerste
+   beeldopbouw en wachten niet op een script. Alleen `transform` beweegt. De
+   hoogte per kolom staat hier vast, zodat er niets verspringt, en de opening
+   loopt van het midden naar buiten. js/arcade.js haalt de laag weg als de
+   laatste beweging klaar is. */
 #arcade-opening {
     position: fixed;
     inset: 0;
@@ -79,27 +67,49 @@ a {
 }
 
 .column {
+    --split: 50%;
+    --wacht: 0ms;
     flex: 1;
     display: flex;
     flex-direction: column;
 }
 
-.segment {
-    /* Keep segment heights controlled by JS. */
-    flex-grow: 0;
-    flex-shrink: 0;
-    flex-basis: 50%;
+.column:nth-child(1) { --split: 46%; --wacht: 180ms; }
+.column:nth-child(2) { --split: 62%; --wacht: 120ms; }
+.column:nth-child(3) { --split: 38%; --wacht: 60ms; }
+.column:nth-child(4) { --split: 55%; --wacht: 0ms; }
+.column:nth-child(5) { --split: 34%; --wacht: 60ms; }
+.column:nth-child(6) { --split: 66%; --wacht: 120ms; }
+.column:nth-child(7) { --split: 48%; --wacht: 180ms; }
 
+.segment {
+    flex: 0 0 var(--split);
     background: linear-gradient(145deg, #0f2c66, #08132c);
     border: 1px solid rgba(0, 255, 255, 0.2);
-    backdrop-filter: blur(2px);
-
-    /* 1500ms en deze curve horen bij `SCHUIF` in js/arcade.js: die rekent
-       uit wanneer de fade mag beginnen. Verzet je er een, verzet dan de
-       ander. De curve start trager en eindigt sneller dan de oude, wat
-       een luik laat wegschieten in plaats van wegglijden. */
-    transition: transform 1500ms cubic-bezier(.65, 0, .35, 1);
     will-change: transform;
+    animation: 1000ms cubic-bezier(.72, 0, .24, 1) calc(120ms + var(--wacht)) both;
+}
+
+.segment.top { animation-name: luik-boven; }
+
+.segment.bottom {
+    flex-basis: calc(100% - var(--split));
+    animation-name: luik-onder;
+}
+
+@keyframes luik-boven { to { transform: translate3d(0, -101%, 0); } }
+@keyframes luik-onder { to { transform: translate3d(0, 101%, 0); } }
+
+/* Zolang js/site-version.js de pagina verborgen houdt (versie of login nog niet
+   bekend), staat de opening stil: anders speelt hij ongezien af. */
+:root[style*="hidden"] .segment {
+    animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #arcade-opening {
+        display: none;
+    }
 }
 
 
@@ -337,38 +347,9 @@ a {
 
 .arcade-hero {
     position: relative;
-    /* BOVEN ALLES WAT DE VM KAN OPWERPEN, en dat is een hoger getal dan je
-       zou verwachten. Twee dingen spelen hier tegelijk.
-
-       Ten eerste: `.arcade-scroll` staat op z-index 3 en haalt zichzelf met
-       margin-top:-1px omhoog, dus zonder eigen stapelcontext verdween de
-       onderrand van de hero eronder.
-
-       Ten tweede: de SPELERSKAART wordt bij het scrollen `position: fixed` met
-       z-index 78 (zie `.arcade-profile-pinned` verderop). Die 78 is GEEN
-       absolute waarde - hij wordt opgelost BINNEN de stapelcontext van deze
-       sectie. Wat de hero waard is, is dus wat de kaart waard is.
-
-       EERLIJK OVER WAT HIER IS AANGETOOND: de melding dat de kaart onder de VM
-       verdwijnt is NIET gereproduceerd. Gemeten op drie schermmaten, met de VM
-       op vol scherm en de backdrop zichtbaar, lag de kaart steeds bovenop - ook
-       met deze waarde nog op 5. De VM-elementen (backdrop 80, shell 90, bay 95)
-       zitten namelijk zelf in `.arcade-scroll` (z-index 3) en worden daar al
-       geklemd.
-
-       Waarom hij dan tóch omhoog gaat: zolang de hero LAGER staat dan wat de VM
-       opzet, hangt het van de DOM-plaats van die elementen af of het goed gaat,
-       en dat is een aanname die bij de eerstvolgende wijziging aan de VM kan
-       omvallen. Op 100 kan die toestand niet meer bestaan.
-
-       100 zet de hele hero, en daarmee de vastgezette kaart, boven die drie.
-       De sectie zelf dekt niets af: hij is dan allang weggescrold, en
-       `overflow: clip` houdt de inhoud binnen zijn eigen doos. De navigatie is
-       meeverhoogd naar 110 zodat het menu boven de kaart blijft, en de opening
-       staat nog steeds als hoogste op 120.
-
-       `tests/test_arcade_stapeling.py` bewaakt die volgorde in een echte
-       browser; hij faalt als iemand dit getal onder de 95 zet. */
+    /* De hele hero, en daarmee de spelerskaart die bij het scrollen vastzet,
+       ligt boven de lopende inhoud (`.arcade-scroll`, z-index 3). De navigatie
+       staat op 110 en de opening op 120. */
     z-index: 100;
     min-height: clamp(680px, 100svh, 980px);
     width: 100%;
@@ -379,7 +360,7 @@ a {
 .hero-background {
     position: absolute;
     inset: 0;
-    background: url("pics/arcadeIntroBG.png") center bottom / cover no-repeat;
+    background: url("pics/arcadeIntroBG.webp") center bottom / cover no-repeat;
     z-index: 0;
     will-change: transform;
     transition: transform 120ms linear;
@@ -749,7 +730,6 @@ body.arcade-profile-pinned .player-hero-card:hover .xp-bar {
 }
 
 .arcade-intro-band,
-.arcade-vm-section,
 .arcade-coming-soon {
     position: relative;
     max-width: 1320px;
@@ -764,7 +744,6 @@ body.arcade-profile-pinned .player-hero-card:hover .xp-bar {
 }
 
 .arcade-section-kicker,
-.panel-scan-code,
 .arcade-coming-soon span {
     color: #52fff3;
     font-size: 11px;
@@ -789,7 +768,6 @@ body.arcade-profile-pinned .player-hero-card:hover .xp-bar {
 }
 
 .arcade-machine-card,
-.vm-feature-panel,
 .arcade-coming-soon > div {
     border: 1px solid rgba(255, 255, 255, .14);
     background:
@@ -838,8 +816,7 @@ body.arcade-profile-pinned .player-hero-card:hover .xp-bar {
     font-size: 20px;
 }
 
-.arcade-machine-card p,
-.panel-lede {
+.arcade-machine-card p {
     color: rgba(255, 255, 255, .72);
     line-height: 1.65;
 }
@@ -849,150 +826,14 @@ body.arcade-profile-pinned .player-hero-card:hover .xp-bar {
     box-shadow: 0 26px 74px rgba(0, 0, 0, .42), 0 0 34px rgba(255, 0, 255, .18);
 }
 
-.arcade-vm-section {
-    display: grid;
-    grid-template-columns: minmax(290px, 420px) minmax(0, 1fr);
-    align-items: center;
-    gap: min(5vw, 70px);
-    padding: clamp(58px, 8vw, 96px) 0 clamp(90px, 11vw, 140px);
-}
-
-.arcade-vm-section::before {
-    content: "";
-    position: absolute;
-    inset: 4% -5% 1%;
-    z-index: -1;
-    border-radius: 34px;
-    background:
-        radial-gradient(circle at 70% 45%, rgba(82, 255, 243, .16), transparent 32%),
-        radial-gradient(circle at 20% 55%, rgba(255, 0, 255, .14), transparent 30%);
-    filter: blur(8px);
-}
-
-.vm-feature-panel {
-    position: relative;
-    overflow: hidden;
-    padding: clamp(22px, 3vw, 34px);
-    border-radius: 22px;
-    color: white;
-}
-
-.vm-feature-panel:hover {
-    border-color: rgba(255, 63, 209, .36);
-    box-shadow: var(--arcade-shadow), 0 0 38px rgba(255, 63, 209, .16);
-}
-
-.vm-feature-panel::before {
-    content: "";
-    position: absolute;
-    left: -20%;
-    top: 0;
-    width: 55%;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, #52fff3, transparent);
-    animation: panelTrace 7s ease-in-out infinite;
-}
-
-@keyframes panelTrace {
-    50% { left: 66%; opacity: .75; }
-}
-
-.vm-feature-panel h2 {
-    margin: 14px 0 16px;
-    font-size: clamp(36px, 4vw, 58px);
-    line-height: .95;
-    text-shadow: 0 0 26px rgba(82, 255, 243, .28);
-}
-
-.panel-briefing {
-    /* WAS EEN RECHTE LIJN. Deze vier labels stonden naast elkaar en braken op
-       elk smal scherm: op een telefoon liep de rij buiten het paneel. Een
-       auto-fit-raster laat ze vanzelf onder elkaar vallen zodra er geen ruimte
-       meer is, zonder een breekpunt per schermmaat. */
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-    gap: 10px 18px;
-    margin: 26px 0;
-}
-
-.panel-briefing span {
-    position: relative;
-    padding: 12px 14px 12px 34px;
-    border: 1px solid rgba(82, 255, 243, .18);
-    border-radius: 12px;
-    background: rgba(0, 0, 0, .24);
-    color: rgba(255, 255, 255, .86);
-    font-weight: 700;
-}
-
-.panel-briefing span::before {
-    content: "";
-    position: absolute;
-    left: 14px;
-    top: 50%;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #ff3fd1;
-    box-shadow: 0 0 14px rgba(255, 63, 209, .7);
-    transform: translateY(-50%);
-}
-
-.panel-status-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding-top: 18px;
-    border-top: 1px solid rgba(255,255,255,.12);
-}
-
-.panel-door {
-    margin: 18px 0 0;
-}
-
-.panel-door a {
+/* De deur naar de VM in kaart 02 (js/vm-ingang.js zet hem aan met de vlag). */
+.machine-door a {
     display: inline-block;
-    padding: 12px 0;
+    margin-top: 12px;
+    padding: 10px 0;
     color: #fff;
     font-weight: 700;
     text-underline-offset: 4px;
-}
-
-.panel-door a:focus-visible {
-    outline: 2px solid #fff;
-    outline-offset: 4px;
-}
-
-.panel-status-row strong {
-    color: #84ff9b;
-    font-size: 12px;
-    letter-spacing: 1.7px;
-}
-
-.panel-status-row em {
-    color: rgba(255, 255, 255, .58);
-    font-size: 12px;
-    font-style: normal;
-}
-
-.arcade-vm-stage {
-    position: relative;
-    min-width: 0;
-    width: 100%;
-}
-
-.arcade-vm-stage::before {
-    content: "";
-    position: absolute;
-    left: 7%;
-    right: 7%;
-    bottom: -28px;
-    height: 42px;
-    border-radius: 50%;
-    background: rgba(0,0,0,.58);
-    filter: blur(18px);
 }
 
 .arcade-coming-soon {
@@ -1062,14 +903,8 @@ body.arcade-profile-pinned .player-hero-card:hover .xp-bar {
     }
 
     .arcade-machine-grid,
-    .arcade-vm-section,
     .arcade-coming-soon {
         grid-template-columns: 1fr;
-    }
-
-    .arcade-vm-section {
-        min-height: auto;
-        padding: 70px 0 90px;
     }
 
     body.arcade-profile-pinned .player-hero-card {
@@ -1133,11 +968,10 @@ body.arcade-profile-pinned .player-hero-card:hover .xp-bar {
 /* ===========================================================================
    ZWEVEN EN SCHEEFSTAAN
    ===========================================================================
-   De pagina buiten de VM las als een formulier: alles recht, alles even ver
-   uit elkaar, niets bewoog. Dit is een arcade, geen invulveld.
+   De pagina las als een formulier: alles recht, alles even ver uit elkaar,
+   niets bewoog. Dit is een arcade, geen invulveld.
 
-   Twee ingrepen, allebei klein gehouden zodat het niet gaat afleiden van het
-   ding waar het om draait (de VM zelf):
+   Twee ingrepen, allebei klein gehouden zodat het niet gaat afleiden:
 
      * ZWEVEN. Een paar elementen ademen langzaam. De cykels zijn met opzet
        ONGELIJK (7s, 9s, 11s) en de vertragingen ook: gelijke duur laat alles
@@ -1190,6 +1024,7 @@ body.arcade-profile-pinned .player-hero-card:hover .xp-bar {
    dat hier gebruikt wordt.
    ======================================================================== */
 .arcade-nav a:focus-visible,
+.machine-door a:focus-visible,
 .arcade-machine-card:focus-visible,
 .arcade-coming-soon > div:focus-visible,
 .wordle-key:focus-visible,
@@ -1299,8 +1134,8 @@ body.arcade-profile-pinned .player-hero-card:hover .xp-bar {
 /* ===========================================================================
    DE REFRESH-KNOP OP DE SPELERSKAART
    ===========================================================================
-   Je shards bijwerken zonder de pagina te herladen, want herladen start de VM
-   opnieuw op en dan ben je kwijt waar je was.
+   Je shards bijwerken zonder de pagina te herladen, want dan raak je je potje
+   in de spellen eronder kwijt.
 
    De knop zit IN de kaartkop en niet ernaast, zodat hij meekrimpt als de kaart
    bij het scrollen vastzet en smaller wordt. 34px is boven de 24px die WCAG

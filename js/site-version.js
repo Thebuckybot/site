@@ -320,8 +320,8 @@
         var doel = new URL(adressen[versie], window.location.href);
         schrijf("sessionStorage", SPRONG_SLEUTEL, JSON.stringify({ naar: versie, pad: doel.pathname, at: Date.now() }));
         doel.search = window.location.search;
-        // Een doel met een eigen anker (v1 van de org-pagina: arcade.html#the-vm)
-        // houdt dat; anders gaat het anker van deze pagina mee.
+        // Een doel met een eigen anker houdt dat; anders gaat het anker van
+        // deze pagina mee.
         if (!doel.hash) doel.hash = window.location.hash;
         // Onzichtbaar blijven tot de andere versie er staat: geen vangnet meer,
         // want dat zou juist de verkeerde versie laten zien.
