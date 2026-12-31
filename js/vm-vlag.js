@@ -5,7 +5,8 @@
  * een time-out of een onleesbaar antwoord is `false`. Dat is hetzelfde patroon als js/kaart-ingang.js en het omgekeerde van
  * js/features.js (bij twijfel tonen).
  *
- * Gebruikt door js/vm-pagina.js (de pagina) en js/vm-ingang.js (de deur in de arcade). Er wordt niets onthouden.
+ * Gebruikt door js/vm-pagina.js (de pagina), js/vm-ingang.js (de deur in de arcade) en js/vm-nav.js (de link in de balk).
+ * Het antwoord geldt voor deze paginalading; er wordt niets bewaard.
  *
  * Hetzelfde antwoord zegt ook welke delen van de VM open zijn, zoals `stocks_vm` en `market_vm`: `deelAan(naam)`. Dat is pas te vragen
  * als `vmPaginaAan()` klaar is, en de schil wordt pas daarna geladen. Eerder, of bij twijfel, is elk deel dicht.
@@ -13,24 +14,33 @@
 import { API_URL } from "./config.js";
 import { fetchMetDeadline } from "./sessie.js";
 
-let belofte = null;
+let vraag = null;
 let delen = null;
 
-export function vmPaginaAan() {
-    if (!belofte) {
-        belofte = (async () => {
+/**
+ * De vlaggen van de site, een keer per pagina opgehaald en gedeeld (ook met js/kaart-ingang.js). Bij twijfel `null`.
+ */
+export function siteVlaggen() {
+    if (!vraag) {
+        vraag = (async () => {
             try {
                 const res = await fetchMetDeadline(`${API_URL}/api/site/features`, { credentials: "include" });
-                if (!res.ok) return false;
+                if (!res.ok) return null;
                 const body = await res.json();
-                delen = (body && body.features) || null;
-                return deelAan("vm_pagina");
+                return (body && body.features) || null;
             } catch (_e) {
-                return false;
+                return null;
             }
         })();
     }
-    return belofte;
+    return vraag;
+}
+
+export function vmPaginaAan() {
+    return siteVlaggen().then((stand) => {
+        delen = stand;
+        return deelAan("vm_pagina");
+    });
 }
 
 export const deelAan = (naam) => Boolean(delen) && delen[naam] === true;

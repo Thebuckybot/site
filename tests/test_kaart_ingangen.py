@@ -107,7 +107,7 @@ def test_de_vlag_wordt_een_keer_opgehaald_per_pagina_en_er_gaat_niets_anders_mee
     api = _api(AAN)
     t = tab(api, breedte=1280)
     _open_v2(t, "/v2/index.html")
-    assert api.aantal("GET", "/api/site/features") <= 3, "site-versie, features.js en kaart-ingang.js: een aanroep elk, niet meer"
+    assert api.aantal("GET", "/api/site/features") <= 3, "site-versie, features.js, en kaart-ingang.js samen met de VM-link: een aanroep elk, niet meer"
     assert api.aantal("POST", "/api/v1/me/kaart/preview") == 0, "een nav-ingang vraagt geen preview"
 
 

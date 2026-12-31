@@ -12,28 +12,12 @@
  * MY PROFILE (VM-stap 1c). Staat de vlag `my_profile` aan, dan heet dezelfde ingang "My Profile" en wijst hij naar
  * profile.html, waar de kaarteditor een onderdeel van is; hij verschijnt dan ook als alleen die vlag aan staat.
  */
-import { API_URL } from "./config.js";
+import { siteVlaggen } from "./vm-vlag.js";
 
 const PROFIEL = new URL("../profile.html", import.meta.url).href;
 
-let belofte = null;
-
-/** De vlaggen van de site; bij twijfel niets aan. Nooit een uitzondering. */
-function vlaggen() {
-    if (!belofte) {
-        belofte = (async () => {
-            try {
-                const res = await fetch(`${API_URL}/api/site/features`, { credentials: "include" });
-                if (!res.ok) return {};
-                const body = await res.json();
-                return (body && body.features) || {};
-            } catch (_e) {
-                return {};
-            }
-        })();
-    }
-    return belofte;
-}
+/** De vlaggen van de site, gedeeld met de VM-link; bij twijfel niets aan. Nooit een uitzondering. */
+const vlaggen = async () => (await siteVlaggen()) || {};
 
 /** True als en alleen als de site meldt dat de kaarteditor aan staat. */
 export async function kaartEditorAan() {
