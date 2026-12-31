@@ -44,6 +44,8 @@ export function maak(ctx) {
     function left(frame) {
         const picks = h("div");
         const list = h("div", { class: "os-tr-list" }, loading("Looking up the prices\u2026"));
+        /** The fund has a place of its own above the companies, and is there only when the exchange has one. */
+        const fund = h("div", { hidden: true });
         let owned = [];
         async function load() {
             const [answer, shares] = await Promise.all([board(), ui.which === "owned" ? ask.get("/shares") : null]);
@@ -58,18 +60,22 @@ export function maak(ctx) {
                 draw();
             }, "which")));
             if (!last) return;
+            fund.hidden = !last.fund;
+            keep(fund, () => fund.replaceChildren(...(last.fund
+                ? [h("h3", { text: "Fund" }), h("div", { class: "os-tr-list" }, h("ul", {}, h("li", {}, companyRow(last.fund, frame.go))))] : [])));
             const chosen = ui.which === "all" ? null : ui.which === "watching" ? last.watching : owned;
             const rows = last.companies.filter((c) => !chosen || chosen.includes(c.ticker));
             const none = {
                 watching: "You are not watching anything yet. Open a company and press Watch.",
                 owned: "You have no shares yet. Pick a company to see its price."
             }[ui.which] || "The first prices are on their way. Look again in a minute.";
+            const onlyFund = last.fund && chosen && chosen.includes(last.fund.ticker) ? "No company here. The fund is above." : "";
             keep(list,
                 () => list.replaceChildren(rows.length ? h("ul", {}, rows.map((c) => h("li", {}, companyRow(c, frame.go)))) : h("div", { class: "os-tr-none" },
-                    quiet(none), ui.which !== "all" && link("Show all companies", () => { ui.which = "all"; draw(); }, { key: "which:all" }))));
+                    quiet(onlyFund || none), ui.which !== "all" && link("Show all companies", () => { ui.which = "all"; draw(); }, { key: "which:all" }))));
             frame.mark();
         }
-        side = { el: h("div", {}, menu(MENU, frame.go), h("h3", { text: "Companies" }), picks, list), load };
+        side = { el: h("div", {}, menu(MENU, frame.go), fund, h("h3", { text: "Companies" }), picks, list), load };
         draw();
         return side;
     }

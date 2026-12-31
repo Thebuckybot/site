@@ -335,6 +335,10 @@ html[data-thema="donker"] .os-tr { --up: #51B377; --down: #D93B54; --line-c: #57
   .os-tr-company > :nth-child(4) { grid-area: own; }
   .os-tr-company > :nth-child(5) { grid-area: news; }
   .os-tr-company > .os-tr-maker { grid-area: maker; }
+  /* the fund has one block more, what is in it, before the news */
+  .os-tr-company.is-fund { grid-template: "note note" auto "main order" auto "main own" auto "main maker" minmax(0, 1fr) "inside inside" auto "news news" auto / minmax(0, 1fr) 300px; }
+  .os-tr-company.is-fund > :nth-child(5) { grid-area: inside; }
+  .os-tr-company.is-fund > :nth-child(6) { grid-area: news; }
   .os-tr-board { grid-template-columns: minmax(0, 1fr) 320px; }
   .os-tr-board .os-tr-kind { display: none; }
   .os-tr-with-side > :last-child .os-tr-facts { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
