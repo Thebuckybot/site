@@ -906,16 +906,22 @@ def test_v3_dashboard_goes_back_under_v2(opened, server):
     assert "/v3/" not in pg.url
 
 
-def test_the_entry_page_stays_under_v2_with_a_silent_backend(browser, server):
-    """No cached choice and no API answer: site-version.json decides and the old dashboard is shown."""
+@pytest.mark.parametrize("version", ["v2", "v3"])
+def test_the_entry_page_follows_site_version_json_with_a_silent_backend(browser, server, version):
+    """No cached choice and no API answer: site-version.json decides. v2 keeps the old dashboard, v3 goes to the new one."""
     ctx = browser.new_context(viewport={"width": 1280, "height": 800})
     try:
         pg = ctx.new_page()
         held = []
         pg.route("**/*", lambda r: r.continue_() if r.request.url.startswith(server) else held.append(r))
+        pg.route("**/site-version.json*", lambda r: r.fulfill(status=200, content_type="application/json",
+                                                             body='{"version": "%s"}' % version))
         pg.goto(server + "/dashboard.html", wait_until="commit")
+        if version == "v3":
+            pg.wait_for_url("**/v3/dashboard.html", timeout=8000)
+            return
         pg.wait_for_selector("main.picker", state="visible", timeout=8000)
         pg.wait_for_timeout(1600)
-        assert pg.url.endswith("/dashboard.html")
+        assert pg.url.endswith("/dashboard.html") and "/v3/" not in pg.url
     finally:
         ctx.close()
