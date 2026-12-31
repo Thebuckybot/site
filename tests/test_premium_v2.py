@@ -50,10 +50,11 @@ for _i, _t in enumerate(TIERS):
 for _t, _p, _k in zip(TIERS, (64, 131, 231, 264), (4, 7, 8, 8)):
     _t["item_pieces"], _t["item_kinds"], _t["item_choice"] = _p, _k, False
 TIERS[2]["featured"] = True
-# badge_url zoals de bot hem stuurt: de PNG in assets/badges/. De laatste tier heeft
-# een badge zonder WebP-versie: die moet terugvallen op de PNG zelf.
+# badge_url zoals de bot hem stuurt: de PNG in assets/badges/, met `?v=` uit de inhoud (de
+# eerste twee) en zonder (een rij die nog niet opnieuw is bijgewerkt). Allebei horen de WebP
+# te geven. De laatste tier heeft een badge zonder WebP-versie: die moet terugvallen op de PNG zelf.
 for _t, _k in zip(TIERS, ("bucky_plus", "bucky_plusplus", "elite", "overclock")):
-    _t["badge_url"] = f"{BASIS}/assets/badges/{_k}.png"
+    _t["badge_url"] = f"{BASIS}/assets/badges/{_k}.png" + ("?v=0a1b2c3d" if _k.startswith("bucky") else "")
 for _b in BOOSTS:
     _b["badge_url"] = f"{BASIS}/assets/badges/boost.png"
 for _c in CIPHER:

@@ -51,7 +51,8 @@ function el(tag, className, text) {
 // pas als ook die niet laadt verdwijnt hij - zoals voorheen.
 function badgeImg(url, maat, lazy) {
   const badge = el("img", "pr-badge");
-  const m = /\/assets\/badges\/([a-z0-9_]+)\.png$/.exec(String(url || ""));
+  // De bot hangt `?v=...` (uit de inhoud) achter het adres; dat hoort niet bij de naam.
+  const m = /\/assets\/badges\/([a-z0-9_]+)\.png(\?[^#]*)?$/.exec(String(url || ""));
   badge.src = m ? `assets/images/premium/badge-${m[1]}-192.webp` : url;
   badge.alt = "";                 // decoratief: de naam ernaast zegt hetzelfde
   badge.width = maat;
