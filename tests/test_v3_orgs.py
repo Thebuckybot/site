@@ -1,9 +1,9 @@
 """v3/organisations.html: the v2 page in the v3 style, with the same words and the same button.
 
 Pinned here: the text equals the v2 text (which test_v2_orgs.py holds against the bot's register), the organisation
-colours are those of v2.css, the version switch goes both ways, the button behaves as in v2 (never two DMs, and the
-login comes back through v2/, the only path the backend accepts), contrast on real pixels, no sideways scroll and
-touch targets.
+colours are those of v2.css, the version switch goes both ways, the button behaves as in v2 (it opens the VM on every
+screen, and the login comes back through v2/, the only path the backend accepts), contrast on real pixels, no sideways
+scroll and touch targets.
 
 RUN:  python -m pytest tests/test_v3_orgs.py
 """
@@ -101,12 +101,6 @@ def test_the_switch_goes_to_the_right_version(tab, start, version, end):
 
 
 # ---- the button ------------------------------------------------------------------
-def _sent(t):
-    t.staat("dm-verstuurd")
-    t.page.wait_for_timeout(700)
-    return len(t.dm_verzoeken)
-
-
 def test_member_counts_come_from_the_api(tab):
     t = tab().open(PATH)
     t.page.wait_for_function("() => document.querySelector('[data-leden=cytek]').textContent !== ''")
@@ -137,40 +131,19 @@ def test_the_log_in_link_names_a_path_the_backend_accepts(tab, path, back):
     assert hrefs and {parse_qs(urlsplit(h).query)["redirect"][0] for h in hrefs} == {back}
 
 
-def test_back_from_the_login_on_a_phone_ends_on_v3_with_one_dm(tab):
+def test_back_from_the_login_on_a_phone_opens_the_vm(tab):
     t = tab(ingelogd=True, breedte=390, hoogte=844)
     t.page.goto(t.server + "/v2/organisations.html?flow=org&site=v3", wait_until="commit")
-    t.page.wait_for_url("**/v3/organisations.html*", wait_until="commit", timeout=8000)
-    assert _sent(t) == 1
-    assert "flow=" not in urlsplit(t.page.url).query
-    t.page.reload()
-    t.page.wait_for_timeout(900)
-    assert len(t.dm_verzoeken) == 1, "a reload must not send another DM"
-
-
-def test_logged_in_on_a_phone_sends_one_dm(tab):
-    t = tab(ingelogd=True, breedte=390, hoogte=844).open(PATH)
-    t.klik()
-    assert _sent(t) == 1
-    assert t.page.locator("[data-flow]:visible").count() == 1
-    assert t.page.locator("[data-flow] a.flow-knop").first.bounding_box()["height"] >= 44
-
-
-def test_logged_in_on_a_wide_screen_goes_to_the_vm(tab):
-    t = tab(ingelogd=True, breedte=1280).open(PATH)
-    t.klik()
-    t.page.wait_for_url("**/vm.html?app=org&maximize=1", wait_until="commit", timeout=8000)
+    t.page.wait_for_url("**/vm.html?app=org&maximize=1", wait_until="commit", timeout=12000)
     assert not t.dm_verzoeken
 
 
-@pytest.mark.parametrize("path", [PATH, "/v2/organisations.html"], ids=["v3", "v2"])
-def test_the_list_of_the_fallback_links_to_the_panels(tab, path):
-    t = tab(ingelogd=True, breedte=390, hoogte=844,
-            dm=({"delivered": False, "kind": "chooseorg", "reason": "dms_closed"}, 200)).open(path)
+@pytest.mark.parametrize("width,height", [(1280, 900), (390, 844)])
+def test_logged_in_goes_to_the_vm(tab, width, height):
+    t = tab(ingelogd=True, breedte=width, hoogte=height).open(PATH)
     t.klik()
-    t.staat("dm-fallback")
-    links = t.page.locator('[data-fallback="chooseorg"] .flow-orgs a')
-    assert [links.nth(i).get_attribute("href") for i in range(links.count())] == PANELS
+    t.page.wait_for_url("**/vm.html?app=org&maximize=1", wait_until="commit", timeout=8000)
+    assert not t.dm_verzoeken
 
 
 # ---- what it looks like ----------------------------------------------------------

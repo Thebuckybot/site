@@ -64,23 +64,13 @@
 .v3 .flow-titel { font-size: var(--fs-h3); font-weight: var(--fw-bold); line-height: 1.3; color: var(--ink); }
 .v3 .flow-tekst { margin-top: var(--space-2); line-height: var(--lh-body); }
 .v3 .flow-titel + .flow-tekst { margin-top: var(--space-1); }
-.v3 .flow-klein { font-size: var(--fs-small); color: var(--muted); }
 .v3 .flow code, .v3 .oslot code { font-family: var(--mono); font-size: .92em; padding: 1px 6px; border-radius: 6px; background: var(--surface-2); color: var(--ink); }
-.v3 .flow-kaart { margin-top: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-s); background: var(--surface-2); }
-.v3 .flow-kaart code { background: var(--surface-raised); }
-.v3 .flow-kaart-titel { font-weight: var(--fw-bold); color: var(--ink); }
-.v3 .flow-feiten { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3) var(--space-5); margin-top: var(--space-2); }
-.v3 .flow-feiten dt { font-family: var(--mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.v3 .flow-feiten dd { margin-top: 2px; font-weight: var(--fw-semi); color: var(--ink); }
-.v3 .flow-orgs { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
-.v3 .flow-orgs a { display: inline-flex; align-items: center; min-height: var(--hit); font-weight: var(--fw-semi); text-decoration: underline; text-underline-offset: 3px; }
 .v3 .flow .btn.flow-knop { height: auto; min-height: var(--hit); margin-top: var(--space-3); padding: var(--space-3) var(--space-5); border-radius: var(--radius-pill); background: var(--accent); color: var(--on-accent); font-size: var(--fs-small); }
 
 @media (max-width: 599px) {
   .v3 .oc .btn.btn--page { width: 100%; }
   .v3 .op-body { padding: 0 var(--space-4) var(--space-4); }
   .v3 .op-head .crest { width: 56px; height: 56px; }
-  .v3 .flow-feiten { grid-template-columns: minmax(0, 1fr); }
   .v3 .oslot-card { padding: var(--space-5); }
 }
 @media (min-width: 640px) and (max-width: 1099px) {
