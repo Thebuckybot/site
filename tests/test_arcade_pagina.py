@@ -308,6 +308,24 @@ def test_wat_je_aantikt_is_minstens_44_hoog(tab, breedte):
     assert klein == []
 
 
+@pytest.mark.parametrize("breedte", [320, 390, 599, 768, 1440])
+def test_de_toetsen_van_word_break_zijn_raakbaar_en_niets_is_afgekapt(tab, breedte):
+    """Op een telefoon krompen de toetsen tot 14 px met "Ente" in plaats van "Enter" (gezien op een beeld, 31-12-2026)."""
+    t = tab(breedte=breedte, spel=_spel(gokken=GOKKEN)).open()
+    toetsen = t.page.evaluate("""() => [...document.querySelectorAll('.wordle-key')].map(k => {
+        const r = k.getBoundingClientRect();
+        return {t: k.textContent, breed: r.width, hoog: r.height, midden: r.left + r.width / 2, rij: Math.round(r.top),
+                binnen: r.left >= 0 && r.right <= document.documentElement.clientWidth, afgekapt: k.scrollWidth > k.clientWidth};
+    })""")
+    assert len(toetsen) == 28
+    assert [k["t"] for k in toetsen if k["afgekapt"] or not k["binnen"]] == []
+    assert min(k["hoog"] for k in toetsen) >= 43.5
+    assert min(k["breed"] for k in toetsen) >= (26 if breedte >= 360 else 22), [(k["t"], round(k["breed"])) for k in toetsen]
+    for rij in {k["rij"] for k in toetsen}:                                # WCAG 2.5.8: 24 px van midden tot midden
+        middens = [k["midden"] for k in toetsen if k["rij"] == rij]
+        assert min(b - a for a, b in zip(middens, middens[1:])) >= 24, middens
+
+
 def test_met_het_toetsenbord_bij_elk_spel(tab):
     t = tab().open()
     langs = []

@@ -237,7 +237,8 @@ html.v3[data-thema="donker"] {
 
 @media (max-width: 599px) {
     .wordle-row { grid-template-columns: repeat(5, minmax(0, 44px)); }
-    .wordle-keyboard { gap: 5px; }
+    /* De volle breedte: anders krimpt het raster mee met de letters zelf, tot toetsen van 14 px. */
+    .wordle-keyboard { gap: 5px; grid-template-columns: minmax(0, 1fr); justify-content: stretch; align-self: stretch; justify-self: stretch; width: 100%; }
     .wordle-keyrow { gap: 3px; }
     .wordle-key { flex: 1 1 0; min-width: 0; max-width: 34px; padding: 0; font-size: 12px; }
     .wordle-key[data-key="enter"], .wordle-key[data-key="back"] { flex-grow: 1.6; min-width: 0; max-width: 54px; }
@@ -450,6 +451,7 @@ html.v3[data-thema="donker"] {
 }
 @media (max-width: 359px) {
     .ar-card { padding: 16px; }
+    .ar-card.ar-word { padding-inline: 12px; }          /* tien toetsen naast elkaar op 320 */
     .ar-game { grid-template-columns: minmax(0, 1fr); }
     .ar-game > *, .ar-game > .ar-thumb { grid-column: 1; grid-row: auto; }
     .ar-game > .ar-thumb { justify-self: start; margin-bottom: 12px; }
